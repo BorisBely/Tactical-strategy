@@ -32,15 +32,27 @@ public static class TacticalNavigationMath
 		bool _hasPath,
 		float _remainingDistance)
 	{
-		if (_insideArrival)
-			return false;
-		if (_pathPending)
-			return false;
-		if (!_hasPath)
-			return true;
-		if (float.IsPositiveInfinity(_remainingDistance))
-			return false;
-		return _remainingDistance <= StuckRemainingMeters;
+		return ShouldReissueStuckWalk(
+			_insideArrival,
+			_pathPending,
+			_hasPath,
+			_remainingDistance,
+			false);
+	}
+
+	public static bool ShouldReissueStuckWalk(
+		bool _insideArrival,
+		bool _pathPending,
+		bool _hasPath,
+		float _remainingDistance,
+		bool _unityPathComplete)
+	{
+		return TacticalNavCompletionMath.ShouldReissueStuckWalk(
+			_insideArrival,
+			_pathPending,
+			_hasPath,
+			_remainingDistance,
+			_unityPathComplete);
 	}
 
 	public static bool TryGetPointDestination(

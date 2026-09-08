@@ -63,7 +63,7 @@ public sealed class UnitWeaponImpactVfx : MonoBehaviour
 		WeaponVfxQualityTier impactTier = WeaponVfxUtility.ResolveEffectQualityTier(
 			profile,
 			_trace.EndPoint,
-			profile.ImpactFxMaxDistanceMeters);
+			WeaponVfxUtility.ImpactFxMaxMeters(profile));
 
 		if (profile.EnableBodyImpactFx && _trace.ImpactVfxKind is WeaponShotImpactVfxKind.ArmorDeflect or WeaponShotImpactVfxKind.Flesh)
 		{
@@ -78,7 +78,7 @@ public sealed class UnitWeaponImpactVfx : MonoBehaviour
 		WeaponVfxQualityTier decalTier = WeaponVfxUtility.ResolveEffectQualityTier(
 			profile,
 			_trace.EndPoint,
-			profile.DecalMaxDistanceMeters);
+			WeaponVfxUtility.DecalMaxMeters(profile));
 
 		if (profile.EnableImpactDecals && decalTier != WeaponVfxQualityTier.Skip)
 			SpawnImpactDecal(profile, surface, _trace, decalTier);

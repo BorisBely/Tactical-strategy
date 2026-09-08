@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -11,14 +11,14 @@ public sealed class EmergencyCoverOverlay
 	private readonly EmergencyCoverSolver m_Solver = new EmergencyCoverSolver();
 	private SharedCoverSpatialCache m_Cache;
 	private CoverOccupancyBoard m_Occupancy;
-	private IReadOnlyList<CoverCandidate> m_LastCandidates;
+	private IReadOnlyList<LegacyCoverCandidate> m_LastCandidates;
 	#endregion
 
 	#region Public Properties
 	public EmergencyCoverDecision Last => m_Solver.Last;
 	public SharedCoverSpatialCache Cache => m_Cache;
 	public CoverOccupancyBoard Occupancy => m_Occupancy;
-	public IReadOnlyList<CoverCandidate> LastCandidates => m_LastCandidates;
+	public IReadOnlyList<LegacyCoverCandidate> LastCandidates => m_LastCandidates;
 	public EmergencyCoverSolver Solver => m_Solver;
 	#endregion
 
@@ -33,15 +33,15 @@ public sealed class EmergencyCoverOverlay
 		m_Occupancy = _occupancy;
 	}
 
-	public static CoverCandidate FindOccupying(
-		IReadOnlyList<CoverCandidate> _candidates,
+	public static LegacyCoverCandidate FindOccupying(
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		in CoverSituation _situation)
 	{
 		if (_candidates == null)
 			return null;
 		for (int i = 0; i < _candidates.Count; i++)
 		{
-			CoverCandidate candidate = _candidates[i];
+			LegacyCoverCandidate candidate = _candidates[i];
 			if (CoverScoreMath.IsAtCandidate(in _situation, candidate))
 				return candidate;
 		}
@@ -70,7 +70,7 @@ public sealed class EmergencyCoverOverlay
 			situation.OccupancyVersion = m_Occupancy.OccupancyVersion;
 		}
 
-		CoverCandidate occupying = FindOccupying(m_LastCandidates, in situation);
+		LegacyCoverCandidate occupying = FindOccupying(m_LastCandidates, in situation);
 		if (m_Solver.ShouldQueryCandidates(
 			    _immediateThreat, _state, in situation, occupying, m_LastCandidates, _los) &&
 		    m_Cache != null)

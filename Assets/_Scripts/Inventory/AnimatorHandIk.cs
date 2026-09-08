@@ -107,19 +107,27 @@ public class AnimatorHandIk : MonoBehaviour
 	private GripValidity m_LastGripValidity;
 	private int m_LastWeightSmoothFrame = -1;
 	private float m_NextProximityIkLogTime = -1f;
+	private bool m_VehiclePassengerLookupDone;
+	private bool m_TurretReloadLookupDone;
+	private UnitPresentationHub m_PresentationHub;
 	#endregion
 
 	#region Unity Lifecycle
 	private void Awake()
 	{
-		m_Animator = GetComponent<Animator>();
+		TryGetComponent(out m_Animator);
 		ResolveReferences();
 	}
 
 	private void OnEnable()
 	{
+		InvalidateRuntimeAddedLookups();
 		SubscribeEquipmentEvents();
+		m_PresentationHub = UnitPresentationHub.Ensure(gameObject);
+		m_PresentationHub?.RegisterWithScheduler();
 	}
+
+	private void OnTransformParentChanged() => InvalidateRuntimeAddedLookups();
 
 	private void OnDisable()
 	{
@@ -129,8 +137,12 @@ public class AnimatorHandIk : MonoBehaviour
 
 	private void LateUpdate()
 	{
-		if (m_TurretReloadEvents == null)
-			m_TurretReloadEvents = GetComponentInParent<UnitVehicleTurretReloadEvents>();
+		if (PerformanceIsolation.DisableAnimationIk)
+			return;
+		if (m_PresentationHub != null && !m_PresentationHub.TryBeginIk())
+			return;
+		PerfDiagWork.IkLateUpdates++;
+		EnsureTurretReloadEvents();
 
 		if (m_Animator == null || !m_Animator.enabled)
 			return;
@@ -267,12 +279,12 @@ public class AnimatorHandIk : MonoBehaviour
 	#region IK
 	private void OnAnimatorIK(int _layerIndex)
 	{
+		if (PerformanceIsolation.DisableAnimationIk)
+			return;
 		if (m_Animator == null)
 			return;
 
-		if (m_TurretReloadEvents == null)
-			m_TurretReloadEvents = GetComponentInParent<UnitVehicleTurretReloadEvents>();
-
+		EnsureTurretReloadEvents();
 		TickHandIkPipeline();
 
 		if (m_ClearHandIkOnNextAnimatorIkPass)
@@ -341,8 +353,6 @@ public class AnimatorHandIk : MonoBehaviour
 
 	private bool ShouldDisableAllHandIkForTuning()
 	{
-		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponentInParent<UnitEquippedWeaponPoseRuntimeTuner>();
 		return m_RuntimeTuner != null && m_RuntimeTuner.ShouldDisableAllHandIk;
 	}
 
@@ -522,7 +532,6 @@ public class AnimatorHandIk : MonoBehaviour
 		Transform hand = m_Animator.GetBoneTransform(HumanBodyBones.LeftHand);
 		Transform shoulder = m_Animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
 		Transform elbow = m_Animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
-
 		if (state.HasLeft && hand != null)
 		{
 			m_LastGripValidity.DistanceError = Vector3.Distance(hand.position, state.LeftTarget.position);
@@ -581,45 +590,57 @@ public class AnimatorHandIk : MonoBehaviour
 	private void ResolveReferences()
 	{
 		if (m_UnitEquipment == null)
-			m_UnitEquipment = GetComponentInParent<UnitEquipment>();
+			m_UnitEquipment = ComponentLookup.SelfOrParent<UnitEquipment>(this);
 		if (m_GripResolver == null)
-			m_GripResolver = GetComponentInParent<WeaponGripResolver>();
-		if (m_GripResolver == null && m_UnitEquipment != null)
-		{
-			m_GripResolver = m_UnitEquipment.GetComponent<WeaponGripResolver>();
-			if (m_GripResolver == null)
-				m_GripResolver = m_UnitEquipment.gameObject.AddComponent<WeaponGripResolver>();
-		}
+			m_GripResolver = ComponentLookup.SelfOrParent<WeaponGripResolver>(this);
+		if (m_GripResolver == null && m_UnitEquipment != null &&
+		    !m_UnitEquipment.TryGetComponent(out m_GripResolver))
+			m_GripResolver = m_UnitEquipment.gameObject.AddComponent<WeaponGripResolver>();
 		if (m_EquippedWeaponPose == null)
-			m_EquippedWeaponPose = GetComponent<UnitEquippedWeaponPose>();
-		if (m_EquippedWeaponPose == null)
-			m_EquippedWeaponPose = GetComponentInParent<UnitEquippedWeaponPose>();
+			m_EquippedWeaponPose = ComponentLookup.SelfOrParent<UnitEquippedWeaponPose>(this);
 		if (m_MagazineLoading == null)
-			m_MagazineLoading = GetComponentInParent<UnitMagazineLoadingController>();
+			m_MagazineLoading = ComponentLookup.SelfOrParent<UnitMagazineLoadingController>(this);
 		if (m_WeaponReload == null)
-			m_WeaponReload = GetComponentInParent<UnitWeaponReloadController>();
+			m_WeaponReload = ComponentLookup.SelfOrParent<UnitWeaponReloadController>(this);
 		if (m_SelfStabilization == null)
-			m_SelfStabilization = GetComponentInParent<UnitSelfStabilizationController>();
+			m_SelfStabilization = ComponentLookup.SelfOrParent<UnitSelfStabilizationController>(this);
 		if (m_StabilizeOther == null)
-			m_StabilizeOther = GetComponentInParent<UnitStabilizeOtherController>();
+			m_StabilizeOther = ComponentLookup.SelfOrParent<UnitStabilizeOtherController>(this);
 		if (m_GrenadeThrow == null)
-			m_GrenadeThrow = GetComponentInParent<UnitGrenadeThrowController>();
+			m_GrenadeThrow = ComponentLookup.SelfOrParent<UnitGrenadeThrowController>(this);
 		if (m_RocketLauncherOrder == null)
-			m_RocketLauncherOrder = GetComponentInParent<UnitRocketLauncherOrderController>();
-		if (m_TurretReloadEvents == null)
-			m_TurretReloadEvents = GetComponentInParent<UnitVehicleTurretReloadEvents>();
+			m_RocketLauncherOrder = ComponentLookup.SelfOrParent<UnitRocketLauncherOrderController>(this);
+		EnsureTurretReloadEvents();
 		if (m_BusyState == null)
-			m_BusyState = GetComponentInParent<UnitBusyState>();
+			m_BusyState = ComponentLookup.SelfOrParent<UnitBusyState>(this);
 		if (m_Stance == null)
-			m_Stance = GetComponentInParent<UnitAnimatorStance>();
+			m_Stance = ComponentLookup.SelfOrParent<UnitAnimatorStance>(this);
 		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponentInParent<UnitEquippedWeaponPoseRuntimeTuner>();
+			m_RuntimeTuner = ComponentLookup.SelfOrParent<UnitEquippedWeaponPoseRuntimeTuner>(this);
 		if (m_ClickToMove == null)
-			m_ClickToMove = GetComponentInParent<UnitClickToMove>();
+			m_ClickToMove = ComponentLookup.SelfOrParent<UnitClickToMove>(this);
 		if (m_LocomotionDriver == null)
-			m_LocomotionDriver = GetComponentInParent<UnitNavLocomotionDriver>();
+			m_LocomotionDriver = ComponentLookup.SelfOrParent<UnitNavLocomotionDriver>(this);
 
 		EnsureVehiclePassengerState();
+	}
+
+	private void InvalidateRuntimeAddedLookups()
+	{
+		if (m_VehiclePassengerState == null)
+			m_VehiclePassengerLookupDone = false;
+		if (m_TurretReloadEvents == null)
+			m_TurretReloadLookupDone = false;
+	}
+
+	private void EnsureTurretReloadEvents()
+	{
+		if (m_TurretReloadEvents != null)
+			return;
+		if (m_TurretReloadLookupDone)
+			return;
+		m_TurretReloadLookupDone = true;
+		m_TurretReloadEvents = ComponentLookup.SelfOrParent<UnitVehicleTurretReloadEvents>(this);
 	}
 
 	private bool IsHandIkBlocked()
@@ -659,7 +680,7 @@ public class AnimatorHandIk : MonoBehaviour
 	private void SubscribeEquipmentEvents()
 	{
 		if (m_UnitEquipment == null)
-			m_UnitEquipment = GetComponentInParent<UnitEquipment>();
+			m_UnitEquipment = ComponentLookup.SelfOrParent<UnitEquipment>(this);
 
 		if (m_UnitEquipment != null)
 			m_UnitEquipment.EquipmentChanged += HandleEquipmentChanged;
@@ -673,6 +694,10 @@ public class AnimatorHandIk : MonoBehaviour
 
 	private void HandleEquipmentChanged()
 	{
+		InvalidateRuntimeAddedLookups();
+		EnsureTurretReloadEvents();
+		EnsureVehiclePassengerState();
+
 		if (IsHandIkBlocked())
 		{
 			StopEquipBlend();
@@ -1013,11 +1038,8 @@ public class AnimatorHandIk : MonoBehaviour
 		if (m_GripResolver != null)
 			return;
 		if (m_UnitEquipment == null)
-			m_UnitEquipment = GetComponentInParent<UnitEquipment>();
-		if (m_UnitEquipment == null)
 			return;
-		m_GripResolver = m_UnitEquipment.GetComponent<WeaponGripResolver>();
-		if (m_GripResolver == null)
+		if (!m_UnitEquipment.TryGetComponent(out m_GripResolver))
 			m_GripResolver = m_UnitEquipment.gameObject.AddComponent<WeaponGripResolver>();
 	}
 
@@ -1246,8 +1268,6 @@ public class AnimatorHandIk : MonoBehaviour
 
 	private bool IsOperatingVehicleTurretIk()
 	{
-		if (m_UnitEquipment == null)
-			m_UnitEquipment = GetComponentInParent<UnitEquipment>();
 		return m_UnitEquipment != null && m_UnitEquipment.IsOperatingVehicleTurret;
 	}
 
@@ -1445,10 +1465,17 @@ public class AnimatorHandIk : MonoBehaviour
 
 	private VehiclePassengerState EnsureVehiclePassengerState()
 	{
-		if (m_VehiclePassengerState == null)
-			m_VehiclePassengerState = GetComponent<VehiclePassengerState>();
-		if (m_VehiclePassengerState == null)
-			m_VehiclePassengerState = GetComponentInParent<VehiclePassengerState>();
+		if (m_VehiclePassengerState != null)
+			return m_VehiclePassengerState;
+
+		bool tunerMayAdd = m_RuntimeTuner != null
+		                   && m_RuntimeTuner.IsTuningActive
+		                   && m_RuntimeTuner.ActivePosture == UnitEquippedWeaponPoseRuntimeTuner.TuningPosture.Vehicle;
+		if (m_VehiclePassengerLookupDone && !tunerMayAdd)
+			return null;
+
+		m_VehiclePassengerLookupDone = true;
+		m_VehiclePassengerState = ComponentLookup.SelfOrParent<VehiclePassengerState>(this);
 		return m_VehiclePassengerState;
 	}
 	#endregion

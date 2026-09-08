@@ -10,11 +10,11 @@ public sealed class TacticalCoverOverlay
 {
 	#region Private Fields
 	private readonly TacticalCoverSolver m_Solver = new TacticalCoverSolver();
-	private readonly List<CoverCandidate> m_EvalScratch = new List<CoverCandidate>(16);
+	private readonly List<LegacyCoverCandidate> m_EvalScratch = new List<LegacyCoverCandidate>(16);
 	private SharedCoverSpatialCache m_Cache;
 	private CoverOccupancyBoard m_Occupancy;
-	private IReadOnlyList<CoverCandidate> m_LastCandidates;
-	private CoverCandidate m_HeldCandidate;
+	private IReadOnlyList<LegacyCoverCandidate> m_LastCandidates;
+	private LegacyCoverCandidate m_HeldCandidate;
 	private string m_LastCoverDirectionPayload = string.Empty;
 	private string m_LastTacticalPositionPayload = string.Empty;
 	#endregion
@@ -22,7 +22,7 @@ public sealed class TacticalCoverOverlay
 	#region Public Properties
 	public TacticalCoverDecision Last => m_Solver.Last;
 	public TacticalCoverSolver Solver => m_Solver;
-	public IReadOnlyList<CoverCandidate> LastCandidates => m_LastCandidates;
+	public IReadOnlyList<LegacyCoverCandidate> LastCandidates => m_LastCandidates;
 	public SharedCoverSpatialCache Cache => m_Cache;
 	public CoverOccupancyBoard Occupancy => m_Occupancy;
 	#endregion
@@ -63,7 +63,7 @@ public sealed class TacticalCoverOverlay
 			situation.OccupancyVersion = m_Occupancy.OccupancyVersion;
 		}
 
-		CoverCandidate occupying = EmergencyCoverOverlay.FindOccupying(m_LastCandidates, in situation);
+		LegacyCoverCandidate occupying = EmergencyCoverOverlay.FindOccupying(m_LastCandidates, in situation);
 		CurrentTacticalPosition current = ResolveCurrent(in situation, occupying);
 		if (!m_Solver.NeedsReevaluation(in situation, in current, m_LastCandidates, _los))
 		{
@@ -107,12 +107,12 @@ public sealed class TacticalCoverOverlay
 	#endregion
 
 	#region Private Methods
-	private CurrentTacticalPosition ResolveCurrent(in CoverSituation _situation, CoverCandidate _occupying)
+	private CurrentTacticalPosition ResolveCurrent(in CoverSituation _situation, LegacyCoverCandidate _occupying)
 	{
 		if (_occupying != null)
 			return CurrentTacticalPosition.FromCandidate(_occupying, true);
 
-		CoverCandidate held = ResolveHeldCandidate(in _situation);
+		LegacyCoverCandidate held = ResolveHeldCandidate(in _situation);
 		if (held == null)
 			return CurrentTacticalPosition.Invalid;
 
@@ -123,7 +123,7 @@ public sealed class TacticalCoverOverlay
 		return CurrentTacticalPosition.FromCandidate(held, occupied);
 	}
 
-	private CoverCandidate ResolveHeldCandidate(in CoverSituation _situation)
+	private LegacyCoverCandidate ResolveHeldCandidate(in CoverSituation _situation)
 	{
 		if (m_Occupancy == null || _situation.UnitId == 0)
 			return m_HeldCandidate;
@@ -135,7 +135,7 @@ public sealed class TacticalCoverOverlay
 			return null;
 		}
 
-		CoverCandidate fromList = FindById(m_LastCandidates, held.CandidateId);
+		LegacyCoverCandidate fromList = FindById(m_LastCandidates, held.CandidateId);
 		if (fromList != null)
 		{
 			m_HeldCandidate = fromList;
@@ -169,7 +169,7 @@ public sealed class TacticalCoverOverlay
 		       m_Occupancy.TryGetHeld(_situation.UnitId, Time.time, out _held);
 	}
 
-	private void CopyCandidates(IReadOnlyList<CoverCandidate> _source)
+	private void CopyCandidates(IReadOnlyList<LegacyCoverCandidate> _source)
 	{
 		m_EvalScratch.Clear();
 		if (_source != null)
@@ -186,7 +186,7 @@ public sealed class TacticalCoverOverlay
 
 	private void EnsureHeldInEvalList(in CoverSituation _situation)
 	{
-		CoverCandidate held = ResolveHeldCandidate(in _situation);
+		LegacyCoverCandidate held = ResolveHeldCandidate(in _situation);
 		if (held == null)
 			return;
 		if (m_EvalScratch.Count == 0 && m_LastCandidates != null && !ReferenceEquals(m_LastCandidates, m_EvalScratch))
@@ -204,13 +204,13 @@ public sealed class TacticalCoverOverlay
 		m_LastCandidates = m_EvalScratch;
 	}
 
-	private static CoverCandidate FindById(IReadOnlyList<CoverCandidate> _candidates, int _id)
+	private static LegacyCoverCandidate FindById(IReadOnlyList<LegacyCoverCandidate> _candidates, int _id)
 	{
 		if (_candidates == null || _id == 0)
 			return null;
 		for (int i = 0; i < _candidates.Count; i++)
 		{
-			CoverCandidate candidate = _candidates[i];
+			LegacyCoverCandidate candidate = _candidates[i];
 			if (candidate != null && candidate.CandidateId == _id)
 				return candidate;
 		}
@@ -223,6 +223,17 @@ public sealed class TacticalCoverOverlay
 		in CoverSituation _situation,
 		in TacticalCoverDecision _decision)
 	{
+		if (!_decision.FromCache && (UnitActionLog.Enabled || UnitDiagnosticLog.IsCapturing))
+		{
+			int geometryVersion = m_Cache != null ? m_Cache.GeometryVersion : _situation.GeometryVersion;
+			UnitDiagnosticPositionConvergence.EmitFromCoverOverlay(
+				_actor,
+				in _situation,
+				in _decision,
+				m_LastCandidates,
+				geometryVersion);
+		}
+
 		if (!UnitActionLog.Enabled)
 			return;
 
@@ -321,7 +332,7 @@ public sealed class TacticalCoverOverlay
 		if (_decision.Reason == TacticalCoverReason.CurrentDegraded)
 			return "ExposureChanged";
 
-		CoverCandidate current = FindById(m_LastCandidates, _decision.CurrentCandidateId) ?? m_HeldCandidate;
+		LegacyCoverCandidate current = FindById(m_LastCandidates, _decision.CurrentCandidateId) ?? m_HeldCandidate;
 		bool hasHold = TryGetHeldReservation(in _situation, out CoverReservation held) &&
 		               held.CandidateId != 0;
 		if (!hasHold)

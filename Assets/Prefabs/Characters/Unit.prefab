@@ -6563,7 +6563,7 @@ AudioSource:
   Priority: 128
   DopplerLevel: 0
   MinDistance: 2.5
-  MaxDistance: 14
+  MaxDistance: 18
   Pan2D: 0
   rolloffMode: 2
   BypassEffects: 0
@@ -7944,6 +7944,8 @@ GameObject:
   - component: {fileID: 6642000100000003}
   - component: {fileID: 6642000100000004}
   - component: {fileID: 6642000100000005}
+  - component: {fileID: 8932489725921848611}
+  - component: {fileID: 1730537781041943614}
   m_Layer: 7
   m_Name: Unit
   m_TagString: Untagged
@@ -8058,7 +8060,7 @@ NavMeshAgent:
   m_Enabled: 1
   m_AgentTypeID: 0
   m_Radius: 0.5
-  m_Speed: 3.5
+  m_Speed: 1.19
   m_Acceleration: 40
   avoidancePriority: 50
   m_AngularSpeed: 720
@@ -8096,71 +8098,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UnitClickToMove
   m_RayCamera: {fileID: 0}
-  m_Animator: {fileID: 5771954729034314130}
-  m_StanceSource: {fileID: 3741241907743255212}
-  m_TargetSelector: {fileID: 7085333448395688802}
-  m_Vision: {fileID: 0}
   m_ReadyHands: {fileID: 0}
-  m_Equipment: {fileID: 0}
   m_ReloadController: {fileID: 0}
   m_FireController: {fileID: 0}
-  m_GrenadeThrowController: {fileID: 0}
-  m_WeaponAiming: {fileID: 0}
-  m_SpineHorizontalAim: {fileID: 6182047391850274610}
   m_Team: {fileID: 0}
   m_Consciousness: {fileID: 0}
-  m_SelfStabilization: {fileID: 0}
-  m_StabilizeOther: {fileID: 0}
   m_GroundMask:
     serializedVersion: 2
     m_Bits: 64
   m_NavMeshSampleRadius: 2
-  m_StoppingDistance: 0.15
-  m_AgentAcceleration: 40
-  m_WarpToNavMeshOnStart: 1
-  m_WarpSearchRadius: 12
-  m_WalkSpeed: 1.5
-  m_RunSpeed: 3.5
-  m_RunSpeedNoWeapon: 3.4
-  m_SprintSpeed: 7.25
-  m_CrouchWalkSpeed: 1.15
-  m_ProneCrawlSpeed: 0.5
-  m_AgentSpeedSmoothSeconds: 0.15
-  m_AgentSpeedSmoothSecondsDecel: 0.2
-  m_AfterStandUpWalkAnimHoldSeconds: 0.32
-  m_StandUpNavSpeedAnimatorCeiling: 0.042
-  m_RotateSpeed: 6
-  m_FacingTargetYawSmoothTime: 0.18
-  m_BlockEngageFacingDuringReload: 0
-  m_ManualFacingTargetConeHalfAngle: 30
-  m_ManualFacingEngageHandoffDegrees: 3
-  m_SteadyAnimatorLocomotionWhileEngagingAndFiring: 1
-  m_SteadyLocomotionRequiresFireCommand: 1
-  m_SteadyLocomotionOnlyWhenNearlyStationary: 1
   m_EnableDirectInput: 0
   m_DoubleClickSeconds: 0.25
   m_SingleClickCommitDelaySeconds: 0.12
   m_BlockClicksOverUi: 1
   m_HardStopEnabled: 1
   m_HardStopKey: 20
-  m_SpeedSmoothTime: 0.12
-  m_SpeedSmoothTimeAccelerate: 0.035
-  m_DirectionSmoothTime: 0.14
-  m_DirectionSmoothTimeMoveStart: 0.055
-  m_EngageDirectionSmoothTime: 0.055
-  m_StopVelocityEpsilon: 0.08
-  m_StartNavSpeedFloor: 0.88
-  m_StartNavSpeedFloorMaxLeadOverVelocity: 0.1
-  m_BrakeAnimLeadDistance: 0.9
-  m_EarlyArrivalDistance: 0.5
-  m_SyncAnimatorPlaybackToGroundSpeed: 1
-  m_PlaybackSyncMin: 0.55
-  m_PlaybackSyncMax: 1.45
-  m_LogFacingSystem: 0
-  m_LogFacingIntervalSeconds: 0.2
-  m_EngageRootFacingWhenBarrelOffsetExceeds: 25
-  FormationSpeedMultiplier: 1
-  StaminaSpeedMultiplier: 1
 --- !u!114 &3503617795371132269
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8239,11 +8191,17 @@ MonoBehaviour:
   m_AgentAcceleration: 40
   m_WarpToNavMeshOnStart: 1
   m_WarpSearchRadius: 12
-  m_WalkSpeed: 1.5
-  m_RunSpeed: 3.5
-  m_RunSpeedNoWeapon: 3.4
-  m_SprintSpeed: 7.25
-  m_CrouchWalkSpeed: 1.15
+  m_WalkSpeed: 1.19
+  m_WalkSpeedReady: 1.15
+  m_WalkSpeedNoWeapon: 1.57
+  m_RunSpeed: 4.43
+  m_RunSpeedReady: 3.06
+  m_RunSpeedNoWeapon: 3.41
+  m_SprintSpeed: 4.8
+  m_SprintSpeedNoWeapon: 5.84
+  m_CrouchWalkSpeed: 0.72
+  m_CrouchWalkSpeedReady: 0.77
+  m_CrouchWalkSpeedNoWeapon: 1.57
   m_ProneCrawlSpeed: 0.5
   m_AgentSpeedSmoothSeconds: 0.15
   m_AgentSpeedSmoothSecondsDecel: 0.2
@@ -8274,6 +8232,7 @@ MonoBehaviour:
   m_EngageRootFacingWhenBarrelOffsetExceeds: 25
   FormationSpeedMultiplier: 1
   StaminaSpeedMultiplier: 1
+  m_MovementFacingDirectionThresholdDegrees: 2
 --- !u!114 &3741241907743255212
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8642,6 +8601,9 @@ MonoBehaviour:
   m_ViewForwardOverride: {fileID: 0}
   m_UseHumanoidTorsoForward: 0
   m_VisionForwardSmoothTime: 0.07
+  m_SmoothForwardMinAngleDegrees: 0.25
+  m_SmoothForwardMaxStaleSeconds: 0.35
+  m_SmoothForwardRootYawThresholdDegrees: 0.25
   m_MinHalfFovDegreesWhenWeaponNotReady: 70
   m_SightPivotOverride: {fileID: 0}
   m_SightPivotChildName: 
@@ -8990,6 +8952,7 @@ MonoBehaviour:
   m_StanceCombatModifiers: {fileID: 0}
   m_AimProgressController: {fileID: 365107933097138229}
   m_FireDisciplineController: {fileID: 4829173650182746501}
+  m_FireController: {fileID: 0}
   m_RecoilController: {fileID: 0}
   m_ReadyHands: {fileID: 0}
   m_Vision: {fileID: 0}
@@ -9090,6 +9053,7 @@ MonoBehaviour:
   m_DebugEffectiveFireMode: 0
   m_DebugCurrentAimProgress: 0
   m_DebugLastBarrelAimErrorDegrees: 0
+  m_DebugLastMaxBarrelAimErrorDegrees: 0
   m_DebugLastAimGateFail: ok
 --- !u!114 &731300000000000005
 MonoBehaviour:
@@ -9135,6 +9099,7 @@ MonoBehaviour:
   m_ClickToMove: {fileID: 0}
   m_LocomotionDriver: {fileID: 0}
   m_FallenDragController: {fileID: 0}
+  m_EngagementDecision: {fileID: 0}
   m_RequireReady: 1
   m_RequireVisibleTarget: 1
   m_BlockDuringStanceTransition: 1
@@ -9178,6 +9143,7 @@ MonoBehaviour:
   m_TargetSelector: {fileID: 7085333448395688802}
   m_CombatStats: {fileID: 3408199974750778793}
   m_IndividualTraits: {fileID: 1889259709996966414}
+  m_EngagementDecision: {fileID: 0}
   m_DebugSelectedDiscipline: 3
   m_DebugEffectiveDiscipline: 1
   m_DebugEffectiveFireMode: 0
@@ -10809,6 +10775,57 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: _Scripts::TacticalMovementDebugDraw
   m_DrawInPlay: 1
+--- !u!114 &8932489725921848611
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9176879924895076622}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fdb0b434cd1128418144855a44a967f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: _Scripts::UnitWorldCombatHud
+  m_ShowHud: 1
+  m_HeightMeters: 2.62
+  m_HeightWhenActionBarVisible: 2.88
+  m_ReferenceCameraDistance: 22
+  m_MaxDistanceScale: 2.15
+  m_PanelColor: {r: 0.04, g: 0.04, b: 0.05, a: 0.62}
+  m_BarBackgroundColor: {r: 0.1, g: 0.1, b: 0.11, a: 0.92}
+  m_AimFillColor: {r: 0.95, g: 0.7, b: 0.14, a: 1}
+  m_AimReadyColor: {r: 0.28, g: 0.86, b: 0.34, a: 1}
+  m_AimIdleColor: {r: 0.38, g: 0.38, b: 0.4, a: 0.9}
+  m_AmmoFillColor: {r: 0.32, g: 0.72, b: 0.95, a: 1}
+  m_AmmoLowColor: {r: 0.92, g: 0.28, b: 0.22, a: 1}
+  m_PlayerNameColor: {r: 0.5, g: 0.82, b: 1, a: 1}
+  m_EnemyNameColor: {r: 1, g: 0.45, b: 0.38, a: 1}
+  m_NeutralNameColor: {r: 0.95, g: 0.88, b: 0.42, a: 1}
+--- !u!114 &1730537781041943614
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9176879924895076622}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 24c4df23b1de7ad4b9096bee635c4789, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: _Scripts::UnitVisualLod
+  m_Policy: {fileID: 11400000, guid: 3d4f799115fca634599837989b37a1e1, type: 2}
+  m_BodyDecorations: {fileID: 731400000000000300}
+  m_InventoryDecorations: {fileID: 8978496347737933445}
+  m_HeadAppearance: {fileID: 4886287374210874554}
+  m_Holster: {fileID: 647898583761294505}
+  m_BodyMeshSelector: {fileID: 0}
+  m_Equipment: {fileID: 5322687323565292150}
+  m_MagazineLoading: {fileID: 2625859228613252192}
+  m_WeaponReload: {fileID: 4859917004016156609}
+  m_StabilizeOther: {fileID: 0}
+  m_SelfStabilization: {fileID: 0}
+  m_RocketLauncherOrder: {fileID: 647898583761294424}
 --- !u!1 &9207668543881882153
 GameObject:
   m_ObjectHideFlags: 0

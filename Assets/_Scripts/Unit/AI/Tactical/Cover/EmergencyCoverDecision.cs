@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -29,7 +29,7 @@ public enum EmergencyCoverReason
 /// </summary>
 public struct CoverEmergencyEvaluation
 {
-	public CoverCandidate Candidate;
+	public LegacyCoverCandidate Candidate;
 	public float Score;
 	public float Protection;
 	public float TravelCost;
@@ -50,7 +50,7 @@ public struct EmergencyCoverDecision
 	public Vector3 Destination;
 	public bool HasDestination;
 	public int SelectedCandidateId;
-	public CoverCandidate Selected;
+	public LegacyCoverCandidate Selected;
 	public float SelectedScore;
 	public bool FromCache;
 	public IReadOnlyList<CoverEmergencyEvaluation> Evaluations;

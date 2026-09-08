@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0971c6fc20ff8ea479b75dff61314b35, type: 3}
+  m_Name: Item_Weapon_M4_ModA_2
+  m_EditorClassIdentifier: Assembly-CSharp::ItemDefinition
+  m_LocalizationKey: item.weapon.m4_moda_2
+  m_Description: M4 configuration with railed handguard, replaceable optic and stock.
+  m_Icon: {fileID: 0}
+  m_BasePrice: 2850
+  m_WeightKg: 3.2
+  m_Category: 1
+  m_DropWorldPrefab: {fileID: 5418623541962261350, guid: 91474cca9c712ee408186cd9d73c6c7e, type: 3}
+  m_WeaponPoseDefinition: {fileID: 11400000, guid: b4f3654813504a288465f4db20fd6e54, type: 2}
+  m_EquippedVisualPrefab: {fileID: 1821160730608294444, guid: 6fe54d172f46b9646a2876572f0cb7b2, type: 3}
+  m_RightHandLocalPosition: {x: 0.0854, y: 0.0134, z: -0.0082}
+  m_RightHandLocalEulerAngles: {x: 6.5739884, y: 96.45186, z: 272.31763}
+  m_RightHandReadyLocalPosition: {x: 0.0854, y: 0.0134, z: -0.0082}
+  m_RightHandReadyLocalEulerAngles: {x: 6.5739884, y: 96.45186, z: 272.31763}
+  m_CrouchRightHandLocalPosition: {x: 0.0854, y: 0.0134, z: -0.0082}
+  m_CrouchRightHandLocalEulerAngles: {x: 6.5739884, y: 96.45186, z: 272.31763}
+  m_CrouchRightHandReadyLocalPosition: {x: 0.0854, y: 0.0134, z: -0.0082}
+  m_CrouchRightHandReadyLocalEulerAngles: {x: 6.5739884, y: 96.45186, z: 272.31763}
+  m_VehicleRightHandLocalPosition: {x: 0.0854, y: 0.0134, z: -0.0082}
+  m_VehicleRightHandLocalEulerAngles: {x: 6.5739884, y: 96.45186, z: 272.31763}
+  m_VehicleRightHandReadyLocalPosition: {x: 0.0854, y: 0.0134, z: -0.0082}
+  m_VehicleRightHandReadyLocalEulerAngles: {x: 6.5739884, y: 96.45186, z: 272.31763}
+  m_EquipmentKind: 0
+  m_VisualProfile: {fileID: 0}
+  m_HeadBulletBlockChance: 0
+  m_BackpackCapacity: 0
+  m_WeaponType: 0
+  m_TurretWeaponVariant: 0
+  m_WeaponDefinition: {fileID: 11400000, guid: cb84465c75661054e8fe816361b69ba7, type: 2}
+  m_AmmoDefinition: {fileID: 0}
+  m_InitialAmmoCount: 0
+  m_MagazineDefinition: {fileID: 0}
+  m_WeaponAttachmentDefinition: {fileID: 0}
+  m_GrenadeType: 0
+  m_AttachedBodyVisualPrefab: {fileID: 0}
+  m_RocketLauncherType: 0
+  m_RocketLauncherHandPrefab: {fileID: 0}
+  m_RocketProjectilePrefab: {fileID: 0}
+  m_RpgRocketItemDefinition: {fileID: 0}
+  m_RpgRocketHandPrefab: {fileID: 0}
+  m_RocketLauncherStartsLoaded: 0
+  m_IsRpgRocketAmmo: 0
+  m_MedkitDefinition: {fileID: 0}
+  m_BagAddSounds:
+    m_Clips:
+    - {fileID: 8300000, guid: f722f4191bc97a94b98f6b442477a756, type: 3}
+  m_BagAddSoundVolume: 0.9
+  m_BagRemoveSounds:
+    m_Clips:
+    - {fileID: 8300000, guid: 364e53936f5d4c34890a5e760caa3fc7, type: 3}
+  m_BagRemoveSoundVolume: 0.85
+  m_EquipmentAddSounds:
+    m_Clips:
+    - {fileID: 8300000, guid: 628214ff5a54b414693cb0e7199eb3a3, type: 3}
+    - {fileID: 8300000, guid: 184ae5805f2ab574b97ffda43e4394bf, type: 3}
+  m_EquipmentAddSoundVolume: 0.9
+  m_EquipmentRemoveSounds:
+    m_Clips:
+    - {fileID: 8300000, guid: ec92864f8a37e8143bbf4126159e5e9b, type: 3}
+  m_EquipmentRemoveSoundVolume: 0.85

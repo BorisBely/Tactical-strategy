@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// #13.4 emergency score. Not <see cref="CoverScoreMath.PositionScore"/>. Prototype weights, not freeze.
@@ -21,7 +21,7 @@ public static class CoverEmergencyScoreMath
 
 	#region Public Methods
 	public static float Score(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los)
 	{
@@ -29,7 +29,7 @@ public static class CoverEmergencyScoreMath
 	}
 
 	public static CoverEmergencyEvaluation Evaluate(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los)
 	{
@@ -61,7 +61,7 @@ public static class CoverEmergencyScoreMath
 	}
 
 	public static bool IsAcceptable(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		float _score,
 		in CoverSituation _situation)
 	{
@@ -75,7 +75,7 @@ public static class CoverEmergencyScoreMath
 	}
 
 	public static bool IsCurrentSufficient(
-		CoverCandidate _occupying,
+		LegacyCoverCandidate _occupying,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los)
 	{

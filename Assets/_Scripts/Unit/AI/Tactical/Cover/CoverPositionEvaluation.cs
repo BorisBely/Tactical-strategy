@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 /// <summary>
 /// Per-unit opinion of one shared candidate. Score lives here, not on the candidate.
@@ -25,7 +25,7 @@ public struct CoverScoreFactors
 /// </summary>
 public struct CoverPositionEvaluation
 {
-	public CoverCandidate Candidate;
+	public LegacyCoverCandidate Candidate;
 	public float Score;
 	public bool Valid;
 	public CoverScoreFactors Factors;

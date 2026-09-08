@@ -73,8 +73,6 @@ public sealed class GameCommandInput : MonoBehaviour
 	{
 		if (Application.isBatchMode)
 			return;
-		if (DetectionHarnessPlayMode.IsCalibrationPlay || DetectionHarnessPlayMode.IsGRegressionPlay)
-			return;
 		if (PauseMenuController.IsPaused)
 			return;
 		if (m_Mode == GameCommandInputMode.Normal)
@@ -127,9 +125,10 @@ public sealed class GameCommandInput : MonoBehaviour
 
 	private void OnGUI()
 	{
-		if (Application.isBatchMode)
+		if (PerformanceIsolation.DisableRuntimeImgui)
 			return;
-		if (DetectionHarnessPlayMode.IsCalibrationPlay || DetectionHarnessPlayMode.IsGRegressionPlay)
+		PerfDiagWork.OnGuiCalls++;
+		if (Application.isBatchMode)
 			return;
 		if (PauseMenuController.IsPaused)
 			return;

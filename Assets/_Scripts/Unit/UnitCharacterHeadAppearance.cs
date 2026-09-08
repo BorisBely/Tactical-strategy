@@ -74,6 +74,7 @@ public sealed class UnitCharacterHeadAppearance : MonoBehaviour
 	private UnitHeadEquipment m_HeadEquipment;
 	private UnitCombatStats m_CombatStats;
 	private UnitBodyMeshSelector m_BodyMeshSelector;
+	private bool m_BeardLodVisible = true;
 	#endregion
 
 	#region Unity Lifecycle
@@ -112,6 +113,25 @@ public sealed class UnitCharacterHeadAppearance : MonoBehaviour
 		ApplyHair(_traits, gender, hasHelmet);
 		ApplyHat(_traits, gender, hasHelmet);
 		ApplyBeard(_traits, gender);
+		NotifyVisualLod();
+	}
+
+	public void ApplyVisualLod(
+		float _distanceMeters,
+		VisualLodPolicy _policy,
+		bool _forceVisible,
+		float _showHysteresis)
+	{
+		float beardHide = _policy != null
+			? _policy.BeardHideMeters
+			: VisualLodPolicy.DefaultBeardHideMeters;
+		m_BeardLodVisible = VisualLodMath.ApplyGameObject(
+			m_BeardInstance,
+			_distanceMeters,
+			beardHide,
+			m_BeardLodVisible,
+			_showHysteresis,
+			_forceVisible);
 	}
 	#endregion
 
@@ -193,6 +213,7 @@ public sealed class UnitCharacterHeadAppearance : MonoBehaviour
 	private void ApplyBeard(UnitIndividualTraits _traits, CharacterGender _gender)
 	{
 		CharacterDecorationSpawnUtility.ClearDecoration(ref m_BeardInstance);
+		m_BeardLodVisible = true;
 		if (m_HeadAnchor == null || _traits == null || _gender != CharacterGender.Male)
 			return;
 		if (ShouldSuppressHeadDecorations())
@@ -295,6 +316,11 @@ public sealed class UnitCharacterHeadAppearance : MonoBehaviour
 			UnitHeadAppearanceVariantIds.Beard08 => m_Beard08,
 			_ => default
 		};
+	}
+
+	private void NotifyVisualLod()
+	{
+		VisualLod.NotifyUnit(this);
 	}
 	#endregion
 }

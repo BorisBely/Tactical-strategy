@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 
 /// <summary>
@@ -49,7 +49,7 @@ public struct BakedCoverCandidateRecord
 	public int RegionZ;
 	public int GeometryVersion;
 
-	public static BakedCoverCandidateRecord FromCandidate(CoverCandidate _candidate)
+	public static BakedCoverCandidateRecord FromCandidate(LegacyCoverCandidate _candidate)
 	{
 		if (_candidate == null)
 			return default;
@@ -98,9 +98,9 @@ public struct BakedCoverCandidateRecord
 		};
 	}
 
-	public CoverCandidate ToCandidate()
+	public LegacyCoverCandidate ToCandidate()
 	{
-		return new CoverCandidate
+		return new LegacyCoverCandidate
 		{
 			CandidateId = CandidateId,
 			Position = Position,

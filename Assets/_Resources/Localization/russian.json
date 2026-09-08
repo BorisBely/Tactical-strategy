@@ -1,0 +1,1773 @@
+{
+  "language": "russian",
+  "entries": [
+    {
+      "key": "inventory.window.title",
+      "value": "Инвентарь"
+    },
+    {
+      "key": "inventory.ground.title",
+      "value": "Найдено"
+    },
+    {
+      "key": "inventory.exchange.title",
+      "value": "Обмен"
+    },
+    {
+      "key": "inventory.exchange.found",
+      "value": "Найдено"
+    },
+    {
+      "key": "inventory.exchange.vehicle",
+      "value": "Машина"
+    },
+    {
+      "key": "inventory.section.equipment",
+      "value": "Снаряжение"
+    },
+    {
+      "key": "inventory.section.bag",
+      "value": "Сумка"
+    },
+    {
+      "key": "inventory.equip_slot.empty.weapon",
+      "value": "Пусто"
+    },
+    {
+      "key": "inventory.equip_slot.empty.helmet",
+      "value": "Пусто"
+    },
+    {
+      "key": "inventory.equip_slot.empty.backpack",
+      "value": "Пусто"
+    },
+    {
+      "key": "inventory.equip_slot.empty.turret_weapon",
+      "value": "Пусто"
+    },
+    {
+      "key": "inventory.equip_slot.empty.gun_shield",
+      "value": "Пусто"
+    },
+    {
+      "key": "inventory.equip_slot.empty.gunner_shield",
+      "value": "Пусто"
+    },
+    {
+      "key": "inventory.equip_slot.empty",
+      "value": "Пусто"
+    },
+    {
+      "key": "inventory.equip_slot.title.weapon",
+      "value": "Оружие"
+    },
+    {
+      "key": "inventory.equip_slot.title.helmet",
+      "value": "Шлем"
+    },
+    {
+      "key": "inventory.equip_slot.title.backpack",
+      "value": "Рюкзак"
+    },
+    {
+      "key": "inventory.equip_slot.title.turret_weapon",
+      "value": "Вооружение"
+    },
+    {
+      "key": "inventory.equip_slot.title.gun_shield",
+      "value": "Пулемётный щит"
+    },
+    {
+      "key": "inventory.equip_slot.title.gunner_shield",
+      "value": "Бронещит стрелка"
+    },
+    {
+      "key": "combat.rank.recruit",
+      "value": "Рекрут"
+    },
+    {
+      "key": "combat.rank.soldier",
+      "value": "Солдат"
+    },
+    {
+      "key": "combat.rank.veteran",
+      "value": "Капрал"
+    },
+    {
+      "key": "combat.rank.specialist",
+      "value": "Ветеран"
+    },
+    {
+      "key": "combat.rank.elite",
+      "value": "Элита"
+    },
+    {
+      "key": "health.window.title",
+      "value": "Состояние здоровья"
+    },
+    {
+      "key": "health.status.ok",
+      "value": "В норме"
+    },
+    {
+      "key": "health.status.wounded",
+      "value": "Ранен"
+    },
+    {
+      "key": "health.status.seriously_wounded",
+      "value": "Тяжело ранен"
+    },
+    {
+      "key": "health.status.critical",
+      "value": "Критическое состояние"
+    },
+    {
+      "key": "health.status.dead",
+      "value": "Погиб"
+    },
+    {
+      "key": "unit.menu.first_aid",
+      "value": "Первая помощь"
+    },
+    {
+      "key": "unit.menu.drag_away",
+      "value": "Оттащить"
+    },
+    {
+      "key": "unit.menu.release",
+      "value": "Отпустить"
+    },
+    {
+      "key": "health.survival.stable",
+      "value": "стабилен"
+    },
+    {
+      "key": "health.survival.imminent",
+      "value": "смерть неизбежна"
+    },
+    {
+      "key": "health.survival.less_than_1_min",
+      "value": "меньше 1 минуты"
+    },
+    {
+      "key": "health.survival.less_than_5_min",
+      "value": "меньше 5 минут"
+    },
+    {
+      "key": "health.survival.less_than_10_min",
+      "value": "меньше 10 минут"
+    },
+    {
+      "key": "health.survival.less_than_15_min",
+      "value": "меньше 15 минут"
+    },
+    {
+      "key": "health.survival.less_than_30_min",
+      "value": "меньше 30 минут"
+    },
+    {
+      "key": "health.survival.less_than_60_min",
+      "value": "меньше 1 часа"
+    },
+    {
+      "key": "health.survival.more_than_60_min",
+      "value": "более 1 часа"
+    },
+    {
+      "key": "health.condition.stabilized",
+      "value": "Стабилизировано"
+    },
+    {
+      "key": "health.body_part.head",
+      "value": "Голова"
+    },
+    {
+      "key": "health.body_part.neck",
+      "value": "Шея"
+    },
+    {
+      "key": "health.body_part.chest",
+      "value": "Грудь"
+    },
+    {
+      "key": "health.body_part.abdomen",
+      "value": "Живот"
+    },
+    {
+      "key": "health.body_part.left_arm",
+      "value": "Левая рука"
+    },
+    {
+      "key": "health.body_part.right_arm",
+      "value": "Правая рука"
+    },
+    {
+      "key": "health.body_part.left_leg",
+      "value": "Левая нога"
+    },
+    {
+      "key": "health.body_part.right_leg",
+      "value": "Правая нога"
+    },
+    {
+      "key": "health.body_part.unknown",
+      "value": "Неизвестно"
+    },
+    {
+      "key": "health.body_zone.head",
+      "value": "Голова"
+    },
+    {
+      "key": "health.body_zone.torso",
+      "value": "Торс"
+    },
+    {
+      "key": "health.body_zone.arms",
+      "value": "Руки"
+    },
+    {
+      "key": "health.body_zone.legs",
+      "value": "Ноги"
+    },
+    {
+      "key": "health.body_zone.unknown",
+      "value": "Неизвестно"
+    },
+    {
+      "key": "health.damage_source.bullet",
+      "value": "Пуля"
+    },
+    {
+      "key": "health.damage_source.fragment",
+      "value": "Осколок"
+    },
+    {
+      "key": "health.damage_source.explosive",
+      "value": "Взрыв"
+    },
+    {
+      "key": "health.damage_source.blunt",
+      "value": "Удар"
+    },
+    {
+      "key": "health.condition.moderate_bleeding",
+      "value": "Среднее кровотечение"
+    },
+    {
+      "key": "health.condition.fracture",
+      "value": "Перелом"
+    },
+    {
+      "key": "health.condition.internal",
+      "value": "Внутренняя травма"
+    },
+    {
+      "key": "health.condition.bruise",
+      "value": "Ушиб"
+    },
+    {
+      "key": "health.condition.sprain",
+      "value": "Растяжение"
+    },
+    {
+      "key": "health.injury.vehicle_bruise",
+      "value": "Ушиб от удара машиной"
+    },
+    {
+      "key": "health.injury.vehicle_bruise.desc",
+      "value": "Лёгкий ушиб мягких тканей после слабого удара с машиной."
+    },
+    {
+      "key": "health.injury.vehicle_soft_tissue",
+      "value": "Ушиб мягких тканей"
+    },
+    {
+      "key": "health.injury.vehicle_soft_tissue.desc",
+      "value": "Синяк и боль после контакта с кузовом. Сознание сохранено."
+    },
+    {
+      "key": "health.injury.vehicle_limb_sprain",
+      "value": "Растяжение конечности"
+    },
+    {
+      "key": "health.injury.vehicle_limb_sprain.desc",
+      "value": "Резкий толчок машиной растянул связки. Бег затруднён."
+    },
+    {
+      "key": "health.injury.vehicle_impact_trauma",
+      "value": "Травма от наезда"
+    },
+    {
+      "key": "health.injury.vehicle_impact_trauma.desc",
+      "value": "Сильный удар машиной вызвал тяжёлую тупую травму. Потеря сознания."
+    },
+    {
+      "key": "health.injury.vehicle_crush_chest",
+      "value": "Размозжение груди"
+    },
+    {
+      "key": "health.injury.vehicle_crush_chest.desc",
+      "value": "Удар кузовом по груди нарушил дыхание. Требуется неотложная помощь."
+    },
+    {
+      "key": "health.injury.vehicle_polytrauma",
+      "value": "Политравма (наезд)"
+    },
+    {
+      "key": "health.injury.vehicle_polytrauma.desc",
+      "value": "Множественные повреждения от удара с машиной. Критическое состояние."
+    },
+    {
+      "key": "health.injury.arm_bleeding",
+      "value": "Кровотечение: правая рука"
+    },
+    {
+      "key": "health.injury.arm_bleeding.desc",
+      "value": "Проникающее ранение мягких тканей руки. Кровопотеря снижает боеспособность и требует стабилизации."
+    },
+    {
+      "key": "health.injury.leg_fracture",
+      "value": "Перелом: левая нога"
+    },
+    {
+      "key": "health.injury.leg_fracture.desc",
+      "value": "Перелом кости ноги делает быстрое перемещение невозможным и сильно ограничивает манёвренность."
+    },
+    {
+      "key": "health.injury.lung_damage",
+      "value": "Повреждение легкого"
+    },
+    {
+      "key": "health.injury.lung_damage.desc",
+      "value": "Проникающее ранение груди нарушает дыхание. Состояние может ухудшаться со временем."
+    },
+    {
+      "key": "health.injury.head_wound",
+      "value": "Ранение головы"
+    },
+    {
+      "key": "health.injury.head_wound.desc",
+      "value": "Проникающее ранение головы снижает концентрацию и точность."
+    },
+    {
+      "key": "health.injury.concussion",
+      "value": "Сотрясение"
+    },
+    {
+      "key": "health.injury.concussion.desc",
+      "value": "Удар по голове вызывает дезориентацию и замедляет реакцию."
+    },
+    {
+      "key": "health.injury.neck_bleeding",
+      "value": "Кровотечение: шея"
+    },
+    {
+      "key": "health.injury.neck_bleeding.desc",
+      "value": "Проникающее ранение шеи опасно быстрой кровопотерей."
+    },
+    {
+      "key": "health.injury.chest_bleeding",
+      "value": "Кровотечение: грудь"
+    },
+    {
+      "key": "health.injury.chest_bleeding.desc",
+      "value": "Проникающее ранение груди вызывает кровопотерю и ограничивает подвижность."
+    },
+    {
+      "key": "health.injury.internal_bleeding",
+      "value": "Внутреннее кровотечение"
+    },
+    {
+      "key": "health.injury.internal_bleeding.desc",
+      "value": "Проникающее ранение живота может вызвать скрытую кровопотерю."
+    },
+    {
+      "key": "health.injury.left_arm_bleeding",
+      "value": "Кровотечение: левая рука"
+    },
+    {
+      "key": "health.injury.left_arm_bleeding.desc",
+      "value": "Проникающее ранение левой руки снижает боеспособность."
+    },
+    {
+      "key": "health.injury.left_leg_bleeding",
+      "value": "Кровотечение: левая нога"
+    },
+    {
+      "key": "health.injury.left_leg_bleeding.desc",
+      "value": "Проникающее ранение ноги ограничивает перемещение."
+    },
+    {
+      "key": "health.injury.right_leg_fracture",
+      "value": "Перелом: правая нога"
+    },
+    {
+      "key": "health.injury.right_leg_fracture.desc",
+      "value": "Перелом правой ноги делает быстрое перемещение невозможным."
+    },
+    {
+      "key": "health.injury.right_leg_bleeding",
+      "value": "Кровотечение: правая нога"
+    },
+    {
+      "key": "health.injury.right_leg_bleeding.desc",
+      "value": "Проникающее ранение правой ноги ограничивает перемещение."
+    },
+    {
+      "key": "health.injury.generic_wound",
+      "value": "Ранение"
+    },
+    {
+      "key": "health.injury.generic_wound.desc",
+      "value": "Проникающее ранение без точной локализации."
+    },
+    {
+      "key": "health.debuff.aim_penalty",
+      "value": "Снижена точность стрельбы"
+    },
+    {
+      "key": "health.debuff.reload_slow",
+      "value": "Медленная перезарядка"
+    },
+    {
+      "key": "health.debuff.no_sprint",
+      "value": "Нельзя бегать"
+    },
+    {
+      "key": "health.debuff.movement_slow",
+      "value": "Снижена скорость движения"
+    },
+    {
+      "key": "health.debuff.oxygen_loss",
+      "value": "Падает насыщение кислородом"
+    },
+    {
+      "key": "health.debuff.no_long_run",
+      "value": "Нельзя долго бежать"
+    },
+    {
+      "key": "health.tooltip.debuffs_header",
+      "value": "Дебафы:"
+    },
+    {
+      "key": "item.generic",
+      "value": "Предмет"
+    },
+    {
+      "key": "item.grenade.frag_01",
+      "value": "Осколочная граната"
+    },
+    {
+      "key": "item.grenade.rgd5",
+      "value": "Граната РГД-5"
+    },
+    {
+      "key": "item.weapon.rpg7",
+      "value": "РПГ-7"
+    },
+    {
+      "key": "item.weapon.rpg7.desc",
+      "value": "Многоразовый гранатомёт. Заряжается ракетой из сумки."
+    },
+    {
+      "key": "item.weapon.disposable_rocket_launcher",
+      "value": "Одноразовый гранатомёт"
+    },
+    {
+      "key": "item.weapon.disposable_rocket_launcher.desc",
+      "value": "Одноразовый гранатомёт. После выстрела выбрасывается."
+    },
+    {
+      "key": "item.ammo.rpg_rocket",
+      "value": "Ракета РПГ-7"
+    },
+    {
+      "key": "item.ammo.rpg_rocket.desc",
+      "value": "Ракета для РПГ-7. В одноразовый гранатомёт не заряжается."
+    },
+    {
+      "key": "item.grenade.f1",
+      "value": "Граната Ф-1"
+    },
+    {
+      "key": "item.grenade.flash_01",
+      "value": "Светошумовая граната"
+    },
+    {
+      "key": "item.grenade.smoke_01",
+      "value": "Дымовая граната"
+    },
+    {
+      "key": "item.medkit.ifak",
+      "value": "IFAK"
+    },
+    {
+      "key": "item.medkit.ifak.desc",
+      "value": "Индивидуальная аптечка первой помощи. Стабилизирует раны, расходуя медицинский ресурс; чем тяжелее травма, тем больше расход."
+    },
+    {
+      "key": "item.loot.ammo_box.556",
+      "value": "Коробка патронов 5.56x45"
+    },
+    {
+      "key": "item.helmet.kevlar_1",
+      "value": "Кевларовый шлем Mk.I"
+    },
+    {
+      "key": "item.helmet.kevlar_2",
+      "value": "Кевларовый шлем Mk.II (мод.)"
+    },
+    {
+      "key": "item.helmet.tactical",
+      "value": "Тактический шлем"
+    },
+    {
+      "key": "item.helmet.crew",
+      "value": "Экипажный шлем"
+    },
+    {
+      "key": "item.weapon.m4_moda_1",
+      "value": "M4 ModA 1"
+    },
+    {
+      "key": "item.weapon.m4_moda_2",
+      "value": "M4 ModA 2"
+    },
+    {
+      "key": "item.weapon.m16a_moda_1",
+      "value": "M16A ModA 1"
+    },
+    {
+      "key": "item.weapon.m16a4_moda_2",
+      "value": "M16A4 ModA 2"
+    },
+    {
+      "key": "item.weapon.mk12",
+      "value": "MK12 Mod 1"
+    },
+    {
+      "key": "item.weapon.mk18",
+      "value": "MK18 Mod 1"
+    },
+    {
+      "key": "item.mag.m4_556_20",
+      "value": "Магазин 5.56×45 (20 патр.)"
+    },
+    {
+      "key": "item.mag.m4_556_30",
+      "value": "Магазин 5.56x45 (30 патр.)"
+    },
+    {
+      "key": "item.mag.m4_556_40",
+      "value": "Увеличенный магазин 5.56×45 (40 патр.)"
+    },
+    {
+      "key": "item.mag.m4_556_drum_60",
+      "value": "Барабанный магазин 5.56×45 (60 патр.)"
+    },
+    {
+      "key": "item.mag.m4_556_drum_100",
+      "value": "Барабанный магазин 5.56×45 (100 патр.)"
+    },
+    {
+      "key": "item.attachment.m4_silencer_556",
+      "value": "Глушитель 5.56"
+    },
+    {
+      "key": "item.attachment.m4_acog",
+      "value": "4-кратный оптический прицел"
+    },
+    {
+      "key": "item.attachment.m4_acog_rmr",
+      "value": "3.5-кратный оптический прицел с коллиматором"
+    },
+    {
+      "key": "item.attachment.m4_aimpoint",
+      "value": "2-кратный оптический прицел"
+    },
+    {
+      "key": "item.attachment.m4_eotech_g33",
+      "value": "Гибридный прицел 1/3×"
+    },
+    {
+      "key": "item.attachment.m4_elcan_specterdr",
+      "value": "1/4-кратный оптический прицел"
+    },
+    {
+      "key": "item.attachment.m4_vortex_razor",
+      "value": "1-6-кратный оптический прицел"
+    },
+    {
+      "key": "item.attachment.m4_susat",
+      "value": "4-кратный оптический прицел мод 1"
+    },
+    {
+      "key": "item.attachment.m4_rdc",
+      "value": "Коллиматорный прицел мод 3"
+    },
+    {
+      "key": "item.attachment.m4_scope1_3x",
+      "value": "3-кратный оптический прицел"
+    },
+    {
+      "key": "item.attachment.m4_scope4",
+      "value": "6-кратный снайперский прицел"
+    },
+    {
+      "key": "item.attachment.m4_scope5",
+      "value": "8-кратный снайперский прицел"
+    },
+    {
+      "key": "item.attachment.m4_scope9",
+      "value": "10-кратный снайперский прицел"
+    },
+    {
+      "key": "item.attachment.m4_reddot1",
+      "value": "Коллиматорный прицел мод 1"
+    },
+    {
+      "key": "item.attachment.m4_reddot2",
+      "value": "Голографический прицел"
+    },
+    {
+      "key": "item.attachment.m4_reddot3",
+      "value": "Коллиматорный прицел мод 2"
+    },
+    {
+      "key": "item.attachment.m4_foregrip1",
+      "value": "Вертикальная рукоятка"
+    },
+    {
+      "key": "item.attachment.m4_foregrip2",
+      "value": "Тактическая рукоятка"
+    },
+    {
+      "key": "item.attachment.m4_foregrip3",
+      "value": "Угловая рукоятка"
+    },
+    {
+      "key": "item.attachment.m4_foregrip4",
+      "value": "Эргономичная рукоятка"
+    },
+    {
+      "key": "item.attachment.m4_foregrip5",
+      "value": "Укороченная рукоятка"
+    },
+    {
+      "key": "item.attachment.m4_laser1",
+      "value": "Тактический ЛЦУ"
+    },
+    {
+      "key": "item.attachment.m4_laser2",
+      "value": "Компактный ЛЦУ"
+    },
+    {
+      "key": "item.attachment.m4_flashlight1",
+      "value": "Тактический фонарь"
+    },
+    {
+      "key": "item.attachment.m4_rail_cover1",
+      "value": "Защитные накладки на планку"
+    },
+    {
+      "key": "item.attachment.m4_stock1",
+      "value": "Улучшенный телескопический приклад"
+    },
+    {
+      "key": "item.attachment.m4_stock2",
+      "value": "Облегчённый приклад"
+    },
+    {
+      "key": "item.attachment.ak_reddot4_rail",
+      "value": "Коллиматорный прицел на боковую планку"
+    },
+    {
+      "key": "item.attachment.ak_scope11",
+      "value": "4-кратный оптический прицел на боковую планку"
+    },
+    {
+      "key": "item.weapon.ak47",
+      "value": "АК-47"
+    },
+    {
+      "key": "item.weapon.ak47_1",
+      "value": "АК-47 с деревянным цевьём"
+    },
+    {
+      "key": "item.weapon.ak47mod1",
+      "value": "АК-47 тактический (Mod.1)"
+    },
+    {
+      "key": "item.weapon.ak47s",
+      "value": "АК-47С (складной приклад)"
+    },
+    {
+      "key": "item.weapon.ak74",
+      "value": "АК-74"
+    },
+    {
+      "key": "item.weapon.ak74mod1",
+      "value": "АК-74 тактический (Mod.1)"
+    },
+    {
+      "key": "item.weapon.ak74u",
+      "value": "АК-74У"
+    },
+    {
+      "key": "item.weapon.ak74umod1",
+      "value": "АК-74У тактический (Mod.1)"
+    },
+    {
+      "key": "item.weapon.rpk47",
+      "value": "РПК-47"
+    },
+    {
+      "key": "item.weapon.rpk47mod1",
+      "value": "РПК-47 тактический (Mod.1)"
+    },
+    {
+      "key": "item.weapon.rpk74",
+      "value": "РПК-74"
+    },
+    {
+      "key": "item.weapon.rpk74mod1",
+      "value": "РПК-74 тактический (Mod.1)"
+    },
+    {
+      "key": "item.weapon.mosin",
+      "value": "Болтовая винтовка 7,62×54"
+    },
+    {
+      "key": "item.weapon.benelli_m4",
+      "value": "Benelli M4"
+    },
+    {
+      "key": "item.weapon.m249",
+      "value": "M249 SAW"
+    },
+    {
+      "key": "item.weapon.sniper_762x51",
+      "value": "Снайперская винтовка 7,62×51"
+    },
+    {
+      "key": "item.weapon.pkm",
+      "value": "ПКМ"
+    },
+    {
+      "key": "item.weapon.svd",
+      "value": "СВД"
+    },
+    {
+      "key": "item.attachment.ak_silencer",
+      "value": "Глушитель АК"
+    },
+    {
+      "key": "item.attachment.ak_muzzle_brake",
+      "value": "Дульный тормоз АК"
+    },
+    {
+      "key": "item.attachment.ak_silencer_545",
+      "value": "Глушитель АК (5.45x39)"
+    },
+    {
+      "key": "item.attachment.ak_muzzle_brake_545",
+      "value": "Дульный тормоз АК (5.45x39)"
+    },
+    {
+      "key": "item.attachment.m4_muzzle_brake",
+      "value": "Дульный тормоз M4"
+    },
+    {
+      "key": "item.mag.ak_545_30",
+      "value": "Магазин АК 5.45x39 (30 патр.)"
+    },
+    {
+      "key": "item.mag.ak_545_45",
+      "value": "Магазин АК 5.45x39 (45 патр.)"
+    },
+    {
+      "key": "item.mag.ak_762_75",
+      "value": "Барабанный магазин АК 7.62x39 (75 патр.)"
+    },
+    {
+      "key": "item.mag.ak_762_30",
+      "value": "Стальной магазин АК 7.62x39 (30 патр.)"
+    },
+    {
+      "key": "item.mag.ak_762_30b",
+      "value": "Бакелитовый магазин АК 7.62x39 (30 патр.)"
+    },
+    {
+      "key": "item.mag.ak_762_30c",
+      "value": "Сдвоенный магазин АК 7.62x39 (30 патр.)"
+    },
+    {
+      "key": "item.mag.mosin_762_54r_5",
+      "value": "Магазин болтовой винтовки (5 патр.)"
+    },
+    {
+      "key": "item.mag.m249_556_200",
+      "value": "Короб с лентой M249 (200 патр.)"
+    },
+    {
+      "key": "item.mag.sniper_762x51_10",
+      "value": "Магазин 7,62×51 (10 патр.)"
+    },
+    {
+      "key": "item.mag.pkm_762_54r_100",
+      "value": "Короб с лентой ПКМ (100 патр.)"
+    },
+    {
+      "key": "item.mag.svd_762_54r_10",
+      "value": "Магазин СВД (10 патр.)"
+    },
+    {
+      "key": "item.loot.ammo_box.762",
+      "value": "Коробка патронов 7.62x39"
+    },
+    {
+      "key": "item.loot.ammo_box.545",
+      "value": "Коробка патронов 5.45x39"
+    },
+    {
+      "key": "item.loot.ammo_box.12g",
+      "value": "Коробка патронов 12 калибр"
+    },
+    {
+      "key": "item.loot.ammo_box.762x51",
+      "value": "Коробка патронов 7,62×51 NATO"
+    },
+    {
+      "key": "item.loot.ammo_box.762x54r",
+      "value": "Коробка патронов 7,62×54 мм R"
+    },
+    {
+      "key": "item.attachment.mosin_scope8",
+      "value": "3.5-кратный оптический прицел"
+    },
+    {
+      "key": "item.attachment.svd_silencer",
+      "value": "Глушитель СВД"
+    },
+    {
+      "key": "item.attachment.svd_muzzle_brake",
+      "value": "Компенсатор СВД"
+    },
+    {
+      "key": "item.attachment.sniper762x51_silencer",
+      "value": "Глушитель снайперской 7,62×51"
+    },
+    {
+      "key": "item.attachment.sniper762x51_muzzle_brake",
+      "value": "Дульный тормоз снайперской 7,62×51"
+    },
+    {
+      "key": "item.weapon.ak47.desc",
+      "value": "Винтовка АК-47 под патрон 7.62x39."
+    },
+    {
+      "key": "item.weapon.ak47_1.desc",
+      "value": "АК-47 с деревянным цевьём. Чуть лучше контроль отдачи."
+    },
+    {
+      "key": "item.weapon.ak47mod1.desc",
+      "value": "Тактический АК-47 с верхней и боковой планками под прицелы, слотами M4-модулей."
+    },
+    {
+      "key": "item.weapon.ak47s.desc",
+      "value": "АК-47 со складным прикладом. Быстрее прицеливание, но хуже контроль очереди."
+    },
+    {
+      "key": "item.weapon.ak74.desc",
+      "value": "АК-74 под патрон 5.45x39. Мягче отдача и выше скорострельность."
+    },
+    {
+      "key": "item.weapon.ak74mod1.desc",
+      "value": "Тактический АК-74 с планками под прицелы и M4-модули."
+    },
+    {
+      "key": "item.weapon.ak74u.desc",
+      "value": "Укороченный АК-74У. Лёгкий и быстрый в наводке, но хуже контроль."
+    },
+    {
+      "key": "item.weapon.ak74umod1.desc",
+      "value": "Тактический АК-74У с планками и слотами под M4-модули."
+    },
+    {
+      "key": "item.weapon.rpk47.desc",
+      "value": "Ручной пулемёт РПК-47 под 7.62x39. Тяжёлый, но устойчив в длинной очереди."
+    },
+    {
+      "key": "item.weapon.rpk47mod1.desc",
+      "value": "Тактический РПК-47 с планками под прицелы и M4-модули."
+    },
+    {
+      "key": "item.weapon.rpk74.desc",
+      "value": "Ручной пулемёт РПК-74 под 5.45x39."
+    },
+    {
+      "key": "item.weapon.rpk74mod1.desc",
+      "value": "Тактический РПК-74 с планками и слотами под M4-модули."
+    },
+    {
+      "key": "item.weapon.mosin.desc",
+      "value": "Болтовая винтовка под 7,62×54 мм R. Медленная, но точная на дальней дистанции."
+    },
+    {
+      "key": "item.weapon.benelli_m4.desc",
+      "value": "Самозарядный дробовик Benelli M4 калибра 12 калибр. Разрушительная мощь вблизи."
+    },
+    {
+      "key": "item.weapon.m249.desc",
+      "value": "Ручной пулемёт M249 SAW под 5,56×45 NATO с ленточным питанием."
+    },
+    {
+      "key": "item.weapon.sniper_762x51.desc",
+      "value": "Снайперская винтовка с продольно-скользящим затвором под 7,62×51 NATO для дальних дистанций."
+    },
+    {
+      "key": "item.weapon.pkm.desc",
+      "value": "Пулемёт ПКМ под 7,62×54 мм R с ленточным питанием."
+    },
+    {
+      "key": "item.weapon.svd.desc",
+      "value": "Самозарядная снайперская винтовка СВД под 7,62×54 мм R."
+    },
+    {
+      "key": "item.weapon.m4_moda_1.desc",
+      "value": "Конфигурация M4 со стандартным цевьём, прикладом и механическим прицелом."
+    },
+    {
+      "key": "item.weapon.m4_moda_2.desc",
+      "value": "Конфигурация M4 с рельсовым цевьём, сменным прицелом и прикладом."
+    },
+    {
+      "key": "item.weapon.m16a_moda_1.desc",
+      "value": "M16A с оптикой на цельнике. Длиннее M4, без слота приклада."
+    },
+    {
+      "key": "item.weapon.m16a4_moda_2.desc",
+      "value": "M16A4 — марксманская винтовка с рельсовым цевьём. Полный набор слотов M4, кроме приклада."
+    },
+    {
+      "key": "item.weapon.mk12.desc",
+      "value": "MK12 Mod 1 — DMR с длинным стволом 5.56 и полным набором слотов модулей."
+    },
+    {
+      "key": "item.weapon.mk18.desc",
+      "value": "MK18 Mod 1 — укороченный CQB-карабин 5.56 с полным тактическим набором слотов M4."
+    },
+    {
+      "key": "item.loot.ammo_box.556.desc",
+      "value": "Коробка патронов 5.56x45."
+    },
+    {
+      "key": "item.loot.ammo_box.762.desc",
+      "value": "Коробка патронов 7.62x39."
+    },
+    {
+      "key": "item.loot.ammo_box.545.desc",
+      "value": "Коробка патронов 5.45x39."
+    },
+    {
+      "key": "item.loot.ammo_box.12g.desc",
+      "value": "Коробка 25 патронов 12 калибра (~1.05 кг)."
+    },
+    {
+      "key": "item.loot.ammo_box.762x51.desc",
+      "value": "Коробка 20 патронов 7,62×51 NATO (~0.55 кг)."
+    },
+    {
+      "key": "item.loot.ammo_box.762x54r.desc",
+      "value": "Коробка 20 патронов 7,62×54 мм R (~0.50 кг)."
+    },
+    {
+      "key": "item.mag.m4_556_20.desc",
+      "value": "Укороченный магазин на 20 патронов 5.56."
+    },
+    {
+      "key": "item.mag.m4_556_30.desc",
+      "value": "Магазин на 30 патронов 5.56."
+    },
+    {
+      "key": "item.mag.m4_556_40.desc",
+      "value": "Увеличенный магазин на 40 патронов 5.56."
+    },
+    {
+      "key": "item.mag.m4_556_drum_60.desc",
+      "value": "Барабанный магазин на 60 патронов 5.56."
+    },
+    {
+      "key": "item.mag.m4_556_drum_100.desc",
+      "value": "Барабанный магазин на 100 патронов 5.56."
+    },
+    {
+      "key": "item.mag.ak_545_30.desc",
+      "value": "Магазин АК на 30 патронов 5.45x39."
+    },
+    {
+      "key": "item.mag.ak_545_45.desc",
+      "value": "Магазин АК на 45 патронов 5.45x39."
+    },
+    {
+      "key": "item.mag.ak_762_30.desc",
+      "value": "Магазин АК на 30 патронов 7.62x39."
+    },
+    {
+      "key": "item.mag.ak_762_30b.desc",
+      "value": "Бакелитовый магазин АК на 30 патронов 7.62x39."
+    },
+    {
+      "key": "item.mag.ak_762_30c.desc",
+      "value": "Сдвоенный магазин АК на 30 патронов 7.62x39."
+    },
+    {
+      "key": "item.mag.ak_762_75.desc",
+      "value": "Барабанный магазин АК на 75 патронов 7.62x39."
+    },
+    {
+      "key": "item.mag.mosin_762_54r_5.desc",
+      "value": "Магазин болтовой винтовки на 5 патронов 7,62×54 мм R."
+    },
+    {
+      "key": "item.mag.m249_556_200.desc",
+      "value": "Короб с лентой M249 на 200 патронов."
+    },
+    {
+      "key": "item.mag.sniper_762x51_10.desc",
+      "value": "Магазин на 10 патронов 7,62×51 NATO."
+    },
+    {
+      "key": "item.mag.pkm_762_54r_100.desc",
+      "value": "Короб с лентой ПКМ на 100 патронов."
+    },
+    {
+      "key": "item.mag.svd_762_54r_10.desc",
+      "value": "Магазин СВД на 10 патронов 7,62×54 мм R."
+    },
+    {
+      "key": "item.attachment.m4_silencer_556.desc",
+      "value": "Тише выстрел. Утяжеляет оружие и ускоряет загрязнение."
+    },
+    {
+      "key": "item.attachment.m4_muzzle_brake.desc",
+      "value": "Быстрее выводит оружие на одиночный точный выстрел, но ухудшает контроль длинной очереди."
+    },
+    {
+      "key": "item.attachment.m4_foregrip1.desc",
+      "value": "Высокий контроль отдачи."
+    },
+    {
+      "key": "item.attachment.m4_foregrip2.desc",
+      "value": "Тактическая рукоятка для быстрого прицеливания."
+    },
+    {
+      "key": "item.attachment.m4_foregrip3.desc",
+      "value": "Высокая скорость прицеливания."
+    },
+    {
+      "key": "item.attachment.m4_foregrip4.desc",
+      "value": "Сбалансированная эргономичная рукоятка."
+    },
+    {
+      "key": "item.attachment.m4_foregrip5.desc",
+      "value": "Улучшенный контроль отдачи."
+    },
+    {
+      "key": "item.attachment.m4_rail_cover1.desc",
+      "value": "Повышают скорость прицеливания."
+    },
+    {
+      "key": "item.attachment.m4_reddot1.desc",
+      "value": "Коллиматор без увеличения. Обзор как у глаз."
+    },
+    {
+      "key": "item.attachment.m4_reddot2.desc",
+      "value": "Голографический прицел без увеличения. Обзор как у глаз."
+    },
+    {
+      "key": "item.attachment.m4_reddot3.desc",
+      "value": "Коллиматор без увеличения. Обзор как у глаз."
+    },
+    {
+      "key": "item.attachment.m4_rdc.desc",
+      "value": "Коллиматор без увеличения. Обзор как у глаз."
+    },
+    {
+      "key": "item.attachment.m4_aimpoint.desc",
+      "value": "Компактная 2-кратная труба. Дальше глаз, короче трёхкратной оптики."
+    },
+    {
+      "key": "item.attachment.m4_scope1_3x.desc",
+      "value": "Фиксированная 3-кратная оптика для средней дистанции."
+    },
+    {
+      "key": "item.attachment.m4_acog_rmr.desc",
+      "value": "Основной канал 3.5×, сверху отдельный коллиматор 1×. Два канала, не зум."
+    },
+    {
+      "key": "item.attachment.m4_acog.desc",
+      "value": "Фиксированная 4-кратная оптика для средней дистанции."
+    },
+    {
+      "key": "item.attachment.m4_susat.desc",
+      "value": "Фиксированная 4-кратная оптика. Сверху открытый запасной прицел, не коллиматор."
+    },
+    {
+      "key": "item.attachment.m4_elcan_specterdr.desc",
+      "value": "Два режима: 1× и 4×. Не плавный зум."
+    },
+    {
+      "key": "item.attachment.m4_vortex_razor.desc",
+      "value": "Переменная кратность от 1× до 6×."
+    },
+    {
+      "key": "item.attachment.m4_eotech_g33.desc",
+      "value": "Голограф 1× и откидной 3-кратный адаптер."
+    },
+    {
+      "key": "item.attachment.m4_scope4.desc",
+      "value": "Снайперская труба 6×. Снайперский класс начинается с шестикратной."
+    },
+    {
+      "key": "item.attachment.m4_scope5.desc",
+      "value": "Снайперская труба 8× для дальней дистанции."
+    },
+    {
+      "key": "item.attachment.m4_scope9.desc",
+      "value": "Снайперская труба 10×. Самая дальнобойная оптика."
+    },
+    {
+      "key": "item.attachment.m4_laser1.desc",
+      "value": "Немного улучшает точность на дистанции до 25 м, но замедляет прицеливание."
+    },
+    {
+      "key": "item.attachment.m4_laser2.desc",
+      "value": "Немного улучшает точность на дистанции до 15 м."
+    },
+    {
+      "key": "item.attachment.m4_flashlight1.desc",
+      "value": "Тактический фонарь на планку, немного замедляет прицеливание."
+    },
+    {
+      "key": "item.attachment.m4_stock1.desc",
+      "value": "Лучше контроль отдачи, но медленнее прицеливание."
+    },
+    {
+      "key": "item.attachment.m4_stock2.desc",
+      "value": "Быстрее прицеливание, но выше отдача."
+    },
+    {
+      "key": "item.attachment.ak_silencer.desc",
+      "value": "Тише выстрел. Утяжеляет оружие и ускоряет загрязнение."
+    },
+    {
+      "key": "item.attachment.ak_muzzle_brake.desc",
+      "value": "Быстрее выводит оружие на одиночный точный выстрел, но ухудшает контроль длинной очереди."
+    },
+    {
+      "key": "item.attachment.ak_silencer_545.desc",
+      "value": "Тише выстрел для АК под 5.45x39. Утяжеляет оружие и ускоряет загрязнение."
+    },
+    {
+      "key": "item.attachment.ak_muzzle_brake_545.desc",
+      "value": "Дульный тормоз для АК под 5.45x39. Быстрее выводит оружие на одиночный точный выстрел, но ухудшает контроль длинной очереди."
+    },
+    {
+      "key": "item.attachment.ak_reddot4_rail.desc",
+      "value": "Коллиматор без увеличения на боковую планку. Обзор как у глаз."
+    },
+    {
+      "key": "item.attachment.ak_scope11.desc",
+      "value": "Фиксированная 4-кратная оптика на боковую планку."
+    },
+    {
+      "key": "item.attachment.mosin_scope8.desc",
+      "value": "Компактный 3.5-кратный прицел. Не длинная снайперская труба."
+    },
+    {
+      "key": "item.attachment.svd_silencer.desc",
+      "value": "Глушитель для СВД. Тише выстрел, чуть дальше эффективная дистанция; ускоряет загрязнение."
+    },
+    {
+      "key": "item.attachment.svd_muzzle_brake.desc",
+      "value": "Компенсатор / пламегаситель для СВД. Снижает отдачу в полуавтомате."
+    },
+    {
+      "key": "item.attachment.sniper762x51_silencer.desc",
+      "value": "Глушитель для снайперской винтовки 7,62×51. Тише выстрел, чуть дальше эффективная дистанция."
+    },
+    {
+      "key": "item.attachment.sniper762x51_muzzle_brake.desc",
+      "value": "Дульный тормоз для снайперской винтовки 7,62×51. Снижает отдачу в полуавтомате."
+    },
+    {
+      "key": "pause.title",
+      "value": "Пауза"
+    },
+    {
+      "key": "pause.subtitle",
+      "value": "Управление"
+    },
+    {
+      "key": "pause.help.lmb",
+      "value": "ЛКМ - Выделить одного юнита или начать рамку выделения"
+    },
+    {
+      "key": "pause.help.ctrl_lmb",
+      "value": "Ctrl + ЛКМ - Добавить или убрать юнита из выделения"
+    },
+    {
+      "key": "pause.help.rmb",
+      "value": "ПКМ - Приказ на движение выбранным юнитам"
+    },
+    {
+      "key": "pause.help.shift_rmb",
+      "value": "Shift + ПКМ - Приказ на спринт"
+    },
+    {
+      "key": "pause.help.double_rmb",
+      "value": "Двойной ПКМ - Приказ на бег"
+    },
+    {
+      "key": "pause.help.e",
+      "value": "E - Переключить готовность"
+    },
+    {
+      "key": "pause.help.z",
+      "value": "Z - Переключить лечь / встать"
+    },
+    {
+      "key": "pause.help.c",
+      "value": "C - Переключить присесть / встать"
+    },
+    {
+      "key": "pause.help.f",
+      "value": "F - Мгновенная остановка"
+    },
+    {
+      "key": "pause.help.r",
+      "value": "R - Перезарядить оружие магазином из инвентаря"
+    },
+    {
+      "key": "pause.help.t",
+      "value": "T - Снарядить магазин патронами из коробок в инвентаре"
+    },
+    {
+      "key": "pause.help.v",
+      "value": "V - Режим огня у выделенных юнитов"
+    },
+    {
+      "key": "pause.help.i",
+      "value": "I - Открыть инвентарь"
+    },
+    {
+      "key": "pause.help.u",
+      "value": "U - Открыть подготовку пресета"
+    },
+    {
+      "key": "pause.help.h",
+      "value": "H - Гранатомёт (выстрел / зарядка РПГ)"
+    },
+    {
+      "key": "pause.help.camera",
+      "value": "WASD / Q E - Камера, ПКМ+мышь - поворот (Alt+ПКМ при выделении), СКМ+мышь - поворот при выделении / пан без выделения, Shift - быстрее, колёсико - скорость"
+    },
+    {
+      "key": "pause.help.ctrl_click_inventory",
+      "value": "Ctrl + клик - Быстрый перенос в инвентаре"
+    },
+    {
+      "key": "pause.help.l",
+      "value": "L - Сменить язык"
+    },
+    {
+      "key": "pause.help.esc",
+      "value": "Esc - Открыть или закрыть паузу"
+    },
+    {
+      "key": "tactical_pause.title",
+      "value": "ТАКТИЧЕСКАЯ ПАУЗА"
+    },
+    {
+      "key": "tactical_pause.hint",
+      "value": "Space — продолжить"
+    },
+    {
+      "key": "mission_prep.unit_list.title",
+      "value": "Список юнитов"
+    },
+    {
+      "key": "mission_prep.equipment.title",
+      "value": "Инвентарь"
+    },
+    {
+      "key": "mission_prep.equipment.preset_dropdown_placeholder",
+      "value": "Пресет снаряжения"
+    },
+    {
+      "key": "mission_prep.equipment.create_new_preset",
+      "value": "Создать новый пресет"
+    },
+    {
+      "key": "mission_prep.equipment.create_preset_button",
+      "value": "Создать"
+    },
+    {
+      "key": "mission_prep.equipment.delete_preset",
+      "value": "Удалить"
+    },
+    {
+      "key": "mission_prep.equipment.rename_preset_short",
+      "value": "Имя"
+    },
+    {
+      "key": "mission_prep.equipment.delete_preset_short",
+      "value": "X"
+    },
+    {
+      "key": "mission_prep.equipment.preset.new_default",
+      "value": "Новый пресет"
+    },
+    {
+      "key": "mission_prep.equipment.preset_name.placeholder",
+      "value": "Название пресета"
+    },
+    {
+      "key": "mission_prep.equipment.preset_name.error.empty",
+      "value": "Введите название пресета."
+    },
+    {
+      "key": "mission_prep.equipment.preset_name.error.duplicate",
+      "value": "Пресет с таким названием уже существует."
+    },
+    {
+      "key": "mission_prep.equipment.preset.standard",
+      "value": "Стандартный"
+    },
+    {
+      "key": "mission_prep.equipment.preset.heavy",
+      "value": "Тяжёлый"
+    },
+    {
+      "key": "mission_prep.equipment.armor.light",
+      "value": "Лёгкая броня"
+    },
+    {
+      "key": "mission_prep.equipment.armor.light.description",
+      "value": "Защищает от пуль."
+    },
+    {
+      "key": "mission_prep.equipment.armor.heavy",
+      "value": "Тяжёлая броня"
+    },
+    {
+      "key": "mission_prep.equipment.armor.heavy.description",
+      "value": "Защищает от пуль и имеет дополнительную защиту от осколков."
+    },
+    {
+      "key": "mission_prep.equipment.camouflage.desert",
+      "value": "Пустынный"
+    },
+    {
+      "key": "mission_prep.equipment.camouflage.desert.description",
+      "value": "Песчаная палитра для открытой пустыни."
+    },
+    {
+      "key": "mission_prep.equipment.camouflage.urban",
+      "value": "Городской"
+    },
+    {
+      "key": "mission_prep.equipment.camouflage.urban.description",
+      "value": "Серая палитра для улиц и бетонных кварталов."
+    },
+    {
+      "key": "mission_prep.equipment.camouflage.forest",
+      "value": "Лесной"
+    },
+    {
+      "key": "mission_prep.equipment.camouflage.forest.description",
+      "value": "Серо-зелёная палитра для лесной местности."
+    },
+    {
+      "key": "mission_prep.equipment.camouflage.jungle",
+      "value": "Джунгли"
+    },
+    {
+      "key": "mission_prep.equipment.camouflage.jungle.description",
+      "value": "Насыщенно-зелёная палитра для джунглей."
+    },
+    {
+      "key": "armor.status.light",
+      "value": "Лёгкая броня"
+    },
+    {
+      "key": "armor.status.heavy",
+      "value": "Тяжёлая броня"
+    },
+    {
+      "key": "armor.status.damaged",
+      "value": "Броня повреждена"
+    },
+    {
+      "key": "armor.status.destroyed",
+      "value": "Броня разрушена"
+    },
+    {
+      "key": "stamina.tired",
+      "value": "Устал"
+    },
+    {
+      "key": "stamina.exhausted",
+      "value": "Выдохся"
+    },
+    {
+      "key": "stamina.depleted",
+      "value": "Истощён"
+    },
+    {
+      "key": "mission_prep.equipment.available_title",
+      "value": "Доступное снаряжение"
+    },
+    {
+      "key": "mission_prep.equipment.filter.weapons",
+      "value": "Оружие"
+    },
+    {
+      "key": "mission_prep.equipment.filter.mods",
+      "value": "Модули"
+    },
+    {
+      "key": "mission_prep.equipment.filter.ammo",
+      "value": "Боеприпасы"
+    },
+    {
+      "key": "mission_prep.equipment.filter.equipment",
+      "value": "Экипировка"
+    },
+    {
+      "key": "mission_prep.equipment.filter.extra",
+      "value": "Доп. снаряжение"
+    },
+    {
+      "key": "mission_prep.equipment.empty_category",
+      "value": "Нет предметов в категории"
+    },
+    {
+      "key": "mission_prep.equipment.group.assault_rifles",
+      "value": "Штурмовые винтовки"
+    },
+    {
+      "key": "mission_prep.equipment.group.sniper_rifles",
+      "value": "Снайперские винтовки"
+    },
+    {
+      "key": "mission_prep.equipment.group.shotguns",
+      "value": "Дробовики"
+    },
+    {
+      "key": "mission_prep.equipment.group.machine_guns",
+      "value": "Пулемёты"
+    },
+    {
+      "key": "mission_prep.equipment.group.rocket_launchers",
+      "value": "Гранатомёты"
+    },
+    {
+      "key": "mission_prep.equipment.group.turret_weapons",
+      "value": "Вооружение турели"
+    },
+    {
+      "key": "mission_prep.equipment.group.optics",
+      "value": "Прицелы"
+    },
+    {
+      "key": "mission_prep.equipment.group.tactical_grips",
+      "value": "Тактические рукоятки"
+    },
+    {
+      "key": "mission_prep.equipment.group.muzzle",
+      "value": "Дуло"
+    },
+    {
+      "key": "mission_prep.equipment.group.laser_flashlight",
+      "value": "ЛЦУ/Фонарь"
+    },
+    {
+      "key": "mission_prep.equipment.group.stocks",
+      "value": "Приклады"
+    },
+    {
+      "key": "mission_prep.equipment.group.mag_545",
+      "value": "Магазины 5.45"
+    },
+    {
+      "key": "mission_prep.equipment.group.mag_762x39",
+      "value": "Магазины 7.62×39"
+    },
+    {
+      "key": "mission_prep.equipment.group.mag_556",
+      "value": "Магазины 5.56"
+    },
+    {
+      "key": "mission_prep.equipment.group.mag_762_long",
+      "value": "Магазины 7.62×51 / 7.62×54R"
+    },
+    {
+      "key": "mission_prep.equipment.group.mag_boxes",
+      "value": "Короба"
+    },
+    {
+      "key": "mission_prep.equipment.group.ammo_boxes",
+      "value": "Патроны"
+    },
+    {
+      "key": "mission_prep.equipment.group.rpg_rockets",
+      "value": "Ракеты"
+    },
+    {
+      "key": "mission_prep.equipment.group.helmets",
+      "value": "Шлемы"
+    },
+    {
+      "key": "mission_prep.equipment.group.backpacks",
+      "value": "Рюкзаки"
+    },
+    {
+      "key": "mission_prep.equipment.group.grenades",
+      "value": "Гранаты"
+    },
+    {
+      "key": "mission_prep.equipment.group.medkits",
+      "value": "Медицина"
+    },
+    {
+      "key": "mission_prep.equipment.group.turret_shields",
+      "value": "Щиты турели"
+    },
+    {
+      "key": "mission_prep.equipment.group.other",
+      "value": "Прочее"
+    },
+    {
+      "key": "mission_prep.vehicle.kind",
+      "value": "Машина"
+    },
+    {
+      "key": "mission_prep.vehicle.inventory_title",
+      "value": "Инвентарь машины"
+    },
+    {
+      "key": "mission_prep.vehicle.seats_count",
+      "value": "{0} мест"
+    },
+    {
+      "key": "mission_prep.vehicle.seat.empty",
+      "value": "Пусто"
+    },
+    {
+      "key": "mission_prep.vehicle.seat.driver",
+      "value": "Водитель"
+    },
+    {
+      "key": "mission_prep.vehicle.seat.commander",
+      "value": "Командир"
+    },
+    {
+      "key": "mission_prep.vehicle.seat.gunner",
+      "value": "Стрелок"
+    },
+    {
+      "key": "mission_prep.vehicle.seat.rear_left",
+      "value": "Зад. левый"
+    },
+    {
+      "key": "mission_prep.vehicle.seat.rear_center",
+      "value": "Зад. центр"
+    },
+    {
+      "key": "mission_prep.vehicle.seat.rear_right",
+      "value": "Зад. правый"
+    },
+    {
+      "key": "mission_prep.vehicle.seat.litter1",
+      "value": "Носилки 1"
+    },
+    {
+      "key": "mission_prep.vehicle.seat.litter2",
+      "value": "Носилки 2"
+    },
+    {
+      "key": "mission_prep.section.vehicle",
+      "value": "Машина"
+    },
+    {
+      "key": "mission_prep.section.boarding",
+      "value": "Посадочные места"
+    },
+    {
+      "key": "mission_prep.section.squad",
+      "value": "Отряд"
+    },
+    {
+      "key": "mission_prep.column.vehicles",
+      "value": "На базе"
+    },
+    {
+      "key": "mission_prep.column.units",
+      "value": "На задание"
+    },
+    {
+      "key": "mission_prep.column.base",
+      "value": "На базе"
+    },
+    {
+      "key": "mission_prep.column.mission",
+      "value": "На задание"
+    },
+    {
+      "key": "mission_prep.column.equipment",
+      "value": "Экипировка"
+    },
+    {
+      "key": "mission_prep.column.available",
+      "value": "Доступное"
+    },
+    {
+      "key": "mission_prep.column.stats",
+      "value": "Характеристики"
+    },
+    {
+      "key": "mission_prep.unit.assigned_vehicle",
+      "value": "{0} · {1}"
+    },
+    {
+      "key": "mission_prep.stats.title",
+      "value": "Характеристики"
+    },
+    {
+      "key": "mission_prep.stats.accuracy",
+      "value": "Точность"
+    },
+    {
+      "key": "mission_prep.stats.aim_speed",
+      "value": "Скорость прицеливания"
+    },
+    {
+      "key": "mission_prep.stats.recoil_control",
+      "value": "Контроль отдачи"
+    },
+    {
+      "key": "weapon.mod_slot.magazine",
+      "value": "Магазин"
+    },
+    {
+      "key": "weapon.mod_slot.rocket_projectile",
+      "value": "Снаряд"
+    },
+    {
+      "key": "weapon.mod_slot.muzzle",
+      "value": "Дуло"
+    },
+    {
+      "key": "weapon.mod_slot.underbarrel",
+      "value": "Тактическая рукоятка"
+    },
+    {
+      "key": "weapon.mod_slot.rail",
+      "value": "Планка"
+    },
+    {
+      "key": "weapon.mod_slot.rail_1",
+      "value": "Тактический ЛЦУ"
+    },
+    {
+      "key": "weapon.mod_slot.rail_2",
+      "value": "Фонарь"
+    },
+    {
+      "key": "weapon.mod_slot.rail_3",
+      "value": "ЛЦУ"
+    },
+    {
+      "key": "weapon.mod_slot.optic",
+      "value": "Прицел"
+    },
+    {
+      "key": "weapon.mod_slot.side_rail",
+      "value": "Боковая планка"
+    },
+    {
+      "key": "weapon.mod_slot.stock",
+      "value": "Приклад"
+    },
+    {
+      "key": "weapon.mod_slot.attachment",
+      "value": "Модуль"
+    },
+    {
+      "key": "weapon.mod_slot.empty",
+      "value": "Пусто"
+    },
+    {
+      "key": "weapon.mod_slot.empty_named",
+      "value": "{0} ({1})"
+    },
+    {
+      "key": "item.backpack.1",
+      "value": "Рюкзак"
+    },
+    {
+      "key": "item.backpack.2",
+      "value": "Небольшой рюкзак"
+    },
+    {
+      "key": "item.weapon.m2browning",
+      "value": "M2 Browning"
+    },
+    {
+      "key": "item.weapon.m2browning.desc",
+      "value": "Крупнокалиберный пулемёт M2HB Browning 12.7 мм для турели машины."
+    },
+    {
+      "key": "item.weapon.mk19",
+      "value": "Mk 19"
+    },
+    {
+      "key": "item.weapon.mk19.desc",
+      "value": "Автоматический гранатомёт MK19 для турели машины."
+    },
+    {
+      "key": "item.shield.turret.frontal",
+      "value": "Пулемётный щит"
+    },
+    {
+      "key": "item.shield.turret.frontal.desc",
+      "value": "Лобовой пулемётный щит для турели лёгкого бронеавтомобиля."
+    },
+    {
+      "key": "item.shield.turret.surround",
+      "value": "Бронещит стрелка"
+    },
+    {
+      "key": "item.shield.turret.surround.desc",
+      "value": "Круговой бронещит для стрелка турели."
+    },
+    {
+      "key": "item.magazine.m2box",
+      "value": "Патронный короб M2 .50 cal"
+    },
+    {
+      "key": "item.magazine.m2box.desc",
+      "value": "Патронный короб M2 Browning 12.7 мм (100 патронов)."
+    },
+    {
+      "key": "item.magazine.mk19box",
+      "value": "Гранатный короб Mk 19 40 мм"
+    },
+    {
+      "key": "item.magazine.mk19box.desc",
+      "value": "Гранатный короб MK19 40 мм (48 гранат)."
+    }
+  ]
+}

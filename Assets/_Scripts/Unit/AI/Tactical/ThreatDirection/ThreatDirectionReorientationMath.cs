@@ -51,8 +51,7 @@ public static class ThreatDirectionReorientationMath
 
 	public static CoverThreatFit ClassifyFit(Vector3 _coverNormal, Vector3 _threatDirection)
 	{
-		float alignment = ThreatDirectionCoverMath.Alignment(_coverNormal, _threatDirection);
-		return alignment >= ThreatDirectionCoverMath.GoodDot
+		return ThreatDirectionCoverMath.IsShielding(_coverNormal, _threatDirection)
 			? CoverThreatFit.Good
 			: CoverThreatFit.Poor;
 	}

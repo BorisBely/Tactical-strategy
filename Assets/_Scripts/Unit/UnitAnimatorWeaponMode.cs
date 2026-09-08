@@ -17,6 +17,9 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 	/// Vehicle seat uses VehicleReady; tuner HipFire in a vehicle uses Seat_Aim.
 	/// </summary>
 	public const string ParamWeaponStandIdle = "WeaponStandIdle";
+	/// <summary>Overlay-слой головы/шеи для LowReady / HighReady walk.</summary>
+	public const string ParamRelaxedReadyHead = "RelaxedReadyHead";
+	public const string RelaxedReadyHeadLayerName = "RelaxedReadyHead";
 
 	/// <summary>Base-layer idle selection (independent of <see cref="ParamWeaponReady"/> locomotion/reload).</summary>
 	public enum WeaponStandIdleStyle
@@ -37,6 +40,7 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 	private static readonly int s_LocomotionTier = Animator.StringToHash(UnitClickToMove.ParamLocomotionTier);
 	private static readonly int s_WeaponReady = Animator.StringToHash(ParamWeaponReady);
 	private static readonly int s_WeaponStandIdle = Animator.StringToHash(ParamWeaponStandIdle);
+	private static readonly int s_RelaxedReadyHead = Animator.StringToHash(ParamRelaxedReadyHead);
 
 	/// <summary>Согласовано с порогами переходов в контроллере (idle NavSpeed &lt; 0.05, движение &gt; 0.055).</summary>
 	private const float c_MoveNavSpeedAnimatorThreshold = 0.055f;
@@ -60,6 +64,7 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 	private static readonly int s_RifleCrouchIdle = Animator.StringToHash("RifleCrouch_Idle");
 	private static readonly int s_RifleCrouchIdleReady = Animator.StringToHash("RifleCrouch_Idle_Ready");
 
+	private int m_RelaxedReadyHeadLayerIndex = -1;
 	private int m_LastWeaponModeValue = -1;
 	private int m_LastSnappedStance = int.MinValue;
 	private RtsUnitMember m_LogMember;
@@ -88,6 +93,7 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 	private void OnEnable()
 	{
 		m_LastWeaponModeValue = -1;
+		m_RelaxedReadyHeadLayerIndex = -1;
 		m_LastSnappedStance = int.MinValue;
 		m_WasInTransition = false;
 		m_LoggedCurrentHash = 0;
@@ -101,6 +107,7 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 		PushWeaponModeIfChanged();
 		TickStanceLocomotionSnap();
 		TickRelaxedReadyWalkSnap();
+		TickRelaxedReadyHeadLayer();
 	}
 
 	private void LateUpdate()
@@ -182,6 +189,42 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 
 		m_LastSnappedStance = stance;
 		SnapBaseLayerToWeaponBranch("stance-change");
+	}
+
+	private void TickRelaxedReadyHeadLayer()
+	{
+		if (m_Animator == null || !m_Animator.isActiveAndEnabled)
+			return;
+
+		if (m_RelaxedReadyHeadLayerIndex < 0)
+			m_RelaxedReadyHeadLayerIndex = m_Animator.GetLayerIndex(RelaxedReadyHeadLayerName);
+		if (m_RelaxedReadyHeadLayerIndex < 0)
+			return;
+
+		bool active = ShouldUseRelaxedReadyHeadOverlay();
+		m_Animator.SetBool(s_RelaxedReadyHead, active);
+		m_Animator.SetLayerWeight(m_RelaxedReadyHeadLayerIndex, active ? 1f : 0f);
+	}
+
+	private bool ShouldUseRelaxedReadyHeadOverlay()
+	{
+		if (ShouldFreezeTunerWalkAnimator())
+			return false;
+		if (m_ReadyHands == null)
+			return false;
+
+		WeaponPoseState pose = m_ReadyHands.EffectivePoseState;
+		if (pose != WeaponPoseState.LowReady && pose != WeaponPoseState.HighReady)
+			return false;
+
+		int stance = ResolveLocomotionStance();
+		if (stance != (int)LocomotionStance.Standing && stance != (int)LocomotionStance.Crouch)
+			return false;
+
+		if (m_Animator.GetFloat(s_NavSpeed) < c_MoveNavSpeedAnimatorThreshold)
+			return false;
+
+		return m_Animator.GetInteger(s_LocomotionTier) == (int)UnitClickToMove.MoveTier.Walk;
 	}
 
 	private void TickRelaxedReadyWalkSnap()

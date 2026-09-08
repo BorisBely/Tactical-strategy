@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// Geometric kind of a #13.2C protection record. Not a unit stance. Not a CoverType.
-/// Wall = Surface. Edge = Boundary.
+/// Wall = Surface. Edge = Boundary (OpeningJamb). WallEnd is not baked.
 /// </summary>
 public enum ProtectionZoneType
 {
@@ -17,6 +17,7 @@ public enum ProtectionZoneType
 
 /// <summary>
 /// Why this Boundary exists. Not a separate CoverType. #13.2C.11
+/// WallEnd remains in the enum for old bake records; generator no longer emits it.
 /// </summary>
 public enum ProtectionEdgeKind
 {

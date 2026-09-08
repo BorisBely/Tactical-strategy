@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
 
@@ -27,8 +27,6 @@ public sealed class ProtectionZoneGenerator : IProtectionZoneSource
 	private readonly List<CoverOpeningSeed> m_Openings = new List<CoverOpeningSeed>(16);
 	private readonly List<CoverOpeningSeed> m_PhysicalOpenings = new List<CoverOpeningSeed>(16);
 	private readonly List<CoverCornerSeed> m_Corners = new List<CoverCornerSeed>(16);
-	private readonly List<CoverBoundarySide> m_BoundarySides = new List<CoverBoundarySide>(32);
-	private readonly List<CoverBoundarySeed> m_PhysicalBoundaries = new List<CoverBoundarySeed>(16);
 	private readonly List<CoverObstacleSilhouette> m_Silhouettes = new List<CoverObstacleSilhouette>(32);
 	private PhysicsCoverSeamProbe m_PhysicsSeam;
 	#endregion
@@ -66,8 +64,6 @@ public sealed class ProtectionZoneGenerator : IProtectionZoneSource
 		m_Openings.Clear();
 		m_PhysicalOpenings.Clear();
 		m_Corners.Clear();
-		m_BoundarySides.Clear();
-		m_PhysicalBoundaries.Clear();
 		m_Silhouettes.Clear();
 
 		Bounds query = CoverSpatialMath.ExpandHorizontally(_worldBounds, m_Settings.GeometryMarginMeters);
@@ -118,7 +114,7 @@ public sealed class ProtectionZoneGenerator : IProtectionZoneSource
 		CoverOpeningGeometry.CollapsePhysical(m_Openings, m_Settings, m_PhysicalOpenings);
 		CoverCornerGeometry.CollectProtected(remaining, m_Settings, m_Corners);
 		ConfirmProtectedCorners();
-		EmitWallsAndEdges(remaining, _destination);
+		EmitWalls(remaining, _destination);
 		EmitOpeningJambs(_destination);
 		EmitOpenings(_destination);
 		EmitCorners(_destination);
@@ -145,12 +141,10 @@ public sealed class ProtectionZoneGenerator : IProtectionZoneSource
 			_destination[i].ZoneId = i + 1;
 	}
 
-	private void EmitWallsAndEdges(
+	private void EmitWalls(
 		List<CoverGeometrySurface> _surfaces,
 		List<ProtectionZone> _destination)
 	{
-		m_BoundarySides.Clear();
-		m_PhysicalBoundaries.Clear();
 		float minWidth = Mathf.Max(0.05f, m_Settings.MinZoneWidthMeters);
 		float depth = Mathf.Max(0.05f, m_Settings.ZoneDepthMeters);
 		var spans = new List<Span>(4);
@@ -201,168 +195,8 @@ public sealed class ProtectionZoneGenerator : IProtectionZoneSource
 					ProtectionHeight = surface.Height > 0.05f ? surface.Height : 2f,
 					SurfaceNormal = normal
 				});
-
-				if (spans[s].Min <= sMin + 0.05f)
-				{
-					Vector3 boundary = origin - axis * (width * 0.5f);
-					if (!IsInternalCollinearBoundary(boundary, i, _surfaces) &&
-					    !IsCornerJunction(boundary))
-					{
-						AddBoundarySide(
-							boundary,
-							axis,
-							normal,
-							-axis,
-							Mathf.Min(m_Settings.EdgeInsetMeters * 2f, width),
-							surface.Height);
-					}
-				}
-
-				if (spans[s].Max >= sMax - 0.05f)
-				{
-					Vector3 boundary = origin + axis * (width * 0.5f);
-					if (!IsInternalCollinearBoundary(boundary, i, _surfaces) &&
-					    !IsCornerJunction(boundary))
-					{
-						AddBoundarySide(
-							boundary,
-							axis,
-							normal,
-							axis,
-							Mathf.Min(m_Settings.EdgeInsetMeters * 2f, width),
-							surface.Height);
-					}
-				}
 			}
 		}
-
-		CoverBoundaryGeometry.CollapseWallEnds(m_BoundarySides, m_Settings, m_PhysicalBoundaries);
-		for (int i = 0; i < m_PhysicalBoundaries.Count; i++)
-			EmitWallEnd(m_PhysicalBoundaries[i], _destination);
-	}
-
-	private bool IsCornerJunction(Vector3 _point)
-	{
-		float radius = Mathf.Max(0.1f, m_Settings.MaxCornerVertexSeparationMeters);
-		float radiusSqr = radius * radius;
-		for (int i = 0; i < m_Corners.Count; i++)
-		{
-			if (CoverSpatialMath.PlanarDistanceSqr(_point, m_Corners[i].Vertex) <= radiusSqr)
-				return true;
-		}
-
-		return false;
-	}
-
-	private bool IsInternalCollinearBoundary(
-		Vector3 _point,
-		int _surfaceIndex,
-		IReadOnlyList<CoverGeometrySurface> _surfaces)
-	{
-		CoverGeometrySurface source = _surfaces[_surfaceIndex];
-		Vector3 sourceNormal = PlanarUnit(source.Normal);
-		if (!source.TryGetPlanarEnds(out Vector3 sourceStart, out Vector3 sourceEnd))
-			return false;
-		Vector3 sourceFar = FarDirection(_point, sourceStart, sourceEnd);
-		float align = Mathf.Clamp(m_Settings.MergeNormalAlignDot, 0.5f, 0.99f);
-		float maxPlane = Mathf.Max(0.05f, m_Settings.MergePlaneOffsetMeters);
-		float endpointSlack = Mathf.Max(0.05f, m_Settings.MergeSeamGapMeters);
-		float junctionSlack = Mathf.Min(0.25f, endpointSlack);
-		float interiorSlack = 0.05f;
-		for (int i = 0; i < _surfaces.Count; i++)
-		{
-			if (i == _surfaceIndex)
-				continue;
-			CoverGeometrySurface other = _surfaces[i];
-			Vector3 otherNormal = PlanarUnit(other.Normal);
-			if (sourceNormal.sqrMagnitude < 0.5f || otherNormal.sqrMagnitude < 0.5f)
-				continue;
-			if (!other.TryGetPlanarEnds(out Vector3 start, out Vector3 end))
-				continue;
-
-			Vector3 axis = PlanarUnit(end - start);
-			if (axis.sqrMagnitude < 0.5f)
-				continue;
-			float length = Mathf.Sqrt(CoverSpatialMath.PlanarDistanceSqr(start, end));
-			float along = Vector3.Dot(_point - start, axis);
-			if (along < -endpointSlack || along > length + endpointSlack)
-				continue;
-			Vector3 nearest = start + axis * Mathf.Clamp(along, 0f, length);
-			float distanceSqr = CoverSpatialMath.PlanarDistanceSqr(_point, nearest);
-			float normalDot = Vector3.Dot(sourceNormal, otherNormal);
-			if (normalDot < align)
-			{
-				if (Mathf.Abs(normalDot) < align &&
-				    along > interiorSlack && along < length - interiorSlack &&
-				    distanceSqr <= junctionSlack * junctionSlack)
-					return true;
-				continue;
-			}
-
-			float planeDistance = Mathf.Abs(Vector3.Dot(_point - other.Origin, otherNormal));
-			if (planeDistance > maxPlane || distanceSqr > endpointSlack * endpointSlack)
-				continue;
-			if (along > interiorSlack && along < length - interiorSlack)
-				return true;
-
-			Vector3 otherFar = FarDirection(_point, start, end);
-			float directionDot = Vector3.Dot(sourceFar, otherFar);
-			if (directionDot < -align)
-				return true;
-			if (directionDot > align && i < _surfaceIndex)
-				return true;
-		}
-
-		return false;
-	}
-
-	private static Vector3 FarDirection(Vector3 _point, Vector3 _start, Vector3 _end)
-	{
-		Vector3 far = CoverSpatialMath.PlanarDistanceSqr(_point, _start) <=
-		              CoverSpatialMath.PlanarDistanceSqr(_point, _end)
-			? _end - _point
-			: _start - _point;
-		return PlanarUnit(far);
-	}
-
-	private void AddBoundarySide(
-		Vector3 _center,
-		Vector3 _surfaceAxis,
-		Vector3 _surfaceNormal,
-		Vector3 _outward,
-		float _range,
-		float _height)
-	{
-		Vector3 center = _center;
-		center.y = 0f;
-		m_BoundarySides.Add(new CoverBoundarySide
-		{
-			Center = center,
-			SurfaceAxis = PlanarUnit(_surfaceAxis),
-			SurfaceNormal = PlanarUnit(_surfaceNormal),
-			Outward = PlanarUnit(_outward),
-			Range = Mathf.Max(0.35f, _range),
-			Height = _height > 0.05f ? _height : 2f
-		});
-	}
-
-	private static void EmitWallEnd(
-		in CoverBoundarySeed _seed,
-		List<ProtectionZone> _destination)
-	{
-		_destination.Add(new ProtectionZone
-		{
-			GeometryType = ProtectionZoneType.Edge,
-			Center = _seed.Center,
-			Axis = PlanarUnit(_seed.Axis),
-			Width = Mathf.Max(0.1f, _seed.Width),
-			Depth = Mathf.Max(0.1f, _seed.Depth),
-			ProtectionHeight = _seed.Height > 0.05f ? _seed.Height : 2f,
-			SurfaceNormal = PlanarUnit(_seed.Outward),
-			Capabilities = ProtectionCapabilities.CanPeek,
-			EdgeDirection = PlanarUnit(_seed.Outward),
-			EdgeKind = _seed.Kind
-		});
 	}
 
 	private static void EmitBoundary(
@@ -704,7 +538,7 @@ public sealed class ProtectionZoneGenerator : IProtectionZoneSource
 
 	private bool TryInspectWindow(ProtectionZone _zone, ICoverWindowProbe _probe, out CoverWindowHit _hit)
 	{
-		var stub = new CoverCandidate
+		var stub = new LegacyCoverCandidate
 		{
 			OpeningValid = true,
 			OpeningCenter = _zone.OpeningCenter,

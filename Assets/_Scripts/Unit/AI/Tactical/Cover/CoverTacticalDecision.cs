@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -41,7 +41,7 @@ public struct CurrentTacticalPosition
 	public static CurrentTacticalPosition Invalid =>
 		new CurrentTacticalPosition { Valid = false, CoverType = CoverType.None };
 
-	public static CurrentTacticalPosition FromCandidate(CoverCandidate _candidate, bool _occupied)
+	public static CurrentTacticalPosition FromCandidate(LegacyCoverCandidate _candidate, bool _occupied)
 	{
 		if (_candidate == null || !CoverScoreMath.IsSelectable(_candidate))
 			return Invalid;
@@ -65,7 +65,7 @@ public struct TacticalCoverDecision
 	public TacticalCoverDecisionKind Decision;
 	public TacticalCoverReason Reason;
 	public CurrentTacticalPosition Current;
-	public CoverCandidate Selected;
+	public LegacyCoverCandidate Selected;
 	public int CurrentCandidateId;
 	public int SelectedCandidateId;
 	public int BestCandidateId;

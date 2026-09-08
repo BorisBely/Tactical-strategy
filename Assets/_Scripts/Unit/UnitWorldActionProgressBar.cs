@@ -35,6 +35,8 @@ public sealed class UnitWorldActionProgressBar : MonoBehaviour
 	#region Unity Lifecycle
 	private void LateUpdate()
 	{
+		if (PerformanceIsolation.DisableCombatHud)
+			return;
 		UpdateBillboard();
 	}
 

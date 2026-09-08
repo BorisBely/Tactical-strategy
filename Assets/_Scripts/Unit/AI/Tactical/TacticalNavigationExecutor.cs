@@ -73,11 +73,15 @@ public sealed class TacticalNavigationExecutor
 			    _destination,
 			    _arrivalRadius))
 		{
+			ConfirmAcquireBeforeStop(_controller, _destination, _reason);
 			if (m_Issued)
 			{
 				BindMove(_controller);
 				if (m_Move != null)
 					m_Move.Stop();
+				TacticalDestinationToken token = _controller.DestinationToken;
+				if (token != null && token.HasAcquireFor(token.Version))
+					TacticalNavAcquire.EmitReset(_controller, token.Version);
 			}
 
 			m_Reached = true;
@@ -119,6 +123,45 @@ public sealed class TacticalNavigationExecutor
 			m_Move = _controller.gameObject.AddComponent<UnitNavMoveCommand>();
 	}
 
+	private static void ConfirmAcquireBeforeStop(
+		UnitAIController _controller,
+		Vector3 _destination,
+		UnitNavigationReason _reason)
+	{
+		if (_controller == null)
+			return;
+
+		TacticalNavAcquireMath.ReadAgent(
+			_controller.TryGetComponent(out NavMeshAgent agent) ? agent : null,
+			out bool hasPath,
+			out bool pathPending,
+			out NavMeshPathStatus pathStatus,
+			out bool pathComplete,
+			out float remaining,
+			out bool remainingFinite);
+		TacticalDestinationToken token = _controller.DestinationToken;
+		int version = token != null ? token.Version : 0;
+		var sit = new TacticalNavAcquireSituation
+		{
+			DestinationVersion = version,
+			CurrentDestinationVersion = version,
+			PlanarDistance = UnitSearchNavigationMath.PlanarDistance(
+				_controller.transform.position,
+				_destination),
+			Remaining = remaining,
+			RemainingFinite = remainingFinite,
+			Destination = _destination,
+			Source = _controller.HasReadyZoneTacticalDestination
+				? DiagnosticDestinationSource.ZoneDesiredPosition
+				: TacticalNavAcquireMath.SourceFor(_reason),
+			HasPath = hasPath,
+			PathPending = pathPending,
+			PathStatus = pathStatus,
+			PathComplete = pathComplete
+		};
+		TacticalNavAcquire.TryConfirm(_controller, in sit, token);
+	}
+
 	private static bool ShouldReissueWalk(
 		UnitAIController _controller,
 		Vector3 _destination,
@@ -134,11 +177,15 @@ public sealed class TacticalNavigationExecutor
 		float remaining = float.PositiveInfinity;
 		if (!float.IsPositiveInfinity(agent.remainingDistance))
 			remaining = agent.remainingDistance;
+		bool unityPathComplete = agent.hasPath &&
+		                         !agent.pathPending &&
+		                         agent.pathStatus == NavMeshPathStatus.PathComplete;
 		return TacticalNavigationMath.ShouldReissueStuckWalk(
 			false,
 			agent.pathPending,
 			agent.hasPath,
-			remaining);
+			remaining,
+			unityPathComplete);
 	}
 	#endregion
 }

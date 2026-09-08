@@ -246,6 +246,7 @@ public sealed class EquippedWeapon : MonoBehaviour
 	private Quaternion m_LmgCoverInitialLocalRotation;
 	private Vector3 m_LmgCoverInitialLocalEulerAngles;
 	private Coroutine m_LmgCoverTweenCoroutine;
+	private bool m_ModulesLodVisible = true;
 	#endregion
 
 	#region Public Methods
@@ -278,6 +279,7 @@ public sealed class EquippedWeapon : MonoBehaviour
 		m_InsertedMagazineVisualInstance.transform.localRotation = Quaternion.identity;
 		m_CurrentMagazineVisualDefinition = _magazineDefinition;
 		DisablePhysicsOnEquippedVisual(m_InsertedMagazineVisualInstance);
+		EnsureMagazineVisualActive(m_InsertedMagazineVisualInstance);
 	}
 
 	/// <summary>Снимает визуал магазина с сокета без уничтожения (для переноса в руку при перезарядке).</summary>
@@ -319,6 +321,7 @@ public sealed class EquippedWeapon : MonoBehaviour
 
 		m_InsertedMagazineVisualInstance = _instance;
 		m_CurrentMagazineVisualDefinition = _magazineDefinition;
+		EnsureMagazineVisualActive(_instance);
 	}
 
 	public void AcceptTransferredSecondaryMagazineVisual(GameObject _instance, ItemDefinition _magazineDefinition)
@@ -334,6 +337,7 @@ public sealed class EquippedWeapon : MonoBehaviour
 
 		m_InsertedSecondaryMagazineVisualInstance = _instance;
 		m_CurrentSecondaryMagazineVisualDefinition = _magazineDefinition;
+		EnsureMagazineVisualActive(_instance);
 	}
 
 	/// <summary>Выравнивает визуал магазина в сокете (после прерванного переноса из руки).</summary>
@@ -434,6 +438,7 @@ public sealed class EquippedWeapon : MonoBehaviour
 		m_InsertedSecondaryMagazineVisualInstance.transform.localPosition = Vector3.zero;
 		m_InsertedSecondaryMagazineVisualInstance.transform.localRotation = Quaternion.identity;
 		m_CurrentSecondaryMagazineVisualDefinition = _magazineDefinition;
+		EnsureMagazineVisualActive(m_InsertedSecondaryMagazineVisualInstance);
 	}
 
 	public void ClearSecondaryMagazineVisual()
@@ -450,6 +455,34 @@ public sealed class EquippedWeapon : MonoBehaviour
 	{
 		ClearInsertedMagazineVisual();
 		ClearSecondaryMagazineVisual();
+	}
+
+	/// <summary>
+	/// Прячет меши модулей по дистанции. Вставленный магазин не трогает.
+	/// </summary>
+	public void ApplyVisualLod(
+		float _distanceMeters,
+		VisualLodPolicy _policy,
+		bool _forceVisible,
+		float _showHysteresis)
+	{
+		float hide = _policy != null
+			? _policy.WeaponModuleHideMeters
+			: VisualLodPolicy.DefaultWeaponModuleHideMeters;
+
+		bool visible = _forceVisible ||
+		               VisualLodMath.ShouldBeVisible(_distanceMeters, hide, m_ModulesLodVisible, _showHysteresis);
+		m_ModulesLodVisible = visible;
+
+		for (int i = 0; i < m_AttachmentVisualInstances.Count; i++)
+		{
+			GameObject instance = m_AttachmentVisualInstances[i];
+			if (instance != null && instance.activeSelf != visible)
+				instance.SetActive(visible);
+		}
+
+		EnsureMagazineVisualActive(m_InsertedMagazineVisualInstance);
+		EnsureMagazineVisualActive(m_InsertedSecondaryMagazineVisualInstance);
 	}
 
 	/// <summary>
@@ -527,6 +560,8 @@ public sealed class EquippedWeapon : MonoBehaviour
 
 		RefreshDefaultPartVisibility(hasOpticModule || hasSideRailModule, hasStockModule);
 		RefreshOpticMountVisibility(hasOpticModule, hasSideRailModule);
+		m_ModulesLodVisible = false;
+		VisualLod.NotifyUnit(this);
 	}
 
 	/// <summary>
@@ -766,6 +801,7 @@ public sealed class EquippedWeapon : MonoBehaviour
 		m_AttachmentVisualInstances.Clear();
 		m_UnderBarrelForegripVisualInstance = null;
 		m_MuzzleAttachmentVisualInstance = null;
+		m_ModulesLodVisible = true;
 	}
 
 	private Transform ResolveFireOriginTransform()
@@ -820,6 +856,12 @@ public sealed class EquippedWeapon : MonoBehaviour
 			if (_visuals[i] != null && _visuals[i].activeSelf != _isActive)
 				_visuals[i].SetActive(_isActive);
 		}
+	}
+
+	private static void EnsureMagazineVisualActive(GameObject _instance)
+	{
+		if (_instance != null && !_instance.activeSelf)
+			_instance.SetActive(true);
 	}
 
 	private static void DisablePhysicsOnEquippedVisual(GameObject _root)

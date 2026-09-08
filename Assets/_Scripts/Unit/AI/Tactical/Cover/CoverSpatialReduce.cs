@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -11,7 +11,7 @@ public static class CoverSpatialReduce
 	#endregion
 
 	#region Public Methods
-	public static void Deduplicate(List<CoverCandidate> _candidates, float _radiusMeters)
+	public static void Deduplicate(List<LegacyCoverCandidate> _candidates, float _radiusMeters)
 	{
 		if (_candidates == null || _candidates.Count <= 1)
 			return;
@@ -19,10 +19,10 @@ public static class CoverSpatialReduce
 		_candidates.Sort(CompareXz);
 		float radius = Mathf.Max(0f, _radiusMeters);
 		float radiusSqr = radius * radius;
-		var kept = new List<CoverCandidate>(_candidates.Count);
+		var kept = new List<LegacyCoverCandidate>(_candidates.Count);
 		for (int i = 0; i < _candidates.Count; i++)
 		{
-			CoverCandidate candidate = _candidates[i];
+			LegacyCoverCandidate candidate = _candidates[i];
 			if (candidate == null)
 				continue;
 
@@ -45,7 +45,7 @@ public static class CoverSpatialReduce
 		_candidates.AddRange(kept);
 	}
 
-	public static void ReduceToSpatiallyDiverse(List<CoverCandidate> _candidates, int _maxCount)
+	public static void ReduceToSpatiallyDiverse(List<LegacyCoverCandidate> _candidates, int _maxCount)
 	{
 		if (_candidates == null)
 			return;
@@ -55,8 +55,8 @@ public static class CoverSpatialReduce
 			return;
 
 		_candidates.Sort(CompareXz);
-		var selected = new List<CoverCandidate>(maxCount);
-		var remaining = new List<CoverCandidate>(_candidates);
+		var selected = new List<LegacyCoverCandidate>(maxCount);
+		var remaining = new List<LegacyCoverCandidate>(_candidates);
 		selected.Add(remaining[0]);
 		remaining.RemoveAt(0);
 
@@ -86,7 +86,7 @@ public static class CoverSpatialReduce
 		_candidates.AddRange(selected);
 	}
 
-	public static int CompareXz(CoverCandidate _a, CoverCandidate _b)
+	public static int CompareXz(LegacyCoverCandidate _a, LegacyCoverCandidate _b)
 	{
 		if (ReferenceEquals(_a, _b))
 			return 0;
@@ -104,7 +104,7 @@ public static class CoverSpatialReduce
 		return _a.CandidateId.CompareTo(_b.CandidateId);
 	}
 
-	public static void MergeGeometryFlags(CoverCandidate _kept, CoverCandidate _incoming)
+	public static void MergeGeometryFlags(LegacyCoverCandidate _kept, LegacyCoverCandidate _incoming)
 	{
 		if (_kept == null || _incoming == null)
 			return;
@@ -148,14 +148,14 @@ public static class CoverSpatialReduce
 	#endregion
 
 	#region Private Methods
-	private static bool IsNearDuplicate(CoverCandidate _a, CoverCandidate _b, float _radiusSqr)
+	private static bool IsNearDuplicate(LegacyCoverCandidate _a, LegacyCoverCandidate _b, float _radiusSqr)
 	{
 		if (CoverSpatialMath.PlanarDistanceSqr(_a.Position, _b.Position) > _radiusSqr)
 			return false;
 		return Vector3.Dot(_a.Normal, _b.Normal) > c_NormalAlignDot;
 	}
 
-	private static float MinPlanarDistanceSqr(CoverCandidate _candidate, List<CoverCandidate> _selected)
+	private static float MinPlanarDistanceSqr(LegacyCoverCandidate _candidate, List<LegacyCoverCandidate> _selected)
 	{
 		float min = float.MaxValue;
 		for (int i = 0; i < _selected.Count; i++)

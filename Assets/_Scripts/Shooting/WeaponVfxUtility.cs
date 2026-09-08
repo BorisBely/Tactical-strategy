@@ -10,10 +10,6 @@ public static class WeaponVfxUtility
 	private const float c_ExplosionMinimalLodDistanceFraction = 0.4f;
 	#endregion
 
-	#region Private Fields
-	private static Camera s_CachedMainCamera;
-	#endregion
-
 	#region Public Methods
 	public static WeaponVfxProfile GetCurrentProfile(UnitWeaponRuntime _runtime)
 	{
@@ -138,56 +134,17 @@ public static class WeaponVfxUtility
 
 	public static Camera ResolveActiveCamera()
 	{
-		if (s_CachedMainCamera != null && s_CachedMainCamera.isActiveAndEnabled)
-			return s_CachedMainCamera;
-
-		s_CachedMainCamera = Camera.main;
-		if (s_CachedMainCamera != null && s_CachedMainCamera.isActiveAndEnabled)
-			return s_CachedMainCamera;
-
-		Camera[] cameras = Camera.allCameras;
-		for (int i = 0; i < cameras.Length; i++)
-		{
-			Camera camera = cameras[i];
-			if (camera != null && camera.isActiveAndEnabled)
-			{
-				s_CachedMainCamera = camera;
-				return s_CachedMainCamera;
-			}
-		}
-
-		s_CachedMainCamera = null;
-		return null;
+		return VisualLod.ResolveActiveCamera();
 	}
 
 	public static bool TryGetEffectViewerPosition(out Vector3 _position)
 	{
-		Camera camera = ResolveActiveCamera();
-		if (camera != null)
-		{
-			_position = camera.transform.position;
-			return true;
-		}
-
-		AudioListener listener = UnityEngine.Object.FindAnyObjectByType<AudioListener>();
-		if (listener != null)
-		{
-			_position = listener.transform.position;
-			return true;
-		}
-
-		_position = Vector3.zero;
-		return false;
+		return VisualLod.TryGetViewerPosition(out _position);
 	}
 
 	public static bool TryGetEffectViewerDistance(Vector3 _worldPosition, out float _distanceMeters)
 	{
-		_distanceMeters = 0f;
-		if (!TryGetEffectViewerPosition(out Vector3 viewerPosition))
-			return false;
-
-		_distanceMeters = Vector3.Distance(_worldPosition, viewerPosition);
-		return true;
+		return VisualLod.TryGetViewerDistance(_worldPosition, out _distanceMeters);
 	}
 
 	public enum ExplosionDistanceLod
@@ -238,35 +195,46 @@ public static class WeaponVfxUtility
 
 	public static void InvalidateActiveCameraCache()
 	{
-		s_CachedMainCamera = null;
+		VisualLod.InvalidateCameraCache();
 	}
 
 	public static bool IsWithinDistance(Vector3 _worldPosition, float _maxDistanceMeters)
 	{
-		if (_maxDistanceMeters <= 0f)
-			return false;
-
-		if (!TryGetEffectViewerPosition(out Vector3 viewerPosition))
-			return false;
-
-		return (_worldPosition - viewerPosition).sqrMagnitude <= _maxDistanceMeters * _maxDistanceMeters;
+		return VisualLod.IsWithin(_worldPosition, _maxDistanceMeters);
 	}
 
 	/// <summary>
 	/// Near-camera detail LOD: visual kick, цикл затвора, физические гильзы в Hybrid.
-	/// Порог — <see cref="WeaponVfxProfile.HybridPhysicalShellDistanceMeters"/>.
+	/// Порог — <see cref="VisualLod.CombatHybridPhysicalShellMaxMeters"/>.
 	/// </summary>
 	public static bool IsWithinNearCameraDetailDistance(WeaponVfxProfile _profile, Vector3 _worldPosition)
 	{
-		float distance = _profile != null
-			? Mathf.Max(0f, _profile.HybridPhysicalShellDistanceMeters)
-			: 12f;
-		return IsWithinDistance(_worldPosition, distance);
+		return IsWithinDistance(_worldPosition, VisualLod.CombatHybridPhysicalShellMaxMeters(_profile));
 	}
 
 	public static bool IsWithinEffectDistance(Vector3 _worldPosition, float _maxDistanceMeters)
 	{
 		return IsWithinDistance(_worldPosition, _maxDistanceMeters);
+	}
+
+	public static float MuzzleFlashMaxMeters(WeaponVfxProfile _profile)
+	{
+		return VisualLod.CombatMuzzleFlashMaxMeters(_profile);
+	}
+
+	public static float ImpactFxMaxMeters(WeaponVfxProfile _profile)
+	{
+		return VisualLod.CombatImpactFxMaxMeters(_profile);
+	}
+
+	public static float BulletFlightMaxMeters(WeaponVfxProfile _profile)
+	{
+		return VisualLod.CombatBulletFlightMaxMeters(_profile);
+	}
+
+	public static float DecalMaxMeters(WeaponVfxProfile _profile)
+	{
+		return VisualLod.CombatDecalMaxMeters(_profile);
 	}
 
 	public static WeaponVfxQualityTier ResolveEffectQualityTier(
@@ -281,10 +249,10 @@ public static class WeaponVfxUtility
 
 		float nearDistance = _nearDistanceMeters >= 0f
 			? _nearDistanceMeters
-			: _profile != null ? _profile.EffectNearQualityDistanceMeters : 15f;
+			: VisualLod.CombatEffectNearQualityMeters(_profile);
 		float midDistance = _midDistanceMeters >= 0f
 			? _midDistanceMeters
-			: _profile != null ? _profile.EffectMidQualityDistanceMeters : 35f;
+			: VisualLod.CombatEffectMidQualityMeters(_profile);
 
 		nearDistance = Mathf.Max(0f, nearDistance);
 		midDistance = Mathf.Clamp(Mathf.Max(nearDistance, midDistance), 0f, _maxDistanceMeters);

@@ -19,7 +19,7 @@ using UnityEngine;
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(54)]
-public sealed class UnitWeaponReloadController : MonoBehaviour
+public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponCombatTick
 {
 	#region Constants
 	public const string ParamIsReloadingWeapon = "IsReloadingWeapon";
@@ -103,6 +103,7 @@ public sealed class UnitWeaponReloadController : MonoBehaviour
 	private InventorySlotRuntimeData m_PendingReplacementMagazine;
 	private int m_PendingMagazineSlotIndex;
 	private GameObject m_LeftHandMagazineVisualInstance;
+	private bool m_HandMagazineLodVisible = true;
 	private Coroutine m_MagazineVisualTransferCoroutine;
 	private GameObject m_ActiveMagazineVisualTransferInstance;
 	private Vector3 m_ActiveMagazineVisualTransferTargetLocalPosition;
@@ -208,15 +209,22 @@ public sealed class UnitWeaponReloadController : MonoBehaviour
 			m_LmgCoverCloseSound = Resources.Load<AudioClip>("Audio/Combat/Weapons/Shared/LMGReload/gun_lmg_cover_close_01");
 	}
 
-	private void Update()
+	public void RunWeaponCombatTick(float _deltaTime)
 	{
+		if (!UnitWeaponCombatActivity.ShouldTickReload(m_IsReloadingWeapon, m_IsCyclingBolt, m_IsLoadingLmgBelt))
+		{
+			RefreshReloadTickActivity();
+			return;
+		}
 		InterruptReloadIfRunning();
 		ApplyReloadAnimatorLayerWeightsIfBusy();
 		EnsureLmgBeltClipPlayingIfNeeded();
+		RefreshReloadTickActivity();
 	}
 
 	private void OnDisable()
 	{
+		UnitWeaponCombatTickScheduler.Deactivate(this);
 		if (m_MagazineLoadingController != null)
 			m_MagazineLoadingController.LoadingStopped -= HandleMagazineLoadingStopped;
 
@@ -230,10 +238,37 @@ public sealed class UnitWeaponReloadController : MonoBehaviour
 			m_MagazineLoadingController = GetComponent<UnitMagazineLoadingController>();
 		if (m_MagazineLoadingController != null)
 			m_MagazineLoadingController.LoadingStopped += HandleMagazineLoadingStopped;
+		RefreshReloadTickActivity();
+	}
+
+	private void RefreshReloadTickActivity()
+	{
+		if (UnitWeaponCombatActivity.ShouldTickReload(m_IsReloadingWeapon, m_IsCyclingBolt, m_IsLoadingLmgBelt))
+			UnitWeaponCombatTickScheduler.Activate(this);
+		else
+			UnitWeaponCombatTickScheduler.Deactivate(this);
 	}
 	#endregion
 
 	#region Public Methods
+	public void ApplyVisualLod(
+		float _distanceMeters,
+		VisualLodPolicy _policy,
+		bool _forceVisible,
+		float _showHysteresis)
+	{
+		float hide = _policy != null
+			? _policy.HandPropHideMeters
+			: VisualLodPolicy.DefaultHandPropHideMeters;
+		m_HandMagazineLodVisible = VisualLodMath.ApplyGameObject(
+			m_LeftHandMagazineVisualInstance,
+			_distanceMeters,
+			hide,
+			m_HandMagazineLodVisible,
+			_showHysteresis,
+			_forceVisible);
+	}
+
 	public bool TryStartReload()
 	{
 		return TryStartReloadInternal(-1);
@@ -1880,6 +1915,7 @@ public sealed class UnitWeaponReloadController : MonoBehaviour
 			SyncAimReloadLayerClipVariant();
 
 		m_WasAimReloadBusy = reloadBusy;
+		RefreshReloadTickActivity();
 	}
 
 	private void ResolveAnimatorLayerIndices()
@@ -2275,6 +2311,8 @@ public sealed class UnitWeaponReloadController : MonoBehaviour
 		m_LeftHandMagazineVisualInstance.transform.localPosition = magazineDefinition.RightHandLocalPosition;
 		m_LeftHandMagazineVisualInstance.transform.localRotation = magazineDefinition.RightHandLocalRotation;
 		DisablePhysicsOnVisual(m_LeftHandMagazineVisualInstance);
+		m_HandMagazineLodVisible = false;
+		VisualLod.NotifyUnit(this);
 	}
 
 	private void TransferMagazineVisualToLeftHand(GameObject _instance)
@@ -2287,6 +2325,8 @@ public sealed class UnitWeaponReloadController : MonoBehaviour
 		DisablePhysicsOnVisual(_instance);
 		m_LeftHandMagazineVisualInstance = _instance;
 		_instance.transform.SetParent(m_LeftHandAnchor, true);
+		m_HandMagazineLodVisible = false;
+		VisualLod.NotifyUnit(this);
 	}
 
 	private void TransferMagazineVisualToWeaponSocket(GameObject _instance, ItemDefinition _magazineDefinition)
@@ -2302,6 +2342,8 @@ public sealed class UnitWeaponReloadController : MonoBehaviour
 				Destroy(_instance);
 			return;
 		}
+
+		_instance.SetActive(true);
 
 		StopMagazineVisualTransfer();
 		if (isSecondarySlot)

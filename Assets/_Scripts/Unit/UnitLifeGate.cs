@@ -147,6 +147,7 @@ public sealed class UnitLifeGate : MonoBehaviour
 
 		if (_log || previous != _next)
 			LogLife(previous);
+		TacticalWoundContract.Observe(this);
 	}
 
 	private void ApplyIncapacitatedGates()

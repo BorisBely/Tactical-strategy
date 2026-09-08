@@ -7,7 +7,7 @@ using UnityEngine;
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(54)]
-public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
+public sealed class UnitWeaponFireDisciplineController : MonoBehaviour, IUnitWeaponCombatTick
 {
 	#region Serialized Fields
 	[SerializeField] private UnitWeaponFireController m_FireController;
@@ -16,6 +16,7 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 	[SerializeField] private TargetSelector m_TargetSelector;
 	[SerializeField] private UnitCombatStats m_CombatStats;
 	[SerializeField] private UnitIndividualTraits m_IndividualTraits;
+	[SerializeField] private EngagementDecisionController m_EngagementDecision;
 
 	[Header("Debug")]
 	[SerializeField] private WeaponFireDisciplineMode m_DebugSelectedDiscipline = WeaponFireDisciplineMode.Auto;
@@ -52,6 +53,10 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 	private WeaponPoseState m_LastPose;
 	private bool m_LoggedPlan;
 	private UnitEquippedWeaponPose m_EquippedPose;
+	private UnitWeaponAimProgressController m_AimProgressController;
+	private float m_AimingStartedTime;
+	private float m_PauseStartedTime;
+	private float m_AppliedPauseSeconds;
 	#endregion
 
 	#region Public Properties
@@ -63,6 +68,7 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 	public int PlannedSeriesShotCount => m_HasPlan ? m_CurrentPlan.SeriesShotCount : 1;
 	public float PlannedSeriesPauseSeconds => m_HasPlan ? m_CurrentPlan.SeriesPauseSeconds : 0f;
 	public bool IsInSeriesPause => m_Phase == Phase.Pause;
+	public int DebugShotsFiredInSeries => m_ShotsFiredInSeries;
 	#endregion
 
 	#region Unity Lifecycle
@@ -82,6 +88,10 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 			m_IndividualTraits = GetComponent<UnitIndividualTraits>();
 		if (m_EquippedPose == null)
 			m_EquippedPose = GetComponent<UnitEquippedWeaponPose>();
+		if (m_AimProgressController == null)
+			m_AimProgressController = GetComponent<UnitWeaponAimProgressController>();
+		if (m_EngagementDecision == null)
+			m_EngagementDecision = GetComponent<EngagementDecisionController>();
 	}
 
 	private void OnEnable()
@@ -90,12 +100,16 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 			m_FireController.ShotFired += HandleShotFired;
 		if (m_TargetSelector != null)
 			m_TargetSelector.SelectedTargetChanged += HandleSelectedTargetChanged;
+		if (m_EngagementDecision != null)
+			m_EngagementDecision.DecisionChanged += HandleEngagementDecisionChanged;
 
 		m_LastTarget = m_TargetSelector != null ? m_TargetSelector.GetEngageableSelectedTarget() : null;
+		RefreshDisciplineTickActivity();
 	}
 
 	private void OnDisable()
 	{
+		UnitWeaponCombatTickScheduler.Deactivate(this);
 		if (m_FireController != null)
 		{
 			m_FireController.ShotFired -= HandleShotFired;
@@ -105,33 +119,55 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 
 		if (m_TargetSelector != null)
 			m_TargetSelector.SelectedTargetChanged -= HandleSelectedTargetChanged;
+		if (m_EngagementDecision != null)
+			m_EngagementDecision.DecisionChanged -= HandleEngagementDecisionChanged;
 
 		ResetPlanState();
 	}
 
-	private void Update()
+	public void RunWeaponCombatTick(float _deltaTime)
 	{
-		if (!UnitLifeStateMath.AllowsCombatDecision(UnitLifeStateMath.Resolve(this)))
-			return;
-		if (m_FireController == null || m_WeaponRuntime == null)
-			return;
-
-		if (!CanEngage())
+		if (PerformanceIsolation.DisableCombatStack)
 		{
-			if (m_Phase != Phase.Idle || m_HasPlan || m_HasDistanceBand)
-			{
-				m_FireController.StopFiring();
-				m_FireController.ClearDisciplineBurstOverride();
-				m_HasDistanceBand = false;
-				ResetPlanState();
-			}
-
-			LogPhaseIfChanged();
+			RefreshDisciplineTickActivity();
+			return;
+		}
+		if (!UnitLifeStateMath.AllowsCombatDecision(UnitLifeStateMath.Resolve(this)))
+		{
+			RefreshDisciplineTickActivity();
+			return;
+		}
+		if (m_FireController == null || m_WeaponRuntime == null)
+		{
+			RefreshDisciplineTickActivity();
 			return;
 		}
 
-		if (HasSignificantContextChanged())
-			InvalidateCurrentSeries();
+		bool canEngage = CanEngage();
+		if (!UnitWeaponCombatActivity.ShouldTickFireDiscipline(canEngage, (int)m_Phase))
+		{
+			LogPhaseIfChanged();
+			RefreshDisciplineTickActivity();
+			return;
+		}
+
+		if (!canEngage)
+		{
+			if (m_Phase != Phase.Idle || m_HasPlan || m_HasDistanceBand)
+			{
+				string reason = "noEngage";
+				if (m_FireController != null && m_FireController.TryGetCannotEngageReason(out string block))
+					reason = block;
+				AbortSeries(reason, true);
+			}
+
+			LogPhaseIfChanged();
+			RefreshDisciplineTickActivity();
+			return;
+		}
+
+		if (HasSignificantContextChanged(out string contextReason))
+			AbortSeries(contextReason);
 
 		switch (m_Phase)
 		{
@@ -151,6 +187,7 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 
 		RefreshDebug();
 		LogPhaseIfChanged();
+		RefreshDisciplineTickActivity();
 	}
 	#endregion
 
@@ -183,9 +220,7 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 
 	public void InvalidateCurrentSeries()
 	{
-		m_FireController?.StopFiring();
-		m_FireController?.ClearDisciplineBurstOverride();
-		ResetPlanState();
+		AbortSeries("invalidated");
 	}
 	#endregion
 
@@ -240,8 +275,10 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 		m_LastPose = ReadPose();
 		m_ShotsFiredInSeries = 0;
 		m_Phase = Phase.Aiming;
+		m_AimingStartedTime = Time.time;
 		m_LoggedPlan = false;
 		LogPlanIfNeeded();
+		LogCadenceEvent("event=plan " + BuildPlanPayload());
 
 		if (m_CurrentPlan.EffectiveFireMode == WeaponFireMode.Burst)
 		{
@@ -270,7 +307,14 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 			return;
 		}
 
+		float waited = Time.time - m_AimingStartedTime;
 		m_Phase = Phase.Firing;
+		LogCadenceEvent(
+			"event=aimed waited=" + UnitActionLog.F3(waited) +
+			" aim=" + UnitActionLog.F2(aimProgress) +
+			" needAim=" + UnitActionLog.F2(m_CurrentPlan.RequiredAimProgress01) +
+			" aimTime=" + UnitActionLog.F3(CurrentAimTimeSeconds()) +
+			" dist=" + UnitActionLog.F1(m_CurrentPlan.TargetDistanceMeters));
 		m_FireController.StartFiring();
 	}
 
@@ -315,6 +359,9 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 		m_FireController.ClearDisciplineBurstOverride();
 		m_HasPlan = false;
 		m_Phase = Phase.Idle;
+		LogCadenceEvent(
+			"event=pauseEnd waited=" + UnitActionLog.F3(Time.time - m_PauseStartedTime) +
+			" planned=" + UnitActionLog.F2(m_AppliedPauseSeconds));
 	}
 
 	private void FinishSeriesAndEnterPause()
@@ -325,9 +372,15 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 		m_FireController.StopFiring();
 		float pause = m_HasPlan ? m_CurrentPlan.SeriesPauseSeconds : 0.35f;
 		float jitter = Random.Range(0.85f, 1.2f);
-		m_PauseUntilTime = Time.time + pause * jitter;
+		m_AppliedPauseSeconds = pause * jitter;
+		m_PauseUntilTime = Time.time + m_AppliedPauseSeconds;
+		m_PauseStartedTime = Time.time;
 		m_Phase = Phase.Pause;
-		m_DebugPauseRemainingSeconds = pause * jitter;
+		m_DebugPauseRemainingSeconds = m_AppliedPauseSeconds;
+		LogCadenceEvent(
+			"event=pause planned=" + UnitActionLog.F2(pause) +
+			" actual=" + UnitActionLog.F2(m_AppliedPauseSeconds) +
+			" fired=" + m_ShotsFiredInSeries + "/" + (m_HasPlan ? m_CurrentPlan.SeriesShotCount : 0));
 	}
 
 	private void HandleShotFired(AmmoDefinition _ammo)
@@ -348,7 +401,22 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 
 		m_LastTarget = engageable;
 		m_HasDistanceBand = false;
-		InvalidateCurrentSeries();
+		AbortSeries("targetSwitch");
+		RefreshDisciplineTickActivity();
+	}
+
+	private void HandleEngagementDecisionChanged()
+	{
+		RefreshDisciplineTickActivity();
+	}
+
+	private void RefreshDisciplineTickActivity()
+	{
+		bool canEngage = CanEngage();
+		if (UnitWeaponCombatActivity.ShouldTickFireDiscipline(canEngage, (int)m_Phase))
+			UnitWeaponCombatTickScheduler.Activate(this);
+		else
+			UnitWeaponCombatTickScheduler.Deactivate(this);
 	}
 
 	private float EstimateTargetDistanceMeters()
@@ -379,18 +447,44 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 		m_LoggedPlan = false;
 	}
 
-	private bool HasSignificantContextChanged()
+	private void AbortSeries(string _reason, bool _clearDistanceBand = false)
 	{
+		bool shouldLog = UnitActionLog.Enabled &&
+		                 m_HasPlan &&
+		                 (m_Phase == Phase.Aiming || m_Phase == Phase.Firing);
+		if (shouldLog)
+		{
+			LogCadenceEvent(
+				"event=abort reason=" + _reason +
+				" phase=" + m_Phase +
+				" fired=" + m_ShotsFiredInSeries + "/" + m_CurrentPlan.SeriesShotCount +
+				" " + BuildPlanPayload());
+		}
+
+		m_FireController?.StopFiring();
+		m_FireController?.ClearDisciplineBurstOverride();
+		if (_clearDistanceBand)
+			m_HasDistanceBand = false;
+		ResetPlanState();
+	}
+
+	private bool HasSignificantContextChanged(out string _reason)
+	{
+		_reason = null;
 		WeaponDefinition weapon = m_WeaponRuntime != null ? m_WeaponRuntime.CurrentWeaponDefinition : null;
 		if (weapon != m_LastWeapon && m_LastWeapon != null)
 		{
 			m_HasDistanceBand = false;
+			_reason = "weapon";
 			return true;
 		}
 
 		WeaponPoseState pose = ReadPose();
 		if (m_HasPlan && PoseBand(pose) != PoseBand(m_LastPose))
+		{
+			_reason = "pose=" + pose;
 			return true;
+		}
 
 		if (!m_HasPlan || !m_HasDistanceBand || weapon == null)
 			return false;
@@ -400,7 +494,13 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 		float n = WeaponFireDisciplineProfile.NormalizeDistance(distance, working);
 		WeaponFireDisciplineDistanceBand band =
 			WeaponFireDisciplineProfile.ResolveBand(n, m_LastDistanceBand);
-		return band != m_LastDistanceBand;
+		if (band != m_LastDistanceBand)
+		{
+			_reason = "band=" + m_LastDistanceBand + "->" + band;
+			return true;
+		}
+
+		return false;
 	}
 
 	private int CountReadyRounds()
@@ -434,22 +534,61 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 			return;
 		m_LoggedPlan = true;
 		m_LastLoggedPhase = m_Phase;
+		UnitDiagnosticLog.Write(this, UnitActionLog.Disc, "phase=" + m_Phase + " " + BuildPlanPayload());
+	}
+
+	private string BuildPlanPayload()
+	{
+		if (!m_HasPlan)
+			return "tgt=none none";
+
 		string tgt = m_TargetSelector != null && m_TargetSelector.SelectedTarget != null
 			? UnitActionLog.Slot(m_TargetSelector.SelectedTarget)
 			: "none";
-		UnitActionLog.Write(
-			this,
-			UnitActionLog.Disc,
-			"phase=" + m_Phase +
-			" tgt=" + tgt +
+		WeaponFireMode selectedMode = m_WeaponRuntime != null && m_WeaponRuntime.RuntimeState != null
+			? m_WeaponRuntime.RuntimeState.SelectedFireMode
+			: WeaponFireMode.SemiAuto;
+		float rpm = m_WeaponRuntime != null
+			? m_WeaponRuntime.GetFireRateRpm(m_CurrentPlan.EffectiveFireMode)
+			: 0f;
+		float expect = m_WeaponRuntime != null
+			? m_WeaponRuntime.GetSecondsPerShot(m_CurrentPlan.EffectiveFireMode)
+			: 0f;
+		float aimTime = CurrentAimTimeSeconds();
+		float aim = m_WeaponRuntime != null && m_WeaponRuntime.TransientState != null
+			? m_WeaponRuntime.TransientState.AimProgress01
+			: 0f;
+		return
+			"tgt=" + tgt +
 			" profile=" + m_CurrentPlan.Profile +
+			" disc=" + m_CurrentPlan.EffectiveDiscipline +
 			" distanceBand=" + m_CurrentPlan.DistanceBand +
+			" dist=" + UnitActionLog.F1(m_CurrentPlan.TargetDistanceMeters) +
 			" n=" + UnitActionLog.F2(m_CurrentPlan.NormalizedDistance01) +
 			" range=" + UnitActionLog.F2(m_CurrentPlan.WorkingRangeMeters) +
+			" selectedMode=" + selectedMode +
 			" mode=" + m_CurrentPlan.EffectiveFireMode +
+			" aim=" + m_CurrentPlan.EffectiveAimMode +
 			" needAim=" + UnitActionLog.F2(m_CurrentPlan.RequiredAimProgress01) +
+			" aimNow=" + UnitActionLog.F2(aim) +
+			" aimTime=" + UnitActionLog.F3(aimTime) +
+			" rpm=" + rpm.ToString("0", System.Globalization.CultureInfo.InvariantCulture) +
+			" expect=" + UnitActionLog.F3(expect) +
 			" series=" + m_CurrentPlan.SeriesShotCount +
-			" pause=" + UnitActionLog.F2(m_CurrentPlan.SeriesPauseSeconds));
+			" pause=" + UnitActionLog.F2(m_CurrentPlan.SeriesPauseSeconds);
+	}
+
+	private void LogCadenceEvent(string _payload)
+	{
+		if (!UnitActionLog.Enabled)
+			return;
+		UnitActionLog.Write(this, UnitActionLog.Cadence, _payload);
+		UnitActionLog.Timeline(UnitActionLog.Cadence, "actor=" + UnitActionLog.Slot(this) + " " + _payload);
+	}
+
+	private float CurrentAimTimeSeconds()
+	{
+		return m_AimProgressController != null ? m_AimProgressController.CurrentAimTimeSeconds : 0f;
 	}
 
 	private void RefreshDebug()
@@ -475,21 +614,12 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour
 		if (!UnitActionLog.Enabled || m_Phase == m_LastLoggedPhase)
 			return;
 		m_LastLoggedPhase = m_Phase;
-		string plan = "none";
-		if (m_HasPlan)
-		{
-			plan = "mode=" + m_CurrentPlan.EffectiveFireMode +
-			       " aim=" + m_CurrentPlan.EffectiveAimMode +
-			       " needAim=" + UnitActionLog.F2(m_CurrentPlan.RequiredAimProgress01) +
-			       " series=" + m_CurrentPlan.SeriesShotCount +
-			       " pause=" + UnitActionLog.F2(m_CurrentPlan.SeriesPauseSeconds) +
-			       " fired=" + m_ShotsFiredInSeries;
-		}
+		string plan = m_HasPlan ? BuildPlanPayload() + " fired=" + m_ShotsFiredInSeries : "none";
 
 		string tgt = m_TargetSelector != null && m_TargetSelector.SelectedTarget != null
 			? UnitActionLog.Slot(m_TargetSelector.SelectedTarget)
 			: "none";
-		UnitActionLog.Write(this, UnitActionLog.Disc, "phase=" + m_Phase + " tgt=" + tgt + " " + plan);
+		UnitDiagnosticLog.Write(this, UnitActionLog.Disc, "phase=" + m_Phase + " tgt=" + tgt + " " + plan);
 	}
 	#endregion
 }

@@ -68,6 +68,9 @@ public sealed class TargetSelector : MonoBehaviour
 
 	private readonly HashSet<Transform> m_LineOfFireSeenRoots = new HashSet<Transform>();
 	private readonly List<Transform> m_ExpiredSuppressedKeys = new List<Transform>(8);
+	private readonly LineOfFireStateTracker m_LofTracker = new LineOfFireStateTracker();
+	private LineOfFireCheck m_LastLineOfFireCheck;
+	private LineOfFireStateSnapshot m_LastLofState;
 
 	private RaycastHit[] m_Hits;
 	private VisibilityChecker m_VisibilityChecker;
@@ -89,7 +92,15 @@ public sealed class TargetSelector : MonoBehaviour
 	private readonly System.Text.StringBuilder m_SelectLogScratch = new System.Text.StringBuilder(256);
 	private readonly List<ScoredCandidate> m_ScoredScratch = new List<ScoredCandidate>(16);
 	private TargetSelectionSnapshot m_LastSelection;
+	private TargetSelectionResult m_LastSelectionResult;
+	private CombatContactBinding m_LastContactBinding;
 	private Transform m_MissionTarget;
+	private Transform m_LofHoldTarget;
+	private float m_LofHoldStartedAt = -1f;
+	private string m_LastSwitchFrom;
+	private string m_LastSwitchTo;
+	private float m_LastSwitchAt = -1f;
+	private bool m_LoggedLofHold;
 	private WeaponClassType m_WeaponClassOverride = WeaponClassType.Unknown;
 	private float m_EffectiveRangeOverride;
 	#endregion
@@ -110,7 +121,14 @@ public sealed class TargetSelector : MonoBehaviour
 	public Transform ForcedPriorityTarget
 	{
 		get => m_ForcedPriorityTarget;
-		set => m_ForcedPriorityTarget = value;
+		set
+		{
+			if (m_ForcedPriorityTarget == value)
+				return;
+			m_ForcedPriorityTarget = value;
+			if (isActiveAndEnabled)
+				SelectFromContacts();
+		}
 	}
 
 	public Vector3 SelectedTargetVelocity
@@ -126,12 +144,21 @@ public sealed class TargetSelector : MonoBehaviour
 	public float LastAimPointUpdateTime => m_LastAimPointUpdateTime;
 	public Transform VelocityTrackedTarget => m_VelocityTrackedTarget;
 	public TargetSelectionSnapshot LastSelection => m_LastSelection;
+	public TargetSelectionResult LastSelectionResult => m_LastSelectionResult;
+	public CombatContactBinding LastContactBinding => m_LastContactBinding;
 
 	/// <summary>Attack/Defense TargetEntity bonus. Not ForcedPriority. Not AI.EngageTarget.</summary>
 	public Transform MissionTarget
 	{
 		get => m_MissionTarget;
-		set => m_MissionTarget = value;
+		set
+		{
+			if (m_MissionTarget == value)
+				return;
+			m_MissionTarget = value;
+			if (isActiveAndEnabled)
+				SelectFromContacts();
+		}
 	}
 
 	public float SwitchThreshold
@@ -273,20 +300,17 @@ public sealed class TargetSelector : MonoBehaviour
 
 		m_VisibilityChecker = new VisibilityChecker(transform, m_Hits, m_AimCandidateScratch, m_DebugRays);
 		RefreshVisibilityCheckerConfig();
+		BindContactRegistryEvents();
 	}
 
 	private void OnEnable()
 	{
-		if (m_ContactRegistry == null)
-			m_ContactRegistry = GetComponent<DetectionProcessor>();
-		if (m_ContactRegistry != null)
-			m_ContactRegistry.ContactsChanged += HandleContactsChanged;
+		BindContactRegistryEvents();
 	}
 
 	private void OnDisable()
 	{
-		if (m_ContactRegistry != null)
-			m_ContactRegistry.ContactsChanged -= HandleContactsChanged;
+		UnbindContactRegistryEvents();
 	}
 	#endregion
 
@@ -316,9 +340,20 @@ public sealed class TargetSelector : MonoBehaviour
 
 	public void SelectFromContacts(Vector3 _visionOrigin)
 	{
+		if (PerformanceIsolation.DisableTargetSelector)
+			return;
 		using (InfantryProfilerMarkers.TargetSelect.Auto())
 		{
-			SelectFromContactsUnguarded(_visionOrigin);
+			PerfDiagWork.TargetSelects++;
+			PerfDiagAlloc.Begin(PerfDiagAlloc.TargetSelect);
+			try
+			{
+				SelectFromContactsUnguarded(_visionOrigin);
+			}
+			finally
+			{
+				PerfDiagAlloc.End();
+			}
 		}
 	}
 
@@ -330,15 +365,9 @@ public sealed class TargetSelector : MonoBehaviour
 
 		if (m_ContactRegistry != processor)
 		{
-			if (m_ContactRegistry != null)
-				m_ContactRegistry.ContactsChanged -= HandleContactsChanged;
+			UnbindContactRegistryEvents();
 			m_ContactRegistry = processor;
-		}
-
-		if (m_ContactRegistry != null)
-		{
-			m_ContactRegistry.ContactsChanged -= HandleContactsChanged;
-			m_ContactRegistry.ContactsChanged += HandleContactsChanged;
+			BindContactRegistryEvents();
 		}
 
 		if (m_ObservationSource == null)
@@ -361,16 +390,14 @@ public sealed class TargetSelector : MonoBehaviour
 		ResolveWeaponSuitability(out WeaponClassType weaponClass, out float effectiveRange);
 		Transform missionTarget = ResolveMissionTarget();
 
-		bool lostUnengageable = false;
-		if (m_SelectedTarget != null && !TargetEngageability.IsEngageable(m_SelectedTarget))
-		{
-			m_SelectedTarget = null;
-			m_HasSelectedAimPoint = false;
-			m_SelectedAimPointWorld = Vector3.zero;
-			lostUnengageable = true;
-		}
-
 		Transform previousSelected = m_SelectedTarget;
+		bool previousEngageable = previousSelected != null && TargetEngageability.IsEngageable(previousSelected);
+		bool previousVisibleNow = false;
+		if (previousSelected != null && m_ContactRegistry != null &&
+		    m_ContactRegistry.TryGetContact(previousSelected, out PerceivedContact previousContact) &&
+		    previousContact != null)
+			previousVisibleNow = previousContact.ObservationState == ObservationState.Observed;
+
 		m_SelectLogScratch.Length = 0;
 
 		m_ScoredScratch.Clear();
@@ -382,12 +409,13 @@ public sealed class TargetSelector : MonoBehaviour
 				PerceivedContact contact = pair.Value;
 				if (contact == null || contact.Target == null)
 					continue;
-				if (IsLineOfFireSuppressed(contact.Target))
+				bool isCurrent = previousSelected != null && contact.Target == previousSelected;
+				if (!isCurrent && IsLineOfFireSuppressed(contact.Target))
 				{
 					AppendReject(contact.Target, "LoFSuppressed");
 					continue;
 				}
-				if (!TryRevalidateSuppressedTarget(contact.Target, _visionOrigin))
+				if (!isCurrent && !TryRevalidateSuppressedTarget(contact.Target, _visionOrigin))
 				{
 					AppendReject(contact.Target, "LoFRevalidate");
 					continue;
@@ -453,65 +481,197 @@ public sealed class TargetSelector : MonoBehaviour
 			}
 		}
 
-		bool currentEligible = currentIndex >= 0;
-		float currentScore = currentEligible ? m_ScoredScratch[currentIndex].Score : float.MinValue;
+		bool currentEligible = currentIndex >= 0 && previousEngageable;
+		float currentScore = currentIndex >= 0 ? m_ScoredScratch[currentIndex].Score : float.MinValue;
 		Transform best = bestIndex >= 0 ? m_ScoredScratch[bestIndex].Target : null;
 		float candidateScore = bestIndex >= 0 ? bestScore : float.MinValue;
 
-		bool shouldSwitch = TargetSwitchMath.ShouldSwitch(
-			previousSelected,
-			currentEligible,
-			currentScore,
-			best,
-			candidateScore,
-			policy.SwitchThreshold,
-			out TargetSwitchReason switchReason);
-		if (lostUnengageable && best != null)
+		if (previousSelected != null && m_HasSelectedAimPoint)
 		{
-			shouldSwitch = true;
-			switchReason = TargetSwitchReason.LostCurrent;
+			Transform probe = previousSelected;
+			Vector3 probeAim = m_SelectedAimPointWorld;
+			bool probeHas = true;
+			if (CheckAndSuppressBlockedTarget(
+				    ref probe,
+				    ref probeAim,
+				    ref probeHas,
+				    GetFireOriginForLofCheck(_visionOrigin)))
+			{
+				BeginLofHold(previousSelected);
+				m_HasSelectedAimPoint = false;
+			}
+			else if (m_LofHoldTarget == previousSelected)
+				ClearLofHold();
 		}
 
-		int chosenIndex = shouldSwitch ? bestIndex : currentIndex;
-		Transform newTarget = chosenIndex >= 0 ? m_ScoredScratch[chosenIndex].Target : null;
+		TargetSelectionResult decided = TargetSelectionResultMath.Decide(
+			TargetKey(previousSelected),
+			currentEligible,
+			currentEligible ? currentScore : TargetSelectionResultMath.Unscored,
+			TargetKey(best),
+			best != null ? candidateScore : float.MinValue,
+			policy.SwitchThreshold,
+			previousVisibleNow);
+
+		bool currentKnown = previousSelected != null &&
+		                    (currentIndex >= 0 || previousEngageable || previousVisibleNow);
+		float lofElapsed = currentKnown ? CurrentLofHoldElapsed() : 0f;
+		bool currentLof = previousSelected != null && IsLineOfFireSuppressed(previousSelected);
+		float sinceSwitch = m_LastSwitchAt < 0f ? 99f : Time.time - m_LastSwitchAt;
+		bool bestVisible = false;
+		if (best != null && m_ContactRegistry != null &&
+		    m_ContactRegistry.TryGetContact(best, out PerceivedContact bestContact) &&
+		    bestContact != null)
+			bestVisible = bestContact.ObservationState == ObservationState.Observed;
+
+		decided = TargetPersistenceMath.Apply(
+			in decided,
+			currentKnown,
+			currentLof,
+			lofElapsed,
+			bestVisible,
+			m_LastSwitchFrom,
+			m_LastSwitchTo,
+			sinceSwitch);
+
+		Transform newTarget;
+		switch (decided.Decision)
+		{
+			case TargetSelectionDecision.Keep:
+				newTarget = previousSelected;
+				break;
+			case TargetSelectionDecision.Switch:
+				newTarget = best;
+				break;
+			default:
+				newTarget = null;
+				break;
+		}
+
+		int chosenIndex = IndexOfScored(newTarget);
 		bool hasAim = chosenIndex >= 0 && m_ScoredScratch[chosenIndex].HasAim;
 		Vector3 aimPoint = hasAim ? m_ScoredScratch[chosenIndex].AimPoint : Vector3.zero;
 		float selectedScore = chosenIndex >= 0 ? m_ScoredScratch[chosenIndex].Score : float.MinValue;
+		if (decided.Decision == TargetSelectionDecision.Keep && chosenIndex < 0)
+		{
+			hasAim = m_HasSelectedAimPoint;
+			aimPoint = m_SelectedAimPointWorld;
+			selectedScore = currentIndex >= 0 ? currentScore : selectedScore;
+		}
 
-		if (shouldSwitch && currentEligible && previousSelected != newTarget)
+		if (decided.Decision == TargetSelectionDecision.Switch && currentEligible && previousSelected != newTarget)
 		{
 			runnerUp = previousSelected;
 			runnerUpScore = currentScore;
 		}
-		else if (!shouldSwitch && switchReason == TargetSwitchReason.Hysteresis && best != newTarget)
+		else if (decided.Decision == TargetSelectionDecision.Keep &&
+		         decided.SwitchReason == TargetSwitchReason.Hysteresis &&
+		         best != newTarget)
 		{
 			runnerUp = best;
 			runnerUpScore = bestScore;
 		}
 
+		TargetClearReason postClear = TargetClearReason.None;
+		TargetSwitchReason postSwitch = TargetSwitchReason.None;
 		if (newTarget != null && hasAim)
 		{
 			Vector3 fireOrigin = GetFireOriginForLofCheck(_visionOrigin);
 			if (CheckAndSuppressBlockedTarget(ref newTarget, ref aimPoint, ref hasAim, fireOrigin))
 			{
-				newTarget = null;
 				hasAim = false;
 				aimPoint = Vector3.zero;
-				selectedScore = float.MinValue;
+				bool hold = TargetPersistenceMath.IsHoldActive(
+					previousSelected != null && newTarget == previousSelected,
+					true,
+					CurrentLofHoldElapsed());
+				if (hold || (previousSelected != null && newTarget == previousSelected))
+				{
+					newTarget = previousSelected;
+					postClear = TargetClearReason.None;
+					if (hold)
+						postSwitch = TargetSwitchReason.LoFHold;
+					BeginLofHold(previousSelected);
+				}
+				else if (TargetPersistenceMath.ShouldClearSelectionForLof(currentKnown, hold))
+				{
+					newTarget = null;
+					selectedScore = float.MinValue;
+					postClear = TargetClearReason.LoFSuppressed;
+					ClearLofHold();
+				}
+				else
+				{
+					hasAim = false;
+					postClear = TargetClearReason.None;
+				}
 			}
+			else
+				ClearLofHold();
 		}
 
 		if (TryRetainEngageTargetDuringWeaponMaintenance(_visionOrigin, ref newTarget, ref aimPoint, ref hasAim))
-			switchReason = TargetSwitchReason.WeaponMaintenanceRetain;
+		{
+			postSwitch = TargetSwitchReason.WeaponMaintenanceRetain;
+			postClear = TargetClearReason.None;
+			int retainIndex = IndexOfScored(newTarget);
+			if (retainIndex >= 0)
+				selectedScore = m_ScoredScratch[retainIndex].Score;
+		}
 
 		if (TryApplyForcedPriority(_visionOrigin, ref newTarget, ref aimPoint, ref hasAim) &&
 		    newTarget != previousSelected)
-			switchReason = TargetSwitchReason.ForcedPriority;
+		{
+			postSwitch = TargetSwitchReason.ForcedPriority;
+			postClear = TargetClearReason.None;
+			int forcedIndex = IndexOfScored(newTarget);
+			selectedScore = forcedIndex >= 0
+				? m_ScoredScratch[forcedIndex].Score
+				: TargetSelectionResultMath.Unscored;
+		}
+
+		float previousScoreForResult = currentIndex >= 0
+			? currentScore
+			: TargetSelectionResultMath.Unscored;
+		TargetSelectionResult result = TargetSelectionResultMath.FromFinalTargets(
+			TargetKey(previousSelected),
+			previousScoreForResult,
+			TargetKey(newTarget),
+			newTarget != null ? selectedScore : TargetSelectionResultMath.ClearedScore,
+			in decided,
+			postSwitch,
+			postClear);
+		result.PreviousTarget = previousSelected != null ? UnitActionLog.Slot(previousSelected) : null;
+		result.SelectedTarget = newTarget != null ? UnitActionLog.Slot(newTarget) : null;
 
 		bool changed = newTarget != previousSelected;
+		if (changed)
+		{
+			m_LastSwitchFrom = TargetKey(previousSelected);
+			m_LastSwitchTo = TargetKey(newTarget);
+			m_LastSwitchAt = Time.time;
+			ClearLofHold();
+		}
 		m_SelectedTarget = newTarget;
 		m_HasSelectedAimPoint = newTarget != null && hasAim;
 		m_SelectedAimPointWorld = m_HasSelectedAimPoint ? aimPoint : Vector3.zero;
+
+		UnitDiagnosticTrace trace = null;
+		if (UnitActionLog.Enabled || UnitDiagnosticLog.IsCapturing)
+			trace = UnitDiagnosticTrace.Get(this);
+		else
+			TryGetComponent(out trace);
+		if (trace != null)
+		{
+			trace.NoteSelectedTarget(newTarget, changed);
+			result = TargetSelectionResultMath.WithDecisionId(in result, trace.CurrentOrBeginDecision());
+		}
+
+		m_LastSelectionResult = result;
+		m_LastContactBinding = result.Decision == TargetSelectionDecision.Clear
+			? FireContactConsistencyMath.Invalidate(
+				FireContactConsistencyMath.Bind(result.DecisionId, TargetKey(previousSelected)))
+			: FireContactConsistencyMath.Bind(result.DecisionId, TargetKey(newTarget));
 
 		m_LastSelection = new TargetSelectionSnapshot
 		{
@@ -519,11 +679,13 @@ public sealed class TargetSelector : MonoBehaviour
 			RunnerUp = runnerUp,
 			SelectedScore = newTarget != null ? selectedScore : 0f,
 			RunnerUpScore = runnerUp != null ? runnerUpScore : 0f,
-			CurrentScore = previousSelected != null && currentEligible ? currentScore : 0f,
+			CurrentScore = previousSelected != null && currentIndex >= 0 ? currentScore : 0f,
 			CandidateScore = best != null ? candidateScore : 0f,
 			SwitchThreshold = policy.SwitchThreshold,
 			Switched = changed,
-			SwitchReason = switchReason,
+			SwitchReason = result.Decision == TargetSelectionDecision.Clear
+				? TargetSwitchReason.None
+				: result.SwitchReason,
 			Engageable = newTarget != null && hasAim && TargetEngageability.IsEngageable(newTarget),
 			HasAimPoint = hasAim,
 			ScoredCount = m_ScoredScratch.Count,
@@ -534,22 +696,18 @@ public sealed class TargetSelector : MonoBehaviour
 		if (changed)
 			SelectedTargetChanged?.Invoke(m_SelectedTarget);
 
-		if (UnitActionLog.Enabled)
-		{
-			LogSelectionIfNeeded(
-				changed,
-				newTarget,
-				selectedScore,
-				hasAim,
-				aimPoint,
-				runnerUp,
-				runnerUpScore,
-				changed,
-				switchReason,
-				currentEligible ? currentScore : 0f,
-				best != null ? candidateScore : 0f,
-				policy.SwitchThreshold);
-		}
+		LogSelectionIfNeeded(
+			previousSelected,
+			newTarget,
+			selectedScore,
+			hasAim,
+			aimPoint,
+			runnerUp,
+			runnerUpScore,
+			currentIndex >= 0 ? currentScore : 0f,
+			best != null ? candidateScore : 0f,
+			policy.SwitchThreshold,
+			in result);
 
 		UpdateTargetVelocityEstimate(newTarget, aimPoint, hasAim);
 	}
@@ -557,6 +715,7 @@ public sealed class TargetSelector : MonoBehaviour
 	public void ClearSelection(bool _invokeEvent)
 	{
 		bool had = m_SelectedTarget != null;
+		string previousKey = TargetKey(m_SelectedTarget);
 		m_SelectedTarget = null;
 		m_HasSelectedAimPoint = false;
 		m_SelectedAimPointWorld = Vector3.zero;
@@ -565,8 +724,16 @@ public sealed class TargetSelector : MonoBehaviour
 		m_LastVelocityRaw = Vector3.zero;
 		m_PreviousAimPointForVelocity = Vector3.zero;
 
-		if (_invokeEvent && had)
-			SelectedTargetChanged?.Invoke(null);
+		if (had)
+		{
+			m_LastSelectionResult = TargetSelectionResultMath.Clear(
+				previousKey,
+				m_LastSelectionResult.SelectedScore,
+				TargetClearReason.CurrentTargetInvalid);
+			m_LastContactBinding = FireContactConsistencyMath.Invalidate(in m_LastContactBinding);
+			if (_invokeEvent)
+				SelectedTargetChanged?.Invoke(null);
+		}
 	}
 
 	public void SuppressCurrentTargetForLineOfFire(float _seconds)
@@ -577,13 +744,31 @@ public sealed class TargetSelector : MonoBehaviour
 
 		float expireTime = Time.time + Mathf.Max(0f, _seconds);
 		m_LineOfFireSuppressedTargets[currentTarget] = expireTime;
+		m_HasSelectedAimPoint = false;
+		BeginLofHold(currentTarget);
 
 		if (m_LogLineOfFireSuppression)
-			Debug.Log($"[LoFSup] {name}: SUPPRESS '{currentTarget.name}' for {_seconds:F2}s (expire={expireTime:F2})", this);
-		if (UnitActionLog.Enabled)
-			UnitActionLog.Write(this, UnitActionLog.Select, "lofSuppress tgt=" + UnitActionLog.Slot(currentTarget) + " sec=" + UnitActionLog.F2(_seconds));
-
-		ClearSelection(true);
+			Debug.Log($"[LoFSup] {name}: HOLD '{currentTarget.name}' for {_seconds:F2}s (expire={expireTime:F2})", this);
+		if (UnitActionLog.Enabled || UnitDiagnosticLog.IsCapturing)
+		{
+			UnitDiagnosticTrace.Get(this)?.NoteSelectedTarget(currentTarget, false);
+			var lofContext = new DiagnosticTargetSelectContext
+			{
+				OldTarget = UnitActionLog.Slot(currentTarget),
+				NewTarget = UnitActionLog.Slot(currentTarget),
+				LofSuppressed = true,
+				Switched = false,
+				SwitchReason = TargetSwitchReason.LoFHold,
+				CombatSelectedTarget = UnitActionLog.Slot(currentTarget),
+				AimPointValid = false,
+				Los = false
+			};
+			UnitDiagnosticTarget.EmitHold(this, in lofContext);
+			UnitActionLog.Write(
+				this,
+				UnitActionLog.Select,
+				"lofHold tgt=" + UnitActionLog.Slot(currentTarget) + " sec=" + UnitActionLog.F2(_seconds));
+		}
 	}
 
 	public bool IsLineOfFireSuppressed(Transform _candidate)
@@ -595,6 +780,32 @@ public sealed class TargetSelector : MonoBehaviour
 			return true;
 
 		return false;
+	}
+
+	private void BeginLofHold(Transform _target)
+	{
+		if (_target == null)
+			return;
+		if (m_LofHoldTarget != _target)
+		{
+			m_LofHoldTarget = _target;
+			m_LofHoldStartedAt = Time.time;
+			m_LoggedLofHold = false;
+		}
+	}
+
+	private void ClearLofHold()
+	{
+		m_LofHoldTarget = null;
+		m_LofHoldStartedAt = -1f;
+		m_LoggedLofHold = false;
+	}
+
+	private float CurrentLofHoldElapsed()
+	{
+		if (m_LofHoldTarget == null || m_LofHoldStartedAt < 0f)
+			return 0f;
+		return Mathf.Max(0f, Time.time - m_LofHoldStartedAt);
 	}
 
 	/// <summary>Harness / interrupt reset. Production combat uses timed retry, not this.</summary>
@@ -625,44 +836,60 @@ public sealed class TargetSelector : MonoBehaviour
 	}
 
 	private void LogSelectionIfNeeded(
-		bool _changed,
+		Transform _oldTarget,
 		Transform _newTarget,
 		float _selectedScore,
 		bool _hasAim,
 		Vector3 _aimPoint,
 		Transform _runnerUp,
 		float _runnerUpScore,
-		bool _switched,
-		TargetSwitchReason _switchReason,
 		float _currentScore,
 		float _candidateScore,
-		float _switchThreshold)
+		float _switchThreshold,
+		in TargetSelectionResult _result)
 	{
-		bool hysteresisHold = _switchReason == TargetSwitchReason.Hysteresis && _runnerUp != null;
+		bool changed = _newTarget != _oldTarget;
+		bool hysteresisHold = _result.Decision == TargetSelectionDecision.Keep &&
+		                      _result.SwitchReason == TargetSwitchReason.Hysteresis &&
+		                      _runnerUp != null;
 		bool hysteresisLog = hysteresisHold &&
-		                     (_switchReason != m_LastLoggedSwitchReason || _runnerUp != m_LastLoggedRunnerUp);
+		                     (_result.SwitchReason != m_LastLoggedSwitchReason || _runnerUp != m_LastLoggedRunnerUp);
 		bool scoreShift = _newTarget != null &&
 		                  _newTarget == m_LastLoggedSelected &&
 		                  m_LastLoggedScore > float.MinValue / 4f &&
 		                  Mathf.Abs(_selectedScore - m_LastLoggedScore) >= 1f;
-		if (!_changed && !scoreShift && !hysteresisLog)
+		bool clearLog = _result.Decision == TargetSelectionDecision.Clear && _oldTarget != null;
+		bool holdKeep = _result.Decision == TargetSelectionDecision.Keep &&
+		                _result.SwitchReason == TargetSwitchReason.LoFHold;
+		bool pingPongKeep = _result.Decision == TargetSelectionDecision.Keep &&
+		                    _result.SwitchReason == TargetSwitchReason.PingPongHold;
+		if (!changed && !scoreShift && !hysteresisLog && !clearLog && !holdKeep && !pingPongKeep)
 			return;
+		if (holdKeep && m_LoggedLofHold)
+			return;
+		if (holdKeep)
+			m_LoggedLofHold = true;
 
 		m_LastLoggedSelected = _newTarget;
 		m_LastLoggedScore = _selectedScore;
-		m_LastLoggedSwitchReason = _switchReason;
+		m_LastLoggedSwitchReason = _result.SwitchReason;
 		m_LastLoggedRunnerUp = _runnerUp;
 		bool engageable = _newTarget != null && _hasAim && TargetEngageability.IsEngageable(_newTarget);
 		string payload = "selected=" + (_newTarget != null ? UnitActionLog.Slot(_newTarget) : "none") +
-		                 " score=" + (_newTarget != null ? UnitActionLog.F2(_selectedScore) : "-") +
+		                 " score=" + (_newTarget != null
+			                 ? UnitActionLog.F2(_selectedScore)
+			                 : TargetSelectionResultMath.FormatScore(_result.SelectedScore)) +
 		                 " engageable=" + (engageable ? "1" : "0") +
 		                 " aim=" + (_hasAim ? "1" : "0") +
-		                 " switch=" + (_switched ? "1" : "0") +
-		                 " switchReason=" + _switchReason +
+		                 " switch=" + (changed ? "1" : "0") +
+		                 " decision=" + _result.Decision +
+		                 " switchReason=" + _result.SwitchReason +
+		                 " reason=" + _result.Reason +
 		                 " currentScore=" + UnitActionLog.F2(_currentScore) +
 		                 " candidateScore=" + UnitActionLog.F2(_candidateScore) +
-		                 " switchThreshold=" + UnitActionLog.F2(_switchThreshold);
-		if (_changed)
+		                 " switchThreshold=" + UnitActionLog.F2(_switchThreshold) +
+		                 " " + TargetSelectionResultMath.Format(in _result);
+		if (changed)
 			payload += " retainRange=" + UnitActionLog.F1(ResolveRetainRangeMeters());
 		if (_hasAim)
 			payload += " aimPt=" + UnitActionLog.Vec(_aimPoint);
@@ -670,9 +897,122 @@ public sealed class TargetSelector : MonoBehaviour
 			payload += " runnerUp=" + UnitActionLog.Slot(_runnerUp) + ":" + UnitActionLog.F2(_runnerUpScore);
 		if (m_SelectLogScratch.Length > 0)
 			payload += " rejected=" + m_SelectLogScratch;
-		UnitActionLog.Write(this, UnitActionLog.Select, payload);
-		if (_changed || hysteresisLog)
-			UnitActionLog.Timeline(UnitActionLog.Select, "actor=" + UnitActionLog.Slot(this) + " " + payload);
+		UnitDiagnosticLog.Write(this, UnitActionLog.Select, payload);
+
+		Transform aiTarget = null;
+		if (TryGetComponent(out UnitAIController ai))
+			aiTarget = ai.CurrentEngageTarget;
+		PerceivedContact contact = null;
+		Transform contactTarget = _newTarget != null ? _newTarget : _oldTarget;
+		if (contactTarget != null && TryGetComponent(out DetectionProcessor registry))
+			registry.TryGetContact(contactTarget, out contact);
+		bool mismatch = TargetCombatMismatch.IsMismatch(aiTarget, _newTarget);
+		bool lof = _newTarget != null && IsLineOfFireSuppressed(_newTarget);
+		bool oldVisible = false;
+		if (_oldTarget != null && TryGetComponent(out DetectionProcessor oldReg) &&
+		    oldReg.TryGetContact(_oldTarget, out PerceivedContact oldContact) &&
+		    oldContact != null)
+			oldVisible = oldContact.ObservationState == ObservationState.Observed;
+		var selectContext = new DiagnosticTargetSelectContext
+		{
+			OldTarget = _oldTarget != null ? UnitActionLog.Slot(_oldTarget) : "none",
+			NewTarget = _newTarget != null ? UnitActionLog.Slot(_newTarget) : "none",
+			OldScore = _currentScore,
+			NewScore = _newTarget != null ? _selectedScore : _result.SelectedScore,
+			SwitchThreshold = _switchThreshold,
+			AiEngageTarget = aiTarget != null ? UnitActionLog.Slot(aiTarget) : "none",
+			CombatSelectedTarget = _newTarget != null ? UnitActionLog.Slot(_newTarget) : "none",
+			VisibleNow = contact != null && contact.ObservationState == ObservationState.Observed,
+			OldVisible = oldVisible,
+			OldLof = _oldTarget != null && IsLineOfFireSuppressed(_oldTarget),
+			NewLof = lof,
+			AimPointValid = _hasAim,
+			Los = _hasAim,
+			LofSuppressed = lof || holdKeep || _result.ClearReason == TargetClearReason.LoFSuppressed,
+			Relationship = contact != null ? contact.Relationship : PerceivedRelationship.Unknown,
+			Identity = contact != null ? contact.Identity : PerceivedIdentity.Unknown,
+			CurrentValid = _oldTarget != null && _currentScore > float.MinValue / 4f,
+			Switched = changed,
+			SwitchReason = _result.SwitchReason,
+			Mismatch = mismatch
+		};
+
+		if (_result.Decision == TargetSelectionDecision.Clear && _oldTarget != null)
+		{
+			UnitDiagnosticTrace trace = UnitDiagnosticTrace.Get(this);
+			var clearContext = new DiagnosticTargetClearContext
+			{
+				Unit = UnitActionLog.Slot(this),
+				DecisionId = _result.DecisionId,
+				EngagementId = trace != null ? trace.EngagementId : UnitDiagnosticTrace.EmptyEngagement,
+				OldTarget = UnitActionLog.Slot(_oldTarget),
+				Reason = _result.Reason,
+				OldScore = _result.PreviousScore,
+				VisibleNow = contact != null && contact.ObservationState == ObservationState.Observed,
+				AimPointValid = _hasAim,
+				Los = _hasAim
+			};
+			if (_result.ClearReason == TargetClearReason.LoFSuppressed)
+				UnitDiagnosticLineOfFire.CopyIntoClear(ref clearContext, in m_LastLineOfFireCheck, in m_LastLofState);
+			UnitDiagnosticTarget.EmitClear(this, in clearContext);
+			if (_result.ClearReason == TargetClearReason.LoFSuppressed)
+				UnitDiagnosticCounters.AddTarget("LoFSuppressedClear");
+			UnitDiagnosticLog.Write(this, UnitActionLog.TargetSelect, TargetSelectionResultMath.Format(in _result));
+			if (mismatch)
+				UnitDiagnosticCounters.AddTarget("AICombatMismatch");
+		}
+		else if (holdKeep || pingPongKeep)
+			UnitDiagnosticTarget.EmitHold(this, in selectContext);
+		else
+			UnitDiagnosticTarget.Emit(this, in selectContext);
+
+		if (_newTarget != null && selectContext.VisibleNow)
+			UnitDiagnosticCombatRange.NoteFromActor(this, DiagnosticCombatRangeKind.FireCandidate, _newTarget);
+		if (_newTarget != null && selectContext.Los)
+			UnitDiagnosticCombatRange.NoteFromActor(this, DiagnosticCombatRangeKind.Los, _newTarget);
+
+		DiagnosticTargetRelationContext relation = TargetCombatMismatch.Diagnose(
+			aiTarget,
+			_newTarget,
+			_result.DecisionId);
+		UnitDiagnosticTarget.EmitRelation(this, in relation);
+	}
+
+	private int IndexOfScored(Transform _target)
+	{
+		if (_target == null)
+			return -1;
+		for (int i = 0; i < m_ScoredScratch.Count; i++)
+		{
+			if (m_ScoredScratch[i].Target == _target)
+				return i;
+		}
+
+		return -1;
+	}
+
+	/// <summary>Stable id for Decide. Slot names can collide when EntityId is unset in EditMode.</summary>
+	private static string TargetKey(Transform _target)
+	{
+		return _target != null ? _target.GetEntityId().ToString() : null;
+	}
+
+	private void BindContactRegistryEvents()
+	{
+		if (m_ContactRegistry == null)
+			m_ContactRegistry = GetComponent<DetectionProcessor>();
+		if (m_ContactRegistry == null)
+			return;
+
+		m_ContactRegistry.ContactsChanged -= HandleContactsChanged;
+		m_ContactRegistry.ContactsChanged += HandleContactsChanged;
+	}
+
+	private void UnbindContactRegistryEvents()
+	{
+		if (m_ContactRegistry == null)
+			return;
+		m_ContactRegistry.ContactsChanged -= HandleContactsChanged;
 	}
 
 	private void HandleContactsChanged()
@@ -734,76 +1074,44 @@ public sealed class TargetSelector : MonoBehaviour
 		ref bool _hasAimPoint,
 		Vector3 _origin)
 	{
+#if UNITY_EDITOR
+		if (!Application.isPlaying)
+			return false;
+#endif
 		if (!_hasAimPoint)
 			return false;
-		if (m_Hits == null || m_LayerMask == 0)
+		if (m_Hits == null)
 			return false;
 
-		Vector3 dir = _aimPoint - _origin;
-		float dist = dir.magnitude;
-		if (dist < 0.05f)
-			return false;
-
-		dir /= dist;
-
-		int hitCount = Physics.SphereCastNonAlloc(
+		LineOfFireCheck check = LineOfFireQuery.Evaluate(
+			transform,
+			m_Team != null ? m_Team.Team : UnitTeamId.Player,
+			_target,
 			_origin,
+			_aimPoint,
 			m_LineOfFireSafetyRadius,
-			dir,
-			m_Hits,
-			dist,
 			m_LayerMask,
-			m_QueryTriggerInteraction);
-		SortRaycastHitsByDistance(m_Hits, hitCount);
+			m_QueryTriggerInteraction,
+			m_Hits,
+			m_LineOfFireSeenRoots,
+			LineOfFirePolicy.TargetSelection);
+		m_LastLineOfFireCheck = check;
+		m_LastLofState = m_LofTracker.Note(check.Result, Time.time);
+		check.ClearClass = LineOfFireQuery.ClassifyClear(in check, m_LastLofState.ConsecutiveSuppressedTicks);
+		m_LastLineOfFireCheck = check;
 
-		UnitTeamId myTeam = m_Team != null ? m_Team.Team : UnitTeamId.Player;
-		m_LineOfFireSeenRoots.Clear();
+		string targetSlot = _target != null ? UnitActionLog.Slot(_target) : "none";
+		bool log = UnitActionLog.Enabled || UnitDiagnosticLog.IsCapturing;
+		if (log && (check.Result == LineOfFireResult.Suppressed || m_LastLofState.Changed))
+			UnitDiagnosticLineOfFire.EmitCheck(this, in check, in m_LastLofState, targetSlot);
+		if (log && m_LastLofState.Changed)
+			UnitDiagnosticLineOfFire.EmitState(this, in m_LastLofState, in check, targetSlot);
 
-		for (int h = 0; h < hitCount; h++)
-		{
-			Collider hc = m_Hits[h].collider;
-			if (hc == null)
-				continue;
-			if (hc.transform == transform || hc.transform.IsChildOf(transform))
-				continue;
-			if (hc.transform == _target || hc.transform.IsChildOf(_target))
-				return false;
+		if (check.Result != LineOfFireResult.Suppressed)
+			return false;
 
-			if (hc.GetComponent<UnitBodyHitZone>() == null && hc.GetComponentInParent<UnitBodyHitZone>() == null)
-				continue;
-
-			UnitTeam hitTeam = hc.GetComponentInParent<UnitTeam>();
-			if (hitTeam == null)
-				continue;
-			if (!m_LineOfFireSeenRoots.Add(hitTeam.transform))
-				continue;
-			if (hitTeam.Team != myTeam && hitTeam.Team != UnitTeamId.Neutral)
-				continue;
-
-			m_LineOfFireSuppressedTargets[_target] = Time.time + m_LineOfFireBlockedRetrySeconds;
-			return true;
-		}
-
-		return false;
-	}
-
-	private static void SortRaycastHitsByDistance(RaycastHit[] _hits, int _count)
-	{
-		if (_hits == null || _count <= 1)
-			return;
-
-		for (int i = 1; i < _count; i++)
-		{
-			RaycastHit key = _hits[i];
-			int j = i - 1;
-			while (j >= 0 && _hits[j].distance > key.distance)
-			{
-				_hits[j + 1] = _hits[j];
-				j--;
-			}
-
-			_hits[j + 1] = key;
-		}
+		m_LineOfFireSuppressedTargets[_target] = Time.time + m_LineOfFireBlockedRetrySeconds;
+		return true;
 	}
 
 	private void CleanupExpiredSuppressedTargets()
@@ -834,60 +1142,23 @@ public sealed class TargetSelector : MonoBehaviour
 		m_LineOfFireSuppressedTargets.Remove(_candidate);
 
 		Vector3 targetCenter = GetCandidateRoughCenter(_candidate);
-		Vector3 dir = targetCenter - _origin;
-		float dist = dir.magnitude;
-		if (dist < 0.05f)
+		LineOfFireCheck check = LineOfFireQuery.Evaluate(
+			transform,
+			m_Team != null ? m_Team.Team : UnitTeamId.Player,
+			_candidate,
+			_origin,
+			targetCenter,
+			m_LineOfFireSafetyRadius,
+			m_LayerMask,
+			m_QueryTriggerInteraction,
+			m_Hits,
+			m_LineOfFireSeenRoots,
+			LineOfFirePolicy.TargetSelection);
+		if (check.Result != LineOfFireResult.Suppressed)
 			return true;
 
-		dir /= dist;
-
-		int hitCount = Physics.SphereCastNonAlloc(
-			_origin,
-			m_LineOfFireSafetyRadius,
-			dir,
-			m_Hits,
-			dist,
-			m_LayerMask,
-			m_QueryTriggerInteraction);
-
-		UnitTeamId myTeam = m_Team != null ? m_Team.Team : UnitTeamId.Player;
-		float closestDist = float.MaxValue;
-		Collider closestCollider = null;
-		m_LineOfFireSeenRoots.Clear();
-
-		for (int h = 0; h < hitCount; h++)
-		{
-			Collider hc = m_Hits[h].collider;
-			if (hc == null || hc.transform == transform || hc.transform.IsChildOf(transform))
-				continue;
-			if (hc.GetComponent<UnitBodyHitZone>() == null && hc.GetComponentInParent<UnitBodyHitZone>() == null)
-				continue;
-
-			UnitTeam hitTeamRoot = hc.GetComponentInParent<UnitTeam>();
-			if (hitTeamRoot != null && !m_LineOfFireSeenRoots.Add(hitTeamRoot.transform))
-				continue;
-
-			if (m_Hits[h].distance < closestDist)
-			{
-				closestDist = m_Hits[h].distance;
-				closestCollider = hc;
-			}
-		}
-
-		if (closestCollider != null)
-		{
-			if (closestCollider.transform == _candidate || closestCollider.transform.IsChildOf(_candidate))
-				return true;
-
-			UnitTeam hitTeam = closestCollider.GetComponentInParent<UnitTeam>();
-			if (hitTeam != null && (hitTeam.Team == myTeam || hitTeam.Team == UnitTeamId.Neutral))
-			{
-				m_LineOfFireSuppressedTargets[_candidate] = Time.time + m_LineOfFireBlockedRetrySeconds;
-				return false;
-			}
-		}
-
-		return true;
+		m_LineOfFireSuppressedTargets[_candidate] = Time.time + m_LineOfFireBlockedRetrySeconds;
+		return false;
 	}
 
 	private static Vector3 GetCandidateRoughCenter(Transform _candidate)

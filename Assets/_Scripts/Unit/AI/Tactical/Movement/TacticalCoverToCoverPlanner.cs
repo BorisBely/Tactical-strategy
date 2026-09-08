@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -9,7 +9,7 @@ public sealed class TacticalCoverToCoverPlanner
 	#region Nested
 	private struct RankedCover
 	{
-		public CoverCandidate Cover;
+		public LegacyCoverCandidate Cover;
 		public float Value;
 	}
 	#endregion
@@ -23,7 +23,7 @@ public sealed class TacticalCoverToCoverPlanner
 	#endregion
 
 	#region Private Fields
-	private readonly List<CoverCandidate> m_Collected = new List<CoverCandidate>(24);
+	private readonly List<LegacyCoverCandidate> m_Collected = new List<LegacyCoverCandidate>(24);
 	private readonly List<RankedCover> m_Useful = new List<RankedCover>(8);
 	private readonly List<TacticalCoverFilterRejection> m_Rejections = new List<TacticalCoverFilterRejection>(16);
 	private readonly List<Vector3> m_Hints = new List<Vector3>(8);
@@ -155,7 +155,7 @@ public sealed class TacticalCoverToCoverPlanner
 			Vector3.Lerp(_situation.Origin, _situation.Destination, 0.5f)));
 	}
 
-	private void AddRange(IReadOnlyList<CoverCandidate> _covers)
+	private void AddRange(IReadOnlyList<LegacyCoverCandidate> _covers)
 	{
 		if (_covers == null)
 			return;
@@ -163,7 +163,7 @@ public sealed class TacticalCoverToCoverPlanner
 			AddUnique(_covers[i]);
 	}
 
-	private void AddUnique(CoverCandidate _cover)
+	private void AddUnique(LegacyCoverCandidate _cover)
 	{
 		if (_cover == null)
 			return;
@@ -182,7 +182,7 @@ public sealed class TacticalCoverToCoverPlanner
 		m_Useful.Clear();
 		for (int i = 0; i < m_Collected.Count; i++)
 		{
-			CoverCandidate cover = m_Collected[i];
+			LegacyCoverCandidate cover = m_Collected[i];
 			TacticalCoverHopRejectReason reject = TacticalCoverToCoverFilter.Classify(
 				cover, in _situation, _probe);
 			if (reject != TacticalCoverHopRejectReason.None)
@@ -240,7 +240,7 @@ public sealed class TacticalCoverToCoverPlanner
 	{
 		for (int i = 0; i < m_Useful.Count && _destination.Count < _cap; i++)
 		{
-			CoverCandidate cover = m_Useful[i].Cover;
+			LegacyCoverCandidate cover = m_Useful[i].Cover;
 			m_HopScratch.Clear();
 			m_HopScratch.Add(TacticalRouteWaypoint.CoverHop(
 				cover.Position, cover.CandidateId, cover.RegionId));
@@ -260,11 +260,11 @@ public sealed class TacticalCoverToCoverPlanner
 		{
 			for (int j = i + 1; j < m_Useful.Count && _destination.Count < _cap && added < 2; j++)
 			{
-				CoverCandidate a = m_Useful[i].Cover;
-				CoverCandidate b = m_Useful[j].Cover;
+				LegacyCoverCandidate a = m_Useful[i].Cover;
+				LegacyCoverCandidate b = m_Useful[j].Cover;
 				if (!IsProgressOrder(a, b, in _situation))
 				{
-					CoverCandidate swap = a;
+					LegacyCoverCandidate swap = a;
 					a = b;
 					b = swap;
 					if (!IsProgressOrder(a, b, in _situation))
@@ -287,8 +287,8 @@ public sealed class TacticalCoverToCoverPlanner
 	}
 
 	private static bool IsProgressOrder(
-		CoverCandidate _first,
-		CoverCandidate _second,
+		LegacyCoverCandidate _first,
+		LegacyCoverCandidate _second,
 		in TacticalRouteSituation _situation)
 	{
 		Vector3 span = _situation.Destination - _situation.Origin;

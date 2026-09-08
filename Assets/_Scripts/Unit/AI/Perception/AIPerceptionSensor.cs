@@ -17,6 +17,7 @@ public sealed class AIPerceptionSensor : MonoBehaviour
 
 	#region Public Properties
 	public AIPerceptionFrame CurrentFrame => m_CurrentFrame;
+	public static int RebuildInvocationCount { get; private set; }
 	#endregion
 
 	#region Unity Lifecycle
@@ -36,9 +37,16 @@ public sealed class AIPerceptionSensor : MonoBehaviour
 	#region Public Methods
 	public void Rebuild()
 	{
+		AICommandOwnershipGuard.NotePerceptionRebuildFromCallStack();
 		if (m_Registry == null)
 			TryGetComponent(out m_Registry);
+		RebuildInvocationCount++;
 		m_CurrentFrame = AIPerceptionFrameBuilder.Build(m_Registry, m_Scratch);
+	}
+
+	public static void ResetRebuildInvocationCountForTests()
+	{
+		RebuildInvocationCount = 0;
 	}
 	#endregion
 }

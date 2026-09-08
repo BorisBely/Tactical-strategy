@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// One walkable-side wall sample. Derived from #13 geometry, not a designer Street flag.
@@ -10,7 +10,7 @@ public struct TacticalWallAnchor
 	public Vector3 Normal;
 	public float Length;
 
-	public static TacticalWallAnchor FromCover(CoverCandidate _cover, float _insetMeters)
+	public static TacticalWallAnchor FromCover(LegacyCoverCandidate _cover, float _insetMeters)
 	{
 		if (_cover == null)
 			return default;

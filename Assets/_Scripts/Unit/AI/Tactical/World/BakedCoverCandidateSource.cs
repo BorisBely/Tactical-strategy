@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -22,7 +22,7 @@ public sealed class BakedCoverCandidateSource : ICoverCandidateSource
 		CoverRegionId _region,
 		Bounds _bounds,
 		int _geometryVersion,
-		List<CoverCandidate> _destination)
+		List<LegacyCoverCandidate> _destination)
 	{
 		if (_destination == null || m_Baked == null)
 			return;
@@ -31,7 +31,7 @@ public sealed class BakedCoverCandidateSource : ICoverCandidateSource
 			BakedCoverCandidateRecord record = m_Baked[i];
 			if (record.RegionX != _region.X || record.RegionZ != _region.Z)
 				continue;
-			CoverCandidate candidate = record.ToCandidate();
+			LegacyCoverCandidate candidate = record.ToCandidate();
 			candidate.GeometryVersion = _geometryVersion;
 			_destination.Add(candidate);
 		}

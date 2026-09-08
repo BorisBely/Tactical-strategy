@@ -8,7 +8,7 @@ using UnityEngine;
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(58)]
-public sealed class UnitWeaponRecoilController : MonoBehaviour
+public sealed class UnitWeaponRecoilController : MonoBehaviour, IUnitWeaponCombatTick
 {
 	[Tooltip("Runtime оружия, где хранится RecoilOffset.")]
 	[SerializeField] private UnitWeaponRuntime m_WeaponRuntime;
@@ -84,26 +84,37 @@ public sealed class UnitWeaponRecoilController : MonoBehaviour
 
 	private void OnDisable()
 	{
+		UnitWeaponCombatTickScheduler.Deactivate(this);
 		if (m_FireController != null)
 			m_FireController.ShotFired -= HandleShotFired;
 	}
 
-	private void Update()
+	public void RunWeaponCombatTick(float _deltaTime)
 	{
 		if (m_WeaponRuntime == null || m_WeaponRuntime.TransientState == null ||
 		    m_WeaponRuntime.CurrentWeaponDefinition == null)
+		{
+			UnitWeaponCombatTickScheduler.Deactivate(this);
 			return;
+		}
+		if (!UnitWeaponCombatActivity.ShouldTickRecoil(m_WeaponRuntime))
+		{
+			m_DebugLastRecoveryPerSecond = 0f;
+			UnitWeaponCombatTickScheduler.Deactivate(this);
+			return;
+		}
 
 		Vector2 current = m_WeaponRuntime.TransientState.RecoilOffset;
 		if (current.sqrMagnitude <= 1e-10f)
 		{
 			m_DebugLastRecoveryPerSecond = 0f;
+			UnitWeaponCombatTickScheduler.Deactivate(this);
 			return;
 		}
 
 		float recoveryPerSecond = CalculateCurrentRecoveryPerSecond();
 		m_DebugLastRecoveryPerSecond = recoveryPerSecond;
-		Vector2 next = WeaponRecoilMath.Recover(current, recoveryPerSecond, Time.deltaTime);
+		Vector2 next = WeaponRecoilMath.Recover(current, recoveryPerSecond, _deltaTime);
 		if (next != current)
 			m_WeaponRuntime.SetRecoilOffset(next);
 	}
@@ -174,6 +185,7 @@ public sealed class UnitWeaponRecoilController : MonoBehaviour
 		LastKick = kick.Delta;
 		LastVisualImpulse = kick.VisualImpulse;
 		m_DebugLastKick = kick.Delta;
+		UnitWeaponCombatTickScheduler.Activate(this);
 	}
 
 	private WeaponRecoilKick CalculateKick(AmmoDefinition _ammoDefinition)

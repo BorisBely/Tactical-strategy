@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// One #14C.4 observe pass. Facing and ThreatFit are independent of Move.
@@ -95,7 +95,7 @@ public sealed class ThreatDirectionReorientation
 
 	public ThreatDirectionReorientationResult Observe(
 		in ThreatDirectionKnowledge _knowledge,
-		CoverCandidate _occupying = null,
+		LegacyCoverCandidate _occupying = null,
 		float _currentYawDegrees = 0f,
 		ThreatDirectionFacingReason _reason = ThreatDirectionFacingReason.ThreatDirectionChanged)
 	{
@@ -165,7 +165,7 @@ public sealed class ThreatDirectionReorientation
 	#region Private Methods
 	private CoverThreatFit StampFit(
 		in ThreatDirectionKnowledge _knowledge,
-		CoverCandidate _occupying,
+		LegacyCoverCandidate _occupying,
 		ref ThreatDirectionReorientationResult _result)
 	{
 		if (_occupying == null)

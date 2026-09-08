@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// #13.3 / #13.5 switching gate. Does not Move. Does not change G5 / #12.
@@ -17,8 +17,8 @@ public static class CoverSwitchMath
 	}
 
 	public static float ComputeSwitchingCost(
-		CoverCandidate _from,
-		CoverCandidate _to,
+		LegacyCoverCandidate _from,
+		LegacyCoverCandidate _to,
 		in CoverSituation _situation)
 	{
 		if (_to == null)

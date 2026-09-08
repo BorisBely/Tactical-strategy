@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// #13.3 factor scores. Weights are prototype, not freeze. Does not Fire / Move / Lean.
@@ -12,14 +12,14 @@ public static class CoverScoreMath
 	#endregion
 
 	#region Public Methods
-	public static CoverProtectionProfile ProfileForStance(CoverCandidate _candidate, CoverStance _stance)
+	public static CoverProtectionProfile ProfileForStance(LegacyCoverCandidate _candidate, CoverStance _stance)
 	{
 		if (_candidate == null)
 			return default;
 		return _stance == CoverStance.Crouch ? _candidate.CrouchProfile : _candidate.StandingProfile;
 	}
 
-	public static float ProtectionScore(CoverCandidate _candidate, in CoverSituation _situation)
+	public static float ProtectionScore(LegacyCoverCandidate _candidate, in CoverSituation _situation)
 	{
 		if (_candidate == null)
 			return 0f;
@@ -36,7 +36,7 @@ public static class CoverScoreMath
 	}
 
 	public static float VisibilityScore(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los)
 	{
@@ -51,7 +51,7 @@ public static class CoverScoreMath
 		return 2f + facing;
 	}
 
-	public static float TravelCost(CoverCandidate _candidate, in CoverSituation _situation)
+	public static float TravelCost(LegacyCoverCandidate _candidate, in CoverSituation _situation)
 	{
 		if (_candidate == null)
 			return 0f;
@@ -63,7 +63,7 @@ public static class CoverScoreMath
 	}
 
 	public static float FireLaneScore(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los)
 	{
@@ -78,7 +78,7 @@ public static class CoverScoreMath
 		return 1.2f;
 	}
 
-	public static float MissionScore(CoverCandidate _candidate, in CoverSituation _situation)
+	public static float MissionScore(LegacyCoverCandidate _candidate, in CoverSituation _situation)
 	{
 		if (_candidate == null || !_situation.HasTarget || _situation.Mission == CoverMissionIntent.Hold)
 			return 0f;
@@ -93,7 +93,7 @@ public static class CoverScoreMath
 		return Mathf.Clamp(-delta, -0.6f, 0.8f);
 	}
 
-	public static float WeaponScore(CoverCandidate _candidate, in CoverSituation _situation)
+	public static float WeaponScore(LegacyCoverCandidate _candidate, in CoverSituation _situation)
 	{
 		if (_candidate == null)
 			return 0f;
@@ -124,12 +124,12 @@ public static class CoverScoreMath
 		}
 	}
 
-	public static float EscapeScore(CoverCandidate _candidate, in CoverSituation _situation)
+	public static float EscapeScore(LegacyCoverCandidate _candidate, in CoverSituation _situation)
 	{
 		return 0f;
 	}
 
-	public static float ExposureScore(CoverCandidate _candidate, in CoverSituation _situation)
+	public static float ExposureScore(LegacyCoverCandidate _candidate, in CoverSituation _situation)
 	{
 		float protection = ProtectionScore(_candidate, in _situation);
 		float open = 1f - Mathf.Clamp01(protection / 3.2f);
@@ -138,7 +138,7 @@ public static class CoverScoreMath
 		return open * 0.8f;
 	}
 
-	public static float DangerScore(CoverCandidate _candidate, in CoverSituation _situation)
+	public static float DangerScore(LegacyCoverCandidate _candidate, in CoverSituation _situation)
 	{
 		if (_candidate == null)
 			return 0f;
@@ -164,7 +164,7 @@ public static class CoverScoreMath
 	}
 
 	public static CoverScoreFactors EvaluateFactors(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los)
 	{
@@ -183,7 +183,7 @@ public static class CoverScoreMath
 	}
 
 	public static float PositionScore(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los)
 	{
@@ -191,7 +191,7 @@ public static class CoverScoreMath
 	}
 
 	public static CoverPositionEvaluation EvaluateOne(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los)
 	{
@@ -205,14 +205,14 @@ public static class CoverScoreMath
 		};
 	}
 
-	public static bool IsSelectable(CoverCandidate _candidate)
+	public static bool IsSelectable(LegacyCoverCandidate _candidate)
 	{
 		return _candidate != null &&
 		       _candidate.NavMeshValid &&
 		       _candidate.CoverType != CoverType.None;
 	}
 
-	public static CoverCandidate CreateCurrentPlaceholder(in CoverSituation _situation)
+	public static LegacyCoverCandidate CreateCurrentPlaceholder(in CoverSituation _situation)
 	{
 		Vector3 normal = _situation.SectorForward;
 		normal.y = 0f;
@@ -227,7 +227,7 @@ public static class CoverScoreMath
 		else
 			normal.Normalize();
 
-		return new CoverCandidate
+		return new LegacyCoverCandidate
 		{
 			CandidateId = 0,
 			Position = _situation.UnitPosition,
@@ -239,7 +239,7 @@ public static class CoverScoreMath
 		};
 	}
 
-	public static bool IsAtCandidate(in CoverSituation _situation, CoverCandidate _candidate)
+	public static bool IsAtCandidate(in CoverSituation _situation, LegacyCoverCandidate _candidate)
 	{
 		if (_candidate == null)
 			return false;
@@ -250,7 +250,7 @@ public static class CoverScoreMath
 
 	#region Private Methods
 	private static bool TryLookTarget(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		in CoverSituation _situation,
 		out Vector3 _from,
 		out Vector3 _to)
@@ -279,7 +279,7 @@ public static class CoverScoreMath
 		return true;
 	}
 
-	private static float FacingBonus(CoverCandidate _candidate, Vector3 _toTarget)
+	private static float FacingBonus(LegacyCoverCandidate _candidate, Vector3 _toTarget)
 	{
 		Vector3 n = _candidate.Normal;
 		n.y = 0f;

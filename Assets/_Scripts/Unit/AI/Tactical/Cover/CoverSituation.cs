@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// Explicit stance for #13.3 protection. Auto stance / lean is later.
@@ -40,7 +40,7 @@ public enum CoverRankClass
 }
 
 /// <summary>
-/// Individual facts for scoring shared cover. Not stored on <see cref="CoverCandidate"/>.
+/// Individual facts for scoring shared cover. Not stored on <see cref="LegacyCoverCandidate"/>.
 /// </summary>
 public struct CoverSituation
 {

@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// #14.6 under-fire matrix. ImmediateThreat ≠ always EmergencyCover. Not Flee.
@@ -162,7 +162,7 @@ public static class TacticalUnderFireMath
 			float nearbySqr = NearbySearchMeters * NearbySearchMeters;
 			for (int i = 0; i < _situation.CoverCandidates.Count; i++)
 			{
-				CoverCandidate cover = _situation.CoverCandidates[i];
+				LegacyCoverCandidate cover = _situation.CoverCandidates[i];
 				if (cover == null || cover.CandidateId == waypoint.CoverCandidateId)
 					continue;
 				if (CoverSpatialMath.PlanarDistanceSqr(_situation.Origin, cover.Position) <= nearbySqr)

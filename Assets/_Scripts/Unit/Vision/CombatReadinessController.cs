@@ -22,6 +22,8 @@ public sealed class CombatReadinessController : MonoBehaviour
 	private WeaponPoseState m_LastAppliedPose = (WeaponPoseState)(-1);
 	private ReadinessState m_LastAppliedReadiness = (ReadinessState)(-1);
 	private bool m_LastAppliedLifeGate;
+	private readonly UnitRuntimeDirtyState m_Dirty = new UnitRuntimeDirtyState();
+	private bool m_UsesAiReadiness;
 	private string m_LastPoseLogPayload = string.Empty;
 	#endregion
 
@@ -38,20 +40,30 @@ public sealed class CombatReadinessController : MonoBehaviour
 		Bind();
 	}
 
-	private void Update()
+	private void OnEnable()
 	{
-		ApplyNow();
+		Bind();
+		m_UsesAiReadiness = m_Ai != null;
+		if (m_UsesAiReadiness)
+			ApplyNow();
+		else
+		{
+			UnitCombatLifecycleScheduler.RegisterReadinessFallback(this);
+			MarkReadinessDirty();
+			ApplyIfDirty();
+		}
 	}
 
 	private void OnDisable()
 	{
+		UnitCombatLifecycleScheduler.UnregisterReadinessFallback(this);
 		if (!UnitLifeStateMath.AllowsCombatDecision(UnitLifeStateMath.Resolve(this)))
 			ApplyIncapacitatedPose();
 	}
 
 	private void OnGUI()
 	{
-		if (!m_DrawDebugHud || Application.isBatchMode)
+		if (!m_DrawDebugHud || PerformanceIsolation.DisableDebugDraw || Application.isBatchMode)
 			return;
 		if (m_Source == null)
 			return;
@@ -79,6 +91,24 @@ public sealed class CombatReadinessController : MonoBehaviour
 	#endregion
 
 	#region Public Methods
+	/// <summary>PERF-ARCH.1: event-driven pose apply (AI readiness / intent).</summary>
+	public void NotifyReadinessOrIntentChanged()
+	{
+		MarkReadinessDirty();
+		ApplyIfDirty();
+	}
+
+	/// <summary>Non-AI units: 4 Hz fallback when no readiness event source.</summary>
+	public void ApplyPeriodicFallback()
+	{
+		if (PerformanceIsolation.DisableCombatStack)
+			return;
+		if (m_UsesAiReadiness)
+			return;
+		MarkReadinessDirty();
+		ApplyIfDirty();
+	}
+
 	public void ApplyNow()
 	{
 		UnitLifeState life = UnitLifeStateMath.Resolve(this);
@@ -164,6 +194,18 @@ public sealed class CombatReadinessController : MonoBehaviour
 	#endregion
 
 	#region Private Methods
+	private void MarkReadinessDirty()
+	{
+		m_Dirty.Mark(UnitRuntimeDirtyFlags.Readiness);
+	}
+
+	private void ApplyIfDirty()
+	{
+		if (!m_Dirty.Consume(UnitRuntimeDirtyFlags.Readiness))
+			return;
+		ApplyNow();
+	}
+
 	private void Bind()
 	{
 		if (m_Source == null)

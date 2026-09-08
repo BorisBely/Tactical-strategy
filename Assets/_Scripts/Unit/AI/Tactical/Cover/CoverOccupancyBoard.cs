@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -89,7 +89,7 @@ public sealed class CoverOccupancyBoard
 	/// Refresh Reserved TTL while the unit is still approaching. Does not log. Occupied has no TTL.
 	/// </summary>
 	public CoverReserveOutcome Heartbeat(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		int _unitId,
 		float _now)
 	{
@@ -137,7 +137,7 @@ public sealed class CoverOccupancyBoard
 		ReleaseAll(CoverReservationReason.GeometryInvalid, _now, null);
 	}
 
-	public bool IsAvailable(CoverCandidate _candidate, float _now)
+	public bool IsAvailable(LegacyCoverCandidate _candidate, float _now)
 	{
 		return GetState(_candidate, _now) == CoverOccupancy.Available;
 	}
@@ -147,7 +147,7 @@ public sealed class CoverOccupancyBoard
 		return GetState(_region, _candidateId, _now) == CoverOccupancy.Available;
 	}
 
-	public bool IsUsable(CoverCandidate _candidate, int _unitId, float _now)
+	public bool IsUsable(LegacyCoverCandidate _candidate, int _unitId, float _now)
 	{
 		if (_candidate == null)
 			return false;
@@ -164,7 +164,7 @@ public sealed class CoverOccupancyBoard
 		return reservation.UnitId == _unitId;
 	}
 
-	public CoverOccupancy GetState(CoverCandidate _candidate, float _now)
+	public CoverOccupancy GetState(LegacyCoverCandidate _candidate, float _now)
 	{
 		if (_candidate == null)
 			return CoverOccupancy.Available;
@@ -180,7 +180,7 @@ public sealed class CoverOccupancyBoard
 	}
 
 	public bool TryGetReservation(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		float _now,
 		out CoverReservation _reservation)
 	{
@@ -227,7 +227,7 @@ public sealed class CoverOccupancyBoard
 	}
 
 	public CoverReserveOutcome TryReserve(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		int _unitId,
 		float _now,
 		Component _logActor = null)
@@ -315,7 +315,7 @@ public sealed class CoverOccupancyBoard
 	}
 
 	public CoverReserveOutcome ConfirmOccupied(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		int _unitId,
 		float _now,
 		Component _logActor = null)
@@ -379,7 +379,7 @@ public sealed class CoverOccupancyBoard
 	}
 
 	public CoverReserveOutcome Release(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		int _unitId,
 		float _now,
 		CoverReservationReason _reason = CoverReservationReason.Released,
@@ -412,7 +412,7 @@ public sealed class CoverOccupancyBoard
 	}
 
 	public CoverReserveOutcome ReleaseOccupied(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		int _unitId,
 		float _now,
 		Component _logActor = null)

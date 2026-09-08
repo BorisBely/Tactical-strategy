@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// Local OverlapBox at an Opening. Does not scan the whole arena. #13.2B.3
@@ -14,7 +14,7 @@ public sealed class PhysicsCoverWindowProbe : ICoverWindowProbe
 	#endregion
 
 	#region Public Methods
-	public bool TryInspect(CoverCandidate _opening, out CoverWindowHit _hit)
+	public bool TryInspect(LegacyCoverCandidate _opening, out CoverWindowHit _hit)
 	{
 		_hit = default;
 		if (_opening == null || !_opening.OpeningValid)

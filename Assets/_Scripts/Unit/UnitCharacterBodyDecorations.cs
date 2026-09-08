@@ -43,6 +43,9 @@ public sealed class UnitCharacterBodyDecorations : MonoBehaviour
 	#region Private Fields
 	private GameObject m_ChestDecorationInstance;
 	private GameObject m_HeadDecorationInstance;
+	private int m_AppliedChestVariant;
+	private bool m_ChestLodVisible = true;
+	private bool m_HeadLodVisible = true;
 	#endregion
 
 	#region Unity Lifecycle
@@ -68,6 +71,44 @@ public sealed class UnitCharacterBodyDecorations : MonoBehaviour
 		CharacterGender gender = _appearance != null ? _appearance.Gender : CharacterGender.Male;
 		ApplyChestDecoration(ResolveVariant(_traits, RadioProfileId));
 		ApplyHeadDecoration(ResolveVariant(_traits, GlassesProfileId), gender);
+		NotifyVisualLod();
+	}
+
+	public void ApplyVisualLod(
+		float _distanceMeters,
+		VisualLodPolicy _policy,
+		bool _forceVisible,
+		float _showHysteresis)
+	{
+		float glassesHide = _policy != null
+			? _policy.GlassesHideMeters
+			: VisualLodPolicy.DefaultGlassesHideMeters;
+		float radioHide = _policy != null
+			? _policy.RadioHideMeters
+			: VisualLodPolicy.DefaultRadioHideMeters;
+		float walkieHide = _policy != null
+			? _policy.WalkieHideMeters
+			: VisualLodPolicy.DefaultWalkieHideMeters;
+
+		float chestHide = VisualLodMath.ChestDecorationHideMeters(
+			radioHide,
+			walkieHide,
+			m_AppliedChestVariant == RadioVariantWalkieTalkiePouch);
+
+		m_HeadLodVisible = VisualLodMath.ApplyGameObject(
+			m_HeadDecorationInstance,
+			_distanceMeters,
+			glassesHide,
+			m_HeadLodVisible,
+			_showHysteresis,
+			_forceVisible);
+		m_ChestLodVisible = VisualLodMath.ApplyGameObject(
+			m_ChestDecorationInstance,
+			_distanceMeters,
+			chestHide,
+			m_ChestLodVisible,
+			_showHysteresis,
+			_forceVisible);
 	}
 	#endregion
 
@@ -83,6 +124,8 @@ public sealed class UnitCharacterBodyDecorations : MonoBehaviour
 	private void ApplyChestDecoration(int _variant)
 	{
 		CharacterDecorationSpawnUtility.ClearDecoration(ref m_ChestDecorationInstance);
+		m_AppliedChestVariant = VariantNone;
+		m_ChestLodVisible = true;
 
 		CharacterBodyDecorationVariant config = _variant switch
 		{
@@ -94,12 +137,14 @@ public sealed class UnitCharacterBodyDecorations : MonoBehaviour
 		if (config.Prefab == null || m_ChestAnchor == null)
 			return;
 
+		m_AppliedChestVariant = _variant;
 		m_ChestDecorationInstance = CharacterDecorationSpawnUtility.SpawnDecoration(m_ChestAnchor, config);
 	}
 
 	private void ApplyHeadDecoration(int _variant, CharacterGender _gender)
 	{
 		CharacterDecorationSpawnUtility.ClearDecoration(ref m_HeadDecorationInstance);
+		m_HeadLodVisible = true;
 
 		CharacterBodyDecorationVariant config = _variant switch
 		{
@@ -116,6 +161,11 @@ public sealed class UnitCharacterBodyDecorations : MonoBehaviour
 			return;
 
 		m_HeadDecorationInstance = CharacterDecorationSpawnUtility.SpawnDecoration(m_HeadAnchor, config);
+	}
+
+	private void NotifyVisualLod()
+	{
+		VisualLod.NotifyUnit(this);
 	}
 	#endregion
 }

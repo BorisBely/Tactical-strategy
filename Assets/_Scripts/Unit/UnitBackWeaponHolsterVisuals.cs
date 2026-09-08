@@ -45,6 +45,7 @@ public sealed class UnitBackWeaponHolsterVisuals : MonoBehaviour
 	private float m_NextLodCheckTime;
 	private bool m_LodVisible = true;
 	private bool m_ForcedHidden;
+	private bool m_DrivenByUnitVisualLod;
 	private static readonly List<HolsterCandidate> s_Candidates = new List<HolsterCandidate>(16);
 	#endregion
 
@@ -78,6 +79,9 @@ public sealed class UnitBackWeaponHolsterVisuals : MonoBehaviour
 
 	private void LateUpdate()
 	{
+		if (m_DrivenByUnitVisualLod)
+			return;
+
 		if (Time.unscaledTime < m_NextLodCheckTime)
 			return;
 
@@ -117,6 +121,26 @@ public sealed class UnitBackWeaponHolsterVisuals : MonoBehaviour
 
 		m_ForcedHidden = _hidden;
 		ApplyLodToInstances();
+	}
+
+	public void SetDrivenByUnitVisualLod(bool _driven)
+	{
+		m_DrivenByUnitVisualLod = _driven;
+	}
+
+	public void ApplyCameraDistanceLod(
+		float _distanceMeters,
+		float _hideDistanceMeters,
+		float _showHysteresis,
+		bool _forceVisible)
+	{
+		bool visible = _forceVisible ||
+		               VisualLodMath.ShouldBeVisible(
+			               _distanceMeters,
+			               _hideDistanceMeters,
+			               m_LodVisible,
+			               _showHysteresis);
+		SetLodVisible(visible);
 	}
 	#endregion
 
@@ -335,7 +359,7 @@ public sealed class UnitBackWeaponHolsterVisuals : MonoBehaviour
 			return;
 		}
 #endif
-		Camera camera = Camera.main;
+		Camera camera = VisualLod.ResolveActiveCamera();
 		if (camera == null)
 		{
 			SetLodVisible(true);

@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// Per-unit stationary peek. Event-driven. Requests existing spine lean. Never Fire. Never Move.
@@ -116,7 +116,7 @@ public sealed class CoverPeekOverlay
 
 	public CoverPeekDecision Update(
 		UnitAIState _state,
-		CoverCandidate _occupying,
+		LegacyCoverCandidate _occupying,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los,
 		ICoverOcclusionProbe _occlusion,
@@ -130,7 +130,7 @@ public sealed class CoverPeekOverlay
 
 	public CoverPeekDecision Update(
 		UnitAIState _state,
-		CoverCandidate _occupying,
+		LegacyCoverCandidate _occupying,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los,
 		CoverPeekSides _sides,
@@ -138,7 +138,7 @@ public sealed class CoverPeekOverlay
 		float _now,
 		Component _logActor = null)
 	{
-		CoverCandidate occupying = _occupying;
+		LegacyCoverCandidate occupying = _occupying;
 		CoverSituation situation = _situation;
 		bool allowed = AllowsPeek(_state);
 		if (!allowed)
@@ -256,7 +256,7 @@ public sealed class CoverPeekOverlay
 	}
 
 	private static EvalKey BuildKey(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		in CoverSituation _situation,
 		CoverPeekSides _sides,
 		bool _visibleWithoutLean,

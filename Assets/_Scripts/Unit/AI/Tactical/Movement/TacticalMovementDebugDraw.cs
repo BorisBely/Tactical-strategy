@@ -299,7 +299,7 @@ public sealed class TacticalMovementDebugDraw : MonoBehaviour
 	#region Unity Lifecycle
 	private void OnDrawGizmos()
 	{
-		if (!m_HasCapture || (!m_DrawInPlay && Application.isPlaying))
+		if (!m_HasCapture || PerformanceIsolation.DisableDebugDraw || (!m_DrawInPlay && Application.isPlaying))
 			return;
 
 		for (int i = 0; i < m_Candidates.Count; i++)
@@ -391,7 +391,7 @@ public sealed class TacticalMovementDebugDraw : MonoBehaviour
 
 	private void OnGUI()
 	{
-		if (!m_HasCapture || !Application.isPlaying)
+		if (!m_HasCapture || !Application.isPlaying || PerformanceIsolation.DisableDebugDraw)
 			return;
 		bool underFire = m_UnderFireAction != TacticalUnderFireAction.None;
 		bool arrival = m_ArrivalResult != TacticalArrivalResult.None;

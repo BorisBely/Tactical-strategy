@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -45,13 +45,13 @@ public static class CoverEdgeGeometry
 		return dir.sqrMagnitude < 0.0001f ? Vector3.zero : dir.normalized;
 	}
 
-	public static bool IsFullyHiddenBase(CoverCandidate _candidate)
+	public static bool IsFullyHiddenBase(LegacyCoverCandidate _candidate)
 	{
 		return _candidate != null && (_candidate.StandingValid || _candidate.CrouchValid);
 	}
 
 	public static void TagEdges(
-		List<CoverCandidate> _candidates,
+		List<LegacyCoverCandidate> _candidates,
 		IReadOnlyList<CoverGeometrySurface> _surfaces,
 		CoverGenerationSettings _settings)
 	{
@@ -61,7 +61,7 @@ public static class CoverEdgeGeometry
 		CoverGenerationSettings settings = _settings ?? new CoverGenerationSettings();
 		for (int i = 0; i < _candidates.Count; i++)
 		{
-			CoverCandidate candidate = _candidates[i];
+			LegacyCoverCandidate candidate = _candidates[i];
 			if (candidate == null || !IsFullyHiddenBase(candidate))
 				continue;
 

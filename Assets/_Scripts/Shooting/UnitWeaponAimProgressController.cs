@@ -5,7 +5,7 @@ using UnityEngine;
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(57)]
-public sealed class UnitWeaponAimProgressController : MonoBehaviour
+public sealed class UnitWeaponAimProgressController : MonoBehaviour, IUnitWeaponCombatTick
 {
 	#region Serialized Fields
 	[Tooltip("Runtime оружия, где хранится transient aim progress.")]
@@ -27,6 +27,7 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour
 	[SerializeField] private UnitClickToMove m_ClickToMove;
 	[SerializeField] private UnitNavLocomotionDriver m_LocomotionDriver;
 	[SerializeField] private UnitFallenDragController m_FallenDragController;
+	[SerializeField] private EngagementDecisionController m_EngagementDecision;
 
 	[Header("Aim Conditions")]
 	[Tooltip("Если true, AimProgress растёт только когда оружие в ready.")]
@@ -101,6 +102,8 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour
 			m_LocomotionDriver = GetComponent<UnitNavLocomotionDriver>();
 		if (m_FallenDragController == null)
 			m_FallenDragController = GetComponent<UnitFallenDragController>();
+		if (m_EngagementDecision == null)
+			m_EngagementDecision = GetComponent<EngagementDecisionController>();
 	}
 
 	private void OnEnable()
@@ -109,46 +112,71 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour
 			m_TargetSelector.SelectedTargetChanged += HandleSelectedTargetChanged;
 		if (m_FireController != null)
 			m_FireController.ShotFired += HandleShotFired;
+		if (m_ReloadController != null)
+			m_ReloadController.ReloadSequenceCompleted += HandleReloadSequenceCompleted;
+		if (m_EngagementDecision != null)
+			m_EngagementDecision.DecisionChanged += HandleEngagementDecisionChanged;
 
 		m_LastVisibleTarget = m_TargetSelector != null ? m_TargetSelector.GetEngageableSelectedTarget() : null;
 		m_LastValidAimPointWorld = m_LastVisibleTarget != null && m_TargetSelector != null
 			? m_TargetSelector.GetEngageableAimPointWorld()
 			: Vector3.zero;
+		RefreshAimTickActivity();
 	}
 
 	private void OnDisable()
 	{
+		UnitWeaponCombatTickScheduler.Deactivate(this);
 		if (m_TargetSelector != null)
 			m_TargetSelector.SelectedTargetChanged -= HandleSelectedTargetChanged;
 		if (m_FireController != null)
 			m_FireController.ShotFired -= HandleShotFired;
+		if (m_ReloadController != null)
+			m_ReloadController.ReloadSequenceCompleted -= HandleReloadSequenceCompleted;
+		if (m_EngagementDecision != null)
+			m_EngagementDecision.DecisionChanged -= HandleEngagementDecisionChanged;
 	}
 
-	private void Update()
+	public void RunWeaponCombatTick(float _deltaTime)
 	{
+		if (PerformanceIsolation.DisableCombatStack)
+		{
+			RefreshAimTickActivity();
+			return;
+		}
 		TrySyncEngagementTarget();
 
 		if (m_WeaponRuntime == null || m_WeaponRuntime.CurrentWeaponDefinition == null)
+		{
+			RefreshAimTickActivity();
 			return;
+		}
+
+		bool canAccumulateAim = CanAccumulateAim();
+		if (!UnitWeaponCombatActivity.ShouldTickAimProgress(m_WeaponRuntime, canAccumulateAim))
+		{
+			RefreshAimTickActivity();
+			return;
+		}
 
 		float currentProgress = m_WeaponRuntime.TransientState.AimProgress01;
 		float aimTimeSeconds = CalculateCurrentAimTimeSeconds();
-		bool canAccumulateAim = CanAccumulateAim();
 		float nextProgress;
 
 		if (canAccumulateAim)
 		{
-			nextProgress = Mathf.MoveTowards(currentProgress, EquippedWeaponTransientState.FullAimProgress01, Time.deltaTime / aimTimeSeconds);
+			nextProgress = Mathf.MoveTowards(currentProgress, EquippedWeaponTransientState.FullAimProgress01, _deltaTime / aimTimeSeconds);
 			if (nextProgress >= EquippedWeaponTransientState.FullAimProgress01)
 				nextProgress = EquippedWeaponTransientState.FullAimProgress01;
 		}
 		else
-			nextProgress = Mathf.MoveTowards(currentProgress, 0f, (Time.deltaTime / aimTimeSeconds) * m_AimLossSpeedMultiplier);
+			nextProgress = Mathf.MoveTowards(currentProgress, 0f, (_deltaTime / aimTimeSeconds) * m_AimLossSpeedMultiplier);
 
 		m_WeaponRuntime.SetAimProgress(nextProgress);
 		m_DebugCurrentAimTimeSeconds = aimTimeSeconds;
 		m_DebugCanAccumulateAim = canAccumulateAim;
 		m_DebugCurrentTarget = m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
+		RefreshAimTickActivity();
 	}
 	#endregion
 
@@ -302,11 +330,44 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour
 			return;
 
 		m_WeaponRuntime.SetAimProgress(0f);
+		if (UnitActionLog.Enabled)
+		{
+			UnitActionLog.Write(
+				this,
+				UnitActionLog.Cadence,
+				"event=aimReset source=semiShot aimTime=" +
+				UnitActionLog.F3(m_DebugCurrentAimTimeSeconds));
+		}
 	}
 
 	private void HandleSelectedTargetChanged(Transform _newSelectedTarget)
 	{
 		TrySyncEngagementTarget();
+		RefreshAimTickActivity();
+	}
+
+	private void HandleReloadSequenceCompleted()
+	{
+		RefreshAimTickActivity();
+	}
+
+	private void HandleEngagementDecisionChanged()
+	{
+		RefreshAimTickActivity();
+	}
+
+	private void RefreshAimTickActivity()
+	{
+		if (m_WeaponRuntime == null || m_WeaponRuntime.CurrentWeaponDefinition == null)
+		{
+			UnitWeaponCombatTickScheduler.Deactivate(this);
+			return;
+		}
+
+		if (UnitWeaponCombatActivity.ShouldTickAimProgress(m_WeaponRuntime, CanAccumulateAim()))
+			UnitWeaponCombatTickScheduler.Activate(this);
+		else
+			UnitWeaponCombatTickScheduler.Deactivate(this);
 	}
 
 	private void TrySyncEngagementTarget()

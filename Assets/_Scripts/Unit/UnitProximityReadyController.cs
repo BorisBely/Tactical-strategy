@@ -2,6 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Периодически проверяет наличие союзников/нейтралов впереди юнита.
+/// Считает только коллайдеры с <see cref="UnitBodyHitZone"/> (хитбоксы частей тела).
+/// Корневая капсула, SelectionBounds и зона инвентаря игнорируются.
 /// При обнаружении — блокирует стрельбу через BusyState.ProximityRelax и ставит HighReady
 /// (ствол вверх, не в спину союзнику). LowReady здесь не используется.
 /// При освобождении зоны — автоматически снимает блокировку.
@@ -12,7 +14,7 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 {
 	#region Serialized Fields
 	[Header("Proximity")]
-	[SerializeField, Range(0.5f, 5f)] private float m_CheckRadius = 1.5f;
+	[SerializeField, Range(0.1f, 5f)] private float m_CheckRadius = 0.5f;
 	[SerializeField, Range(0.1f, 1f)] private float m_CheckInterval = 0.35f;
 	[SerializeField, Range(0.5f, 5f)] private float m_RetryDistance = 1f;
 	[SerializeField, Range(0f, 1f)] private float m_DebounceSeconds = 0.3f;
@@ -37,6 +39,7 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 
 	#region Private Fields
 	private const int c_HitBufferSize = 64;
+	private const float c_BodyQueryHeight = 1.82f;
 
 	private Collider[] m_ProximityHits;
 	private float m_NextCheckTime;
@@ -132,8 +135,9 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 		float radius = m_IsBlocked ? m_HysteresisRadius : m_CheckRadius;
 		float halfAngle = m_IsBlocked ? m_HysteresisHalfAngleDegrees : m_CheckHalfAngleDegrees;
 
-		int hitCount = Physics.OverlapSphereNonAlloc(
+		int hitCount = Physics.OverlapCapsuleNonAlloc(
 			origin,
+			origin + Vector3.up * c_BodyQueryHeight,
 			radius,
 			m_ProximityHits,
 			m_CheckLayers,
@@ -152,6 +156,9 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 		{
 			Collider col = m_ProximityHits[i];
 			if (col == null)
+				continue;
+
+			if (!col.TryGetComponent(out UnitBodyHitZone _))
 				continue;
 
 			Transform colTransform = col.transform;

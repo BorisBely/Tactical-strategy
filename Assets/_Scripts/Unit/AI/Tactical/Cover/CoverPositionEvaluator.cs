@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -106,7 +106,7 @@ public sealed class CoverPositionEvaluator
 	}
 
 	public CoverEvaluationResult Evaluate(
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los = null,
 		CoverOccupancyBoard _occupancy = null)
@@ -133,7 +133,7 @@ public sealed class CoverPositionEvaluator
 
 	#region Private Methods
 	private CoverEvaluationResult BuildResult(
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los,
 		CoverOccupancyBoard _occupancy)
@@ -145,7 +145,7 @@ public sealed class CoverPositionEvaluator
 		{
 			for (int i = 0; i < _candidates.Count; i++)
 			{
-				CoverCandidate candidate = _candidates[i];
+				LegacyCoverCandidate candidate = _candidates[i];
 				CoverPositionEvaluation evaluation = CoverScoreMath.EvaluateOne(candidate, in _situation, _los);
 				evaluation = ThreatDirectionCoverMath.Stamp(evaluation, in _situation);
 				m_Scratch.Add(evaluation);
@@ -162,7 +162,7 @@ public sealed class CoverPositionEvaluator
 			}
 		}
 
-		CoverCandidate currentPlaceholder = CoverScoreMath.CreateCurrentPlaceholder(in _situation);
+		LegacyCoverCandidate currentPlaceholder = CoverScoreMath.CreateCurrentPlaceholder(in _situation);
 		CoverPositionEvaluation occupying = default;
 		bool occupyingFound = TryFindOccupying(_candidates, in _situation, _los, out occupying);
 		CoverPositionEvaluation current = occupyingFound
@@ -196,7 +196,7 @@ public sealed class CoverPositionEvaluator
 	}
 
 	private static bool TryFindOccupying(
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los,
 		out CoverPositionEvaluation _evaluation)
@@ -206,7 +206,7 @@ public sealed class CoverPositionEvaluator
 			return false;
 		for (int i = 0; i < _candidates.Count; i++)
 		{
-			CoverCandidate candidate = _candidates[i];
+			LegacyCoverCandidate candidate = _candidates[i];
 			if (!CoverScoreMath.IsAtCandidate(in _situation, candidate))
 				continue;
 			_evaluation = ThreatDirectionCoverMath.Stamp(
@@ -218,7 +218,7 @@ public sealed class CoverPositionEvaluator
 		return false;
 	}
 
-	private static CacheKey BuildKey(IReadOnlyList<CoverCandidate> _candidates, in CoverSituation _situation)
+	private static CacheKey BuildKey(IReadOnlyList<LegacyCoverCandidate> _candidates, in CoverSituation _situation)
 	{
 		int fingerprint = 0;
 		int version = _situation.GeometryVersion;
@@ -227,7 +227,7 @@ public sealed class CoverPositionEvaluator
 		{
 			for (int i = 0; i < _candidates.Count; i++)
 			{
-				CoverCandidate candidate = _candidates[i];
+				LegacyCoverCandidate candidate = _candidates[i];
 				if (candidate == null)
 					continue;
 				fingerprint = (fingerprint * 397) ^ candidate.CandidateId;

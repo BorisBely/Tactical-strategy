@@ -41,11 +41,15 @@ public sealed class CoverGenerationSettings
 	public float CornerFanHalfAngleDegrees = 40f;
 	public float CornerFrontClearMeters = 3.5f;
 	public int MinCornerOpenFanRays = 3;
-	public float MinZoneWidthMeters = 0.8f;
+	/// <summary>
+	/// Extraction noise floor for #13.2C physical surfaces, not unit suitability.
+	/// Narrow exposed wall end-caps remain geometry; #13.2D decides whether a body can use them.
+	/// </summary>
+	public float MinZoneWidthMeters = 0.35f;
 	public float ZoneDepthMeters = 0.65f;
 	public float ZoneHeightSplitMeters = 0.55f;
 	public float ZoneDedupRadiusMeters = 1.1f;
-	public float MaxWallEndThicknessMeters = 1.5f;
+	public float MaxWallEndThicknessMeters = 1.5f; // leftover: CoverBoundaryGeometry only, not current bake
 	public float MaxSmallObstacleMeters = 2.5f;
 	public float MinSmallObstacleMeters = 0.8f;
 	public float MinSmallObstacleHeightMeters = 0.7f;

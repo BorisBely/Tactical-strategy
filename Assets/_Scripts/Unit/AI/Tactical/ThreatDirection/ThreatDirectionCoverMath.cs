@@ -1,11 +1,13 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// #14C.1 overlay on frozen CoverScore. #14C.2: adjustment scaled by confidence.
 /// #14C.3 stamps TacticalPositionPreference beside ThreatDirectionAdjustment.
 /// Does not change Protection / Visibility / 0.60 / Reservation.
-/// CoverNormal in this project faces the fire/look side (wall behind). Alignment is
-/// <c>dot(CoverNormal, ThreatDirection)</c>.
+/// CoverNormal is the outward stand-off axis (wall behind the stand point).
+/// A slot shields a threat when that wall lies toward the threat:
+/// ShieldAlignment = -dot(CoverNormal, ThreatDirection).
+/// Ranking occupies only shielding slots. Facing still looks at the threat.
 /// </summary>
 public static class ThreatDirectionCoverMath
 {
@@ -51,17 +53,50 @@ public static class ThreatDirectionCoverMath
 		return Vector3.Dot(normal.normalized, threat.normalized);
 	}
 
+	public static float ShieldAlignment(Vector3 _coverNormal, Vector3 _threatDirection)
+	{
+		return -Alignment(_coverNormal, _threatDirection);
+	}
+
+	public static Vector3 ShieldAxis(Vector3 _coverNormal)
+	{
+		Vector3 axis = _coverNormal;
+		axis.y = 0f;
+		if (axis.sqrMagnitude < ThreatDirectionMath.DirectionEpsilonSqr)
+			return Vector3.zero;
+		return -axis.normalized;
+	}
+
+	public static bool IsShielding(Vector3 _coverNormal, Vector3 _threatDirection)
+	{
+		return ShieldAlignment(_coverNormal, _threatDirection) >= GoodDot;
+	}
+
+	public static bool IsUsableWithThreat(
+		in CoverPositionEvaluation _evaluation,
+		in CoverSituation _situation)
+	{
+		if (!_evaluation.Valid)
+			return false;
+		if (!_situation.HasThreatDirection)
+			return true;
+		LegacyCoverCandidate candidate = _evaluation.Candidate;
+		if (candidate == null || candidate.CoverType == CoverType.None)
+			return false;
+		return IsShielding(candidate.Normal, _situation.ThreatDirection);
+	}
+
 	public static float Adjustment(Vector3 _coverNormal, Vector3 _threatDirection)
 	{
-		float dot = Alignment(_coverNormal, _threatDirection);
-		if (dot >= GoodDot)
+		float shield = ShieldAlignment(_coverNormal, _threatDirection);
+		if (shield >= GoodDot)
 			return GoodBonus;
-		if (dot <= BadDot)
+		if (shield <= BadDot)
 			return Penalty;
 		return SideBonus;
 	}
 
-	public static float Adjustment(CoverCandidate _candidate, in ThreatDirectionKnowledge _knowledge)
+	public static float Adjustment(LegacyCoverCandidate _candidate, in ThreatDirectionKnowledge _knowledge)
 	{
 		if (_candidate == null || !_knowledge.HasValue)
 			return 0f;
@@ -82,7 +117,7 @@ public static class ThreatDirectionCoverMath
 			return;
 		}
 
-		CoverCandidate candidate = _evaluation.Candidate;
+		LegacyCoverCandidate candidate = _evaluation.Candidate;
 		_evaluation.ThreatDirectionAdjustment = candidate == null
 			? 0f
 			: WeightedAdjustment(candidate.Normal, _situation.ThreatDirection, _situation.ThreatConfidence);

@@ -43,8 +43,17 @@ public sealed class UnitNavMoveCommand : MonoBehaviour, IUnitMoveCommand
 		if (!CanIssue)
 			return false;
 
-		bool issued = m_Driver.IssueNavOrder(_destination, UnitNavLocomotionDriver.MoveTier.Walk);
-		m_Reason = issued ? _reason : UnitNavigationReason.None;
+		NavIssueResult result = m_Driver.IssueNavOrder(
+			_destination,
+			UnitNavLocomotionDriver.MoveTier.Walk,
+			_reason);
+		bool ok = result != NavIssueResult.Failed;
+		if (ok)
+			m_Reason = _reason;
+		if (result == NavIssueResult.Issued && TryGetComponent(out UnitAIController ai))
+			ai.DestinationToken.Bump();
+		if (result == NavIssueResult.Issued && (UnitActionLog.Enabled || UnitDiagnosticLog.IsCapturing))
+			EmitMoveRequest(_destination, _reason);
 		if (UnitActionLog.Enabled)
 		{
 			string path = "none";
@@ -53,13 +62,15 @@ public sealed class UnitNavMoveCommand : MonoBehaviour, IUnitMoveCommand
 			string payload =
 				"issue dest=" + UnitActionLog.Vec(_destination) +
 				" reason=" + _reason +
-				" ok=" + (issued ? "1" : "0") +
+				" ok=" + (ok ? "1" : "0") +
+				" result=" + result +
 				" path=" + path +
 				" source=Tactical";
 			UnitActionLog.Write(this, UnitActionLog.Move, payload);
-			UnitActionLog.Timeline(UnitActionLog.Move, "actor=" + UnitActionLog.Slot(this) + " " + payload);
+			if (result != NavIssueResult.Coalesced)
+				UnitActionLog.Timeline(UnitActionLog.Move, "actor=" + UnitActionLog.Slot(this) + " " + payload);
 		}
-		return issued;
+		return ok;
 	}
 
 	public void Stop()
@@ -78,6 +89,91 @@ public sealed class UnitNavMoveCommand : MonoBehaviour, IUnitMoveCommand
 	{
 		if (m_Driver == null)
 			TryGetComponent(out m_Driver);
+	}
+
+	private void EmitMoveRequest(Vector3 _destination, UnitNavigationReason _reason)
+	{
+		TryGetComponent(out UnitAIController ai);
+		DiagnosticDestinationSource source = DiagnosticDestinationSource.MissionPoint;
+		Vector3 mission = _destination;
+		bool hasMission = true;
+		Vector3 enemy = default;
+		bool hasEnemy = false;
+		string command = _reason.ToString();
+		if (ai != null)
+		{
+			UnitAIStateContext ctx = ai.CurrentContext;
+			command = ai.CurrentState.ToString();
+			hasMission = ctx.HasDestination;
+			if (hasMission)
+				mission = ctx.Destination;
+			if (ai.HasReadyZoneTacticalDestination)
+			{
+				source = DiagnosticDestinationSource.ZoneDesiredPosition;
+			}
+			else if (ai.CurrentState == UnitAIState.Search)
+			{
+				source = DiagnosticDestinationSource.SearchEvidence;
+				mission = ctx.SearchPosition;
+				hasMission = true;
+			}
+			else
+			{
+				source = UnitDiagnosticCoverIdentity.ClassifyDestinationSource(
+					ai.CurrentState,
+					ai.TacticalProfile != null && ai.TacticalProfile.UseCover,
+					ai.HasEmergencyCoverDestination,
+					ai.TacticalMovement.ReservedCoverCandidateId != 0,
+					ai.HasTacticalRepositionRequest,
+					ai.TacticalMovement.CurrentTacticalPosition.Valid);
+			}
+
+			if (ai.CurrentEngageTarget != null)
+			{
+				enemy = ai.CurrentEngageTarget.position;
+				hasEnemy = true;
+			}
+			else if (ctx.TargetEntity != null)
+			{
+				enemy = ctx.TargetEntity.position;
+				hasEnemy = true;
+			}
+
+			if (ai.IsZoneTacticalRequest &&
+			    source != DiagnosticDestinationSource.ZoneDesiredPosition &&
+			    !LegacyBoundaryGuard.IsEmergencyExplicitlyAllowed(ai))
+				LegacyBoundaryGuard.NoteMoveRequestViolation(this, source, command);
+		}
+
+		float distEnemy = hasEnemy
+			? UnitDiagnosticCoverIdentity.PlanarDistance(_destination, enemy)
+			: -1f;
+		var snap = new DiagnosticMoveRequestSnapshot
+		{
+			Unit = UnitActionLog.Slot(this),
+			Command = command,
+			DestinationSource = source,
+			Destination = _destination,
+			CurrentPosition = transform.position,
+			DistanceToDestination = UnitDiagnosticCoverIdentity.PlanarDistance(transform.position, _destination),
+			DistanceToEnemy = distEnemy,
+			HasEnemy = hasEnemy,
+			DistanceToMissionPoint = hasMission
+				? UnitDiagnosticCoverIdentity.PlanarDistance(_destination, mission)
+				: -1f,
+			HasMission = hasMission,
+			DestinationIsNearEnemy = UnitDiagnosticSpatial.DestinationIsNearEnemy(distEnemy, hasEnemy),
+			DestinationVersion = ai != null ? ai.DestinationToken.Version : 0,
+			ZoneId = ai != null && ai.HasReadyZoneTacticalDestination ? ai.ZoneTacticalDestination.ZoneId : 0,
+			GeometryVersion = ai != null && ai.HasReadyZoneTacticalDestination
+				? ai.ZoneTacticalDestination.GeometryVersion
+				: 0,
+			DesiredPosition = ai != null && ai.HasReadyZoneTacticalDestination
+				? ai.ZoneTacticalDestination.DesiredPosition
+				: default,
+			HasDesiredPosition = ai != null && ai.HasReadyZoneTacticalDestination
+		};
+		UnitDiagnosticPositionConvergence.EmitMoveRequest(this, in snap);
 	}
 	#endregion
 }

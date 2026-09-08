@@ -25,12 +25,14 @@ public sealed class TacticalWorld : MonoBehaviour
 	[SerializeField] private List<BakedProtectionZoneRecord> m_Zones =
 		new List<BakedProtectionZoneRecord>(64);
 	[SerializeField] private bool m_DrawBaked = true;
+	[SerializeField] private bool m_EnableZoneTacticalIntegration;
 	#endregion
 
 	#region Private Fields
 	private static readonly List<TacticalWorld> s_Worlds = new List<TacticalWorld>(4);
 	private SharedCoverSpatialCache m_Cache;
 	private CoverOccupancyBoard m_Occupancy;
+	private ZoneReservationBoard m_ZoneReservations;
 	private bool m_RuntimeReady;
 	#endregion
 
@@ -53,6 +55,17 @@ public sealed class TacticalWorld : MonoBehaviour
 			return m_Occupancy;
 		}
 	}
+
+	public ZoneReservationBoard ZoneReservations
+	{
+		get
+		{
+			EnsureRuntime();
+			return m_ZoneReservations;
+		}
+	}
+
+	public bool EnableZoneTacticalIntegration => m_EnableZoneTacticalIntegration;
 
 	public int BakedCount => m_Baked != null ? m_Baked.Count : 0;
 	public IReadOnlyList<BakedCoverCandidateRecord> Baked => m_Baked;
@@ -215,15 +228,31 @@ public sealed class TacticalWorld : MonoBehaviour
 		return new BakedProtectionZoneSource(m_Zones);
 	}
 
+	public void SetEnableZoneTacticalIntegration(bool _enabled)
+	{
+		m_EnableZoneTacticalIntegration = _enabled;
+		if (_enabled)
+			NoteArenaIntegrationExpected();
+	}
+
+	public void NoteArenaIntegrationExpected()
+	{
+		UnitDiagnosticCounters.NoteArenaZoneIntegrationExpected();
+	}
+
 	public void EnsureRuntime()
 	{
-		if (m_RuntimeReady && m_Cache != null && m_Occupancy != null)
+		if (m_RuntimeReady && m_Cache != null && m_Occupancy != null && m_ZoneReservations != null)
 			return;
 		var source = new BakedCoverCandidateSource(m_Baked);
 		m_Cache = new SharedCoverSpatialCache(source);
 		m_Occupancy = new CoverOccupancyBoard();
+		if (m_ZoneReservations == null)
+			m_ZoneReservations = new ZoneReservationBoard();
 		m_RuntimeReady = true;
 		Register(this);
+		if (m_EnableZoneTacticalIntegration)
+			NoteArenaIntegrationExpected();
 		// #region agent log
 		AgentDebugNdjson.Write(
 			"B",

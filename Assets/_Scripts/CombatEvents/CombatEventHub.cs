@@ -39,6 +39,7 @@ public static class CombatEventHub
 		PublishCount = 0;
 		LastListenerDeliveryCount = 0;
 		LastPublished = default;
+		TacticalUnderFireContract.Clear();
 	}
 
 	public static void Publish(CombatEvent _evt)
@@ -46,6 +47,7 @@ public static class CombatEventHub
 		LastPublished = _evt;
 		PublishCount++;
 		ImmediateThreatCombatEventBridge.Handle(_evt);
+		TacticalUnderFireContract.Handle(_evt);
 
 		LastListenerDeliveryCount = 0;
 		for (int i = s_Listeners.Count - 1; i >= 0; i--)

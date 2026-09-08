@@ -27,6 +27,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	private static readonly int s_LocomotionTier = Animator.StringToHash(UnitClickToMove.ParamLocomotionTier);
 	private static readonly int s_LocomotionTierBlend = Animator.StringToHash(UnitClickToMove.ParamLocomotionTierBlend);
 	private static readonly int s_WeaponMode = Animator.StringToHash(UnitAnimatorWeaponMode.ParamWeaponMode);
+	private static readonly int s_WeaponReady = Animator.StringToHash(UnitAnimatorWeaponMode.ParamWeaponReady);
 
 	private static readonly string[] s_UnarmedStanceBlockingStateNames =
 	{
@@ -70,12 +71,28 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	[SerializeField, Min(0.5f)] private float m_WarpSearchRadius = 12f;
 
 	[Header("Speeds")]
-	[SerializeField, Min(0.1f)] private float m_WalkSpeed = 1.5f;
-	[SerializeField, Min(0.1f)] private float m_RunSpeed = 4.6f;
-	[Tooltip("Скорость бега без оружия.")]
-	[SerializeField, Min(0.1f)] private float m_RunSpeedNoWeapon = 3.4f;
-	[SerializeField, Min(0.1f)] private float m_SprintSpeed = 7.25f;
-	[SerializeField, Min(0.1f)] private float m_CrouchWalkSpeed = 1.15f;
+	[Tooltip("Стоя шаг с оружием, не ready. Walk_F_Loop.")]
+	[SerializeField, Min(0.1f)] private float m_WalkSpeed = 1.19f;
+	[Tooltip("Стоя шаг с оружием, ready/aim. Walk_Aim_F_Loop.")]
+	[SerializeField, Min(0.1f)] private float m_WalkSpeedReady = 1.15f;
+	[Tooltip("Стоя шаг без оружия. WalkFwdLoop.")]
+	[SerializeField, Min(0.1f)] private float m_WalkSpeedNoWeapon = 1.57f;
+	[Tooltip("Бег с оружием, не ready. Run_F.")]
+	[SerializeField, Min(0.1f)] private float m_RunSpeed = 4.43f;
+	[Tooltip("Бег с оружием, ready/aim. Jog_Aim_F_Loop.")]
+	[SerializeField, Min(0.1f)] private float m_RunSpeedReady = 3.06f;
+	[Tooltip("Бег без оружия. RunFwdLoop.")]
+	[SerializeField, Min(0.1f)] private float m_RunSpeedNoWeapon = 3.41f;
+	[Tooltip("Спринт с оружием. Rifle SprintFwdLoop.")]
+	[SerializeField, Min(0.1f)] private float m_SprintSpeed = 4.80f;
+	[Tooltip("Спринт без оружия. SprintFwdLoop.")]
+	[SerializeField, Min(0.1f)] private float m_SprintSpeedNoWeapon = 5.84f;
+	[Tooltip("Присед шаг с оружием, не ready. CrouchWalk.")]
+	[SerializeField, Min(0.1f)] private float m_CrouchWalkSpeed = 0.72f;
+	[Tooltip("Присед шаг с оружием, ready/aim. CrouchWalk_Aim_F_Loop.")]
+	[SerializeField, Min(0.1f)] private float m_CrouchWalkSpeedReady = 0.77f;
+	[Tooltip("Присед шаг без оружия. Crouch_WalkFwdLoop.")]
+	[SerializeField, Min(0.1f)] private float m_CrouchWalkSpeedNoWeapon = 1.57f;
 	[SerializeField, Min(0.05f)] private float m_ProneCrawlSpeed = 0.5f;
 
 	[Header("Speed smoothing (NavMeshAgent)")]
@@ -152,6 +169,11 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	private Vector3 m_PendingNavDestination;
 	private bool m_PendingNavOverridesMode;
 	private MoveTier m_PendingNavMode;
+	private Vector3 m_LastIssuedDestination;
+	private bool m_HasLastIssuedDestination;
+	private MoveTier m_LastIssuedTier;
+	private UnitNavigationReason m_LastIssuedReason;
+	private int m_LastIssueFrame = -1;
 	private float m_TargetAgentSpeed;
 	public float FormationSpeedMultiplier = 1f;
 	public float StaminaSpeedMultiplier = 1f;
@@ -160,19 +182,34 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	public bool SuppressEarlyArrivalStop { get; set; }
 	private bool m_StanceMovementWasBlocked;
 	private RtsUnitMember m_CachedRtsMember;
-	private UnitClickToMove m_ClickToMove;
+	private UnitNavState m_NavState;
 	private float m_NextFacingLogTime;
 	private string m_FacingLogMode = "none";
 	private string m_FacingLogDetail = "";
 	private float m_FacingLogRootDelta;
 	private string m_LastEmittedFacingMode;
+	private NavFacingApplyPolicy.State m_FacingApplyState;
+	private NavAnimatorPushPolicy.State m_AnimatorPushState;
+	private readonly NavFacingApplyPolicy.Config m_FacingApplyConfig = NavFacingApplyPolicy.Config.Default;
+	private readonly NavAnimatorPushPolicy.Config m_AnimatorPushConfig = NavAnimatorPushPolicy.Config.Default;
+	private bool m_ForceFacingApply;
+	private bool m_ForceAnimatorPush;
+	private readonly NavDriverPresentationDirty m_PresentationDirty = new NavDriverPresentationDirty();
+	private Vector3 m_LastObservedMoveDirection;
+	private bool m_HasLastObservedMoveDirection;
+	private float m_LastObservedSpeed01;
+	private bool m_HasLastObservedSpeed01;
+	[SerializeField, Range(0.5f, 15f)] private float m_MovementFacingDirectionThresholdDegrees = 2f;
+	private bool m_NavStateEventsBound;
 	#endregion
 
 	#region Public Properties
 	public bool IsSprintMoveMode => IsSprintActive();
 	public bool IsRunMoveMode => IsRunActive();
 	public bool IsWalkOrRunMoveMode => m_Mode == MoveTier.Walk || m_Mode == MoveTier.Run;
+	public MoveTier CurrentMoveTier => m_Mode;
 	public bool HasMoveIntent => IsConscious() && IsNavAgentOperational() && HasActiveMoveIntent();
+	public bool IsMovingForPresentation => IsPlanarMoving() || HasActiveMoveIntent();
 	/// <summary>Множитель скорости проигрывания клипов (1 = без подстройки). См. <see cref="RtsUnitMember"/>.</summary>
 	public float AnimatorPlaybackSpeedMultiplier { get; private set; } = 1f;
 	#endregion
@@ -275,6 +312,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			m_PendingNavDestination = hit.position;
 			m_PendingNavOverridesMode = false;
 			m_HasPendingNavOrder = true;
+			ForceNavHotPathRefresh();
 			return true;
 		}
 
@@ -283,32 +321,41 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		m_Agent.ResetPath();
 		m_Agent.SetDestination(hit.position);
 		PrimeAnimatorForMoveStart();
+		ForceNavHotPathRefresh();
 		return true;
 	}
 
 	public bool IssueNavOrder(Vector3 _worldPosition, MoveTier _moveTier)
 	{
+		return IssueNavOrder(_worldPosition, _moveTier, UnitNavigationReason.None) != NavIssueResult.Failed;
+	}
+
+	public NavIssueResult IssueNavOrder(Vector3 _worldPosition, MoveTier _moveTier, UnitNavigationReason _reason)
+	{
+		AICommandOwnershipGuard.NoteNavIssueFromCallStack();
 		if (m_Agent == null)
 		{
 			LogNavMove("fail", _worldPosition, _worldPosition, _moveTier, false, "no_agent");
-			return false;
+			return NavIssueResult.Failed;
 		}
 		if (!IsConscious())
 		{
 			LogNavMove("fail", _worldPosition, _worldPosition, _moveTier, false, "unconscious");
-			return false;
+			return NavIssueResult.Failed;
 		}
 
 		if (!NavMesh.SamplePosition(_worldPosition, out NavMeshHit hit, m_NavMeshSampleRadius, NavMesh.AllAreas))
 		{
 			LogNavMove("fail", _worldPosition, _worldPosition, _moveTier, false, "SamplePosition");
-			return false;
+			return NavIssueResult.Failed;
 		}
 
-		IssueNavOrderInternal(hit.position, _moveTier);
-		if (UnitActionLogSession.ShouldLogMove(this, hit.position, false))
+		NavIssueResult result = IssueNavOrderInternal(hit.position, _moveTier, _reason);
+		if (result == NavIssueResult.Issued && UnitActionLogSession.ShouldLogMove(this, hit.position, false))
 			LogNavMove("issue", _worldPosition, hit.position, _moveTier, true, null);
-		return true;
+		else if (result == NavIssueResult.Coalesced && UnitActionLog.Enabled)
+			LogNavMove("coalesce", _worldPosition, hit.position, _moveTier, true, "pathPending");
+		return result;
 	}
 
 	public bool IssueNavOrderContinuous(Vector3 _worldPosition, MoveTier _moveTier)
@@ -341,6 +388,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		bool hadMove = m_HasPendingNavOrder ||
 		               (IsNavAgentOperational() && m_Agent.hasPath && !m_Agent.isStopped);
 		m_HasPendingNavOrder = false;
+		m_HasLastIssuedDestination = false;
+		m_LastIssuedReason = UnitNavigationReason.None;
+		m_LastIssueFrame = -1;
 		if (!IsNavAgentOperational())
 		{
 			m_ReadyHands?.TryRestoreReadyAfterSprint(false);
@@ -356,6 +406,17 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		m_ReadyHands?.TryRestoreReadyAfterRun(false);
 		if (hadMove)
 			LogNavMove("stop", transform.position, transform.position, m_Mode, true, null);
+		ForceNavHotPathRefresh();
+	}
+
+	/// <summary>Resume agent without clearing path (route wait gates).</summary>
+	public void ResumeLocomotion()
+	{
+		if (!IsNavAgentOperational())
+			return;
+
+		m_Agent.isStopped = false;
+		ForceNavHotPathRefresh();
 	}
 
 	private void TryEarlyArrivalStop()
@@ -384,10 +445,12 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 		Vector3 reachedDest = m_Agent.destination;
 		float reachedRem = m_Agent.remainingDistance;
+		PerfDiagWork.NoteNavEarlyArrival();
 		m_Agent.isStopped = true;
 		m_Agent.ResetPath();
 		if (UnitActionLog.Enabled)
 			LogNavMove("reached", reachedDest, reachedDest, m_Mode, true, "earlyArrival rem=" + UnitActionLog.F2(reachedRem));
+		ForceNavHotPathRefresh();
 	}
 	#endregion
 
@@ -420,8 +483,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (m_StabilizeOther == null)
 			m_StabilizeOther = GetComponent<UnitStabilizeOtherController>();
 		m_CachedRtsMember = GetComponent<RtsUnitMember>();
-		if (m_ClickToMove == null)
-			m_ClickToMove = GetComponent<UnitClickToMove>();
+		EnsureNavState();
 
 		m_Agent.updatePosition = true;
 		m_Agent.updateRotation = false;
@@ -434,6 +496,18 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		ApplyTierSpeed();
 		if (m_StanceSource != null)
 			m_LastStance = m_StanceSource.CurrentStance;
+		ForceNavHotPathRefresh();
+	}
+
+	private void OnEnable()
+	{
+		ForceNavHotPathRefresh();
+		BindNavStateEvents();
+	}
+
+	private void OnDisable()
+	{
+		UnbindNavStateEvents();
 	}
 
 	private void ResolveTargetSelector()
@@ -458,46 +532,191 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 	private void Update()
 	{
+		if (PerformanceIsolation.DisableNavigation)
+		{
+			if (m_Agent != null && m_Agent.isOnNavMesh)
+				m_Agent.isStopped = true;
+			return;
+		}
+		if (PerformanceIsolation.DisableNavDriver)
+		{
+			if (m_Agent != null && m_Agent.isOnNavMesh)
+				m_Agent.isStopped = true;
+			return;
+		}
 		if (m_Agent == null)
 			return;
 		if (!IsConscious())
 		{
 			m_HasPendingNavOrder = false;
 			HardStop();
-			PushAnimator();
+			if (!PerformanceIsolation.DisableNavAnimatorPush && ShouldRunAnimatorPush())
+				RunPushAnimatorSampled();
 			return;
 		}
 
 		if (!IsNavAgentOperational())
 			return;
 
-		if (m_HasPendingNavOrder && !IsStanceTransitionMovementBlocked())
-			ConsumePendingNavOrder();
+		using (InfantryProfilerMarkers.NavDriver.Auto())
+		{
+			PerfDiagCpu.Begin(PerfDiagBucket.NavDriver);
+			try
+			{
+				PerfDiagWork.NavDriverUpdates++;
 
-		if (IsClickToMoveDrivingAgent())
+				if (m_HasPendingNavOrder && !IsStanceTransitionMovementBlocked())
+					ConsumePendingNavOrder();
+
+				bool stanceMovementBlocked = IsStanceTransitionMovementBlocked();
+				if (stanceMovementBlocked)
+					m_Agent.isStopped = true;
+				else if (m_StanceMovementWasBlocked && m_Agent.isStopped && NavAgentHasIncompletePath())
+					m_Agent.isStopped = false;
+
+				m_StanceMovementWasBlocked = stanceMovementBlocked;
+
+				if (!stanceMovementBlocked)
+					TryEarlyArrivalStop();
+
+				UpdateMoveTierForStanceChanges();
+				UpdateAgentSpeedToTarget();
+				ObserveContinuousPresentationDirty();
+				if (!PerformanceIsolation.DisableNavFacing)
+				{
+					if (m_PresentationDirty.FacingDirty || m_ForceFacingApply)
+						RunFacingSampled();
+					else
+						PerfDiagWork.NoteNavFacingEarlySkip();
+				}
+				if (!PerformanceIsolation.DisableNavAnimatorPush)
+				{
+					if (ShouldRunAnimatorPush())
+						RunPushAnimatorSampled();
+					else
+						PerfDiagWork.NoteNavAnimatorEarlySkip();
+				}
+				TryRestoreReadyAfterSprintWhenStopped();
+				TryRestoreReadyAfterRunWhenStopped();
+				SyncNavStateFromRuntime();
+			}
+			finally
+			{
+				PerfDiagCpu.End();
+			}
+		}
+	}
+
+	private void RunFacingSampled()
+	{
+		using (InfantryProfilerMarkers.NavFacing.Auto())
+		{
+			PerfDiagCpu.Begin(PerfDiagBucket.NavFacing);
+			try
+			{
+				var input = new NavFacingApplyPolicy.Input
+				{
+					Fingerprint = ComputeFacingInputFingerprint(),
+					YawErrorDegrees = EstimateFacingYawErrorDegrees()
+				};
+				bool force = m_ForceFacingApply;
+				bool bypass = PerformanceIsolation.BypassNavFacingGate;
+				if (!NavFacingApplyPolicy.ShouldApply(
+					    m_FacingApplyState,
+					    input,
+					    m_FacingApplyConfig,
+					    force,
+					    bypass))
+				{
+					PerfDiagWork.NoteNavFacingGateResult(false, force && !bypass);
+					m_ForceFacingApply = false;
+					m_PresentationDirty.ClearFacing();
+					return;
+				}
+
+				UpdateFacing();
+				m_FacingApplyState = NavFacingApplyPolicy.RecordApply(input.Fingerprint);
+				PerfDiagWork.NoteNavFacingGateResult(true, force && !bypass);
+				m_ForceFacingApply = false;
+				m_PresentationDirty.ClearFacing();
+			}
+			finally
+			{
+				PerfDiagCpu.End();
+			}
+		}
+	}
+
+	private bool ShouldRunAnimatorPush()
+	{
+		if (m_ForceAnimatorPush)
+			return true;
+		if (m_PresentationDirty.AnimatorDirty)
+			return true;
+		return IsPlanarMoving() || HasActiveMoveIntent();
+	}
+
+	private void ObserveContinuousPresentationDirty()
+	{
+		bool moving = IsPlanarMoving() || HasActiveMoveIntent();
+		if (!moving)
+		{
+			m_HasLastObservedMoveDirection = false;
+			m_HasLastObservedSpeed01 = false;
+			return;
+		}
+
+		if (TryGetMovementFacingDirection(out Vector3 facingDir) &&
+		    NavMovementDirectionDirtyPolicy.ShouldMarkFacingDirty(
+			    moving,
+			    facingDir,
+			    ref m_LastObservedMoveDirection,
+			    ref m_HasLastObservedMoveDirection,
+			    m_MovementFacingDirectionThresholdDegrees))
+		{
+			m_PresentationDirty.MarkFacing();
+			m_PresentationDirty.MarkAnimator();
+		}
+
+		if (!IsNavAgentOperational())
 			return;
 
-		bool stanceMovementBlocked = IsStanceTransitionMovementBlocked();
-		if (stanceMovementBlocked)
-			m_Agent.isStopped = true;
-		else if (m_StanceMovementWasBlocked && m_Agent.isStopped && NavAgentHasIncompletePath())
-			m_Agent.isStopped = false;
+		Vector3 vel = m_Agent.velocity;
+		vel.y = 0f;
+		float speedScale = GetNavSpeedScale();
+		float speed01 = speedScale > 0.0001f ? Mathf.Clamp01(vel.magnitude / speedScale) : 0f;
+		if (NavAnimatorSpeedDirtyPolicy.ShouldMarkAnimatorDirty(
+			    speed01,
+			    ref m_LastObservedSpeed01,
+			    m_AnimatorPushConfig.QuantizeStep,
+			    m_HasLastObservedSpeed01))
+		{
+			m_HasLastObservedSpeed01 = true;
+			m_PresentationDirty.MarkAnimator();
+		}
+	}
 
-		m_StanceMovementWasBlocked = stanceMovementBlocked;
-
-		if (!stanceMovementBlocked)
-			TryEarlyArrivalStop();
-
-		UpdateMoveTierForStanceChanges();
-		UpdateAgentSpeedToTarget();
-		UpdateFacing();
-		PushAnimator();
-		TryRestoreReadyAfterSprintWhenStopped();
-		TryRestoreReadyAfterRunWhenStopped();
+	private void RunPushAnimatorSampled()
+	{
+		using (InfantryProfilerMarkers.NavAnimatorPush.Auto())
+		{
+			PerfDiagCpu.Begin(PerfDiagBucket.NavAnimatorPush);
+			try
+			{
+				PushAnimator();
+				m_PresentationDirty.ClearAnimator();
+			}
+			finally
+			{
+				PerfDiagCpu.End();
+			}
+		}
 	}
 
 	private void LateUpdate()
 	{
+		if (PerformanceIsolation.DisableNavigation)
+			return;
 		LogFacingSystemIfNeeded();
 	}
 	#endregion
@@ -528,12 +747,66 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			UnitActionLog.Timeline(UnitActionLog.Move, "actor=" + UnitActionLog.Slot(this) + " " + payload);
 	}
 
-	private void IssueNavOrderInternal(Vector3 _destination, MoveTier _moveTier)
+	private NavIssueResult IssueNavOrderInternal(
+		Vector3 _destination,
+		MoveTier _moveTier,
+		UnitNavigationReason _reason)
 	{
 		if (!IsConscious())
-			return;
+			return NavIssueResult.Failed;
 		if (IsHealingBlocked())
-			return;
+			return NavIssueResult.Failed;
+
+		TacticalNavIssue.ReadAgentBefore(
+			m_Agent,
+			out bool pathPendingBefore,
+			out string pathStatusBefore,
+			out string remainingBefore,
+			out Vector3 oldDest,
+			out bool hasOld);
+		bool destChanged = !hasOld ||
+		                   !TacticalNavIssueMath.AreDestinationsEquivalent(oldDest, _destination) ||
+		                   _moveTier != m_LastIssuedTier ||
+		                   _reason != m_LastIssuedReason;
+		if (!m_HasLastIssuedDestination)
+			destChanged = true;
+
+		bool coalesce = TacticalNavIssueMath.ShouldCoalesce(
+			pathPendingBefore,
+			m_HasLastIssuedDestination && Time.frameCount == m_LastIssueFrame,
+			m_HasLastIssuedDestination,
+			m_LastIssuedDestination,
+			m_LastIssuedTier,
+			m_LastIssuedReason,
+			_destination,
+			_moveTier,
+			_reason);
+
+		string requestId = UnitDiagnosticIdFactory.NextNavIssue();
+		if (pathPendingBefore)
+			TacticalNavIssue.NotePending();
+
+		if (coalesce)
+		{
+			string payload = TacticalNavIssue.Format(
+				requestId,
+				_reason,
+				oldDest,
+				hasOld,
+				_destination,
+				false,
+				pathPendingBefore,
+				pathStatusBefore,
+				remainingBefore,
+				false,
+				NavIssueResult.Coalesced);
+			TacticalNavIssue.Emit(
+				this,
+				payload,
+				NavIssueResult.Coalesced,
+				false);
+			return NavIssueResult.Coalesced;
+		}
 
 		if (_moveTier == MoveTier.Sprint)
 			m_ReadyHands?.SuppressReadyForSprintIfNeeded();
@@ -546,24 +819,74 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			m_PendingNavOverridesMode = true;
 			m_PendingNavMode = _moveTier;
 			m_HasPendingNavOrder = true;
+			m_LastIssuedDestination = _destination;
+			m_HasLastIssuedDestination = true;
+			m_LastIssuedTier = _moveTier;
+			m_LastIssuedReason = _reason;
 			if (_moveTier != MoveTier.Sprint)
 				m_ReadyHands?.TryRestoreReadyAfterSprint(false);
 			if (_moveTier != MoveTier.Run)
 				m_ReadyHands?.TryRestoreReadyAfterRun(false);
-			return;
+			string deferred = TacticalNavIssue.Format(
+				requestId,
+				_reason,
+				oldDest,
+				hasOld,
+				_destination,
+				destChanged,
+				pathPendingBefore,
+				pathStatusBefore,
+				remainingBefore,
+				false,
+				NavIssueResult.Issued);
+			TacticalNavIssue.Emit(this, deferred, NavIssueResult.Issued, false);
+			ForceNavHotPathRefresh();
+			return NavIssueResult.Issued;
 		}
+
+		bool destEquivalent = m_HasLastIssuedDestination &&
+		                      TacticalNavIssueMath.AreDestinationsEquivalent(m_LastIssuedDestination, _destination) &&
+		                      m_LastIssuedTier == _moveTier &&
+		                      m_LastIssuedReason == _reason;
+		bool pendingReissue = TacticalNavIssueMath.WouldBePendingReissue(
+			pathPendingBefore,
+			true,
+			destEquivalent);
 
 		m_Agent.isStopped = false;
 		m_Mode = _moveTier;
 		EnsureStandingForFastMoveIfNeeded();
-		ApplyTierSpeed();
 		m_Agent.ResetPath();
+		TacticalNavIssue.NoteReset();
 		m_Agent.SetDestination(_destination);
+		TacticalNavIssue.NoteSetDestination();
+		ApplyTierSpeed();
+		m_LastIssuedDestination = _destination;
+		m_HasLastIssuedDestination = true;
+		m_LastIssuedTier = _moveTier;
+		m_LastIssuedReason = _reason;
+		m_LastIssueFrame = Time.frameCount;
 		PrimeAnimatorForMoveStart();
 		if (_moveTier != MoveTier.Sprint)
 			m_ReadyHands?.TryRestoreReadyAfterSprint(false);
 		if (_moveTier != MoveTier.Run)
 			m_ReadyHands?.TryRestoreReadyAfterRun(false);
+
+		string issued = TacticalNavIssue.Format(
+			requestId,
+			_reason,
+			oldDest,
+			hasOld,
+			_destination,
+			destChanged,
+			pathPendingBefore,
+			pathStatusBefore,
+			remainingBefore,
+			true,
+			NavIssueResult.Issued);
+		TacticalNavIssue.Emit(this, issued, NavIssueResult.Issued, pendingReissue);
+		ForceNavHotPathRefresh();
+		return NavIssueResult.Issued;
 	}
 
 	private void IssueNavOrderContinuousInternal(Vector3 _destination, MoveTier _moveTier)
@@ -637,38 +960,64 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 		m_LastStance = stance;
 		ApplyTierSpeed();
+		ForceNavHotPathRefresh();
 	}
 
 	private void ApplyTierSpeed()
 	{
-		float maxSpeed;
+		m_TargetAgentSpeed = ResolveCurrentCruiseSpeed();
+		UpdateAgentSpeedToTarget();
+	}
 
+	private float ResolveCurrentCruiseSpeed()
+	{
 		if (m_StanceSource != null)
 		{
 			switch (m_StanceSource.CurrentStance)
 			{
 				case LocomotionStance.Crouch:
-					maxSpeed = m_CrouchWalkSpeed;
-					break;
+					return GetCrouchAgentSpeed();
 				case LocomotionStance.Prone:
-					maxSpeed = m_ProneCrawlSpeed;
-					break;
-				default:
-					maxSpeed = GetStandingTierSpeed();
-					break;
+					return m_ProneCrawlSpeed;
 			}
 		}
-		else
-			maxSpeed = GetStandingTierSpeed();
 
-		m_TargetAgentSpeed = maxSpeed;
-		UpdateAgentSpeedToTarget();
+		return GetStandingTierSpeed();
+	}
+
+	private bool HasEquippedWeapon()
+	{
+		return m_ReadyHands != null && m_ReadyHands.IsWeaponEquipped();
+	}
+
+	private bool IsArmedReadyLocomotion()
+	{
+		if (!HasEquippedWeapon())
+			return false;
+		if (m_Animator != null && m_Animator.isInitialized)
+			return m_Animator.GetBool(s_WeaponReady);
+		return m_ReadyHands.IsWeaponEquippedAndReady();
+	}
+
+	private float GetNavSpeedScale()
+	{
+		float scale = HasEquippedWeapon() ? m_SprintSpeed : m_SprintSpeedNoWeapon;
+		return Mathf.Max(0.01f, scale);
+	}
+
+	private float GetCrouchAgentSpeed()
+	{
+		if (!HasEquippedWeapon())
+			return m_CrouchWalkSpeedNoWeapon;
+		return IsArmedReadyLocomotion() ? m_CrouchWalkSpeedReady : m_CrouchWalkSpeed;
 	}
 
 	private void UpdateAgentSpeedToTarget()
 	{
 		if (m_Agent == null)
 			return;
+
+		m_TargetAgentSpeed = ResolveCurrentCruiseSpeed();
 
 		// Idle (same semantics as PushAnimator:moving): clear NavMeshAgent.speed smoothing leftovers.
 		Vector3 planarVelocity = new Vector3(m_Agent.velocity.x, 0f, m_Agent.velocity.z);
@@ -707,17 +1056,28 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 	private float GetStandingTierSpeed()
 	{
+		if (!HasEquippedWeapon())
+		{
+			switch (m_Mode)
+			{
+				case MoveTier.Run:
+					return m_RunSpeedNoWeapon;
+				case MoveTier.Sprint:
+					return m_SprintSpeedNoWeapon;
+				default:
+					return m_WalkSpeedNoWeapon;
+			}
+		}
+
+		bool ready = IsArmedReadyLocomotion();
 		switch (m_Mode)
 		{
-			case MoveTier.Walk:
-				return m_WalkSpeed;
 			case MoveTier.Run:
-				bool hasWeapon = m_ReadyHands != null && m_ReadyHands.IsWeaponEquipped();
-				return hasWeapon ? m_RunSpeed : m_RunSpeedNoWeapon;
+				return ready ? m_RunSpeedReady : m_RunSpeed;
 			case MoveTier.Sprint:
 				return m_SprintSpeed;
 			default:
-				return m_WalkSpeed;
+				return ready ? m_WalkSpeedReady : m_WalkSpeed;
 		}
 	}
 
@@ -1032,18 +1392,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		}
 	}
 
-	private bool IsClickToMoveDrivingAgent()
-	{
-		if (m_ClickToMove == null)
-			m_ClickToMove = GetComponent<UnitClickToMove>();
-		return m_ClickToMove != null && m_ClickToMove.isActiveAndEnabled;
-	}
-
 	private void LogFacingSystemIfNeeded()
 	{
-		if (IsClickToMoveDrivingAgent())
-			return;
-
 		if (!m_LogFacingSystem)
 			return;
 		if (!UnitFacingDebugLog.ShouldLog(m_CachedRtsMember))
@@ -1261,13 +1611,15 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 	private void PrimeAnimatorForMoveStart()
 	{
-		if (m_Animator == null || m_SprintSpeed < 0.01f)
+		if (m_Animator == null)
 			return;
 
-		float cruise01 = Mathf.Clamp01(m_Agent.speed / m_SprintSpeed);
+		float speedScale = GetNavSpeedScale();
+		float cruise01 = Mathf.Clamp01(m_Agent.speed / speedScale);
 		float floor = cruise01 * m_StartNavSpeedFloor;
 		m_SmoothSpeed01 = Mathf.Max(m_SmoothSpeed01, floor);
 		m_SmoothSpeedVel = 0f;
+		m_ForceAnimatorPush = true;
 	}
 
 	private void ConsumePendingNavOrder()
@@ -1287,6 +1639,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			m_ReadyHands?.TryRestoreReadyAfterSprint(false);
 		if (m_Mode != MoveTier.Run)
 			m_ReadyHands?.TryRestoreReadyAfterRun(false);
+		ForceNavHotPathRefresh();
 	}
 
 	private void TryRestoreReadyAfterSprintWhenStopped()
@@ -1482,15 +1835,11 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			m_SmoothDir = Vector2.zero;
 			m_SmoothDirVel = Vector2.zero;
 
-			m_Animator.SetFloat(s_NavSpeed, 0f);
-			m_Animator.SetFloat(s_NavStrafe, 0f);
-			m_Animator.SetFloat(s_NavForward, 1f);
 			int locomotionTier = (int)m_Mode;
 			if (m_StanceSource != null && m_StanceSource.CurrentStance == LocomotionStance.Prone)
 				locomotionTier = 0;
 			ApplyAnimatorLocomotionTierCap(ref locomotionTier);
-			SetAnimatorLocomotionTier(locomotionTier);
-			ApplyAnimatorPlaybackSpeedOutputs(0f, 0f);
+			CommitAnimatorLocomotionOutputs(0f, 0f, 1f, locomotionTier, true, 0f);
 			return;
 		}
 
@@ -1498,7 +1847,6 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (ShouldSnapEngageSteadyLocomotion(planarSpeed))
 		{
 			ApplyEngageSteadyLocomotionAnimatorOutputs();
-			ApplyAnimatorPlaybackSpeedOutputs(0f, 0f);
 			return;
 		}
 		if (IsEngagingVisibleTarget() && NavAgentHasIncompletePath())
@@ -1516,9 +1864,10 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			? transform.InverseTransformDirection(worldDirection)
 			: Vector3.forward;
 
+		float speedScale = GetNavSpeedScale();
 		float target01 = 0f;
-		if (moving && m_SprintSpeed > 0.01f)
-			target01 = Mathf.Clamp01(planarSpeed / m_SprintSpeed);
+		if (moving)
+			target01 = Mathf.Clamp01(planarSpeed / speedScale);
 
 		bool inBrakeZone = false;
 		if (!m_Agent.pathPending &&
@@ -1538,10 +1887,10 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		}
 
 		bool pathCommitted = HasActiveMoveIntent();
-		if (pathCommitted && !inBrakeZone && moving && m_SprintSpeed > 0.01f)
+		if (pathCommitted && !inBrakeZone && moving)
 		{
-			float cruise01 = Mathf.Clamp01(m_Agent.speed / m_SprintSpeed);
-			float velocity01 = Mathf.Clamp01(planarSpeed / m_SprintSpeed);
+			float cruise01 = Mathf.Clamp01(m_Agent.speed / speedScale);
+			float velocity01 = Mathf.Clamp01(planarSpeed / speedScale);
 			if (cruise01 > 0.004f && velocity01 < cruise01 * 0.55f)
 			{
 				float floorTarget = cruise01 * m_StartNavSpeedFloor;
@@ -1600,34 +1949,65 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			locomotionTierOut = 0;
 		ApplyAnimatorLocomotionDirectionConstraints(ref locomotionTierOut, navSpeedOut);
 
-		m_Animator.SetFloat(s_NavSpeed, navSpeedOut);
-		m_Animator.SetFloat(s_NavStrafe, m_SmoothDir.x);
-		m_Animator.SetFloat(s_NavForward, m_SmoothDir.y);
-
-		SetAnimatorLocomotionTier(locomotionTierOut);
-		ApplyAnimatorPlaybackSpeedOutputs(navSpeedOut, planarSpeed);
+		CommitAnimatorLocomotionOutputs(
+			navSpeedOut,
+			m_SmoothDir.x,
+			m_SmoothDir.y,
+			locomotionTierOut,
+			false,
+			planarSpeed);
 	}
 
-	private void ApplyAnimatorPlaybackSpeedOutputs(float _navSpeedOut, float _planarSpeed)
+	private void CommitAnimatorLocomotionOutputs(
+		float _navSpeedOut,
+		float _navStrafe,
+		float _navForward,
+		int _locomotionTier,
+		bool _stanceBlocked,
+		float _planarSpeed)
 	{
-		AnimatorPlaybackSpeedMultiplier = 1f;
-		if (!m_SyncAnimatorPlaybackToGroundSpeed || m_SprintSpeed < 0.01f)
+		float playbackSpeed = ResolveAnimatorPlaybackSpeedMultiplier(_navSpeedOut, _planarSpeed);
+		bool force = m_ForceAnimatorPush;
+		bool bypass = PerformanceIsolation.BypassNavAnimatorPushGate;
+		int fingerprint = NavAnimatorPushPolicy.BuildFingerprint(
+			_navSpeedOut,
+			_navStrafe,
+			_navForward,
+			_locomotionTier,
+			_stanceBlocked,
+			playbackSpeed,
+			m_AnimatorPushConfig);
+		var output = new NavAnimatorPushPolicy.Output { Fingerprint = fingerprint };
+		if (!NavAnimatorPushPolicy.ShouldCommit(m_AnimatorPushState, output, force, bypass))
 		{
-			ApplyAnimatorPlaybackSpeedDirect(1f);
+			PerfDiagWork.NoteNavAnimatorPushGateResult(false, force && !bypass);
+			m_ForceAnimatorPush = false;
 			return;
 		}
+
+		m_Animator.SetFloat(s_NavSpeed, _navSpeedOut);
+		m_Animator.SetFloat(s_NavStrafe, _navStrafe);
+		m_Animator.SetFloat(s_NavForward, _navForward);
+		SetAnimatorLocomotionTier(_locomotionTier);
+		AnimatorPlaybackSpeedMultiplier = playbackSpeed;
+		ApplyAnimatorPlaybackSpeedDirect(playbackSpeed);
+		m_AnimatorPushState = NavAnimatorPushPolicy.RecordCommit(fingerprint);
+		PerfDiagWork.NoteNavAnimatorPushGateResult(true, force && !bypass);
+		m_ForceAnimatorPush = false;
+	}
+
+	private float ResolveAnimatorPlaybackSpeedMultiplier(float _navSpeedOut, float _planarSpeed)
+	{
+		if (!m_SyncAnimatorPlaybackToGroundSpeed)
+			return 1f;
 
 		const float moveThreshold = 0.055f;
 		if (_navSpeedOut < moveThreshold || _planarSpeed < m_StopVelocityEpsilon)
-		{
-			ApplyAnimatorPlaybackSpeedDirect(1f);
-			return;
-		}
+			return 1f;
 
-		float ground01 = Mathf.Clamp01(_planarSpeed / m_SprintSpeed);
+		float ground01 = Mathf.Clamp01(_planarSpeed / GetNavSpeedScale());
 		float ratio = ground01 / Mathf.Max(_navSpeedOut, 0.02f);
-		AnimatorPlaybackSpeedMultiplier = Mathf.Clamp(ratio, m_PlaybackSyncMin, m_PlaybackSyncMax);
-		ApplyAnimatorPlaybackSpeedDirect(AnimatorPlaybackSpeedMultiplier);
+		return Mathf.Clamp(ratio, m_PlaybackSyncMin, m_PlaybackSyncMax);
 	}
 
 	private void ApplyAnimatorPlaybackSpeedDirect(float _multiplier)
@@ -1673,15 +2053,11 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		m_SmoothDir = new Vector2(0f, 1f);
 		m_SmoothDirVel = Vector2.zero;
 
-		m_Animator.SetFloat(s_NavSpeed, 0f);
-		m_Animator.SetFloat(s_NavStrafe, 0f);
-		m_Animator.SetFloat(s_NavForward, 1f);
-
 		int locomotionTierOut = (int)m_Mode;
 		if (m_StanceSource != null && m_StanceSource.CurrentStance == LocomotionStance.Prone)
 			locomotionTierOut = 0;
 		ApplyAnimatorLocomotionTierCap(ref locomotionTierOut);
-		SetAnimatorLocomotionTier(locomotionTierOut);
+		CommitAnimatorLocomotionOutputs(0f, 0f, 1f, locomotionTierOut, false, 0f);
 	}
 
 	private void SetAnimatorLocomotionTier(int _tier)
@@ -1692,7 +2068,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 	private void SnapAnimatorNavSpeedToCurrentVelocity()
 	{
-		if (m_Agent == null || m_SprintSpeed < 0.01f)
+		if (m_Agent == null)
 		{
 			m_SmoothSpeed01 = 0f;
 			m_SmoothSpeedVel = 0f;
@@ -1701,8 +2077,252 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 		Vector3 velocity = m_Agent.velocity;
 		velocity.y = 0f;
-		m_SmoothSpeed01 = Mathf.Clamp01(velocity.magnitude / m_SprintSpeed);
+		m_SmoothSpeed01 = Mathf.Clamp01(velocity.magnitude / GetNavSpeedScale());
 		m_SmoothSpeedVel = 0f;
+	}
+
+	private void ForceNavHotPathRefresh()
+	{
+		m_ForceFacingApply = true;
+		m_ForceAnimatorPush = true;
+		m_PresentationDirty.MarkAll();
+		SyncNavStateFromRuntime();
+	}
+
+	private void BindNavStateEvents()
+	{
+		EnsureNavState();
+		if (m_NavState == null || m_NavStateEventsBound)
+			return;
+
+		m_NavState.DestinationChanged += OnNavStateDestinationChanged;
+		m_NavState.MoveTierChanged += OnNavStateMoveTierChanged;
+		m_NavState.StanceChanged += OnNavStateStanceChanged;
+		m_NavState.FacingChanged += OnNavStateFacingChanged;
+		m_NavState.MovementStateChanged += OnNavStateMovementStateChanged;
+		m_NavState.ArrivalChanged += OnNavStateArrivalChanged;
+		m_NavStateEventsBound = true;
+	}
+
+	private void UnbindNavStateEvents()
+	{
+		if (m_NavState == null || !m_NavStateEventsBound)
+			return;
+
+		m_NavState.DestinationChanged -= OnNavStateDestinationChanged;
+		m_NavState.MoveTierChanged -= OnNavStateMoveTierChanged;
+		m_NavState.StanceChanged -= OnNavStateStanceChanged;
+		m_NavState.FacingChanged -= OnNavStateFacingChanged;
+		m_NavState.MovementStateChanged -= OnNavStateMovementStateChanged;
+		m_NavState.ArrivalChanged -= OnNavStateArrivalChanged;
+		m_NavStateEventsBound = false;
+	}
+
+	private void OnNavStateDestinationChanged() => m_PresentationDirty.OnDestinationChanged();
+	private void OnNavStateMoveTierChanged() => m_PresentationDirty.OnMoveTierChanged();
+	private void OnNavStateStanceChanged() => m_PresentationDirty.OnStanceChanged();
+	private void OnNavStateFacingChanged() => m_PresentationDirty.OnFacingChanged();
+	private void OnNavStateMovementStateChanged() => m_PresentationDirty.OnMovementStateChanged();
+	private void OnNavStateArrivalChanged() => m_PresentationDirty.OnArrivalChanged();
+
+	private void EnsureNavState()
+	{
+		if (m_NavState == null)
+			m_NavState = GetComponent<UnitNavState>();
+		if (m_NavState == null)
+			m_NavState = gameObject.AddComponent<UnitNavState>();
+	}
+
+	private void SyncNavStateFromRuntime()
+	{
+		EnsureNavState();
+		if (m_NavState == null)
+			return;
+
+		m_NavState.SetMoveTier(m_Mode);
+		if (m_StanceSource != null)
+			m_NavState.SetStance(m_StanceSource.CurrentStance);
+
+		bool operational = IsNavAgentOperational();
+		bool hasIncompletePath = operational && NavAgentHasIncompletePath();
+		bool moving = operational && IsPlanarMoving();
+		UnitNavState.MovementMode mode = m_HasPendingNavOrder
+			? UnitNavState.MovementMode.Pending
+			: hasIncompletePath || moving
+				? UnitNavState.MovementMode.Moving
+				: UnitNavState.MovementMode.Idle;
+		m_NavState.SetMovementMode(mode, moving || hasIncompletePath);
+
+		if (operational && m_Agent.hasPath)
+			m_NavState.SetDestination(m_Agent.destination);
+		else if (m_HasLastIssuedDestination)
+			m_NavState.SetDestination(m_LastIssuedDestination);
+
+		m_NavState.SetDesiredFacing(OverrideFacingAngle);
+		m_NavState.SetArrived(!hasIncompletePath && !m_HasPendingNavOrder);
+	}
+
+	private int ComputeFacingInputFingerprint()
+	{
+		unchecked
+		{
+			int hash = 17;
+			hash = hash * 31 + (m_HasPendingNavOrder ? 1 : 0);
+			hash = hash * 31 + (int)m_Mode;
+			hash = hash * 31 + (m_StanceSource != null ? (int)m_StanceSource.CurrentStance : 0);
+			hash = hash * 31 + (IsPlanarMoving() ? 1 : 0);
+			hash = hash * 31 + (NavAgentHasIncompletePath() ? 1 : 0);
+			hash = hash * 31 + (m_Agent != null && m_Agent.isStopped ? 1 : 0);
+
+			if (m_HasLastIssuedDestination)
+				hash = hash * 31 + QuantizeWorldPosition(m_LastIssuedDestination);
+
+			if (m_Agent != null && m_Agent.hasPath)
+				hash = hash * 31 + QuantizeWorldPosition(m_Agent.destination);
+
+			if (OverrideFacingAngle.HasValue)
+				hash = hash * 31 + Mathf.RoundToInt(OverrideFacingAngle.Value);
+
+			if (m_GrenadeThrowController != null &&
+			    (m_GrenadeThrowController.IsAiming || m_GrenadeThrowController.IsThrowAnimPlaying))
+				hash = hash * 31 + 1001;
+
+			if (m_CachedRtsMember != null &&
+			    m_CachedRtsMember.IsRotatingToRouteFacing &&
+			    !m_CachedRtsMember.ShouldYieldRouteFacingToCombatTarget)
+				hash = hash * 31 + 1002;
+
+			if (ShouldApplyManualFacingOverride())
+				hash = hash * 31 + 1003;
+
+			bool engaging = IsEngagingVisibleTarget();
+			hash = hash * 31 + (engaging ? 1 : 0);
+			if (engaging)
+			{
+				ResolveTargetSelector();
+				if (m_TargetSelector != null &&
+				    m_TargetSelector.TryGetEngageableAimPointWorld(out Vector3 aimPoint))
+					hash = hash * 31 + QuantizeWorldPosition(aimPoint);
+
+				if (m_SpineHorizontalAim != null)
+					hash = hash * 31 + (m_SpineHorizontalAim.IsActive ? 1 : 0);
+			}
+
+			if (IsRunActive() || IsSprintActive())
+				hash = hash * 31 + 2001;
+			else if (TryGetMovementFacingDirection(out Vector3 moveDirection))
+				hash = hash * 31 + QuantizePlanarDirection(moveDirection);
+			else if (m_Agent != null && NavAgentHasIncompletePath())
+			{
+				Vector3 toSteer = m_Agent.steeringTarget - transform.position;
+				toSteer.y = 0f;
+				hash = hash * 31 + QuantizePlanarDirection(toSteer);
+			}
+
+			return hash;
+		}
+	}
+
+	private float EstimateFacingYawErrorDegrees()
+	{
+		if (m_GrenadeThrowController != null &&
+		    (m_GrenadeThrowController.IsAiming || m_GrenadeThrowController.IsThrowAnimPlaying))
+			return 0f;
+
+		if (m_CachedRtsMember != null &&
+		    m_CachedRtsMember.IsRotatingToRouteFacing &&
+		    !m_CachedRtsMember.ShouldYieldRouteFacingToCombatTarget)
+			return 0f;
+
+		if (ShouldApplyManualFacingOverride())
+		{
+			float bodyYaw = ResolveHorizontalFacingBodyYaw(OverrideFacingAngle.Value);
+			Vector3 overrideDir = UnitHorizontalFacingUtility.YawDegreesToForwardXZ(bodyYaw);
+			return PlanarAngleToDirection(overrideDir);
+		}
+
+		if (IsRunActive() || IsSprintActive())
+		{
+			if (TryGetMovementFacingDirection(out Vector3 moveDirection))
+				return PlanarAngleToDirection(moveDirection);
+			return 0f;
+		}
+
+		if (IsEngagingVisibleTarget())
+		{
+			if (m_SpineHorizontalAim == null)
+				m_SpineHorizontalAim = GetComponent<UnitSpineHorizontalAim>();
+
+			if (m_SpineHorizontalAim != null && m_SpineHorizontalAim.IsActive)
+			{
+				if (!m_SpineHorizontalAim.WantsRootRecenter)
+					return 0f;
+				if (TryGetRootBodyToTargetYaw(out float bodyToTargetYaw))
+					return Mathf.Abs(bodyToTargetYaw);
+				return 0f;
+			}
+
+			if (!TryResolveEngageFacing(out Vector3 origin, out Vector3 facingForwardXZ))
+				return 0f;
+
+			ResolveTargetSelector();
+			if (m_TargetSelector == null ||
+			    !m_TargetSelector.TryGetEngageableAimPointWorld(out Vector3 aimPoint))
+				return 0f;
+
+			Vector3 toTarget = aimPoint - origin;
+			toTarget.y = 0f;
+			if (toTarget.sqrMagnitude < 1e-6f)
+				return 0f;
+
+			Vector3 engageDir = toTarget.normalized;
+			return Mathf.Abs(Vector3.SignedAngle(facingForwardXZ, engageDir, Vector3.up));
+		}
+
+		Vector3 velocity = new Vector3(m_Agent.velocity.x, 0f, m_Agent.velocity.z);
+		float planarSpeed = velocity.magnitude;
+		if (planarSpeed > m_StopVelocityEpsilon)
+			return PlanarAngleToDirection(velocity.normalized);
+
+		if (NavAgentHasIncompletePath())
+		{
+			Vector3 toSteer = m_Agent.steeringTarget - transform.position;
+			toSteer.y = 0f;
+			if (toSteer.sqrMagnitude > 1e-6f)
+				return PlanarAngleToDirection(toSteer.normalized);
+		}
+
+		return 0f;
+	}
+
+	private float PlanarAngleToDirection(Vector3 _worldDirection)
+	{
+		Vector3 flatForward = transform.forward;
+		flatForward.y = 0f;
+		_worldDirection.y = 0f;
+		if (flatForward.sqrMagnitude < 1e-6f || _worldDirection.sqrMagnitude < 1e-6f)
+			return 0f;
+
+		return Vector3.Angle(flatForward.normalized, _worldDirection.normalized);
+	}
+
+	private static int QuantizeWorldPosition(Vector3 _position, float _step = 0.25f)
+	{
+		int x = Mathf.RoundToInt(_position.x / _step);
+		int z = Mathf.RoundToInt(_position.z / _step);
+		unchecked
+		{
+			return (x * 397) ^ z;
+		}
+	}
+
+	private static int QuantizePlanarDirection(Vector3 _direction, float _bucketDegrees = 2f)
+	{
+		if (_direction.sqrMagnitude < 1e-6f)
+			return 0;
+
+		float yaw = Mathf.Atan2(_direction.x, _direction.z) * Mathf.Rad2Deg;
+		return Mathf.RoundToInt(yaw / _bucketDegrees);
 	}
 	#endregion
 }

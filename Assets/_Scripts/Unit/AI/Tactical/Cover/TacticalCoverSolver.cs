@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -116,7 +116,7 @@ public sealed class TacticalCoverSolver
 	public bool NeedsReevaluation(
 		in CoverSituation _situation,
 		in CurrentTacticalPosition _current,
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		ICoverLineOfSightProbe _los = null)
 	{
 		if (!m_HasLast)
@@ -170,7 +170,7 @@ public sealed class TacticalCoverSolver
 
 	public TacticalCoverDecision Decide(
 		in CoverSituation _situation,
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		in CurrentTacticalPosition _current,
 		ICoverLineOfSightProbe _los = null,
 		float? _costOverride = null,
@@ -256,7 +256,7 @@ public sealed class TacticalCoverSolver
 		}
 		else
 		{
-			CoverCandidate from = currentEval.Candidate;
+			LegacyCoverCandidate from = currentEval.Candidate;
 			float cost = _costOverride ??
 			             CoverSwitchMath.ComputeSwitchingCost(from, best.Candidate, in _situation);
 			if (!TryThreatDirectionReposition(
@@ -301,7 +301,7 @@ public sealed class TacticalCoverSolver
 		in CoverPositionEvaluation _currentEval,
 		in CoverPositionEvaluation _best,
 		float _cost,
-		CoverCandidate _selected)
+		LegacyCoverCandidate _selected)
 	{
 		bool reposition = _kind == TacticalCoverDecisionKind.Reposition && _selected != null;
 		int bestId = _best.Candidate != null ? _best.Candidate.CandidateId : 0;
@@ -323,7 +323,7 @@ public sealed class TacticalCoverSolver
 	}
 
 	private static CoverPositionEvaluation EvaluateCurrent(
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		in CoverSituation _situation,
 		in CurrentTacticalPosition _current,
 		ICoverLineOfSightProbe _los)
@@ -332,7 +332,7 @@ public sealed class TacticalCoverSolver
 		{
 			for (int i = 0; i < _candidates.Count; i++)
 			{
-				CoverCandidate candidate = _candidates[i];
+				LegacyCoverCandidate candidate = _candidates[i];
 				if (candidate == null || candidate.CandidateId != _current.CandidateId)
 					continue;
 				return ThreatDirectionCoverMath.Stamp(
@@ -341,7 +341,7 @@ public sealed class TacticalCoverSolver
 			}
 		}
 
-		CoverCandidate occupying = EmergencyCoverOverlay.FindOccupying(_candidates, in _situation);
+		LegacyCoverCandidate occupying = EmergencyCoverOverlay.FindOccupying(_candidates, in _situation);
 		if (occupying != null)
 			return ThreatDirectionCoverMath.Stamp(
 				CoverScoreMath.EvaluateOne(occupying, in _situation, _los),
@@ -352,7 +352,7 @@ public sealed class TacticalCoverSolver
 	}
 
 	private bool TryPickBest(
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los,
 		CoverOccupancyBoard _occupancy,
@@ -365,7 +365,7 @@ public sealed class TacticalCoverSolver
 			return false;
 		for (int i = 0; i < _candidates.Count; i++)
 		{
-			CoverCandidate candidate = _candidates[i];
+			LegacyCoverCandidate candidate = _candidates[i];
 			CoverPositionEvaluation evaluation = ThreatDirectionCoverMath.Stamp(
 				CoverScoreMath.EvaluateOne(candidate, in _situation, _los),
 				in _situation);
@@ -440,7 +440,7 @@ public sealed class TacticalCoverSolver
 	private static EventKey BuildKey(
 		in CoverSituation _situation,
 		in CurrentTacticalPosition _current,
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		ICoverLineOfSightProbe _los)
 	{
 		int fingerprint = 0;
@@ -449,7 +449,7 @@ public sealed class TacticalCoverSolver
 		{
 			for (int i = 0; i < _candidates.Count; i++)
 			{
-				CoverCandidate candidate = _candidates[i];
+				LegacyCoverCandidate candidate = _candidates[i];
 				if (candidate == null)
 					continue;
 				fingerprint = (fingerprint * 397) ^ candidate.CandidateId;
@@ -491,18 +491,18 @@ public sealed class TacticalCoverSolver
 	private static bool ProbeCurrentLos(
 		in CoverSituation _situation,
 		in CurrentTacticalPosition _current,
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		ICoverLineOfSightProbe _los)
 	{
 		if (_los == null || !_situation.HasTarget)
 			return true;
 
-		CoverCandidate at = null;
+		LegacyCoverCandidate at = null;
 		if (_current.Valid && _candidates != null)
 		{
 			for (int i = 0; i < _candidates.Count; i++)
 			{
-				CoverCandidate candidate = _candidates[i];
+				LegacyCoverCandidate candidate = _candidates[i];
 				if (candidate == null || candidate.CandidateId != _current.CandidateId)
 					continue;
 				at = candidate;

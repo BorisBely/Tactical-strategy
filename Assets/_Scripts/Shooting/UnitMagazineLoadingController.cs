@@ -66,6 +66,7 @@ public sealed class UnitMagazineLoadingController : MonoBehaviour
 	private Coroutine m_FinishPresentationAfterFadeCoroutine;
 	private bool m_IsLoadingAllMagazines;
 	private Coroutine m_LoadAllMagazinesCoroutine;
+	private bool m_HandMagazineLodVisible = true;
 	#endregion
 
 	#region Public Properties
@@ -129,6 +130,24 @@ public sealed class UnitMagazineLoadingController : MonoBehaviour
 	public void CompleteLoadingPresentationNow()
 	{
 		FinishLoadingPresentationImmediately();
+	}
+
+	public void ApplyVisualLod(
+		float _distanceMeters,
+		VisualLodPolicy _policy,
+		bool _forceVisible,
+		float _showHysteresis)
+	{
+		float hide = _policy != null
+			? _policy.HandPropHideMeters
+			: VisualLodPolicy.DefaultHandPropHideMeters;
+		m_HandMagazineLodVisible = VisualLodMath.ApplyGameObject(
+			m_LeftHandMagazineVisualInstance,
+			_distanceMeters,
+			hide,
+			m_HandMagazineLodVisible,
+			_showHysteresis,
+			_forceVisible);
 	}
 
 	public bool TryStartLoadingMagazineFromAmmoBoxes()
@@ -751,6 +770,8 @@ public sealed class UnitMagazineLoadingController : MonoBehaviour
 		m_LeftHandMagazineVisualInstance.transform.localPosition = magazineDefinition.RightHandLocalPosition;
 		m_LeftHandMagazineVisualInstance.transform.localRotation = magazineDefinition.RightHandLocalRotation;
 		DisablePhysicsOnLoadingVisual(m_LeftHandMagazineVisualInstance);
+		m_HandMagazineLodVisible = false;
+		VisualLod.NotifyUnit(this);
 	}
 
 	private void ClearLeftHandMagazineVisual()

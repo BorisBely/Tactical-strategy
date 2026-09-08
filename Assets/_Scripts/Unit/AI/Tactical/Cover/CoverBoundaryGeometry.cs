@@ -30,7 +30,9 @@ public struct CoverBoundarySeed
 }
 
 /// <summary>
-/// Collapses opposite surface endpoints into one #13.2C physical BoundaryBand.
+/// Collapses opposite surface endpoints into one physical BoundaryBand.
+/// Unused by current ProtectionZoneGenerator: WallEnd is not baked (#13.2C.14).
+/// Kept so old bake records and settings remain readable.
 /// </summary>
 public static class CoverBoundaryGeometry
 {

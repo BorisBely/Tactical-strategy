@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// #14C.3 tactical position preference overlay. Decision support only.
@@ -35,7 +35,7 @@ public static class ThreatDirectionPositionMath
 			return;
 		}
 
-		CoverCandidate candidate = _evaluation.Candidate;
+		LegacyCoverCandidate candidate = _evaluation.Candidate;
 		if (candidate == null)
 		{
 			Clear(ref _evaluation);
@@ -48,7 +48,7 @@ public static class ThreatDirectionPositionMath
 		float facing = FacingScore(candidate.Normal, _situation.ThreatDirection);
 		float weight = ThreatDirectionMath.CoverInfluence(_situation.ThreatConfidence);
 		float overlap = SectorOverlap(
-			candidate.Normal,
+			ThreatDirectionCoverMath.ShieldAxis(candidate.Normal),
 			ProtectedHalfAngleDegrees(candidate.CoverType),
 			_situation.ThreatDirection,
 			_situation.ThreatUncertaintyDegrees);
@@ -62,7 +62,7 @@ public static class ThreatDirectionPositionMath
 
 	public static float FacingScore(Vector3 _coverNormal, Vector3 _threatDirection)
 	{
-		return ThreatDirectionCoverMath.Alignment(_coverNormal, _threatDirection) * FacingWeight;
+		return ThreatDirectionCoverMath.ShieldAlignment(_coverNormal, _threatDirection) * FacingWeight;
 	}
 
 	public static float ProtectedHalfAngleDegrees(CoverType _coverType)
@@ -76,7 +76,11 @@ public static class ThreatDirectionPositionMath
 			case CoverType.Crouch:
 				return CrouchProtectedHalfDegrees;
 			case CoverType.Standing:
+			case CoverType.Edge:
 				return StandingProtectedHalfDegrees;
+			case CoverType.Opening:
+			case CoverType.Window:
+				return PartialProtectedHalfDegrees;
 			default:
 				return StandingProtectedHalfDegrees;
 		}

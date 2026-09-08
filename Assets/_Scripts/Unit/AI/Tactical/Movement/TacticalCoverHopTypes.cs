@@ -1,7 +1,7 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
-/// Why a CoverCandidate was not used as an intermediate hop. Not a #13 score reject.
+/// Why a LegacyCoverCandidate was not used as an intermediate hop. Not a #13 score reject.
 /// </summary>
 public enum TacticalCoverHopRejectReason
 {

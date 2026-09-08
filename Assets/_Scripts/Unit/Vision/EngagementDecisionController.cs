@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 /// <summary>
@@ -37,7 +38,9 @@ public sealed class EngagementDecisionController : MonoBehaviour
 	private bool m_LastLoggedForceApplied;
 	private bool m_LastLoggedForceAllowed = true;
 	private bool m_LastLoggedMismatch;
+	private ForcePermissionReason m_LastLoggedForceReason;
 	private EntityId m_LastLoggedSelectedId;
+	private readonly UnitRuntimeDirtyState m_Dirty = new UnitRuntimeDirtyState();
 	#endregion
 
 	#region Public Properties
@@ -66,53 +69,117 @@ public sealed class EngagementDecisionController : MonoBehaviour
 			m_FireController = GetComponent<UnitWeaponFireController>();
 		TryGetComponent(out m_Ai);
 		TryGetComponent(out m_IntentSource);
+		BindCombatLifecycleEvents();
 	}
 
 	private void OnEnable()
 	{
-		if (m_TargetSelector != null)
-			m_TargetSelector.SelectedTargetChanged += HandleSelectionOrContactsChanged;
-		if (m_ContactRegistry != null)
-			m_ContactRegistry.ContactsChanged += HandleSelectionOrContactsChanged;
-		RefreshDecision();
+		BindCombatLifecycleEvents();
+		UnitCombatLifecycleScheduler.RegisterEngagement(this);
+		MarkDecisionDirty();
+		RefreshDecisionIfDirty();
 	}
 
 	private void OnDisable()
 	{
-		if (m_TargetSelector != null)
-			m_TargetSelector.SelectedTargetChanged -= HandleSelectionOrContactsChanged;
-		if (m_ContactRegistry != null)
-			m_ContactRegistry.ContactsChanged -= HandleSelectionOrContactsChanged;
-	}
-
-	private void Update()
-	{
-		RefreshDecision();
+		UnbindCombatLifecycleEvents();
+		UnitCombatLifecycleScheduler.UnregisterEngagement(this);
 	}
 	#endregion
 
 	#region Public Methods
 	public void RefreshDecisionNow()
 	{
+		MarkDecisionDirty();
+		RefreshDecisionIfDirty();
+	}
+
+	/// <summary>PERF-ARCH.1: 4 Hz safety refresh from <see cref="UnitCombatLifecycleScheduler"/>.</summary>
+	public void RefreshDecisionPeriodic()
+	{
+		if (PerformanceIsolation.DisableCombatStack)
+			return;
 		RefreshDecision();
 	}
+
+	public void MarkDecisionDirty()
+	{
+		m_Dirty.Mark(UnitRuntimeDirtyFlags.CombatDecision);
+	}
+
+	/// <summary>PERF-ARCH.2.3: weapon discipline and consumers wake on G6 change.</summary>
+	public event Action DecisionChanged;
 	#endregion
 
 	#region Private Methods
+	private void BindCombatLifecycleEvents()
+	{
+		if (m_TargetSelector == null)
+			m_TargetSelector = GetComponent<TargetSelector>();
+		if (m_ContactRegistry == null)
+			m_ContactRegistry = GetComponent<DetectionProcessor>();
+		if (m_FireController == null)
+			m_FireController = GetComponent<UnitWeaponFireController>();
+
+		if (m_TargetSelector != null)
+		{
+			m_TargetSelector.SelectedTargetChanged -= HandleSelectionOrContactsChanged;
+			m_TargetSelector.SelectedTargetChanged += HandleSelectionOrContactsChanged;
+		}
+
+		if (m_ContactRegistry != null)
+		{
+			m_ContactRegistry.ContactsChanged -= HandleSelectionOrContactsChanged;
+			m_ContactRegistry.ContactsChanged += HandleSelectionOrContactsChanged;
+		}
+
+		if (m_FireController != null)
+		{
+			m_FireController.ShotFired -= HandleWeaponEvent;
+			m_FireController.ShotFired += HandleWeaponEvent;
+		}
+	}
+
+	private void UnbindCombatLifecycleEvents()
+	{
+		if (m_TargetSelector != null)
+			m_TargetSelector.SelectedTargetChanged -= HandleSelectionOrContactsChanged;
+		if (m_ContactRegistry != null)
+			m_ContactRegistry.ContactsChanged -= HandleSelectionOrContactsChanged;
+		if (m_FireController != null)
+			m_FireController.ShotFired -= HandleWeaponEvent;
+	}
+
+	private void HandleWeaponEvent(AmmoDefinition _)
+	{
+		MarkDecisionDirty();
+		RefreshDecisionIfDirty();
+	}
+
+	private void RefreshDecisionIfDirty()
+	{
+		if (!m_Dirty.Consume(UnitRuntimeDirtyFlags.CombatDecision))
+			return;
+		RefreshDecision();
+	}
+
 	private void HandleSelectionOrContactsChanged()
 	{
-		RefreshDecision();
+		MarkDecisionDirty();
+		RefreshDecisionIfDirty();
 	}
 
 	private void HandleSelectionOrContactsChanged(Transform _)
 	{
-		RefreshDecision();
+		MarkDecisionDirty();
+		RefreshDecisionIfDirty();
 	}
 
 	private void RefreshDecision()
 	{
 		if (!UnitLifeStateMath.AllowsCombatDecision(UnitLifeStateMath.Resolve(this)))
 			return;
+		EngagementDecision previous = m_CurrentDecision;
 		BindCombatRefs();
 		EngagementDecision g6 = m_Policy.Evaluate(BuildContext());
 		m_ForceGateApplied = TryResolveAi();
@@ -147,6 +214,8 @@ public sealed class EngagementDecisionController : MonoBehaviour
 		RefreshEngageTargetMismatch();
 		m_DebugDecision = m_CurrentDecision;
 		LogDecisionIfChanged(g6);
+		if (m_CurrentDecision != previous)
+			DecisionChanged?.Invoke();
 	}
 
 	private void BindCombatRefs()
@@ -237,20 +306,25 @@ public sealed class EngagementDecisionController : MonoBehaviour
 		Transform selected = m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
 		EntityId selectedId = selected != null ? selected.GetEntityId() : default;
 		bool forceAllowed = !m_ForceGateApplied || m_LastForcePermission.Allowed;
+		ForcePermissionReason forceReason = m_ForceGateApplied ? m_LastForcePermission.Reason : ForcePermissionReason.NoContact;
 		if (_raw == m_LastLoggedRaw &&
 		    m_CurrentDecision == m_LastLoggedFinal &&
 		    m_LastCombatIntent == m_LastLoggedIntent &&
 		    m_ForceGateApplied == m_LastLoggedForceApplied &&
 		    forceAllowed == m_LastLoggedForceAllowed &&
+		    forceReason == m_LastLoggedForceReason &&
 		    m_EngageTargetMismatch == m_LastLoggedMismatch &&
 		    selectedId == m_LastLoggedSelectedId)
 			return;
 
+		bool roeChanged = m_ForceGateApplied &&
+		                  (forceAllowed != m_LastLoggedForceAllowed || forceReason != m_LastLoggedForceReason);
 		m_LastLoggedRaw = _raw;
 		m_LastLoggedFinal = m_CurrentDecision;
 		m_LastLoggedIntent = m_LastCombatIntent;
 		m_LastLoggedForceApplied = m_ForceGateApplied;
 		m_LastLoggedForceAllowed = forceAllowed;
+		m_LastLoggedForceReason = forceReason;
 		m_LastLoggedMismatch = m_EngageTargetMismatch;
 		m_LastLoggedSelectedId = selectedId;
 
@@ -271,8 +345,36 @@ public sealed class EngagementDecisionController : MonoBehaviour
 			" mismatch=" + (m_EngageTargetMismatch ? "1" : "0");
 		if (m_EngageTargetMismatch)
 			payload += " mismatchReason=AiHostileVisibleMaxThreat_vs_G5Hysteresis";
-		UnitActionLog.Write(this, UnitActionLog.G6, payload);
-		UnitActionLog.Timeline(UnitActionLog.G6, "actor=" + UnitActionLog.Slot(this) + " " + payload);
+		UnitDiagnosticLog.Write(this, UnitActionLog.G6, payload);
+		UnitDiagnosticCounters.AddG6(m_CurrentDecision.ToString());
+		if (los)
+			UnitDiagnosticCombatRange.NoteFromActor(this, DiagnosticCombatRangeKind.Los, selected);
+		if (m_CurrentDecision == EngagementDecision.Aim || m_CurrentDecision == EngagementDecision.Fire)
+			UnitDiagnosticCombatRange.NoteFromActor(this, DiagnosticCombatRangeKind.Aim, selected);
+		if (m_CurrentDecision != EngagementDecision.Ignore && selected != null)
+			UnitDiagnosticCombatRange.NoteFromActor(this, DiagnosticCombatRangeKind.FireCandidate, selected);
+		if (roeChanged)
+		{
+			PerceivedIdentity identity = PerceivedIdentity.Unknown;
+			PerceivedRelationship relationship = PerceivedRelationship.Unknown;
+			if (selected != null && m_ContactRegistry != null &&
+			    m_ContactRegistry.TryGetContact(selected, out PerceivedContact contact) &&
+			    contact != null)
+			{
+				identity = contact.Identity;
+				relationship = contact.Relationship;
+			}
+
+			UseOfForceLevel policy = m_Ai != null ? m_Ai.CurrentUseOfForceLevel : UseOfForceLevel.SelfDefense;
+			bool immediate = m_Ai != null && m_Ai.ImmediateThreat;
+			UnitDiagnosticIdentity.EmitRoe(
+				this,
+				policy,
+				identity,
+				relationship,
+				immediate,
+				m_LastForcePermission);
+		}
 	}
 	#endregion
 }

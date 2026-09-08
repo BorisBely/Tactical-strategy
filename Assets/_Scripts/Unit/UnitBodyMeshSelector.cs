@@ -13,6 +13,8 @@ public sealed class UnitBodyMeshSelector : MonoBehaviour
 	private UnitBodyMeshArchetype m_CurrentArchetype;
 	private CharacterGender m_CurrentGender;
 	private string m_CurrentMeshName;
+	private readonly List<GameObject> m_WantedDetailAttachments = new List<GameObject>(4);
+	private readonly List<bool> m_DetailAttachmentLodVisible = new List<bool>(4);
 	#endregion
 
 	#region Public Properties
@@ -67,6 +69,8 @@ public sealed class UnitBodyMeshSelector : MonoBehaviour
 		if (variants == null || variants.Length == 0)
 		{
 			Debug.LogWarning($"{nameof(UnitBodyMeshSelector)} on {name}: no body meshes for {_archetype} + {_gender}.", this);
+			CaptureWantedDetailAttachments();
+			VisualLod.NotifyUnit(this);
 			return;
 		}
 
@@ -84,6 +88,36 @@ public sealed class UnitBodyMeshSelector : MonoBehaviour
 
 		if (TryGetComponent(out UnitVision vision))
 			vision.RefreshBodyHitZones();
+
+		CaptureWantedDetailAttachments();
+		VisualLod.NotifyUnit(this);
+	}
+
+	public void ApplyVisualLod(
+		float _distanceMeters,
+		VisualLodPolicy _policy,
+		bool _forceVisible,
+		float _showHysteresis)
+	{
+		float hide = _policy != null
+			? _policy.BodyAttachmentHideMeters
+			: VisualLodPolicy.DefaultBodyAttachmentHideMeters;
+
+		for (int i = 0; i < m_WantedDetailAttachments.Count; i++)
+		{
+			bool currentlyVisible = i < m_DetailAttachmentLodVisible.Count && m_DetailAttachmentLodVisible[i];
+			bool visible = VisualLodMath.ApplyGameObject(
+				m_WantedDetailAttachments[i],
+				_distanceMeters,
+				hide,
+				currentlyVisible,
+				_showHysteresis,
+				_forceVisible);
+			if (i < m_DetailAttachmentLodVisible.Count)
+				m_DetailAttachmentLodVisible[i] = visible;
+			else
+				m_DetailAttachmentLodVisible.Add(visible);
+		}
 	}
 	#endregion
 
@@ -176,6 +210,27 @@ public sealed class UnitBodyMeshSelector : MonoBehaviour
 				go.SetActive(false);
 		}
 	}
+
+	private void CaptureWantedDetailAttachments()
+	{
+		m_WantedDetailAttachments.Clear();
+		m_DetailAttachmentLodVisible.Clear();
+		if (m_MeshCache == null)
+			return;
+
+		for (int groupIndex = 0; groupIndex < s_DetailAttachmentGroups.Length; groupIndex++)
+		{
+			string[] names = s_DetailAttachmentGroups[groupIndex];
+			for (int i = 0; i < names.Length; i++)
+			{
+				if (!m_MeshCache.TryGetValue(names[i], out GameObject go) || go == null || !go.activeSelf)
+					continue;
+
+				m_WantedDetailAttachments.Add(go);
+				m_DetailAttachmentLodVisible.Add(true);
+			}
+		}
+	}
 	#endregion
 
 	#region Static Mesh Data
@@ -217,6 +272,17 @@ public sealed class UnitBodyMeshSelector : MonoBehaviour
 	};
 
 	private static readonly string[] s_GhillieAttachments = { "SM_Chr_Attack_Ghillie_Mask_01" };
+	private static readonly string[] s_ContractorScarfAttachments = { "SM_Chr_Attach_Contractor_Scarf_01" };
+	private static readonly string[] s_BombsuitNeckAttachments = { "SM_Chr_Attach_Bombsuit_Neck_01" };
+
+	private static readonly string[][] s_DetailAttachmentGroups =
+	{
+		s_InsurgentNeckAttachments,
+		s_InsurgentHeadpieceAttachments,
+		s_GhillieAttachments,
+		s_ContractorScarfAttachments,
+		s_BombsuitNeckAttachments
+	};
 
 	private static readonly string[][] s_AllMeshNames =
 	{
@@ -230,7 +296,9 @@ public sealed class UnitBodyMeshSelector : MonoBehaviour
 		s_GhillieMale,
 		s_InsurgentNeckAttachments,
 		s_InsurgentHeadpieceAttachments,
-		s_GhillieAttachments
+		s_GhillieAttachments,
+		s_ContractorScarfAttachments,
+		s_BombsuitNeckAttachments
 	};
 
 	private static string[] GetVariantNames(UnitBodyMeshArchetype _archetype, CharacterGender _gender)

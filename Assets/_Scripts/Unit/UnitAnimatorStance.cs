@@ -581,11 +581,15 @@ public sealed class UnitAnimatorStance : MonoBehaviour
 
 	private void PushStance()
 	{
-		if (m_Animator != null)
-		{
-			m_Animator.SetInteger(s_Stance, (int)m_Stance);
-			m_Animator.SetFloat(s_StanceBlend, (float)m_Stance);
-		}
+		if (m_Animator == null)
+			return;
+
+		UnitPresentationHub hub = UnitPresentationHub.Ensure(gameObject);
+		if (hub != null && hub.TryPushStanceAnimator(m_Animator, (int)m_Stance, (float)m_Stance))
+			return;
+
+		m_Animator.SetInteger(s_Stance, (int)m_Stance);
+		m_Animator.SetFloat(s_StanceBlend, (float)m_Stance);
 	}
 
 	private void UpdateBusyFlag()

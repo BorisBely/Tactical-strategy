@@ -69,6 +69,13 @@ public sealed class UnitInventoryBodyDecorations : MonoBehaviour
 	private int m_LastMagazineVariant = -1;
 	private MagazineCaliberVisualPreference m_AppliedMagazinePreference = MagazineCaliberVisualPreference.Undefined;
 	private int m_AppliedMagazineVariant = -1;
+	private bool m_MagLodVisible = true;
+	private bool m_SideRightLodVisible = true;
+	private bool m_SideLeftLodVisible = true;
+	private bool m_ChestLodVisible = true;
+	private bool m_GrenadeRightLodVisible = true;
+	private bool m_GrenadeLeftLodVisible = true;
+	private bool[] m_AttachedGrenadeLodVisible;
 	#endregion
 
 	#region Public Properties
@@ -113,6 +120,7 @@ public sealed class UnitInventoryBodyDecorations : MonoBehaviour
 		}
 
 		RefreshInventoryDependentDecorations(_inventory);
+		NotifyVisualLod();
 	}
 
 	public void RefreshFromPresetSnapshot(MissionPrepPresetSnapshot _snapshot)
@@ -126,6 +134,71 @@ public sealed class UnitInventoryBodyDecorations : MonoBehaviour
 		}
 
 		RefreshSnapshotDependentDecorations(_snapshot);
+		NotifyVisualLod();
+	}
+
+	public void ApplyVisualLod(
+		float _distanceMeters,
+		VisualLodPolicy _policy,
+		bool _forceVisible,
+		float _showHysteresis)
+	{
+		EnsureAttachedInstanceArray();
+
+		float magHide = VisualLodMath.MagPouchHideMeters(
+			_policy != null ? _policy.MagPouchHideMeters : VisualLodPolicy.DefaultMagPouchHideMeters,
+			_policy != null ? _policy.Mag12HideMeters : VisualLodPolicy.DefaultMag12HideMeters,
+			m_AppliedMagazinePreference == MagazineCaliberVisualPreference.TwelveGauge);
+		float sideHide = _policy != null
+			? _policy.SidePouchHideMeters
+			: VisualLodPolicy.DefaultSidePouchHideMeters;
+		float chestHide = _policy != null
+			? _policy.ChestPouchHideMeters
+			: VisualLodPolicy.DefaultChestPouchHideMeters;
+		float grenadePouchHide = _policy != null
+			? _policy.GrenadePouchHideMeters
+			: VisualLodPolicy.DefaultGrenadePouchHideMeters;
+		float attachedHide = _policy != null
+			? _policy.AttachedGrenadeHideMeters
+			: VisualLodPolicy.DefaultAttachedGrenadeHideMeters;
+
+		m_MagLodVisible = VisualLodMath.ApplyGameObject(
+			m_MagPouchInstance, _distanceMeters, magHide, m_MagLodVisible, _showHysteresis, _forceVisible);
+		m_SideRightLodVisible = VisualLodMath.ApplyGameObject(
+			m_SideRightInstance, _distanceMeters, sideHide, m_SideRightLodVisible, _showHysteresis, _forceVisible);
+		m_SideLeftLodVisible = VisualLodMath.ApplyGameObject(
+			m_SideLeftInstance, _distanceMeters, sideHide, m_SideLeftLodVisible, _showHysteresis, _forceVisible);
+		m_ChestLodVisible = VisualLodMath.ApplyGameObject(
+			m_ChestInstance, _distanceMeters, chestHide, m_ChestLodVisible, _showHysteresis, _forceVisible);
+		m_GrenadeRightLodVisible = VisualLodMath.ApplyGameObject(
+			m_GrenadeRightPouchInstance,
+			_distanceMeters,
+			grenadePouchHide,
+			m_GrenadeRightLodVisible,
+			_showHysteresis,
+			_forceVisible);
+		m_GrenadeLeftLodVisible = VisualLodMath.ApplyGameObject(
+			m_GrenadeLeftPouchInstance,
+			_distanceMeters,
+			grenadePouchHide,
+			m_GrenadeLeftLodVisible,
+			_showHysteresis,
+			_forceVisible);
+
+		if (m_AttachedGrenadeInstances == null)
+			return;
+
+		EnsureAttachedGrenadeLodArray();
+		for (int i = 0; i < m_AttachedGrenadeInstances.Length; i++)
+		{
+			m_AttachedGrenadeLodVisible[i] = VisualLodMath.ApplyGameObject(
+				m_AttachedGrenadeInstances[i],
+				_distanceMeters,
+				attachedHide,
+				m_AttachedGrenadeLodVisible[i],
+				_showHysteresis,
+				_forceVisible);
+		}
 	}
 	#endregion
 
@@ -156,6 +229,7 @@ public sealed class UnitInventoryBodyDecorations : MonoBehaviour
 	private void HandleInventoryChanged(CharacterInventory _inventory)
 	{
 		RefreshInventoryDependentDecorations(_inventory);
+		NotifyVisualLod();
 	}
 
 	private void RefreshInventoryDependentDecorations(CharacterInventory _inventory)
@@ -404,6 +478,33 @@ public sealed class UnitInventoryBodyDecorations : MonoBehaviour
 
 		m_AttachedGrenadeInstances = new GameObject[count];
 		m_AppliedAttachedGrenadePrefabs = new GameObject[count];
+		m_AttachedGrenadeLodVisible = new bool[count];
+		for (int i = 0; i < count; i++)
+			m_AttachedGrenadeLodVisible[i] = true;
+	}
+
+	private void EnsureAttachedGrenadeLodArray()
+	{
+		int count = m_AttachedGrenadeInstances != null ? m_AttachedGrenadeInstances.Length : 0;
+		if (m_AttachedGrenadeLodVisible != null && m_AttachedGrenadeLodVisible.Length == count)
+			return;
+
+		bool[] next = new bool[count];
+		for (int i = 0; i < count; i++)
+			next[i] = true;
+		if (m_AttachedGrenadeLodVisible != null)
+		{
+			int copy = Mathf.Min(m_AttachedGrenadeLodVisible.Length, count);
+			for (int i = 0; i < copy; i++)
+				next[i] = m_AttachedGrenadeLodVisible[i];
+		}
+
+		m_AttachedGrenadeLodVisible = next;
+	}
+
+	private void NotifyVisualLod()
+	{
+		VisualLod.NotifyUnit(this);
 	}
 
 	private void EnsureAppliedAttachedGrenadePrefabArray()

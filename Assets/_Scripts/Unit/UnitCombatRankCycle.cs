@@ -17,6 +17,22 @@ public static class UnitCombatRankCycle
 	#endregion
 
 	#region Public Methods
+	public static int ArenaCombatRankSlot(int _spawnIndexZeroBased)
+	{
+		int count = RankAssetNamesInOrder.Length;
+		if (count <= 0)
+			return 0;
+		int index = _spawnIndexZeroBased;
+		if (index < 0)
+			index = 0;
+		return index % count;
+	}
+
+	public static string ArenaCombatRankAssetName(int _spawnIndexZeroBased)
+	{
+		return RankAssetNamesInOrder[ArenaCombatRankSlot(_spawnIndexZeroBased)];
+	}
+
 	public static int GetRankAssetNameIndex(UnitCombatRankDefinition _rank)
 	{
 		if (_rank == null)

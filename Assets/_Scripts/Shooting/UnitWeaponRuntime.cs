@@ -88,6 +88,7 @@ public sealed class UnitWeaponRuntime : MonoBehaviour
 		m_BoundWeaponState = weaponState;
 		weaponState.EnsureValidSelectedFireMode();
 		m_TransientState.Clear();
+		SyncTacticalProfile();
 	}
 
 	public void ClearExternalWeaponBind()
@@ -97,6 +98,7 @@ public sealed class UnitWeaponRuntime : MonoBehaviour
 
 		m_ExternalWeaponBound = false;
 		RefreshFromEquipment();
+		SyncTacticalProfile();
 	}
 
 	public void RefreshFromEquipment()
@@ -138,6 +140,7 @@ public sealed class UnitWeaponRuntime : MonoBehaviour
 		m_TransientState.Clear();
 		SyncInsertedMagazineVisual();
 		SyncAttachmentVisuals();
+		SyncTacticalProfile();
 	}
 
 	public bool TryInsertMagazine(InventorySlotRuntimeData _magazineItem, bool _syncVisual = true, int _slotIndex = 0)
@@ -354,27 +357,32 @@ public sealed class UnitWeaponRuntime : MonoBehaviour
 		m_TransientState.SetNextAllowedShotTime(_currentTime + GetSecondsPerShot(_effectiveFireMode));
 		return WeaponShotAttemptResult.Success;
 	}
+
+	public float GetSecondsPerShot(WeaponFireMode _effectiveFireMode)
+	{
+		float rpm = GetFireRateRpm(_effectiveFireMode);
+		return rpm > 0f ? 60f / rpm : 0.1f;
+	}
+
+	public float GetFireRateRpm(WeaponFireMode _effectiveFireMode)
+	{
+		WeaponDefinition weaponDefinition = m_BoundWeaponState != null ? m_BoundWeaponState.WeaponDefinition : null;
+		if (weaponDefinition == null || weaponDefinition.FireRateRpm <= 0f)
+			return 0f;
+
+		float rpm = weaponDefinition.FireRateRpm;
+		if (_effectiveFireMode == WeaponFireMode.SemiAuto &&
+		    weaponDefinition.SemiAutoFireRateRpm > 0f)
+			rpm = weaponDefinition.SemiAutoFireRateRpm;
+
+		return rpm;
+	}
 	#endregion
 
 	#region Private Methods
 	private void HandleEquipmentChanged()
 	{
 		RefreshFromEquipment();
-	}
-
-	private float GetSecondsPerShot(WeaponFireMode _effectiveFireMode)
-	{
-		WeaponDefinition weaponDefinition = m_BoundWeaponState != null ? m_BoundWeaponState.WeaponDefinition : null;
-		if (weaponDefinition == null || weaponDefinition.FireRateRpm <= 0f)
-			return 0.1f;
-
-		float rpm = weaponDefinition.FireRateRpm;
-		if (m_BoundWeaponState != null &&
-			_effectiveFireMode == WeaponFireMode.SemiAuto &&
-			weaponDefinition.SemiAutoFireRateRpm > 0f)
-			rpm = weaponDefinition.SemiAutoFireRateRpm;
-
-		return rpm > 0f ? 60f / rpm : 0.1f;
 	}
 
 	private void UnbindCurrentWeapon()
@@ -389,6 +397,17 @@ public sealed class UnitWeaponRuntime : MonoBehaviour
 		m_BoundItemState = null;
 		m_BoundWeaponState = null;
 		m_TransientState.Clear();
+		SyncTacticalProfile();
+	}
+
+	/// <summary>
+	/// #15A.2: push current WeaponDefinition through FromWeapon. Evaluator stays weapon-name agnostic.
+	/// </summary>
+	private void SyncTacticalProfile()
+	{
+		if (!TryGetComponent(out UnitWeaponTacticalProfile carrier))
+			carrier = gameObject.AddComponent<UnitWeaponTacticalProfile>();
+		carrier.SyncFromWeapon(CurrentWeaponDefinition);
 	}
 
 	private void SyncInsertedMagazineVisual()

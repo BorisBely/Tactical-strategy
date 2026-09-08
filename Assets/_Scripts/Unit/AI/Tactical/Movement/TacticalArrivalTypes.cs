@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// #14.7 tactical acquisition outcome. Navigation Reached is not this.
@@ -51,7 +51,7 @@ public struct TacticalArrivalSituation
 	public bool HasNavRemaining;
 	public Vector3 Velocity;
 	public bool HasVelocity;
-	public CoverCandidate Candidate;
+	public LegacyCoverCandidate Candidate;
 	public int CandidateId;
 	public CoverRegionId CandidateRegion;
 	public CoverType RequiredCoverType;

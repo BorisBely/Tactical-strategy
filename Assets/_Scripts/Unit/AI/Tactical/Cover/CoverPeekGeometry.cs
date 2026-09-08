@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// Peek sides from cover geometry. Same wall-continue rays as #13.2 classification.
@@ -21,7 +21,7 @@ public static class CoverPeekGeometry
 	}
 
 	public static CoverPeekSides Sides(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		ICoverOcclusionProbe _probe,
 		CoverPeekSettings _settings = null)
 	{
@@ -45,7 +45,7 @@ public static class CoverPeekGeometry
 	}
 
 	public static Vector3 EyeWithoutLean(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		CoverStance _stance,
 		CoverPeekSettings _settings)
 	{
@@ -55,7 +55,7 @@ public static class CoverPeekGeometry
 	}
 
 	public static Vector3 EyeWithLean(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		CoverStance _stance,
 		CoverPeekDirection _direction,
 		CoverLeanLevel _level,

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -107,6 +107,7 @@ public static class CoverCornerGeometry
 
 	/// <summary>
 	/// Collects only protected inner pockets for #13.2C ProtectionGeometry.
+	/// L (endpoint-endpoint), T (endpoint-interior) and X (interior-interior) junctions.
 	/// Legacy #13.2B candidate corners keep using <see cref="Collect"/>.
 	/// </summary>
 	public static void CollectProtected(
@@ -198,7 +199,7 @@ public static class CoverCornerGeometry
 		return pos;
 	}
 
-	public static void ApplySeed(CoverCandidate _candidate, in CoverCornerSeed _seed)
+	public static void ApplySeed(LegacyCoverCandidate _candidate, in CoverCornerSeed _seed)
 	{
 		if (_candidate == null)
 			return;
@@ -212,7 +213,7 @@ public static class CoverCornerGeometry
 	}
 
 	public static void TagCorners(
-		List<CoverCandidate> _candidates,
+		List<LegacyCoverCandidate> _candidates,
 		IReadOnlyList<CoverCornerSeed> _seeds,
 		CoverGenerationSettings _settings)
 	{
@@ -224,7 +225,7 @@ public static class CoverCornerGeometry
 		float proximitySqr = proximity * proximity;
 		for (int i = 0; i < _candidates.Count; i++)
 		{
-			CoverCandidate candidate = _candidates[i];
+			LegacyCoverCandidate candidate = _candidates[i];
 			if (candidate == null || !candidate.CornerSeed)
 				continue;
 			if (candidate.OpeningValid || candidate.WindowValid)
@@ -260,7 +261,7 @@ public static class CoverCornerGeometry
 	}
 
 	public static void AbsorbCornerEdges(
-		List<CoverCandidate> _candidates,
+		List<LegacyCoverCandidate> _candidates,
 		CoverGenerationSettings _settings)
 	{
 		if (_candidates == null || _candidates.Count < 2)
@@ -271,7 +272,7 @@ public static class CoverCornerGeometry
 		float slackSqr = slack * slack;
 		for (int i = 0; i < _candidates.Count; i++)
 		{
-			CoverCandidate corner = _candidates[i];
+			LegacyCoverCandidate corner = _candidates[i];
 			if (corner == null || !CoverClassifier.HasGeometricCorner(corner))
 				continue;
 
@@ -282,7 +283,7 @@ public static class CoverCornerGeometry
 			{
 				if (j == i)
 					continue;
-				CoverCandidate other = _candidates[j];
+				LegacyCoverCandidate other = _candidates[j];
 				if (other == null || CoverClassifier.HasGeometricCorner(other))
 					continue;
 				if (other.OpeningValid || other.WindowValid)
@@ -345,8 +346,7 @@ public static class CoverCornerGeometry
 
 		bool aAtEndpoint = IsNearEndpoint(parameterA, lengthA, slack);
 		bool bAtEndpoint = IsNearEndpoint(parameterB, lengthB, slack);
-		if (!aAtEndpoint && !bAtEndpoint)
-			return false;
+		// L: both endpoints. T: one endpoint. X: both interior. Arm selection rejects outer / short.
 
 		if (!TrySelectProtectedArm(
 			    axisA,
@@ -421,7 +421,7 @@ public static class CoverCornerGeometry
 	}
 
 	private static bool TryMatchSeed(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		IReadOnlyList<CoverCornerSeed> _seeds,
 		float _proximitySqr,
 		out CoverCornerSeed _seed)

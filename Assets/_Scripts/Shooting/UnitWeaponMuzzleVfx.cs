@@ -59,7 +59,7 @@ public sealed class UnitWeaponMuzzleVfx : MonoBehaviour
 		if (fireOrigin == null)
 			return;
 
-		if (!WeaponVfxUtility.IsWithinEffectDistance(fireOrigin.position, profile.MuzzleFlashMaxDistanceMeters))
+		if (!WeaponVfxUtility.IsWithinEffectDistance(fireOrigin.position, WeaponVfxUtility.MuzzleFlashMaxMeters(profile)))
 			return;
 
 		if (!CombatVfxBudgetService.TryAcquire(CombatVfxBudgetService.Category.MuzzleFlash))

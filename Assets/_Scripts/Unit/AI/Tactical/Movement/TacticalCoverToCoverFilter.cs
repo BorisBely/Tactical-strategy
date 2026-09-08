@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// #14.2 cheap filter before cover-to-cover combinations. Not a full planner.
@@ -13,7 +13,7 @@ public static class TacticalCoverToCoverFilter
 
 	#region Public Methods
 	public static TacticalCoverHopRejectReason Classify(
-		CoverCandidate _cover,
+		LegacyCoverCandidate _cover,
 		in TacticalRouteSituation _situation,
 		ITacticalRoutePathProbe _probe)
 	{
@@ -62,7 +62,7 @@ public static class TacticalCoverToCoverFilter
 		return TacticalCoverHopRejectReason.None;
 	}
 
-	public static float IntermediateValue(CoverCandidate _cover, in TacticalRouteSituation _situation)
+	public static float IntermediateValue(LegacyCoverCandidate _cover, in TacticalRouteSituation _situation)
 	{
 		if (_cover == null)
 			return 0f;

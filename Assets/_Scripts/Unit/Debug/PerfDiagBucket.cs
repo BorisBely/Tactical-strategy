@@ -1,0 +1,55 @@
+/// <summary>
+/// Shared PERF-DIAG bucket indices for CPU and alloc samplers.
+/// </summary>
+public static class PerfDiagBucket
+{
+	public const int VisionUpdate = 0;
+	public const int ScheduledScan = 1;
+	public const int CheapPass = 2;
+	public const int RangeFovPass = 3;
+	public const int DetectionTick = 4;
+	public const int PromotePending = 5;
+	public const int TickContacts = 6;
+	public const int RaiseContacts = 7;
+	public const int TargetSelect = 8;
+	public const int VisionSmoothForward = 9;
+	public const int VisionRefreshProfile = 10;
+	public const int VisionScopeScanTick = 11;
+	public const int VisionScheduleDecision = 12;
+	public const int VisionLateDetail = 13;
+	public const int VisionApplyFrame = 14;
+	public const int DetectionAllyReports = 15;
+	public const int DetectionRecentlyLost = 16;
+	public const int NavDriver = 17;
+	public const int NavRtsMember = 18;
+	public const int NavPathQuery = 19;
+	public const int NavFacing = 20;
+	public const int NavAnimatorPush = 21;
+	public const int Count = 22;
+
+	public static readonly string[] Names =
+	{
+		"visionUpdate",
+		"scheduledScan",
+		"cheapPass",
+		"rangeFovPass",
+		"detectionTick",
+		"promotePending",
+		"tickContacts",
+		"raiseContacts",
+		"targetSelect",
+		"visionSmoothForward",
+		"visionRefreshProfile",
+		"visionScopeScanTick",
+		"visionScheduleDecision",
+		"visionLateDetail",
+		"visionApplyFrame",
+		"detectionAllyReports",
+		"detectionRecentlyLost",
+		"navDriver",
+		"navRtsMember",
+		"navPathQuery",
+		"navFacing",
+		"navAnimatorPush"
+	};
+}

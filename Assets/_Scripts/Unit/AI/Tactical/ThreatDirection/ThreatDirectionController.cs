@@ -109,16 +109,23 @@ public sealed class ThreatDirectionController
 	public bool ApplyBattleStart(Vector3 _ownSpawnCenter, Vector3 _enemySpawnCenter, float _now)
 	{
 		m_Now = _now;
+		UnitDiagnosticCounters.AddThreat("notifyExpected");
 		if (!ThreatDirectionEstimator.TryExpectedDirection(
 			    _ownSpawnCenter,
 			    _enemySpawnCenter,
 			    out Vector3 expected))
+		{
+			UnitDiagnosticCounters.AddThreat("invalidExpected");
 			return false;
+		}
 
 		m_ExpectedDirection = expected;
 		m_HasExpected = true;
 		if (m_State != ThreatDirectionState.None)
+		{
+			UnitDiagnosticCounters.AddThreat("coalesced");
 			return true;
+		}
 
 		Commit(
 			expected,
@@ -131,6 +138,7 @@ public sealed class ThreatDirectionController
 	public bool ApplyHostileVisible(Vector3 _selfPosition, Vector3 _lastKnown, float _now)
 	{
 		m_Now = _now;
+		UnitDiagnosticCounters.AddThreat("notifyVisual");
 		if (!ThreatDirectionEstimator.TryDirection(_selfPosition, _lastKnown, out Vector3 direction))
 			return false;
 
@@ -141,6 +149,7 @@ public sealed class ThreatDirectionController
 	public bool ApplyHostileLost(float _now)
 	{
 		m_Now = _now;
+		UnitDiagnosticCounters.AddThreat("notifyLost");
 		if (m_Source != ThreatDirectionSource.Visual || m_State != ThreatDirectionState.Known)
 			return false;
 
@@ -152,10 +161,17 @@ public sealed class ThreatDirectionController
 	{
 		m_Now = _now;
 		m_LastSoundTime = _now;
+		UnitDiagnosticCounters.AddThreat("notifySound");
 		if (!ThreatDirectionMath.CanOverride(m_State, m_Source, ThreatDirectionSource.Sound))
+		{
+			UnitDiagnosticCounters.AddThreat("suppressedSound");
 			return false;
+		}
 		if (!ThreatDirectionEstimator.TryDirection(_selfPosition, _soundPosition, out Vector3 direction))
+		{
+			UnitDiagnosticCounters.AddThreat("invalidSound");
 			return false;
+		}
 
 		Commit(direction, ThreatDirectionSource.Sound, ThreatDirectionState.Known, _now);
 		return true;
@@ -165,10 +181,17 @@ public sealed class ThreatDirectionController
 	{
 		m_Now = _now;
 		m_LastReportTime = _now;
+		UnitDiagnosticCounters.AddThreat("notifyReport");
 		if (!ThreatDirectionMath.CanOverride(m_State, m_Source, ThreatDirectionSource.AllyReport))
+		{
+			UnitDiagnosticCounters.AddThreat("suppressedReport");
 			return false;
+		}
 		if (!ThreatDirectionEstimator.TryDirection(_selfPosition, _reportPosition, out Vector3 direction))
+		{
+			UnitDiagnosticCounters.AddThreat("invalidReport");
 			return false;
+		}
 
 		Commit(direction, ThreatDirectionSource.AllyReport, ThreatDirectionState.Known, _now);
 		return true;
@@ -244,12 +267,24 @@ public sealed class ThreatDirectionController
 		ThreatDirectionState _state,
 		float _now)
 	{
+		ThreatDirectionSource previousSource = m_Source;
 		m_Direction = _direction;
 		m_Source = _source;
 		m_State = _state;
 		m_AcquiredTime = _now;
 		m_StateEnterTime = _now;
 		m_Now = _now;
+		UnitDiagnosticCounters.AddThreat("resolves");
+		if (_source == ThreatDirectionSource.Visual)
+			UnitDiagnosticCounters.AddThreat("visualKnown");
+		else if (_source == ThreatDirectionSource.Sound)
+			UnitDiagnosticCounters.AddThreat("soundKnown");
+		else if (_source == ThreatDirectionSource.AllyReport)
+			UnitDiagnosticCounters.AddThreat("reportKnown");
+		else
+			UnitDiagnosticCounters.AddThreat("initialExpected");
+		if (previousSource != _source)
+			UnitDiagnosticCounters.AddThreat("sourceSwitch");
 		EmitIfChanged();
 	}
 
@@ -258,6 +293,7 @@ public sealed class ThreatDirectionController
 		m_State = ThreatDirectionState.Stale;
 		m_StateEnterTime = _now;
 		m_Now = _now;
+		UnitDiagnosticCounters.AddThreat("stale");
 		EmitIfChanged();
 	}
 
@@ -288,6 +324,7 @@ public sealed class ThreatDirectionController
 				ThreatDirectionSource.InitialEstimate,
 				ThreatDirectionState.Expected,
 				_now);
+			UnitDiagnosticCounters.AddThreat("expiry");
 			return;
 		}
 
@@ -297,6 +334,8 @@ public sealed class ThreatDirectionController
 		m_AcquiredTime = _now;
 		m_StateEnterTime = _now;
 		m_Now = _now;
+		UnitDiagnosticCounters.AddThreat("expiry");
+		UnitDiagnosticCounters.AddThreat("resetToNone");
 		EmitIfChanged();
 	}
 

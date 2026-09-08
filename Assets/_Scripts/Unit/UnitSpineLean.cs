@@ -141,6 +141,7 @@ public sealed class UnitSpineLean : MonoBehaviour
 		if (!changed)
 			return;
 
+		UnitPresentationHub.Ensure(gameObject)?.Mark(PresentationDirtyKind.Lean | PresentationDirtyKind.Aim);
 		m_LoggedSettledForTarget = false;
 		if (m_LogLeanDiagnostics)
 			LogLeanSnapshot("REQUEST", _force: true);
@@ -231,11 +232,21 @@ public sealed class UnitSpineLean : MonoBehaviour
 
 	private void Update()
 	{
+		if (PerformanceIsolation.DisableAnimationIk)
+			return;
+		UnitPresentationHub hub = UnitPresentationHub.Ensure(gameObject);
+		if (hub != null && !hub.TryBeginAim())
+			return;
 		EvaluateLean();
 	}
 
 	private void LateUpdate()
 	{
+		if (PerformanceIsolation.DisableAnimationIk)
+			return;
+		UnitPresentationHub hub = UnitPresentationHub.Ensure(gameObject);
+		if (hub != null && !hub.TryBeginAim())
+			return;
 		if (!m_BonesResolved)
 			ResolveBones();
 		if (!m_BonesResolved)

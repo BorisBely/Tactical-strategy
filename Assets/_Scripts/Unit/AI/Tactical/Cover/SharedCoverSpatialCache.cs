@@ -11,7 +11,7 @@ public sealed class SharedCoverSpatialCache
 	#region Nested
 	private sealed class RegionSlot
 	{
-		public readonly List<CoverCandidate> Candidates = new List<CoverCandidate>(16);
+		public readonly List<LegacyCoverCandidate> Candidates = new List<LegacyCoverCandidate>(16);
 		public int GeometryVersion;
 	}
 	#endregion
@@ -22,7 +22,7 @@ public sealed class SharedCoverSpatialCache
 		new Dictionary<CoverRegionId, RegionSlot>(32);
 	private readonly Dictionary<CoverRegionId, RegionSlot> m_InFlight =
 		new Dictionary<CoverRegionId, RegionSlot>(4);
-	private readonly List<CoverCandidate> m_GenerateScratch = new List<CoverCandidate>(16);
+	private readonly List<LegacyCoverCandidate> m_GenerateScratch = new List<LegacyCoverCandidate>(16);
 	private float m_RegionSizeMeters = CoverSpatialMath.DefaultRegionSizeMeters;
 	private int m_MaxCoverCandidates = CoverSpatialMath.DefaultMaxCoverCandidates;
 	private int m_GeometryVersion = 1;
@@ -64,12 +64,12 @@ public sealed class SharedCoverSpatialCache
 		return CoverSpatialMath.WorldToRegion(_world, m_RegionSizeMeters);
 	}
 
-	public IReadOnlyList<CoverCandidate> GetCandidates(Vector3 _world)
+	public IReadOnlyList<LegacyCoverCandidate> GetCandidates(Vector3 _world)
 	{
 		return GetCandidates(RegionAt(_world));
 	}
 
-	public IReadOnlyList<CoverCandidate> GetCandidates(CoverRegionId _region)
+	public IReadOnlyList<LegacyCoverCandidate> GetCandidates(CoverRegionId _region)
 	{
 		if (m_InFlight.TryGetValue(_region, out RegionSlot inFlight))
 			return inFlight.Candidates;
@@ -98,7 +98,7 @@ public sealed class SharedCoverSpatialCache
 	#endregion
 
 	#region Private Methods
-	private IReadOnlyList<CoverCandidate> Generate(CoverRegionId _region)
+	private IReadOnlyList<LegacyCoverCandidate> Generate(CoverRegionId _region)
 	{
 		var slot = new RegionSlot { GeometryVersion = m_GeometryVersion };
 		m_InFlight[_region] = slot;
@@ -114,7 +114,7 @@ public sealed class SharedCoverSpatialCache
 		int copyCount = Mathf.Min(cap, m_GenerateScratch.Count);
 		for (int i = 0; i < copyCount; i++)
 		{
-			CoverCandidate candidate = m_GenerateScratch[i];
+			LegacyCoverCandidate candidate = m_GenerateScratch[i];
 			if (candidate == null)
 				continue;
 			candidate.RegionId = _region;
@@ -134,12 +134,8 @@ public sealed class SharedCoverSpatialCache
 
 	private static void LogCache(CoverRegionId _region, bool _generated, int _candidates)
 	{
-		if (!UnitActionLog.Enabled)
-			return;
-		string payload = _generated
-			? "region=" + _region.LogLabel + " generated=1 candidates=" + _candidates
-			: "region=" + _region.LogLabel + " reuse=1";
-		UnitActionLog.Timeline(UnitActionLog.CoverCache, payload);
+		CoverCacheDiagnosticAggregator.Record(_region.LogLabel, _generated);
+		_ = _candidates;
 	}
 	#endregion
 }

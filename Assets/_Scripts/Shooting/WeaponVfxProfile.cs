@@ -68,6 +68,7 @@ public sealed class WeaponVfxProfile : ScriptableObject
 	[SerializeField, Min(1f)] private float m_ImpactAudioMaxDistance = 45f;
 
 	[Header("Effect Distance LOD")]
+	[Tooltip("Fallback, если VisualLodPolicy ещё не зарегистрирован. Канон — VisualLodPolicy.")]
 	[SerializeField, Min(0f)] private float m_MuzzleFlashMaxDistanceMeters = 50f;
 	[SerializeField, Min(0f)] private float m_ImpactFxMaxDistanceMeters = 30f;
 	[SerializeField, Min(0f)] private float m_BulletFlightMaxDistanceMeters = 40f;

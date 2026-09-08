@@ -41,6 +41,7 @@ public sealed class ReadinessController
 	private int m_FatigueBand;
 	private bool m_FatigueWasLoaded;
 	private readonly List<string> m_LogLines = new List<string>(16);
+	private ReadinessFrame m_LastFrame;
 	#endregion
 
 	#region Public Properties
@@ -186,6 +187,7 @@ public sealed class ReadinessController
 		m_HasTime = true;
 
 		EmitRisingEdges(in _frame);
+		m_LastFrame = _frame;
 
 		bool activity = ReadinessCombatActivity.FromFrame(in _frame);
 		m_Context.HasActiveCombatActivity = activity;
@@ -577,7 +579,40 @@ public sealed class ReadinessController
 			_profileDuration,
 			_rankModifier);
 		ReadinessLog.EmitTransition(m_LogActor, m_LastTransitionPayload);
+		EmitReadinessDecision(_from, _to, _reason);
 		EmitCombatChain();
+	}
+
+	private void EmitReadinessDecision(ReadinessState _from, ReadinessState _to, ReadinessChangeReason _reason)
+	{
+		ReadinessStimulus stimulus = ReadinessStimulus.None;
+		switch (_reason)
+		{
+			case ReadinessChangeReason.HostileVisible:
+				stimulus = ReadinessStimulus.HostileVisible;
+				break;
+			case ReadinessChangeReason.Gunshot:
+				stimulus = ReadinessStimulus.GunshotHeard;
+				break;
+			case ReadinessChangeReason.CombatActivityExpired:
+				stimulus = ReadinessStimulus.CombatActivityExpired;
+				break;
+			case ReadinessChangeReason.Calm:
+			case ReadinessChangeReason.CalmDown:
+				stimulus = ReadinessStimulus.HostileLost;
+				break;
+		}
+
+		UnitDiagnosticReadiness.Emit(
+			m_LogActor,
+			_from,
+			stimulus,
+			m_LastFrame.StimulusTarget,
+			m_LastFrame.HostileVisible,
+			m_LastFrame.CombatActivity,
+			m_LastFrame.GunshotHeard,
+			_reason.ToString(),
+			_to);
 	}
 
 	private void PushDecay(
@@ -597,6 +632,7 @@ public sealed class ReadinessController
 			_profileDuration,
 			_rankModifier);
 		ReadinessLog.EmitDecay(m_LogActor, m_LastDecayPayload);
+		EmitReadinessDecision(_from, _to, _reason);
 		EmitCombatChain();
 	}
 

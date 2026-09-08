@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -42,7 +42,7 @@ public struct TacticalRouteSituation
 	public bool HasKnownThreat;
 	public IReadOnlyList<Vector3> CoverHints;
 	public float WalkSpeedMetersPerSecond;
-	public IReadOnlyList<CoverCandidate> CoverCandidates;
+	public IReadOnlyList<LegacyCoverCandidate> CoverCandidates;
 	public SharedCoverSpatialCache CoverCache;
 	public CoverOccupancyBoard Occupancy;
 	public int OccupancyUnitId;

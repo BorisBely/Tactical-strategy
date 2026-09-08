@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -35,12 +35,17 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private readonly Dictionary<UnitAIState, IUnitAIStateHandler> m_Handlers =
 		new Dictionary<UnitAIState, IUnitAIStateHandler>(6);
 	private readonly List<string> m_Trace = new List<string>(32);
-	private readonly AIPerceptionFrameScratch m_PerceptionScratch = new AIPerceptionFrameScratch();
+	private readonly AISituationReader m_PerceptionReader = new AISituationReader();
+	private readonly AIDirtyFlags m_Dirty = new AIDirtyFlags();
 
 	private IUnitAIStateHandler m_Handler;
 	private UnitAIState m_State = UnitAIState.Idle;
 	private UnitAIStateContext m_Context;
 	private float m_StateTime;
+	private float m_SchedulerClock;
+	private float m_HandlerAccumulatedDt;
+	private int m_LastImmediateDecisionEvalFrame = -1;
+	private float m_LastImmediateDecisionEvalTime = -1f;
 	private bool m_Started;
 
 	private IPerceivedContactRegistry m_Registry;
@@ -73,6 +78,11 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private readonly TacticalCoverOverlay m_TacticalCover = new TacticalCoverOverlay();
 	private readonly CoverPeekOverlay m_PeekCover = new CoverPeekOverlay();
 	private readonly TacticalMovementOverlay m_TacticalMovement = new TacticalMovementOverlay();
+	private readonly TacticalDestinationToken m_DestinationToken = new TacticalDestinationToken();
+	private ZoneTacticalDestination m_ZoneTacticalDestination;
+	private bool m_HasZoneTacticalDestination;
+	private readonly ZoneTacticalIntegrationDriver m_ZoneIntegration = new ZoneTacticalIntegrationDriver();
+	private TacticalWorld m_TacticalWorld;
 	private CoverOccupancyBoard m_CoverOccupancy;
 	private ICoverLeanExecutor m_LeanExecutor;
 	private ICoverLineOfSightProbe m_CoverLos;
@@ -82,7 +92,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private bool m_OccupancyReleasedOnIncapacitated;
 	private CoverWeaponClass m_CoverWeapon = CoverWeaponClass.Rifle;
 	private CoverRankClass m_CoverRank = CoverRankClass.Soldier;
-	private readonly List<CoverCandidate> m_RouteCoverScratch = new List<CoverCandidate>(16);
+	private readonly List<LegacyCoverCandidate> m_RouteCoverScratch = new List<LegacyCoverCandidate>(16);
 	private float m_LastHostileVisibleAt = float.NegativeInfinity;
 	private string m_PendingAiTransitionReason;
 	private bool m_WorldBound;
@@ -101,6 +111,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private bool m_ReadinessSawHostile;
 	private bool m_LastArrivalWasAcquired;
 	private UnitWeaponFireController m_FireController;
+	private UnitWeaponTacticalProfile m_WeaponProfile;
+	private UnitRankBehaviourProfile m_RankBehaviour;
+	private int m_LastPreferenceDestinationVersion = -1;
 	#endregion
 
 	#region Public Properties
@@ -109,6 +122,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	public float StateTime => m_StateTime;
 	public IReadOnlyList<string> Trace => m_Trace;
 	public AIPerceptionFrame CurrentPerception => m_Perception;
+	public AIDirtyFlags DirtyFlags => m_Dirty;
 	public UnitAIAction CurrentAction => m_Action;
 	public Transform CurrentEngageTarget => m_EngageTarget;
 	public bool HasHostileVisible => m_HasHostileVisible;
@@ -120,8 +134,11 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		{
 			if (!value)
 				m_ThreatSource?.ClearWindow();
+			bool was = m_ImmediateThreat;
 			m_ImmediateThreat = value;
 			m_TacticalMovement.NotifyImmediateThreat(value);
+			if (value && !was)
+				NotifyImmediateThreatDirty();
 		}
 	}
 	public ForcePermission LastForcePermission => m_LastForcePermission;
@@ -133,6 +150,12 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	public bool SearchAreaReached => m_SearchAreaReached;
 	public bool TacticalNavigationIssued => m_TacticalNavigationIssued;
 	public bool TacticalDestinationReached => m_TacticalDestinationReached;
+	public TacticalDestinationToken DestinationToken => m_DestinationToken;
+	public ZoneTacticalDestination ZoneTacticalDestination => m_ZoneTacticalDestination;
+	public bool HasZoneTacticalDestination => m_HasZoneTacticalDestination;
+	public bool HasReadyZoneTacticalDestination =>
+		m_HasZoneTacticalDestination && m_ZoneTacticalDestination.IsReady;
+	public bool IsZoneTacticalRequest => m_ZoneIntegration != null && m_ZoneIntegration.IsZoneRequest;
 	public UnitAISearchSession SearchSession => m_SearchSessionActive ? m_SearchSession : null;
 	public UnitAISearchCompletionReason LastSearchCompletionReason => m_LastSearchCompletionReason;
 	public UnitAISearchArea CurrentSearchArea => m_SearchSession.Area;
@@ -197,6 +220,18 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		get => m_DrawSearchHud;
 		set => m_DrawSearchHud = value;
 	}
+
+	public WeaponTacticalProfile GetTacticalProfile()
+	{
+		EnsureWeaponTacticalProfile();
+		return m_WeaponProfile.Profile;
+	}
+
+	public RankBehaviourProfile GetRankBehaviourProfile()
+	{
+		EnsureRankBehaviourProfile();
+		return m_RankBehaviour.Profile;
+	}
 	#endregion
 
 	#region Unity Lifecycle
@@ -207,12 +242,14 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	private void Update()
 	{
+		if (PerformanceIsolation.DisableAi)
+			return;
 		Tick(Time.deltaTime);
 	}
 
 	private void OnGUI()
 	{
-		if (!m_DrawSearchHud || Application.isBatchMode)
+		if (!m_DrawSearchHud || PerformanceIsolation.DisableDebugDraw || Application.isBatchMode)
 			return;
 
 		TryGetLiveHostileLastKnown(out Vector3 liveKnown, out float liveConf);
@@ -242,6 +279,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		m_State = UnitAIState.Idle;
 		m_Context = UnitAIStateContext.Empty;
 		m_StateTime = 0f;
+		m_SchedulerClock = 0f;
+		m_HandlerAccumulatedDt = 0f;
 		m_Handler = m_Handlers[UnitAIState.Idle];
 		m_Handler.Enter(this, in m_Context);
 		m_Trace.Add("Enter:Idle");
@@ -249,9 +288,11 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		TryGetComponent(out m_ThreatSource);
 		EnsureCombatReadiness();
 		RefreshPerception();
-		ResolveAction();
+		ResolveActionImmediate(AIDirtyFlag.None, _clearAllDirtyAfter: true, _trackForSuppression: false);
 		m_TacticalMovement.BindScheduler(TacticalUpdateScheduler.Shared, CoverOccupancyUnitId);
 		TryBindTacticalWorld();
+		EnsureRankBehaviourProfile();
+		AIScheduler.Shared.Register(this);
 	}
 
 	public void AssignTacticalProfiles(TacticalWorldProfile _world, InfantryTacticalProfile _tactical)
@@ -262,6 +303,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	private void OnDestroy()
 	{
+		AIScheduler.Shared.Unregister(this);
+		UnwirePerceptionDirty();
+		LegacyBoundaryGuard.Release(this);
 		ReleaseCoverOccupancy(CoverReservationReason.Death);
 		m_PeekCover.ForceReturn(m_LeanExecutor, CoverPeekReason.PositionChanged, this, Time.time);
 		if (m_CoverHealth != null)
@@ -274,7 +318,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	{
 		using (InfantryProfilerMarkers.AiTick.Auto())
 		{
+			PerfDiagWork.AiTicks++;
 			EnsureStarted();
+			EnsureRankBehaviourProfile();
 			TacticalUpdateScheduler.Shared.BeginTick(Time.frameCount, Time.time);
 			UnitLifeState life = UnitLifeStateMath.Resolve(this);
 			if (!UnitLifeStateMath.AllowsTactical(life))
@@ -288,13 +334,10 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			if (_dt < 0f)
 				_dt = 0f;
 			m_StateTime += _dt;
-			if (m_ThreatSource != null)
-				m_ThreatSource.Tick(_dt);
+			m_SchedulerClock += _dt;
+			m_HandlerAccumulatedDt += _dt;
 			RefreshPerception();
-			ResolveAction();
-			TryAutonomousTransitions();
-			if (m_Handler != null)
-				m_Handler.Tick(this, _dt);
+			AIScheduler.Shared.NotifyTick(this, m_SchedulerClock, m_HandlerAccumulatedDt);
 		}
 	}
 
@@ -346,6 +389,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 		ClearPendingCommand();
 		m_PendingAiTransitionReason = "CommandChanged";
+		MarkAiDirty(AIDirtyFlag.Command);
 		ReleaseCoverOccupancy(CoverReservationReason.CommandChanged);
 		ReturnPeek(CoverPeekReason.CommandChanged);
 		if (m_State == UnitAIState.Search && next != UnitAIState.Search)
@@ -357,7 +401,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		}
 
 		ChangeState(next, context);
+		m_Dirty.Clear(AIDirtyFlag.Command);
 		LogCommand("accepted", in _command, TacticalCommandRejectReason.None);
+		PerfDiagWork.NoteAiCommandIssued();
 		return TacticalCommandResult.Ok();
 	}
 
@@ -367,7 +413,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		RefreshPerception();
 		if (_command.State == m_State)
 		{
-			ResolveAction();
+			ResolveActionImmediate(AIDirtyFlag.Command);
+			PerfDiagWork.NoteAiCommandIssued();
 			return true;
 		}
 
@@ -382,9 +429,18 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		LogCmdPriority(_command.State.ToString(), m_LastPriorityEvaluation);
 		if (string.IsNullOrEmpty(m_PendingAiTransitionReason))
 			m_PendingAiTransitionReason = "CommandChanged";
+		MarkAiDirty(AIDirtyFlag.Command);
 		ReleaseCoverOccupancy(CoverReservationReason.CommandChanged);
 		ReturnPeek(CoverPeekReason.CommandChanged);
+		if (m_State == UnitAIState.Search && _command.State != UnitAIState.Search &&
+		    m_LastSearchCompletionReason == UnitAISearchCompletionReason.None)
+			SetSearchCompletion(UnitAISearchCompletionReason.Cancelled, false);
 		ChangeState(_command.State, _command.Context);
+		m_Dirty.Clear(AIDirtyFlag.Command);
+		LegacyBoundaryGuard.Rebind(this, _command.State);
+		if (UnitActionLog.Enabled || UnitDiagnosticLog.IsCapturing)
+			UnitDiagnosticCounters.AddMovement("Commanded");
+		PerfDiagWork.NoteAiCommandIssued();
 		return true;
 	}
 
@@ -397,11 +453,14 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	public void BindPerception(IPerceivedContactRegistry _registry)
 	{
-		m_Registry = _registry;
 		m_UseInjectedFrame = false;
+		WirePerceptionRegistry(_registry);
+		if (m_Sensor == null && _registry is Component component)
+			component.TryGetComponent(out m_Sensor);
+		SyncPerceptionBindings();
 		EnsureStarted();
-		RefreshPerception();
-		ResolveAction();
+		ReadPerceptionSituation();
+		ResolveActionImmediate(AIDirtyFlag.Perception);
 	}
 
 	public void SetPerceptionFrame(in AIPerceptionFrame _frame)
@@ -409,15 +468,15 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		m_Perception = _frame.AllContacts != null ? _frame : AIPerceptionFrame.Empty;
 		m_UseInjectedFrame = true;
 		EnsureStarted();
-		ResolveAction();
+		ResolveActionImmediate(AIDirtyFlag.Perception);
 	}
 
 	public void ClearPerceptionOverride()
 	{
 		m_UseInjectedFrame = false;
 		EnsureStarted();
-		RefreshPerception();
-		ResolveAction();
+		ReadPerceptionSituation();
+		ResolveActionImmediate(AIDirtyFlag.Perception);
 	}
 
 	public void ClearTrace()
@@ -542,6 +601,22 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	}
 
 	/// <summary>
+	/// #13.2F.1 bind. Ready overrides the hop to DesiredPosition. Rejected does not invent C0.
+	/// Does not Move. Does not solve.
+	/// </summary>
+	public void BindZoneTacticalDestination(in ZoneTacticalDestination _destination)
+	{
+		m_ZoneTacticalDestination = _destination;
+		m_HasZoneTacticalDestination = true;
+	}
+
+	public void ClearZoneTacticalDestination()
+	{
+		m_HasZoneTacticalDestination = false;
+		m_ZoneTacticalDestination = default;
+	}
+
+	/// <summary>
 	/// #14.1: Destination stays the goal. Current hop comes from selected route. Overlay does not Move.
 	/// Production without <see cref="InfantryTacticalProfile.UseCover"/> still queries Normal (Direct typically wins).
 	/// With UseCover, mode comes from the profile; a #13 RepositionRequest becomes the walk goal without rewriting Attack context.
@@ -549,6 +624,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	/// 14.6: under-fire reaction may Continue / Replan / EmergencyCover; overlay still does not Move.
 	/// 14.7: navigation Reached is not tactical acquire.
 	/// 14.9: scheduler decides when overlay may re-evaluate; hop still comes from last route.
+	/// #13.2G.6: while a zone request is active without a ready destination (hold / failure retry window),
+	/// the hop is pinned to the hold goal — the #14 overlay may not walk a stale route past the G.2 boundary.
 	/// </summary>
 	public Vector3 ResolvePointMovementHop(bool _hasDestination, Vector3 _destination)
 	{
@@ -564,7 +641,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		TacticalMovementMode mode = ResolveMovementMode();
 		TacticalRouteSituation situation = BuildRouteSituation(goal, mode);
 		TacticalMovementDecision decision = m_TacticalMovement.Update(in situation, this);
-		Vector3 hop = decision.HasRoute ? decision.CurrentHop : goal;
+		bool zoneHold = IsZoneTacticalRequest && !HasReadyZoneTacticalDestination;
+		Vector3 hop = decision.HasRoute && !zoneHold ? decision.CurrentHop : goal;
 		LogHopDebug(goal, mode, hop, in decision);
 		TryCaptureAcquireLive(hop);
 		return hop;
@@ -574,6 +652,18 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	{
 		m_ImmediateThreat = _value;
 		m_TacticalMovement.NotifyImmediateThreat(_value);
+	}
+
+	/// <summary>ARCH.2.9.3: threat edge from <see cref="ImmediateThreatSource"/> only. Does not ResolveAction.</summary>
+	internal void NotifyImmediateThreatDirty()
+	{
+		if (!UnitLifeStateMath.AllowsTactical(UnitLifeStateMath.Resolve(this)))
+			return;
+		MarkAiDirty(AIDirtyFlag.ImmediateThreat);
+		PerfDiagWork.AiImmediateThreatEvents++;
+		PerfDiagWork.AiEmergencyDirty++;
+		UnitPerformanceLOD lod = UnitPerformanceLOD.Ensure(gameObject);
+		lod?.NotifyImmediateThreat(m_ImmediateThreat);
 	}
 
 	public ForcePermission EvaluateForce(bool _hasContact, PerceivedRelationship _relationship, Transform _target = null)
@@ -596,6 +686,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	{
 		EnsureStarted();
 		if (m_State != UnitAIState.Search)
+			return false;
+		if (m_ImmediateThreat)
 			return false;
 		return TryApplyCommand(BuildResumeOrFoundCommand(false));
 	}
@@ -638,6 +730,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 		m_SearchSession.Reset(area);
 		m_SearchSessionActive = true;
+		UnitDiagnosticTrace.Get(this)?.BeginSearch();
 		m_LastSearchCompletionReason = UnitAISearchCompletionReason.None;
 		ISearchReachability reach = UnitAISearchAlwaysReachable.Instance;
 		if (Application.isPlaying &&
@@ -675,6 +768,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	public bool TryCompleteSearchBecauseExhausted()
 	{
+		if (m_ImmediateThreat)
+			return false;
 		m_PendingAiTransitionReason = "Exhausted";
 		return CompleteSearch(UnitAISearchCompletionReason.Exhausted, false);
 	}
@@ -688,6 +783,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			m_SearchSession.SetCompletion(UnitAISearchCompletionReason.Cancelled);
 			m_LastSearchCompletionReason = UnitAISearchCompletionReason.Cancelled;
 			LogSearch("result=Cancelled");
+			UnitDiagnosticSearch.EmitExit(this, UnitAISearchCompletionReason.Cancelled, false);
+			UnitDiagnosticTrace.Get(this)?.EndSearch();
 		}
 
 		m_SearchSessionActive = false;
@@ -764,6 +861,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		if (acquired && !m_LastArrivalWasAcquired)
 			NotifyThreatFacing(ThreatDirectionFacingReason.CoverAcquired);
 		m_LastArrivalWasAcquired = acquired;
+		if (m_ZoneIntegration != null)
+			m_ZoneIntegration.NotifyArrival(this, m_TacticalWorld);
 		return decision;
 	}
 
@@ -871,6 +970,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		}
 
 		world.EnsureRuntime();
+		m_TacticalWorld = world;
 		BindCoverCache(world.Cache);
 		if (m_TacticalProfile == null || m_TacticalProfile.AllowCoverReservation)
 			BindCoverOccupancy(world.Occupancy);
@@ -887,20 +987,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		// #endregion
 	}
 
-	private static bool IsIsolatedTacticalHarness()
-	{
-		return DetectionHarnessPlayMode.IsCalibrationPlay ||
-		       DetectionHarnessPlayMode.IsGRegressionPlay ||
-		       DetectionHarnessPlayMode.RunTacticalMovement ||
-		       DetectionHarnessPlayMode.RunCoverGeneration ||
-		       DetectionHarnessPlayMode.RunCoverClassification ||
-		       DetectionHarnessPlayMode.RunCoverEvaluation ||
-		       DetectionHarnessPlayMode.RunCoverEmergency ||
-		       DetectionHarnessPlayMode.RunCoverTactical ||
-		       DetectionHarnessPlayMode.RunCoverOccupancy ||
-		       DetectionHarnessPlayMode.RunCoverPeek ||
-		       DetectionHarnessPlayMode.RunCoverIntegration;
-	}
+	private static bool IsIsolatedTacticalHarness() => false;
 
 	private bool UsesCover()
 	{
@@ -914,15 +1001,41 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		return m_TacticalProfile.MovementMode;
 	}
 
+	private bool IsZoneEligibleState()
+	{
+		return m_TacticalWorld != null &&
+		       m_TacticalWorld.EnableZoneTacticalIntegration &&
+		       ZoneTacticalIntegration.IsEligibleState(m_State);
+	}
+
 	private Vector3 ResolveCoverAwareGoal(Vector3 _destination)
 	{
+		if (HasReadyZoneTacticalDestination)
+		{
+			LegacyBoundaryGuard.NoteZoneDestination(this);
+			return m_ZoneTacticalDestination.Destination;
+		}
+		if (IsZoneEligibleState())
+		{
+			if (m_ImmediateThreat && HasEmergencyCoverDestination)
+			{
+				if (LegacyBoundaryGuard.IsEmergencyExplicitlyAllowed(this))
+				{
+					LegacyBoundaryGuard.NoteEmergencyExplicitAllow(this);
+					return EmergencyCoverDestination;
+				}
+				LegacyBoundaryGuard.NoteEmergencySuppressed(this);
+			}
+			if (IsZoneTacticalRequest)
+				return transform.position;
+			return _destination;
+		}
 		if (!UsesCover())
 			return _destination;
 		if (m_ImmediateThreat && HasEmergencyCoverDestination)
 			return EmergencyCoverDestination;
-		CoverCandidate reserved = m_TacticalMovement.ReservedCoverCandidate;
-		if (reserved != null)
-			return reserved.Position;
+		if (m_TacticalMovement.ReservedCoverCandidate != null)
+			return m_TacticalMovement.ReservedCoverCandidate.Position;
 		if (m_TacticalMovement.CurrentTacticalPosition.Valid)
 			return m_TacticalMovement.CurrentTacticalPosition.Position;
 		if (HasTacticalRepositionRequest)
@@ -966,7 +1079,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		m_RouteCoverScratch.Clear();
 		if (_cache != null)
 		{
-			IReadOnlyList<CoverCandidate> nearby = _cache.GetCandidates(transform.position);
+			IReadOnlyList<LegacyCoverCandidate> nearby = _cache.GetCandidates(transform.position);
 			if (nearby != null)
 			{
 				for (int i = 0; i < nearby.Count; i++)
@@ -981,7 +1094,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		EnsureRouteCover(m_TacticalMovement.ReservedCoverCandidate);
 	}
 
-	private void EnsureRouteCover(CoverCandidate _cover)
+	private void EnsureRouteCover(LegacyCoverCandidate _cover)
 	{
 		if (_cover == null)
 			return;
@@ -1314,9 +1427,38 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private void TryAutoBindPerception()
 	{
 		if (m_Registry == null && TryGetComponent(out DetectionProcessor processor))
-			m_Registry = processor;
+			WirePerceptionRegistry(processor);
 		if (m_Sensor == null)
 			TryGetComponent(out m_Sensor);
+		SyncPerceptionBindings();
+	}
+
+	private void SyncPerceptionBindings()
+	{
+		m_PerceptionReader.Bind(m_Sensor, m_Registry);
+	}
+
+	private void WirePerceptionRegistry(IPerceivedContactRegistry _registry)
+	{
+		if (m_Registry == _registry)
+			return;
+
+		UnwirePerceptionDirty();
+		m_Registry = _registry;
+		if (m_Registry != null)
+			m_Registry.ContactsChanged += HandlePerceptionContactsChanged;
+	}
+
+	private void UnwirePerceptionDirty()
+	{
+		if (m_Registry == null)
+			return;
+		m_Registry.ContactsChanged -= HandlePerceptionContactsChanged;
+	}
+
+	private void HandlePerceptionContactsChanged()
+	{
+		MarkAiDirty(AIDirtyFlag.Perception);
 	}
 
 	private void EnsureCombatReadiness()
@@ -1378,7 +1520,17 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		m_Readiness.Tick(Time.time, in frame);
 		TickThreatDirection();
 		if (m_Readiness.Context.ChangeCount != readinessChanges)
+		{
 			NotifyThreatFacing(ThreatDirectionFacingReason.ReadinessChanged);
+			NotifyCombatReadinessPose();
+		}
+	}
+
+	private void NotifyCombatReadinessPose()
+	{
+		if (!TryGetComponent(out CombatReadinessController readiness))
+			return;
+		readiness.NotifyReadinessOrIntentChanged();
 	}
 
 	private void TickReadinessFrozen()
@@ -1446,19 +1598,19 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			locomotion.OverrideFacingAngle = m_ThreatFacing.DesiredYaw;
 	}
 
-	private CoverCandidate ResolveOccupyingCover()
+	private LegacyCoverCandidate ResolveOccupyingCover()
 	{
 		CurrentTacticalPosition position = m_TacticalMovement.CurrentTacticalPosition;
 		if (!position.Valid || !position.Occupied)
 			return null;
 
-		IReadOnlyList<CoverCandidate> candidates = m_TacticalCover.LastCandidates;
+		IReadOnlyList<LegacyCoverCandidate> candidates = m_TacticalCover.LastCandidates;
 		if (candidates == null)
 			return null;
 
 		for (int i = 0; i < candidates.Count; i++)
 		{
-			CoverCandidate candidate = candidates[i];
+			LegacyCoverCandidate candidate = candidates[i];
 			if (candidate != null && candidate.CandidateId == position.CandidateId)
 				return candidate;
 		}
@@ -1499,35 +1651,120 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		m_StateTime = 0f;
 		m_Handler = m_Handlers[_next];
 		m_Handler.Enter(this, in m_Context);
+		if (_next == UnitAIState.Search)
+			BeginSearchSession();
 		m_Trace.Add("Enter:" + _next);
-		ResolveAction();
+		MarkAiDirty(AIDirtyFlag.State);
+		AIScheduler.Shared.NotifyStateChanged(this);
+		ResolveActionFromFrozenEvent(AIDirtyFlag.State);
 		LogAiTransition(previous, _next);
 		LogAiIfChanged("state", true);
 	}
 
-	private void RefreshPerception()
+	private void ReadPerceptionSituation()
 	{
 		if (m_UseInjectedFrame)
 			return;
 
-		if (m_Registry != null)
+		SyncPerceptionBindings();
+		m_Perception = m_PerceptionReader.Read();
+	}
+
+	/// <summary>
+	/// ARCH.2.9.2 legacy name. Read-only — does not rebuild <see cref="AIPerceptionSensor"/> or mutate Detection.
+	/// </summary>
+	private void RefreshPerception()
+	{
+		ReadPerceptionSituation();
+	}
+
+	/// <summary>ARCH.2.9.8: scheduler may skip when frozen EVENT eval already ran this frame.</summary>
+	internal bool ShouldSuppressScheduledDecisionEval(
+		AIDirtyFlag _dirtySnapshot,
+		bool _emergency,
+		float _schedulerNow)
+	{
+		if (_emergency || _dirtySnapshot != AIDirtyFlag.None)
+			return false;
+		if (m_LastImmediateDecisionEvalTime < 0f)
+			return false;
+		if (Mathf.Abs(m_LastImmediateDecisionEvalTime - _schedulerNow) > 0.0001f)
+			return false;
+		PerfDiagWork.AiDuplicateEvaluationSuppressed++;
+		return true;
+	}
+
+	/// <summary>ARCH.2.9.4: scheduler-driven evaluation. Coalesces dirty flags into one ResolveAction.</summary>
+	internal void RunScheduledDecisionEvaluation(AIDirtyFlag _dirtySnapshot)
+	{
+		m_Dirty.ClearAll();
+		if ((_dirtySnapshot & AIDirtyFlag.ImmediateThreat) != 0)
 		{
-			m_Perception = AIPerceptionFrameBuilder.Build(m_Registry, m_PerceptionScratch);
-			return;
+			PerfDiagWork.AiEmergencyEvaluations++;
+			if (m_ImmediateThreat)
+				ApplyImmediateThreatPriority();
+			else
+				m_LoggedThreatHold = false;
 		}
 
-		if (m_Sensor != null)
-		{
-			m_Sensor.Rebuild();
-			m_Perception = m_Sensor.CurrentFrame;
-			return;
-		}
+		RefreshPerception();
+		ResolveAction();
+		TryAutonomousTransitions();
+	}
 
-		m_Perception = AIPerceptionFrame.Empty;
+	/// <summary>ARCH.2.9.5: scheduler-driven handler work. Idle = no-op.</summary>
+	internal void RunScheduledHandlerWork(float _dt)
+	{
+		if (!AISchedulerHandlerPolicy.NeedsHandlerWork(m_State))
+			return;
+
+		m_HandlerAccumulatedDt = 0f;
+		if (_dt < 0f)
+			_dt = 0f;
+		PerfDiagWork.AiHandlerTicks++;
+		if (m_Handler != null)
+			m_Handler.Tick(this, _dt);
+	}
+
+	private void MarkAiDirty(AIDirtyFlag _flag)
+	{
+		m_Dirty.Mark(_flag);
+		AIScheduler.Shared.NotifyDirty(this, _flag);
+	}
+
+	private void ResolveActionImmediate(AIDirtyFlag _consumeDirty, bool _clearAllDirtyAfter = false, bool _trackForSuppression = true)
+	{
+		ResolveAction();
+		TryAutonomousTransitions();
+		ConsumeDirtyAfterImmediateEval(_consumeDirty, _clearAllDirtyAfter, _trackForSuppression);
+	}
+
+	private void ResolveActionFromFrozenEvent(AIDirtyFlag _consumeDirty)
+	{
+		ResolveAction();
+		ConsumeDirtyAfterImmediateEval(_consumeDirty, false, true);
+	}
+
+	private void ConsumeDirtyAfterImmediateEval(
+		AIDirtyFlag _consumeDirty,
+		bool _clearAllDirtyAfter,
+		bool _trackForSuppression)
+	{
+		if (_clearAllDirtyAfter)
+			m_Dirty.ClearAll();
+		else if (_consumeDirty != AIDirtyFlag.None)
+			m_Dirty.Clear(_consumeDirty);
+		if (_trackForSuppression)
+		{
+			m_LastImmediateDecisionEvalFrame = Time.frameCount;
+			m_LastImmediateDecisionEvalTime = m_SchedulerClock;
+		}
+		PerfDiagWork.AiImmediateEventEvaluations++;
 	}
 
 	private void ResolveAction()
 	{
+		PerfDiagWork.AiResolveActionCalls++;
 		m_HasHostileVisible = UnitAIActionResolver.HasHostileVisible(in m_Perception);
 		if (m_HasHostileVisible)
 			m_LastHostileVisibleAt = Time.time;
@@ -1541,6 +1778,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		{
 			m_EngageTarget = null;
 		}
+
+		if (m_Action == UnitAIAction.Engage)
+			PerfDiagWork.NoteAiCombatIntentIssued();
 
 		TickReadiness();
 		LogAiIfChanged("action", false);
@@ -1607,18 +1847,28 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			" target=" + target +
 			" immediateThreat=" + (m_ImmediateThreat ? "1" : "0");
 		UnitActionLog.Write(this, UnitActionLog.AiTransition, payload);
-		UnitActionLog.Timeline(
-			UnitActionLog.AiTransition,
-			"actor=" + UnitActionLog.Slot(this) + " " + payload);
+		UnitDiagnosticTrace trace = UnitDiagnosticTrace.Get(this);
+		string searchId = trace != null ? trace.SearchId : string.Empty;
+		if (_to == UnitAIState.Search && string.IsNullOrEmpty(searchId))
+			searchId = trace != null ? trace.BeginSearch() : UnitDiagnosticIdFactory.NextSearch();
+		UnitAISearchCue cue = m_Context.SearchCue;
+		UnitDiagnosticSearch.EmitTransition(
+			this,
+			_from,
+			_to,
+			reason,
+			cue,
+			m_Context.SearchPosition,
+			m_Context.AreaCenter,
+			m_Context.AreaRadius,
+			searchId,
+			m_Context.ResumeState.ToString());
+		if (_from == UnitAIState.Search)
+			trace?.EndSearch();
 	}
 
 	private void TryAutonomousTransitions()
 	{
-		if (m_ImmediateThreat)
-			ApplyImmediateThreatPriority();
-		else
-			m_LoggedThreatHold = false;
-
 		if (UnitAISearchDecision.ShouldStartSearch(
 			    m_State, in m_Perception, Time.time, m_LastHostileVisibleAt))
 		{
@@ -1633,15 +1883,19 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 		if (UnitAISearchDecision.ShouldFinishSearchBecauseFound(m_State, in m_Perception))
 		{
-			m_PendingAiTransitionReason = "HostileVisible";
-			CompleteSearch(UnitAISearchCompletionReason.Found, true);
-			UpdateEmergencyCover();
-			UpdateTacticalCover();
-			UpdatePeekCover();
-			return;
+			if (!m_ImmediateThreat)
+			{
+				m_PendingAiTransitionReason = "HostileVisible";
+				CompleteSearch(UnitAISearchCompletionReason.Found, true);
+				UpdateEmergencyCover();
+				UpdateTacticalCover();
+				UpdateZoneTacticalIntegration();
+				UpdatePeekCover();
+				return;
+			}
 		}
-
-		if (UnitAISearchDecision.ShouldFinishSearchBecauseMemoryGone(m_State, in m_Perception))
+		else if (!m_ImmediateThreat &&
+		         UnitAISearchDecision.ShouldFinishSearchBecauseMemoryGone(m_State, in m_Perception))
 		{
 			m_PendingAiTransitionReason = "Expired";
 			CompleteSearch(UnitAISearchCompletionReason.Expired, false);
@@ -1649,11 +1903,15 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 		UpdateEmergencyCover();
 		UpdateTacticalCover();
+		UpdateZoneTacticalIntegration();
 		UpdatePeekCover();
 	}
 
 	private void UpdateEmergencyCover()
 	{
+		if (IsZoneEligibleState())
+			return;
+		UnitDiagnosticCounters.AddZone("LegacyCoverConsumer_" + m_State);
 		CoverSituation situation = BuildCoverSituation();
 		EmergencyCoverDecision decision = m_EmergencyCover.Update(
 			m_ImmediateThreat,
@@ -1666,6 +1924,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	private void UpdateTacticalCover()
 	{
+		if (IsZoneEligibleState())
+			return;
+		UnitDiagnosticCounters.AddZone("LegacyCoverConsumer_" + m_State);
 		CoverSituation situation = BuildCoverSituation();
 		if (m_ThreatDirectionBound &&
 		    m_ThreatDirection.TryGetThreatDirection(out ThreatDirectionKnowledge knowledge))
@@ -1709,17 +1970,104 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		TryCaptureOccupancyDebug();
 	}
 
+	private void UpdateZoneTacticalIntegration()
+	{
+		TryBindTacticalWorld();
+		m_ZoneIntegration.Tick(this, m_TacticalWorld, UsesCover());
+		CoverPathUseLog.NoteFromController(this);
+		EmitWeaponPositionPreference();
+	}
+
+	/// <summary>
+	/// #15A.2 observation after ranked commit: emit preference of the reserved destination.
+	/// Weapon identity comes from <see cref="EnsureWeaponTacticalProfile"/> / FromWeapon.
+	/// Does not move, aim, fire, or mutate ThreatDirection.
+	/// </summary>
+	private void EmitWeaponPositionPreference()
+	{
+		if (!HasReadyZoneTacticalDestination)
+			return;
+		int version = m_ZoneTacticalDestination.DestinationVersion;
+		if (version == m_LastPreferenceDestinationVersion)
+			return;
+		m_LastPreferenceDestinationVersion = version;
+		EnsureWeaponTacticalProfile();
+		WeaponTacticalProfile profile = m_WeaponProfile.Profile;
+		WeaponDefinition weapon = WeaponTacticalRuntimeBinding.ResolveDefinition(this);
+		Vector3 dest = m_ZoneTacticalDestination.Destination;
+		WeaponFireDisciplineDistanceBand band = WeaponFireDisciplineDistanceBand.Mid;
+		float distance = 0f;
+		string threatState = "None";
+		float workingRange = WeaponTacticalRuntimeBinding.WorkingRangeMeters(weapon);
+		if (m_ThreatDirection.TryGetThreatDirection(out ThreatDirectionKnowledge threat))
+		{
+			threatState = threat.State.ToString();
+			Vector3 threatPoint = transform.position + threat.Direction * workingRange;
+			distance = UnitDiagnosticCoverIdentity.PlanarDistance(dest, threatPoint);
+			float normalized = WeaponFireDisciplineProfile.NormalizeDistance(distance, workingRange);
+			band = WeaponFireDisciplineProfile.ResolveBand(normalized, null);
+		}
+
+		var candidate = new WeaponPositionCandidate(
+			version,
+			dest,
+			band,
+			WeaponTacticalSectorWidth.Standard,
+			1f,
+			false,
+			0.5f,
+			true);
+		WeaponPositionPreference preference =
+			WeaponPositionPreferenceEvaluator.Evaluate(in profile, in candidate);
+		UnitDiagnosticCounters.AddPosition("WeaponPositionPreferenceEmitted");
+		UnitDiagnosticCounters.NoteWeaponTacticalIntegration(1, 1);
+		string payload =
+			WeaponTacticalZonePreference.FormatTelemetry(
+				UnitActionLog.Slot(this),
+				m_WeaponProfile.WeaponName,
+				in profile,
+				in candidate,
+				in preference,
+				true) +
+			" threatState=" + threatState +
+			" distance=" + UnitActionLog.F1(distance) +
+			" profileApplied=" + (profile.HasPreference ? "1" : "0");
+		UnitDiagnosticLog.Write(this, UnitActionLog.WeaponPositionPreference, payload);
+	}
+
+	private void EnsureWeaponTacticalProfile()
+	{
+		if (m_WeaponProfile == null && !TryGetComponent(out m_WeaponProfile))
+			m_WeaponProfile = gameObject.AddComponent<UnitWeaponTacticalProfile>();
+		m_WeaponProfile.SyncFromWeapon(WeaponTacticalRuntimeBinding.ResolveDefinition(this));
+	}
+
+	/// <summary>
+	/// #15B.0 pass-through: resolve RankBehaviourProfile from UnitCombatStats.
+	/// Does not change selection, weapon profile, G6, Readiness, or RoE.
+	/// </summary>
+	private void EnsureRankBehaviourProfile()
+	{
+		if (m_RankBehaviour == null && !TryGetComponent(out m_RankBehaviour))
+			m_RankBehaviour = gameObject.AddComponent<UnitRankBehaviourProfile>();
+		TryGetComponent(out UnitCombatStats stats);
+		m_RankBehaviour.SyncFromStats(stats);
+	}
+
 	private void UpdatePeekCover()
 	{
 		UpdateMovingLean();
 		bool moving = m_TacticalMovement.Last.HasRoute && !m_TacticalDestinationReached;
 		if (m_TacticalMovement.MovingLeanActive || moving)
 			return;
+		if (IsZoneEligibleState())
+			return;
+		UnitDiagnosticCounters.AddZone("LegacyCoverConsumer_" + m_State);
 		EnsureCoverPeekBindings();
 		CoverSituation situation = BuildCoverSituation();
-		IReadOnlyList<CoverCandidate> candidates =
+		IReadOnlyList<LegacyCoverCandidate> candidates =
 			m_TacticalCover.LastCandidates ?? m_EmergencyCover.LastCandidates;
-		CoverCandidate occupying = EmergencyCoverOverlay.FindOccupying(candidates, in situation);
+		LegacyCoverCandidate occupying = EmergencyCoverOverlay.FindOccupying(candidates, in situation);
 		CoverPeekDecision decision = m_PeekCover.Update(
 			m_State,
 			occupying,
@@ -1782,6 +2130,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		if (m_CoverOccupancy != null)
 			m_CoverOccupancy.ReleaseUnit(CoverOccupancyUnitId, Time.time, _reason, this);
 		m_TacticalMovement.ReleaseOccupancyHold();
+		if (m_ZoneIntegration != null && m_ZoneIntegration.IsZoneRequest)
+			m_ZoneIntegration.Release(this, m_TacticalWorld, ZoneReservationReason.Death);
 	}
 
 	private void OnCoverHealthChanged()
@@ -1798,7 +2148,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	{
 		if (m_CoverOccupancy == null || !TryGetComponent(out CoverCandidateDebugDraw debug))
 			return;
-		IReadOnlyList<CoverCandidate> candidates = m_TacticalCover.LastCandidates ?? m_EmergencyCover.LastCandidates;
+		IReadOnlyList<LegacyCoverCandidate> candidates = m_TacticalCover.LastCandidates ?? m_EmergencyCover.LastCandidates;
 		debug.CaptureOccupancy(candidates, m_CoverOccupancy, Time.time);
 	}
 
@@ -1916,6 +2266,24 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		}
 	}
 
+	private void EvaluateImmediateThreatEmergencyIfDirty()
+	{
+		if (!m_Dirty.IsDirty(AIDirtyFlag.ImmediateThreat))
+			return;
+		m_Dirty.Clear(AIDirtyFlag.ImmediateThreat);
+		PerfDiagWork.AiEmergencyEvaluations++;
+		if (m_ImmediateThreat)
+			ApplyImmediateThreatPriority();
+		else
+			m_LoggedThreatHold = false;
+	}
+
+	/// <summary>EditMode / Play diagnostics. Does not call <see cref="ResolveAction"/>.</summary>
+	public void EvaluateImmediateThreatEmergencyForTests()
+	{
+		EvaluateImmediateThreatEmergencyIfDirty();
+	}
+
 	private bool CompleteSearch(UnitAISearchCompletionReason _reason, bool _found)
 	{
 		if (m_State != UnitAIState.Search)
@@ -1933,6 +2301,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		if (_found && m_EngageTarget != null)
 			target = " target=" + UnitActionLog.Slot(m_EngageTarget);
 		LogSearch("result=" + _reason + target);
+		UnitDiagnosticSearch.EmitExit(this, _reason, _found || m_HasHostileVisible);
+		UnitDiagnosticTrace.Get(this)?.EndSearch();
 	}
 
 	private void ApplyCurrentSearchCandidateToContext()

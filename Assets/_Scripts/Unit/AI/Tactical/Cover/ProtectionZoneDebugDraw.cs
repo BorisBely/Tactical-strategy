@@ -103,6 +103,7 @@ public static class ProtectionZoneDebugDraw
 		float depth = Mathf.Max(0.15f, _zone.Depth);
 		Vector3 center = _origin + outward * (depth * 0.5f);
 		Color previous = Gizmos.color;
+		// Leftover WallEnd records until the scene is re-baked. Generator no longer emits them.
 		if (_zone.EdgeKind == ProtectionEdgeKind.WallEnd)
 			Gizmos.color = new Color(0.15f, 0.75f, 1f, previous.a);
 		DrawWireBand(center, outward, new Vector3(width, 0.1f, depth));

@@ -223,16 +223,19 @@ public sealed class TacticalUpdateScheduler
 		switch (_operation)
 		{
 			case TacticalLodOperation.Exposure:
+				PerfDiagWork.ExposureEvals++;
 				if (m_ExposureRemaining > 0)
 					m_ExposureRemaining--;
 				else if (!_emergency)
 					m_ExposureRemaining = 0;
 				break;
 			case TacticalLodOperation.CoverEvaluation:
+				PerfDiagWork.CoverQueries++;
 				if (m_CoverRemaining > 0)
 					m_CoverRemaining--;
 				break;
 			default:
+				PerfDiagWork.RouteEvals++;
 				if (m_RouteRemaining > 0)
 					m_RouteRemaining--;
 				break;

@@ -31,7 +31,9 @@ public static class RocketLauncherFireVfxUtility
 			return;
 
 		float lifetime = Mathf.Max(0.05f, _data.FireMuzzleVfxLifetimeSeconds);
-		float maxDistance = _data.FireMuzzleVfxMaxDistanceMeters;
+		float maxDistance = VisualLod.CombatMuzzleFlashMaxMeters(null);
+		if (maxDistance <= 0f)
+			maxDistance = _data.FireMuzzleVfxMaxDistanceMeters;
 
 		if (_muzzleOrNull != null)
 		{

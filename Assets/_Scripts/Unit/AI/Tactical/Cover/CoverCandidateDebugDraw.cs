@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -30,7 +30,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 	#endregion
 
 	#region Private Fields
-	private readonly List<CoverCandidate> m_Candidates = new List<CoverCandidate>(16);
+	private readonly List<LegacyCoverCandidate> m_Candidates = new List<LegacyCoverCandidate>(16);
 	private readonly List<CoverRejectedSample> m_Rejected = new List<CoverRejectedSample>(32);
 	private readonly List<CoverPositionEvaluation> m_Evaluations = new List<CoverPositionEvaluation>(16);
 	private readonly List<OccupancySample> m_Occupancy = new List<OccupancySample>(16);
@@ -71,7 +71,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 	#region Public Methods
 	public void Capture(
 		Bounds _regionBounds,
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		bool _fromCache,
 		IReadOnlyList<CoverRejectedSample> _rejected)
 	{
@@ -80,7 +80,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 
 	public void CaptureEvaluations(
 		Bounds _regionBounds,
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		IReadOnlyList<CoverPositionEvaluation> _evaluations,
 		int _selectedId,
 		bool _fromCache,
@@ -121,7 +121,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 
 	public void CaptureEmergency(
 		Bounds _regionBounds,
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		IReadOnlyList<CoverEmergencyEvaluation> _evaluations,
 		EmergencyCoverResult _result,
 		int _selectedId,
@@ -180,7 +180,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 
 	public void CaptureTactical(
 		Bounds _regionBounds,
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		IReadOnlyList<CoverPositionEvaluation> _evaluations,
 		int _currentId,
 		int _bestId,
@@ -223,7 +223,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 	}
 
 	public void CaptureOccupancy(
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		CoverOccupancyBoard _board,
 		float _now)
 	{
@@ -240,12 +240,12 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 			}
 		}
 
-		IReadOnlyList<CoverCandidate> source = _candidates ?? m_Candidates;
+		IReadOnlyList<LegacyCoverCandidate> source = _candidates ?? m_Candidates;
 		if (source == null)
 			return;
 		for (int i = 0; i < source.Count; i++)
 		{
-			CoverCandidate candidate = source[i];
+			LegacyCoverCandidate candidate = source[i];
 			if (candidate == null)
 				continue;
 			CoverReservation reservation;
@@ -271,7 +271,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 
 	public void CaptureIntegration(
 		Bounds _regionBounds,
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		IReadOnlyList<CoverPositionEvaluation> _evaluations,
 		int _currentId,
 		int _bestId,
@@ -339,7 +339,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 
 	private void Update()
 	{
-		if (!m_DrawInPlay || !Application.isPlaying || !m_HasCapture)
+		if (!m_DrawInPlay || PerformanceIsolation.DisableDebugDraw || !Application.isPlaying || !m_HasCapture)
 			return;
 		DrawRuntime();
 	}
@@ -348,7 +348,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 	#region Private Methods
 	private void DrawGizmos()
 	{
-		if (!m_HasCapture)
+		if (!m_HasCapture || PerformanceIsolation.DisableDebugDraw)
 			return;
 
 		Gizmos.color = m_RegionColor;
@@ -356,7 +356,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 
 		for (int i = 0; i < m_Candidates.Count; i++)
 		{
-			CoverCandidate candidate = m_Candidates[i];
+			LegacyCoverCandidate candidate = m_Candidates[i];
 			Vector3 pos = candidate.Position + Vector3.up * 0.05f;
 			Color color = ColorForType(candidate.CoverType);
 			if (!CoverClassifier.IsTacticalType(candidate.CoverType))
@@ -385,7 +385,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 		{
 			for (int i = 0; i < m_Candidates.Count; i++)
 			{
-				CoverCandidate candidate = m_Candidates[i];
+				LegacyCoverCandidate candidate = m_Candidates[i];
 				Vector3 pos = candidate.Position + Vector3.up * 0.05f;
 				if (candidate.CandidateId == m_CurrentId)
 				{
@@ -426,7 +426,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 
 		for (int i = 0; i < m_Candidates.Count; i++)
 		{
-			CoverCandidate candidate = m_Candidates[i];
+			LegacyCoverCandidate candidate = m_Candidates[i];
 			Vector3 pos = candidate.Position + Vector3.up * 0.05f;
 			Color color = ColorForType(candidate.CoverType);
 			Debug.DrawLine(pos, pos + Vector3.up * 0.2f, color, 0f, false);
@@ -455,7 +455,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 
 	private void OnGUI()
 	{
-		if (!m_DrawInPlay || !Application.isPlaying || !m_HasCapture)
+		if (!m_DrawInPlay || PerformanceIsolation.DisableDebugDraw || !Application.isPlaying || !m_HasCapture)
 			return;
 		Camera camera = Camera.main;
 		if (camera == null)
@@ -465,7 +465,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 
 		for (int i = 0; i < m_Candidates.Count; i++)
 		{
-			CoverCandidate candidate = m_Candidates[i];
+			LegacyCoverCandidate candidate = m_Candidates[i];
 			Vector3 world = candidate.Position + Vector3.up * 1.35f;
 			Vector3 screen = camera.WorldToScreenPoint(world);
 			if (screen.z <= 0f)
@@ -535,7 +535,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 		_score = 0f;
 		for (int i = 0; i < m_Evaluations.Count; i++)
 		{
-			CoverCandidate candidate = m_Evaluations[i].Candidate;
+			LegacyCoverCandidate candidate = m_Evaluations[i].Candidate;
 			if (candidate == null || candidate.CandidateId != _candidateId)
 				continue;
 			_score = m_Evaluations[i].Score;
@@ -577,7 +577,7 @@ public sealed class CoverCandidateDebugDraw : MonoBehaviour
 			return false;
 		for (int i = 0; i < m_Evaluations.Count; i++)
 		{
-			CoverCandidate candidate = m_Evaluations[i].Candidate;
+			LegacyCoverCandidate candidate = m_Evaluations[i].Candidate;
 			if (candidate == null || candidate.CandidateId != _candidateId)
 				continue;
 			return !m_Evaluations[i].Valid;

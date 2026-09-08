@@ -94,6 +94,8 @@ public sealed class UnitSelfStabilizationController : MonoBehaviour
 
 	private GameObject m_LeftHandMedkitVisualInstance;
 
+	private bool m_HandMedkitLodVisible = true;
+
 	private int m_MedkitHandsLayerIndex = -1;
 
 	private float m_SmoothedLayerWeight;
@@ -318,6 +320,24 @@ public sealed class UnitSelfStabilizationController : MonoBehaviour
 
 	{
 
+	}
+
+	public void ApplyVisualLod(
+		float _distanceMeters,
+		VisualLodPolicy _policy,
+		bool _forceVisible,
+		float _showHysteresis)
+	{
+		float hide = _policy != null
+			? _policy.HandPropHideMeters
+			: VisualLodPolicy.DefaultHandPropHideMeters;
+		m_HandMedkitLodVisible = VisualLodMath.ApplyGameObject(
+			m_LeftHandMedkitVisualInstance,
+			_distanceMeters,
+			hide,
+			m_HandMedkitLodVisible,
+			_showHysteresis,
+			_forceVisible);
 	}
 
 	#endregion
@@ -1137,6 +1157,8 @@ public sealed class UnitSelfStabilizationController : MonoBehaviour
 		m_LeftHandMedkitVisualInstance.transform.localRotation = definition.RightHandLocalRotation;
 
 		DisablePhysicsOnHealingVisual(m_LeftHandMedkitVisualInstance);
+		m_HandMedkitLodVisible = false;
+		VisualLod.NotifyUnit(this);
 
 	}
 

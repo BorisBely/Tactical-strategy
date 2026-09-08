@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -153,7 +153,7 @@ public static class CoverOpeningGeometry
 		return pos;
 	}
 
-	public static void ApplySeed(CoverCandidate _candidate, in CoverOpeningSeed _seed)
+	public static void ApplySeed(LegacyCoverCandidate _candidate, in CoverOpeningSeed _seed)
 	{
 		if (_candidate == null)
 			return;
@@ -166,7 +166,7 @@ public static class CoverOpeningGeometry
 		_candidate.RightOffset = _seed.RightOffset;
 	}
 
-	public static void TagOpenings(List<CoverCandidate> _candidates, CoverGenerationSettings _settings)
+	public static void TagOpenings(List<LegacyCoverCandidate> _candidates, CoverGenerationSettings _settings)
 	{
 		if (_candidates == null)
 			return;
@@ -174,7 +174,7 @@ public static class CoverOpeningGeometry
 		float minWidth = Mathf.Max(0.05f, settings.MinOpeningWidthMeters);
 		for (int i = 0; i < _candidates.Count; i++)
 		{
-			CoverCandidate candidate = _candidates[i];
+			LegacyCoverCandidate candidate = _candidates[i];
 			if (candidate == null)
 				continue;
 			if (!candidate.OpeningSeed && candidate.OpeningWidth < minWidth)
@@ -195,7 +195,7 @@ public static class CoverOpeningGeometry
 	}
 
 	public static void AbsorbPassageEdges(
-		List<CoverCandidate> _candidates,
+		List<LegacyCoverCandidate> _candidates,
 		CoverGenerationSettings _settings)
 	{
 		if (_candidates == null || _candidates.Count < 2)
@@ -205,7 +205,7 @@ public static class CoverOpeningGeometry
 		float slack = Mathf.Max(0.35f, settings.EdgeInsetMeters) * 2f + 0.2f;
 		for (int i = 0; i < _candidates.Count; i++)
 		{
-			CoverCandidate opening = _candidates[i];
+			LegacyCoverCandidate opening = _candidates[i];
 			if (opening == null || !opening.OpeningValid || opening.OpeningWidth < 0.05f)
 				continue;
 
@@ -213,7 +213,7 @@ public static class CoverOpeningGeometry
 			{
 				if (j == i)
 					continue;
-				CoverCandidate other = _candidates[j];
+				LegacyCoverCandidate other = _candidates[j];
 				if (other == null || other.OpeningValid)
 					continue;
 				if (!other.EdgeValid && !other.EdgeSeed)
@@ -428,7 +428,7 @@ public static class CoverOpeningGeometry
 		return _a.Width.CompareTo(_b.Width);
 	}
 
-	private static bool IsOnPassage(CoverCandidate _opening, CoverCandidate _other, float _slack)
+	private static bool IsOnPassage(LegacyCoverCandidate _opening, LegacyCoverCandidate _other, float _slack)
 	{
 		if (Vector3.Dot(_opening.Normal, _other.Normal) <= 0.5f)
 			return false;

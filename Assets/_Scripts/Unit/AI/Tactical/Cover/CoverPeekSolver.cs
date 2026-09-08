@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// Pure peek choice: opportunity vs usefulness. Gain vs risk. Minimum sufficient depth.
@@ -30,7 +30,7 @@ public sealed class CoverPeekSolver
 	}
 
 	public CoverPeekDecision Evaluate(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		in CoverSituation _situation,
 		CoverPeekSides _sides,
 		ICoverLineOfSightProbe _los)
@@ -44,7 +44,7 @@ public sealed class CoverPeekSolver
 
 	#region Private Methods
 	private CoverPeekDecision EvaluateCore(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		in CoverSituation _situation,
 		CoverPeekSides _sides,
 		ICoverLineOfSightProbe _los)
@@ -140,7 +140,7 @@ public sealed class CoverPeekSolver
 	}
 
 	private static void FillSamples(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		in CoverSituation _situation,
 		CoverPeekSides _sides,
 		ICoverLineOfSightProbe _los,
@@ -169,7 +169,7 @@ public sealed class CoverPeekSolver
 	}
 
 	private static CoverPeekDepthSample Sample(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		in CoverSituation _situation,
 		CoverPeekDirection _direction,
 		CoverLeanLevel _level,

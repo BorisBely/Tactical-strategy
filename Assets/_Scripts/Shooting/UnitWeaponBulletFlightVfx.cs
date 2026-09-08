@@ -70,7 +70,7 @@ public sealed class UnitWeaponBulletFlightVfx : MonoBehaviour
 		WeaponVfxQualityTier tier = WeaponVfxUtility.ResolveEffectQualityTier(
 			profile,
 			samplePosition,
-			profile.BulletFlightMaxDistanceMeters);
+			WeaponVfxUtility.BulletFlightMaxMeters(profile));
 		if (tier == WeaponVfxQualityTier.Skip)
 			return;
 

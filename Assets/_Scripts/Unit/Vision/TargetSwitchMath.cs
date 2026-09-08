@@ -12,7 +12,9 @@ public enum TargetSwitchReason
 	Hysteresis = 3,
 	LostCurrent = 4,
 	ForcedPriority = 5,
-	WeaponMaintenanceRetain = 6
+	WeaponMaintenanceRetain = 6,
+	LoFHold = 7,
+	PingPongHold = 8
 }
 
 /// <summary>

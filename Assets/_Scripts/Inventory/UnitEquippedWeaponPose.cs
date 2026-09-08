@@ -77,6 +77,10 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	private bool m_PendingStandingPoseEndLog;
 	private string m_LastPoseApplyPath;
 	private bool m_HighReadyPreAimLogActive;
+	private bool m_VehiclePassengerLookupDone;
+	private bool m_RuntimeTunerLookupDone;
+	private bool m_RtsUnitMemberLookupDone;
+	private RtsUnitMember m_RtsUnitMember;
 	#endregion
 
 	#region Public Properties
@@ -148,7 +152,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 		{
 			if (!m_LogHighReadyToPreAim || !m_HighReadyPreAimLogActive)
 				return false;
-			RtsUnitMember member = GetComponent<RtsUnitMember>();
+			RtsUnitMember member = EnsureRtsUnitMember();
 			return member == null || member.IsSelected;
 		}
 	}
@@ -161,7 +165,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 				return false;
 			if (m_ReadyHands != null && !m_ReadyHands.IsStandingIdleNow())
 				return false;
-			RtsUnitMember member = GetComponent<RtsUnitMember>();
+			RtsUnitMember member = EnsureRtsUnitMember();
 			return member == null || member.IsSelected;
 		}
 	}
@@ -176,6 +180,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 
 	private void OnEnable()
 	{
+		InvalidateRuntimeAddedLookups();
 		SubscribeEquipmentEvents();
 		SubscribeVehiclePassengerEvents();
 		SyncTargetPoseImmediate();
@@ -193,8 +198,12 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 		StopPoseBlend();
 	}
 
+	private void OnTransformParentChanged() => InvalidateRuntimeAddedLookups();
+
 	private void Update()
 	{
+		if (PerformanceIsolation.DisableAnimationIk)
+			return;
 		if (IsBlockedByRagdoll())
 			return;
 
@@ -340,32 +349,39 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	private void ResolveReferences()
 	{
 		if (m_UnitEquipment == null)
-			m_UnitEquipment = GetComponent<UnitEquipment>() ?? GetComponentInParent<UnitEquipment>();
+			m_UnitEquipment = ComponentLookup.SelfOrParent<UnitEquipment>(this);
 		if (m_ReadyHands == null)
-			m_ReadyHands = GetComponent<UnitWeaponReadyHandsLayer>() ?? GetComponentInParent<UnitWeaponReadyHandsLayer>();
+			m_ReadyHands = ComponentLookup.SelfOrParent<UnitWeaponReadyHandsLayer>(this);
 		if (m_MagazineLoading == null)
-			m_MagazineLoading = GetComponentInParent<UnitMagazineLoadingController>();
+			m_MagazineLoading = ComponentLookup.SelfOrParent<UnitMagazineLoadingController>(this);
 		if (m_WeaponReload == null)
-			m_WeaponReload = GetComponentInParent<UnitWeaponReloadController>();
+			m_WeaponReload = ComponentLookup.SelfOrParent<UnitWeaponReloadController>(this);
 		if (m_SelfStabilization == null)
-			m_SelfStabilization = GetComponentInParent<UnitSelfStabilizationController>();
+			m_SelfStabilization = ComponentLookup.SelfOrParent<UnitSelfStabilizationController>(this);
 		if (m_StabilizeOther == null)
-			m_StabilizeOther = GetComponentInParent<UnitStabilizeOtherController>();
+			m_StabilizeOther = ComponentLookup.SelfOrParent<UnitStabilizeOtherController>(this);
 		if (m_BusyState == null)
-			m_BusyState = GetComponentInParent<UnitBusyState>();
+			m_BusyState = ComponentLookup.SelfOrParent<UnitBusyState>(this);
 		if (m_RagdollController == null)
-			m_RagdollController = GetComponentInParent<UnitRagdollController>();
+			m_RagdollController = ComponentLookup.SelfOrParent<UnitRagdollController>(this);
 		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponent<UnitEquippedWeaponPoseRuntimeTuner>()
-			                ?? GetComponentInParent<UnitEquippedWeaponPoseRuntimeTuner>();
+		{
+			m_RuntimeTunerLookupDone = true;
+			m_RuntimeTuner = ComponentLookup.SelfOrParent<UnitEquippedWeaponPoseRuntimeTuner>(this);
+		}
 		if (m_RocketLauncherOrder == null)
-			m_RocketLauncherOrder = GetComponent<UnitRocketLauncherOrderController>()
-			                       ?? GetComponentInParent<UnitRocketLauncherOrderController>();
+			m_RocketLauncherOrder = ComponentLookup.SelfOrParent<UnitRocketLauncherOrderController>(this);
 		if (m_Stance == null)
-			m_Stance = GetComponent<UnitAnimatorStance>() ?? GetComponentInParent<UnitAnimatorStance>();
+			m_Stance = ComponentLookup.SelfOrParent<UnitAnimatorStance>(this);
 		if (m_Animator == null)
-			m_Animator = GetComponentInChildren<Animator>();
+			m_Animator = ComponentLookup.SelfOrChildren<Animator>(this);
 		EnsureVehiclePassengerState();
+	}
+
+	private void InvalidateRuntimeAddedLookups()
+	{
+		if (m_VehiclePassengerState == null)
+			m_VehiclePassengerLookupDone = false;
 	}
 
 	private bool IsBlockedByRagdoll() =>
@@ -374,7 +390,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	private void SubscribeEquipmentEvents()
 	{
 		if (m_UnitEquipment == null)
-			m_UnitEquipment = GetComponentInParent<UnitEquipment>();
+			m_UnitEquipment = ComponentLookup.SelfOrParent<UnitEquipment>(this);
 		if (m_UnitEquipment != null)
 			m_UnitEquipment.EquipmentChanged += HandleEquipmentChanged;
 	}
@@ -408,7 +424,12 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 			m_SubscribedVehiclePassengerState.ReadyIntentChanged += HandleVehicleReadyIntentChanged;
 	}
 
-	private void HandleEquipmentChanged() => ApplyImmediateFromEquipment();
+	private void HandleEquipmentChanged()
+	{
+		InvalidateRuntimeAddedLookups();
+		EnsureVehiclePassengerState();
+		ApplyImmediateFromEquipment();
+	}
 	private void HandleVehicleReadyIntentChanged() => OnWeaponReadyStateChanged();
 
 	private void SyncTargetPoseImmediate() => m_TargetPose = ComputeDesiredPose();
@@ -790,8 +811,11 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 
 	private bool IsRuntimeTuningSkipWrite()
 	{
-		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponent<UnitEquippedWeaponPoseRuntimeTuner>();
+		if (m_RuntimeTuner == null && !m_RuntimeTunerLookupDone)
+		{
+			m_RuntimeTunerLookupDone = true;
+			m_RuntimeTuner = ComponentLookup.SelfOrParent<UnitEquippedWeaponPoseRuntimeTuner>(this);
+		}
 		return m_RuntimeTuner != null && m_RuntimeTuner.ShouldSkipWeaponPoseWrite;
 	}
 
@@ -843,7 +867,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	{
 		if (!m_LogStandingPoseSwitch)
 			return;
-		RtsUnitMember member = GetComponent<RtsUnitMember>();
+		RtsUnitMember member = EnsureRtsUnitMember();
 		if (member != null && !member.IsSelected)
 			return;
 
@@ -869,7 +893,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	{
 		if (!m_LogHighReadyToPreAim || !IsHighReadyPreAimPair(m_CurrentPose, m_TargetPose))
 			return;
-		RtsUnitMember member = GetComponent<RtsUnitMember>();
+		RtsUnitMember member = EnsureRtsUnitMember();
 		if (member != null && !member.IsSelected)
 			return;
 
@@ -1008,11 +1032,29 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 
 	private VehiclePassengerState EnsureVehiclePassengerState()
 	{
-		if (m_VehiclePassengerState == null)
-			m_VehiclePassengerState = GetComponent<VehiclePassengerState>();
-		if (m_VehiclePassengerState == null)
-			m_VehiclePassengerState = GetComponentInParent<VehiclePassengerState>();
+		if (m_VehiclePassengerState != null)
+			return m_VehiclePassengerState;
+
+		bool tunerMayAdd = m_RuntimeTuner != null
+		                   && m_RuntimeTuner.IsTuningActive
+		                   && m_RuntimeTuner.ActivePosture == UnitEquippedWeaponPoseRuntimeTuner.TuningPosture.Vehicle;
+		if (m_VehiclePassengerLookupDone && !tunerMayAdd)
+			return null;
+
+		m_VehiclePassengerLookupDone = true;
+		m_VehiclePassengerState = ComponentLookup.SelfOrParent<VehiclePassengerState>(this);
 		return m_VehiclePassengerState;
+	}
+
+	private RtsUnitMember EnsureRtsUnitMember()
+	{
+		if (m_RtsUnitMember != null)
+			return m_RtsUnitMember;
+		if (m_RtsUnitMemberLookupDone)
+			return null;
+		m_RtsUnitMemberLookupDone = true;
+		TryGetComponent(out m_RtsUnitMember);
+		return m_RtsUnitMember;
 	}
 	#endregion
 }

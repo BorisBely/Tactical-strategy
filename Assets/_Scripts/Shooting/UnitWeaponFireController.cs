@@ -42,6 +42,8 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 	[SerializeField] private UnitAnimatorStance m_Stance;
 	[SerializeField] private UnitTeam m_Team;
 
+	private FireDecisionContext m_LastFireDecisionContext;
+
 	[Header("Fire Conditions")]
 	[Tooltip("Запрещать выстрел, если оружие не на ready.")]
 	[SerializeField] private bool m_RequireReady = true;
@@ -98,6 +100,7 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 	[SerializeField] private WeaponFireMode m_DebugEffectiveFireMode = WeaponFireMode.SemiAuto;
 	[SerializeField, Range(0f, 1f)] private float m_DebugCurrentAimProgress;
 	[SerializeField, Min(0f)] private float m_DebugLastBarrelAimErrorDegrees;
+	[SerializeField, Min(0f)] private float m_DebugLastMaxBarrelAimErrorDegrees;
 	[SerializeField] private string m_DebugLastAimGateFail = "ok";
 	#endregion
 
@@ -119,11 +122,19 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 	private float m_NextLineOfFireCheckTime;
 	private bool m_LastLineOfFireBlocked;
 	private WeaponShotAttemptResult m_LastLoggedGate = (WeaponShotAttemptResult)(-1);
+	private float m_LastSuccessfulShotTime = -1f;
+	private bool m_LoggedRpmWaitThisTrigger;
+	private bool m_HasLastShotCadence;
+	private bool m_HasAttemptedShot;
+	private float m_LastShotAttemptTime = -1f;
 	#endregion
 
 	#region Public Properties
 	public bool IsFiringCommandActive => m_IsFiringCommandActive;
 	public WeaponShotAttemptResult LastShotAttemptResult => m_LastShotAttemptResult;
+	public bool HasAttemptedShot => m_HasAttemptedShot;
+	public float LastShotAttemptTime => m_LastShotAttemptTime;
+	public bool IsReloadBusy => IsWeaponReloadBusy();
 	public bool RequireReady
 	{
 		get => m_RequireReady;
@@ -143,7 +154,12 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 	public bool ResetRecoilOnStopFiring { get; set; } = true;
 
 	public float DebugLastBarrelAimErrorDegrees => m_DebugLastBarrelAimErrorDegrees;
+	public float DebugLastMaxBarrelAimErrorDegrees => m_DebugLastMaxBarrelAimErrorDegrees;
 	public string DebugLastAimGateFail => m_DebugLastAimGateFail;
+	public float LastShotDtSeconds { get; private set; }
+	public float LastShotExpectedIntervalSeconds { get; private set; }
+	public WeaponFireMode LastShotFireMode { get; private set; }
+	public bool HasLastShotCadence => m_HasLastShotCadence;
 
 	/// <summary>
 	/// Play baseline N8: same barrel gate as fire, without consuming a shot.
@@ -156,6 +172,21 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 
 	/// <summary>Диагностика MK19 / турели в Console.</summary>
 	public AmmoDefinition LastFiredAmmoDefinitionForDiagnostics => m_LastFiredAmmoDefinition;
+
+	/// <summary>Текущий прогресс прицеливания 0..1. HUD читает, боевой контур не меняется.</summary>
+	public float CurrentAimProgress01
+	{
+		get
+		{
+			EquippedWeaponTransientState transientState = m_WeaponRuntime != null
+				? m_WeaponRuntime.TransientState
+				: null;
+			return transientState != null ? transientState.AimProgress01 : 0f;
+		}
+	}
+
+	/// <summary>Порог AimProgress, с которого разрешён выстрел (поза + дисциплина).</summary>
+	public float FireGateAimProgress01 => GetRequiredAimProgress01();
 	#endregion
 
 	#region Unity Lifecycle
@@ -222,6 +253,8 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 
 	private void Update()
 	{
+		if (PerformanceIsolation.DisableCombatStack)
+			return;
 		TrySyncEngagementTarget();
 		TryReleaseSemiTriggerForReAim();
 
@@ -262,6 +295,7 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		}
 
 		m_IsFiringCommandActive = true;
+		m_LoggedRpmWaitThisTrigger = false;
 
 		WeaponFireMode fireMode = ResolveEffectiveFireMode();
 
@@ -426,10 +460,13 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 
 	public WeaponShotAttemptResult TryFireSingleShot()
 	{
+		AICommandOwnershipGuard.NoteWeaponFireFromCallStack();
 		AmmoDefinition firedAmmoDefinition;
 		WeaponShotAttemptResult result = TryFireSingleShotInternal(Time.time, out firedAmmoDefinition);
 		m_LastShotAttemptResult = result;
 		m_LastFiredAmmoDefinition = firedAmmoDefinition;
+		m_HasAttemptedShot = true;
+		m_LastShotAttemptTime = Time.time;
 		LogGate(result);
 
 		if (result == WeaponShotAttemptResult.Success)
@@ -491,31 +528,277 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 	{
 		if (!UnitActionLog.Enabled)
 			return;
+
 		bool success = _result == WeaponShotAttemptResult.Success;
 		if (_result == WeaponShotAttemptResult.FireRateLimited)
+		{
+			LogRpmWaitOnce();
 			return;
+		}
+
 		if (!success && _result == m_LastLoggedGate)
 			return;
 		m_LastLoggedGate = _result;
 
-		string tgt = m_TargetSelector != null && m_TargetSelector.SelectedTarget != null
-			? UnitActionLog.Slot(m_TargetSelector.SelectedTarget)
-			: "none";
+		if (success)
+			CaptureShotCadence();
+
+		string payload = BuildGatePayload(_result);
+		UnitDiagnosticLog.Write(this, UnitActionLog.Gate, payload);
+		if (success)
+		{
+			LogCadenceShot();
+		}
+
+		LogShotAttemptDiagnostic(_result);
+	}
+
+	private string BuildGatePayload(WeaponShotAttemptResult _result)
+	{
+		string tgt = !TargetSelectionResultMath.IsNone(m_LastFireDecisionContext.TargetId)
+			? m_LastFireDecisionContext.TargetId
+			: (m_TargetSelector != null && m_TargetSelector.SelectedTarget != null
+				? UnitActionLog.Slot(m_TargetSelector.SelectedTarget)
+				: "none");
 		string pose = m_ReadyHands != null ? m_ReadyHands.EffectivePoseState.ToString() : "?";
 		string g6 = m_EngagementDecision != null ? m_EngagementDecision.CurrentDecision.ToString() : "n/a";
 		float aim = m_WeaponRuntime != null && m_WeaponRuntime.TransientState != null
 			? m_WeaponRuntime.TransientState.AimProgress01
 			: 0f;
+		WeaponFireMode mode = ResolveEffectiveFireMode();
+		float rpm = m_WeaponRuntime != null ? m_WeaponRuntime.GetFireRateRpm(mode) : 0f;
+		float expect = m_WeaponRuntime != null ? m_WeaponRuntime.GetSecondsPerShot(mode) : 0f;
+		float needAim = GetRequiredAimProgress01();
+		float dist = EstimateTargetDistanceMeters();
 		string payload =
 			"result=" + _result +
 			" tgt=" + tgt +
 			" g6=" + g6 +
 			" pose=" + pose +
 			" aimProg=" + UnitActionLog.F2(aim) +
-			" fail=" + m_DebugLastAimGateFail;
-		UnitActionLog.Write(this, UnitActionLog.Gate, payload);
-		if (success)
-			UnitActionLog.Timeline(UnitActionLog.Gate, "actor=" + UnitActionLog.Slot(this) + " " + payload);
+			" needAim=" + UnitActionLog.F2(needAim) +
+			" fail=" + m_DebugLastAimGateFail +
+			" barrel=" + UnitActionLog.F1(m_DebugLastBarrelAimErrorDegrees) +
+			"/" + UnitActionLog.F1(m_DebugLastMaxBarrelAimErrorDegrees) +
+			" dist=" + UnitActionLog.F1(dist) +
+			" mode=" + mode +
+			" rpm=" + rpm.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+		if (_result == WeaponShotAttemptResult.Success && m_HasLastShotCadence)
+		{
+			payload +=
+				" dt=" + (LastShotDtSeconds >= 0f ? UnitActionLog.F3(LastShotDtSeconds) : "-") +
+				" expect=" + UnitActionLog.F3(expect);
+		}
+
+		return payload;
+	}
+
+	private void LogShotAttemptDiagnostic(WeaponShotAttemptResult _result)
+	{
+		FireDecisionContext ctx = m_LastFireDecisionContext;
+		if (TargetSelectionResultMath.IsNone(ctx.DecisionId) && TargetSelectionResultMath.IsNone(ctx.TargetId))
+			ctx = BuildFireDecisionContext();
+
+		ReadinessState readiness = ReadinessState.Patrol;
+		if (TryGetComponent(out UnitAIController ai) && ai.Readiness != null)
+			readiness = ai.Readiness.CurrentState;
+
+		bool friendlyBlock = _result == WeaponShotAttemptResult.LineOfFireBlocked || m_LastLineOfFireBlocked;
+		DiagnosticShotGateResult gate = UnitDiagnosticShotAttempt.MapWeaponResult(_result, in ctx);
+		if (_result == WeaponShotAttemptResult.Success)
+			gate = DiagnosticShotGateResult.Fire;
+		else if (friendlyBlock)
+			gate = DiagnosticShotGateResult.FriendlyBlock;
+		else if (m_EngagementDecision != null &&
+		         m_EngagementDecision.ForceGateApplied &&
+		         !m_EngagementDecision.LastForcePermission.Allowed)
+		{
+			ForcePermissionReason roe = m_EngagementDecision.LastForcePermission.Reason;
+			if (roe == ForcePermissionReason.UnknownNotAllowed)
+				gate = DiagnosticShotGateResult.UnknownNotAllowed;
+			else if (roe == ForcePermissionReason.NoContact &&
+			         !FireContactConsistencyMath.IsNoContactForbidden(in ctx))
+				gate = DiagnosticShotGateResult.NoContact;
+		}
+		else if (readiness == ReadinessState.HighReady ||
+		         (m_ReadyHands != null && m_ReadyHands.EffectivePoseState == WeaponPoseState.HighReady))
+			gate = DiagnosticShotGateResult.HighReady;
+
+		if (FireContactConsistencyMath.IsNoContactForbidden(in ctx) &&
+		    _result == WeaponShotAttemptResult.NoVisibleTarget &&
+		    (gate == DiagnosticShotGateResult.NoContact ||
+		     gate == DiagnosticShotGateResult.NoVisibleTarget))
+			gate = DiagnosticShotGateResult.NotAimed;
+
+		if (_result == WeaponShotAttemptResult.NoWeapon)
+			UnitDiagnosticCounters.AddGate("NoWeapon");
+
+		UnitDiagnosticTrace trace = UnitDiagnosticTrace.Get(this);
+		var context = new DiagnosticShotAttemptContext
+		{
+			Target = TargetSelectionResultMath.IsNone(ctx.TargetId) ? "none" : ctx.TargetId,
+			TargetVersion = trace != null ? trace.TargetVersion : 0,
+			Identity = ctx.Identity,
+			Relationship = ctx.Relationship,
+			VisibleNow = ctx.VisibleNow,
+			AimPointValid = ctx.AimPointValid,
+			AimPointAge = ctx.AimPointAge,
+			Los = ctx.Los,
+			Lof = !friendlyBlock,
+			FriendlyBlock = friendlyBlock,
+			Distance = EstimateTargetDistanceMeters(),
+			Weapon = m_WeaponRuntime != null && m_WeaponRuntime.CurrentWeaponDefinition != null
+				? m_WeaponRuntime.CurrentWeaponDefinition.name
+				: "none",
+			WeaponClass = m_WeaponRuntime != null && m_WeaponRuntime.CurrentWeaponDefinition != null
+				? m_WeaponRuntime.CurrentWeaponDefinition.name
+				: "none",
+			ResolvedRange = m_Vision != null ? m_Vision.ResolvedMaxRange : 0f,
+			WorkingRange = m_Vision != null ? m_Vision.ResolvedMaxRange : 0f,
+			Readiness = readiness,
+			WeaponPose = m_ReadyHands != null ? m_ReadyHands.EffectivePoseState.ToString() : "?",
+			AimProgress = m_WeaponRuntime != null && m_WeaponRuntime.TransientState != null
+				? m_WeaponRuntime.TransientState.AimProgress01
+				: 0f,
+			DisciplineNeedAim = GetRequiredAimProgress01(),
+			G6State = m_EngagementDecision != null ? m_EngagementDecision.CurrentDecision : EngagementDecision.Ignore,
+			BarrelAngle = m_DebugLastBarrelAimErrorDegrees,
+			BarrelTolerance = m_DebugLastMaxBarrelAimErrorDegrees,
+			GateResult = gate,
+			GateReason = _result.ToString(),
+			Result = _result.ToString(),
+			HasContact = ctx.TargetValid && !TargetSelectionResultMath.IsNone(ctx.TargetId)
+		};
+		UnitDiagnosticShotAttempt.Emit(this, in context);
+	}
+
+	private void CaptureShotCadence()
+	{
+		WeaponFireMode mode = ResolveEffectiveFireMode();
+		float now = Time.time;
+		LastShotFireMode = mode;
+		LastShotExpectedIntervalSeconds = m_WeaponRuntime != null
+			? m_WeaponRuntime.GetSecondsPerShot(mode)
+			: 0.1f;
+		if (m_LastSuccessfulShotTime >= 0f)
+			LastShotDtSeconds = now - m_LastSuccessfulShotTime;
+		else
+			LastShotDtSeconds = -1f;
+		m_LastSuccessfulShotTime = now;
+		m_HasLastShotCadence = true;
+	}
+
+	private void LogCadenceShot()
+	{
+		if (!UnitActionLog.Enabled || !m_HasLastShotCadence)
+			return;
+
+		float rpm = m_WeaponRuntime != null ? m_WeaponRuntime.GetFireRateRpm(LastShotFireMode) : 0f;
+		string rpmActText = LastShotDtSeconds > 0.001f
+			? (60f / LastShotDtSeconds).ToString("0", System.Globalization.CultureInfo.InvariantCulture)
+			: "-";
+		string dtText = LastShotDtSeconds >= 0f ? UnitActionLog.F3(LastShotDtSeconds) : "-";
+		float aimTime = m_AimProgressController != null
+			? m_AimProgressController.CurrentAimTimeSeconds
+			: 0f;
+		int series = 0;
+		int fired = 0;
+		float pause = 0f;
+		string band = "-";
+		string disc = "-";
+		if (m_FireDisciplineController != null && m_FireDisciplineController.HasActivePlan)
+		{
+			WeaponFireDisciplinePlan plan = m_FireDisciplineController.CurrentPlan;
+			series = plan.SeriesShotCount;
+			fired = m_FireDisciplineController.DebugShotsFiredInSeries + 1;
+			pause = plan.SeriesPauseSeconds;
+			band = plan.DistanceBand.ToString();
+			disc = plan.EffectiveDiscipline.ToString();
+		}
+
+		string payload =
+			"event=shot" +
+			" mode=" + LastShotFireMode +
+			" rpm=" + rpm.ToString("0", System.Globalization.CultureInfo.InvariantCulture) +
+			" rpmAct=" + rpmActText +
+			" dt=" + dtText +
+			" expect=" + UnitActionLog.F3(LastShotExpectedIntervalSeconds) +
+			" series=" + fired + "/" + series +
+			" pause=" + UnitActionLog.F2(pause) +
+			" band=" + band +
+			" disc=" + disc +
+			" dist=" + UnitActionLog.F1(EstimateTargetDistanceMeters()) +
+			" aim=" + UnitActionLog.F2(m_DebugCurrentAimProgress) +
+			" needAim=" + UnitActionLog.F2(GetRequiredAimProgress01()) +
+			" aimTime=" + UnitActionLog.F3(aimTime) +
+			" barrel=" + UnitActionLog.F1(m_DebugLastBarrelAimErrorDegrees) +
+			"/" + UnitActionLog.F1(m_DebugLastMaxBarrelAimErrorDegrees) +
+			" g6=" + (m_EngagementDecision != null ? m_EngagementDecision.CurrentDecision.ToString() : "n/a");
+		UnitActionLog.Write(this, UnitActionLog.Cadence, payload);
+		UnitActionLog.Timeline(UnitActionLog.Cadence, "actor=" + UnitActionLog.Slot(this) + " " + payload);
+	}
+
+	private void LogRpmWaitOnce()
+	{
+		if (m_LoggedRpmWaitThisTrigger || !UnitActionLog.Enabled)
+			return;
+		m_LoggedRpmWaitThisTrigger = true;
+		float now = Time.time;
+		float next = m_WeaponRuntime != null && m_WeaponRuntime.TransientState != null
+			? m_WeaponRuntime.TransientState.NextAllowedShotTime
+			: now;
+		WeaponFireMode mode = ResolveEffectiveFireMode();
+		float expect = m_WeaponRuntime != null ? m_WeaponRuntime.GetSecondsPerShot(mode) : 0f;
+		string payload =
+			"event=rpmWait" +
+			" mode=" + mode +
+			" wait=" + UnitActionLog.F3(Mathf.Max(0f, next - now)) +
+			" expect=" + UnitActionLog.F3(expect) +
+			" dt=" + (m_LastSuccessfulShotTime >= 0f ? UnitActionLog.F3(now - m_LastSuccessfulShotTime) : "-");
+		UnitActionLog.Write(this, UnitActionLog.Cadence, payload);
+	}
+
+	public bool TryGetCannotEngageReason(out string _reason)
+	{
+		if (!EvaluateWeaponCanFireEventually())
+		{
+			_reason = DescribeWeaponCannotFireReason();
+			return true;
+		}
+
+		if (m_RequireVisibleTarget && !HasFireContactIntent())
+		{
+			_reason = m_EngagementDecision != null
+				? "g6=" + m_EngagementDecision.CurrentDecision
+				: "noTarget";
+			return true;
+		}
+
+		_reason = null;
+		return false;
+	}
+
+	private string DescribeWeaponCannotFireReason()
+	{
+		if (m_WeaponRuntime == null || m_WeaponRuntime.RuntimeState == null)
+			return "noRuntime";
+		if (!IsConscious())
+			return "unconscious";
+		if (m_WeaponRuntime.CurrentWeaponDefinition == null)
+			return "noWeapon";
+
+		WeaponRuntimeState runtimeState = m_WeaponRuntime.RuntimeState;
+		if (!(runtimeState.HasRoundInChamber || (runtimeState.HasMagazine && runtimeState.HasAmmoInMagazine)))
+			return "noAmmo";
+		if (!IsFireAllowedByWeaponPose())
+			return "pose=" + (m_ReadyHands != null ? m_ReadyHands.EffectivePoseState.ToString() : "?");
+		if (m_RequireReady && (m_ReadyHands == null || !m_ReadyHands.IsWeaponReadyToFire()))
+			return "notReady";
+		if (IsFireBlockedByBusyState())
+			return "busy";
+		if (IsWeaponReloadBusy())
+			return "reload";
+		return "cannotFire";
 	}
 
 	private WeaponShotAttemptResult TryFireSingleShotInternal(float _currentTime, out AmmoDefinition _firedAmmoDefinition)
@@ -683,14 +966,15 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 			toTargetDir,
 			recoilOffset * barrelAlignmentOffsetWeight);
 		m_DebugLastBarrelAimErrorDegrees = Vector3.Angle(fireOrigin.forward, expectedAim);
-		float maxError = ResolveMaxBarrelAimErrorDegrees();
-		return m_DebugLastBarrelAimErrorDegrees <= maxError;
+		m_DebugLastMaxBarrelAimErrorDegrees = ResolveMaxBarrelAimErrorDegrees();
+		return m_DebugLastBarrelAimErrorDegrees <= m_DebugLastMaxBarrelAimErrorDegrees;
 	}
 
 	private bool IsLineOfFireBlocked()
 	{
 		using (InfantryProfilerMarkers.LineOfFire.Auto())
 		{
+			PerfDiagWork.LineOfFireChecks++;
 			return IsLineOfFireBlockedUnguarded();
 		}
 	}
@@ -851,6 +1135,11 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		if (_transientState == null || m_WeaponRuntime == null)
 			return false;
 
+		return _transientState.AimProgress01 >= GetRequiredAimProgress01();
+	}
+
+	private float GetRequiredAimProgress01()
+	{
 		WeaponPoseState pose = m_ReadyHands != null
 			? m_ReadyHands.EffectivePoseState
 			: WeaponPoseState.Aiming;
@@ -859,7 +1148,7 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		    m_FireDisciplineController.TryGetAimGateOverride(out float disciplineRequiredProgress, out _))
 			requiredProgress = Mathf.Max(requiredProgress, disciplineRequiredProgress);
 
-		return _transientState.AimProgress01 >= requiredProgress;
+		return requiredProgress;
 	}
 
 	private float EstimateFullAimTimeSeconds()
@@ -943,6 +1232,13 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 				{
 					m_NextBurstWaveTime = _time + pause;
 					m_WeaponRuntime?.SetAimProgress(0f);
+					if (UnitActionLog.Enabled)
+					{
+						UnitActionLog.Write(
+							this,
+							UnitActionLog.Cadence,
+							"event=aimReset source=burstWave pause=" + UnitActionLog.F2(pause));
+					}
 				}
 				break;
 			case WeaponShotAttemptResult.FireRateLimited:
@@ -956,6 +1252,14 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 				m_BurstShotsRemainingInWave = 0;
 				m_NextBurstWaveTime = _time + pause;
 				m_WeaponRuntime?.SetAimProgress(0f);
+				if (UnitActionLog.Enabled)
+				{
+					UnitActionLog.Write(
+						this,
+						UnitActionLog.Cadence,
+						"event=aimReset source=burstAbort result=" + result +
+						" pause=" + UnitActionLog.F2(pause));
+				}
 				break;
 		}
 
@@ -1037,9 +1341,66 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 
 	private bool HasEngageableVisibleTarget()
 	{
-		if (m_EngagementDecision != null)
-			return m_EngagementDecision.CurrentDecision == EngagementDecision.Fire;
-		return m_TargetSelector != null && m_TargetSelector.GetEngageableSelectedTarget() != null;
+		m_LastFireDecisionContext = BuildFireDecisionContext();
+		return FireContactConsistencyMath.ClassifyPresence(in m_LastFireDecisionContext) ==
+		       FireContactReject.None;
+	}
+
+	private FireDecisionContext BuildFireDecisionContext()
+	{
+		UnitDiagnosticTrace trace = UnitDiagnosticTrace.Get(this);
+		Transform selected = m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
+		TargetSelectionResult selection = m_TargetSelector != null
+			? m_TargetSelector.LastSelectionResult
+			: default;
+		PerceivedContact contact = null;
+		if (selected != null && TryGetComponent(out DetectionProcessor registry))
+			registry.TryGetContact(selected, out contact);
+
+		string liveId = selected != null ? UnitActionLog.Slot(selected) : null;
+		string targetId = liveId;
+		if (!TargetSelectionResultMath.IsNone(selection.SelectedTarget) &&
+		    (TargetSelectionResultMath.IsNone(liveId) || selection.SelectedTarget == liveId))
+			targetId = selection.SelectedTarget;
+
+		string decisionId = selection.DecisionId;
+		if (string.IsNullOrEmpty(decisionId) ||
+		    (!TargetSelectionResultMath.IsNone(liveId) &&
+		     !TargetSelectionResultMath.IsNone(selection.SelectedTarget) &&
+		     selection.SelectedTarget != liveId))
+			decisionId = trace != null ? trace.CurrentOrBeginDecision() : UnitDiagnosticTrace.EmptyDecision;
+		if (string.IsNullOrEmpty(decisionId))
+			decisionId = UnitDiagnosticTrace.EmptyDecision;
+
+		bool aimValid = m_TargetSelector != null && m_TargetSelector.HasSelectedAimPoint;
+		float aimAge = 0f;
+		if (m_TargetSelector != null && aimValid)
+			aimAge = Mathf.Max(0f, Time.time - m_TargetSelector.LastAimPointUpdateTime);
+
+		bool immediate = false;
+		if (TryGetComponent(out UnitAIController ai))
+			immediate = ai.ImmediateThreat;
+
+		return new FireDecisionContext
+		{
+			DecisionId = decisionId,
+			EngagementId = trace != null ? trace.EngagementId : UnitDiagnosticTrace.EmptyEngagement,
+			TargetId = targetId,
+			VisibleNow = contact != null && contact.ObservationState == ObservationState.Observed,
+			AimPointValid = aimValid,
+			Los = aimValid,
+			Identity = contact != null ? contact.Identity : PerceivedIdentity.Unknown,
+			Relationship = contact != null ? contact.Relationship : PerceivedRelationship.Unknown,
+			ImmediateThreat = immediate,
+			AimPoint = aimValid && m_TargetSelector != null
+				? m_TargetSelector.SelectedAimPointWorld
+				: Vector3.zero,
+			AimPointAge = aimAge,
+			TargetValid = selected != null && TargetEngageability.IsEngageable(selected),
+			ReadyToFire = false,
+			Aimed = false,
+			PolicyAllowsUnknown = false
+		};
 	}
 
 	private bool HasFireContactIntent()

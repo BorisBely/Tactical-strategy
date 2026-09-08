@@ -15,7 +15,7 @@ public sealed class TacticalMovementOverlay
 	#region Private Fields
 	private readonly TacticalRoute m_Route = new TacticalRoute();
 	private readonly TacticalRouteEvaluator m_Evaluator = new TacticalRouteEvaluator();
-	private readonly List<CoverCandidate> m_CoverLookup = new List<CoverCandidate>(16);
+	private readonly List<LegacyCoverCandidate> m_CoverLookup = new List<LegacyCoverCandidate>(16);
 	private readonly List<TacticalReplanEvent> m_Pending = new List<TacticalReplanEvent>(8);
 	private TacticalMovementDecision m_Last;
 	private CoverOccupancyBoard m_Occupancy;
@@ -25,7 +25,7 @@ public sealed class TacticalMovementOverlay
 	private bool m_NeedsReroute;
 	private int m_ReservedCoverId;
 	private CoverRegionId m_ReservedRegion;
-	private CoverCandidate m_ReservedCandidate;
+	private LegacyCoverCandidate m_ReservedCandidate;
 	private int m_LoggedApproachingCoverId;
 	private bool m_Committed;
 	private TacticalCommittedRoute m_Snap;
@@ -74,7 +74,7 @@ public sealed class TacticalMovementOverlay
 	public TacticalRouteDecision LastEvaluation => m_Evaluator.Last;
 	public bool NeedsReroute => m_NeedsReroute;
 	public int ReservedCoverCandidateId => m_ReservedCoverId;
-	public CoverCandidate ReservedCoverCandidate => m_ReservedCandidate;
+	public LegacyCoverCandidate ReservedCoverCandidate => m_ReservedCandidate;
 	public TacticalReplanCheck LastReplanCheck => m_LastCheck;
 	public TacticalRouteCommitStatus CommitStatus => m_Status;
 	public TacticalCommittedRoute Committed => m_Snap;
@@ -578,7 +578,7 @@ public sealed class TacticalMovementOverlay
 			m_FinalCoverId = m_ReservedCoverId;
 		if (m_FinalCoverId != 0)
 		{
-			CoverCandidate finalCover = FindCover(m_FinalCoverId, default);
+			LegacyCoverCandidate finalCover = FindCover(m_FinalCoverId, default);
 			if (finalCover != null)
 				m_FinalRegion = finalCover.RegionId;
 		}
@@ -936,7 +936,7 @@ public sealed class TacticalMovementOverlay
 		_decision.Position = m_CurrentTacticalPosition;
 	}
 
-	private void ReleasePreviousIfNeeded(CoverCandidate _acquired, float _now, Component _logActor)
+	private void ReleasePreviousIfNeeded(LegacyCoverCandidate _acquired, float _now, Component _logActor)
 	{
 		if (!m_CurrentTacticalPosition.Valid ||
 		    !m_CurrentTacticalPosition.Occupied ||
@@ -944,7 +944,7 @@ public sealed class TacticalMovementOverlay
 		    m_CurrentTacticalPosition.CandidateId == _acquired.CandidateId)
 			return;
 		int previousId = m_CurrentTacticalPosition.CandidateId;
-		CoverCandidate previous = FindCover(previousId, default);
+		LegacyCoverCandidate previous = FindCover(previousId, default);
 		if (m_Occupancy != null && m_UnitId != 0 && previous != null)
 			m_Occupancy.Release(previous, m_UnitId, _now, CoverReservationReason.Released, _logActor);
 		LogPositionRelease(_logActor, previousId);
@@ -971,7 +971,7 @@ public sealed class TacticalMovementOverlay
 		m_LoggedApproachingCoverId = 0;
 	}
 
-	private void PinReservedCandidate(CoverCandidate _candidate)
+	private void PinReservedCandidate(LegacyCoverCandidate _candidate)
 	{
 		if (_candidate == null)
 			return;
@@ -979,7 +979,7 @@ public sealed class TacticalMovementOverlay
 		EnsureInLookup(_candidate);
 	}
 
-	private void EnsureInLookup(CoverCandidate _candidate)
+	private void EnsureInLookup(LegacyCoverCandidate _candidate)
 	{
 		if (_candidate == null)
 			return;
@@ -992,11 +992,11 @@ public sealed class TacticalMovementOverlay
 		m_CoverLookup.Add(_candidate);
 	}
 
-	private CoverCandidate FindCover(int _id, CoverRegionId _region)
+	private LegacyCoverCandidate FindCover(int _id, CoverRegionId _region)
 	{
 		for (int i = 0; i < m_CoverLookup.Count; i++)
 		{
-			CoverCandidate cover = m_CoverLookup[i];
+			LegacyCoverCandidate cover = m_CoverLookup[i];
 			if (cover.CandidateId != _id)
 				continue;
 			if (_region.Equals(default) || cover.RegionId.Equals(_region))
@@ -1241,6 +1241,13 @@ public sealed class TacticalMovementOverlay
 		in TacticalArrivalSituation _situation,
 		in TacticalArrivalDecision _decision)
 	{
+		if (UnitActionLog.Enabled || UnitDiagnosticLog.IsCapturing)
+		{
+			UnitDiagnosticCounters.AddMovement("ArrivalCheck");
+			if (_decision.Result == TacticalArrivalResult.OutOfTolerance)
+				UnitDiagnosticCounters.AddMovement("OutOfTolerance");
+			EmitArrivalFailure(_actor, in _situation, in _decision);
+		}
 		if (!UnitActionLog.Enabled)
 			return;
 		int candidateId = _decision.CandidateId != 0
@@ -1312,6 +1319,69 @@ public sealed class TacticalMovementOverlay
 		UnitActionLog.Timeline(UnitActionLog.PositionAcquire, payload);
 		if (hasCover || _decision.CandidateId != 0)
 			CoverDiagnosticLog.MoveCover(_actor, in _situation, in _decision);
+	}
+
+	private static void EmitArrivalFailure(
+		Component _actor,
+		in TacticalArrivalSituation _situation,
+		in TacticalArrivalDecision _decision)
+	{
+		if (_decision.Result == TacticalArrivalResult.Acquired ||
+		    _decision.Result == TacticalArrivalResult.Traversed)
+			return;
+
+		bool remainingFinite = _situation.HasNavRemaining &&
+		                       !float.IsPositiveInfinity(_situation.NavRemainingDistance) &&
+		                       !float.IsNaN(_situation.NavRemainingDistance);
+		bool hasPath = !string.IsNullOrEmpty(_situation.PathStatus) &&
+		               _situation.PathStatus != "none";
+		bool pathComplete = _situation.PathStatus == "PathComplete";
+		var nav = new DiagnosticNavSnapshot
+		{
+			HasPath = hasPath,
+			PathStatus = pathComplete
+				? UnityEngine.AI.NavMeshPathStatus.PathComplete
+				: (_situation.PathStatus == "PathInvalid"
+					? UnityEngine.AI.NavMeshPathStatus.PathInvalid
+					: UnityEngine.AI.NavMeshPathStatus.PathPartial),
+			PathComplete = pathComplete,
+			Remaining = remainingFinite ? _situation.NavRemainingDistance : 0f,
+			RemainingFinite = remainingFinite,
+			Velocity = _situation.HasVelocity ? _situation.Velocity.magnitude : 0f,
+			ArrivalState = UnitDiagnosticNav.Classify(
+				hasPath,
+				pathComplete,
+				remainingFinite,
+				false)
+		};
+		bool lifeOk = _actor == null || UnitLifeStateMath.AllowsMovement(UnitLifeStateMath.Resolve(_actor));
+		UnitDiagnosticTrace trace = UnitDiagnosticTrace.Get(_actor);
+		bool destChanged = false;
+		bool targetChanged = false;
+		bool commandChanged = false;
+		if (trace != null)
+		{
+			if (_situation.HasMoveDestination)
+				destChanged = trace.NoteDestinationChanged(_situation.MoveDestination);
+			if (_actor != null && _actor.TryGetComponent(out UnitAIController ai) && ai != null)
+			{
+				commandChanged = trace.NoteCommandChanged(ai.CurrentState.ToString());
+				string target = ai.CurrentEngageTarget != null
+					? UnitActionLog.Slot(ai.CurrentEngageTarget)
+					: "none";
+				targetChanged = trace.NoteTargetChanged(target);
+			}
+		}
+
+		DiagnosticArrivalFailureReason reason = UnitDiagnosticArrivalFailure.Classify(
+			in nav,
+			_decision.Result,
+			_decision.Reason,
+			lifeOk,
+			destChanged,
+			targetChanged,
+			commandChanged);
+		UnitDiagnosticArrivalFailure.Emit(_actor, reason, _decision.Result, _decision.Reason, in nav);
 	}
 
 	private static string FormatAcquireVec(Vector3 _value)

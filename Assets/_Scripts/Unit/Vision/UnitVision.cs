@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 /// <summary>
 /// Periodic vision detection orchestrator: cheap range/FOV → optional LOS/hit-zones → <see cref="VisionObservation"/> frame → Perception.
@@ -81,6 +82,12 @@ public sealed class UnitVision : MonoBehaviour
 	[SerializeField] private bool m_UseHumanoidTorsoForward = false;
 	[Tooltip("Сглаживание направления конуса и проверки FOV (сек): торс дёргается от анимации каждый кадр без этого.")]
 	[SerializeField, Min(0f)] private float m_VisionForwardSmoothTime = 0.07f;
+	[Tooltip("PERF-FIX.0: минимальный поворот прицела/оси (град.) для пересчёта сглаженного forward.")]
+	[SerializeField, Range(0.05f, 5f)] private float m_SmoothForwardMinAngleDegrees = 0.25f;
+	[Tooltip("PERF-FIX.0: fallback — пересчитать forward, если с последнего обновления прошло столько секунд.")]
+	[SerializeField, Range(0.05f, 2f)] private float m_SmoothForwardMaxStaleSeconds = 0.35f;
+	[Tooltip("PERF-FIX.0: пересчитать при повороте корня юнита сильнее этого угла (град.).")]
+	[SerializeField, Range(0.05f, 5f)] private float m_SmoothForwardRootYawThresholdDegrees = 0.25f;
 	[Tooltip("When weapon is equipped and in low ready, the root often doesn't match the gaze axis — don't let half‑FOV become narrower than this threshold (degrees from axis).")]
 	[SerializeField, Range(1f, 89f)] private float m_MinHalfFovDegreesWhenWeaponNotReady = 70f;
 
@@ -143,6 +150,7 @@ public sealed class UnitVision : MonoBehaviour
 	private readonly Dictionary<Transform, float> m_DetailDue = new Dictionary<Transform, float>(32);
 	private VisionScanTier m_CurrentScanTier = VisionScanTier.RangeFov;
 	private VisionScanTier m_LastLoggedScanTier = (VisionScanTier)(-1);
+	private VisionFrequencyBand m_CurrentFrequencyBand = VisionFrequencyBand.Normal;
 	private bool m_ForceDetailThisScan;
 	private bool m_AwaitingDetailGrant;
 	private int m_DetailStarveFrames;
@@ -153,11 +161,25 @@ public sealed class UnitVision : MonoBehaviour
 	private ScopeScanController m_ScopeScan;
 	private ResolvedVisionProfile m_CachedProfile;
 	private int m_ProfileFingerprint = int.MinValue;
+	private const float c_DiagSmoothForwardMinAngleDeg = 0.25f;
+	private VisionSmoothForwardUpdatePolicy.State m_SmoothForwardState;
+	private VisionProfileRefreshPolicy.State m_ProfileRefreshState;
+	private bool m_ForceProfileRefresh;
+	private int[] m_ProfileRefreshAttachmentScratch;
+	private bool m_ForceSmoothForwardUpdate;
+	private UnitNavLocomotionDriver m_CachedNavDriver;
+	private NavMeshAgent m_CachedNavAgent;
 	private VisionSourceKind m_CurrentVisionSource;
 	private bool m_HasPoseOverride;
 	private WeaponPoseState m_PoseOverride;
 	private WeaponAttachmentDefinition m_OpticOverride;
 	private WeaponAttachmentDefinition[] m_OpticOverrideBuffer;
+	private ImmediateThreatSource m_ThreatSource;
+	private Vector3 m_LastMovementWakePosition;
+	private float m_LastMovementWakeTime = -999f;
+	private float m_CombatWakeUntil;
+	private int m_LastHostileContactCount;
+	private bool m_HadImmediateThreatWindow;
 	#endregion
 
 	#region Body / Hit Zones
@@ -175,6 +197,7 @@ public sealed class UnitVision : MonoBehaviour
 	public VisibilityChecker.CheapExposureSample DebugLastCheapExposure =>
 		m_VisibilityChecker != null ? m_VisibilityChecker.LastCheapExposure : default;
 	public VisionScanTier CurrentScanTier => m_CurrentScanTier;
+	public VisionFrequencyBand CurrentFrequencyBand => m_CurrentFrequencyBand;
 	public float VisionRange => m_VisionRange;
 	public float ResolvedMaxRange => m_CachedProfile.MaxRangeMeters > 0.5f
 		? m_CachedProfile.MaxRangeMeters
@@ -214,6 +237,18 @@ public sealed class UnitVision : MonoBehaviour
 		ConfigureHelpers();
 	}
 
+	/// <summary>Tests only: bind registry when <see cref="FindAnyObjectByType"/> is unavailable in Edit Mode.</summary>
+	public void BindRegistryForTests(UnitVisionRegistry _registry)
+	{
+		if (m_Team == null)
+			m_Team = GetComponent<UnitTeam>();
+		m_Registry = _registry;
+		if (m_Registry != null)
+			m_Registry.Register(this);
+		ResolveRegistryIfNeeded();
+		ConfigureHelpers();
+	}
+
 	public Vector3 GetGameplayVisionOriginWorld() => GetVisionConeOriginWorld();
 
 	public Vector3 GetGameplayVisionForwardXZ() => GetVisionForwardXZForGameplay();
@@ -221,6 +256,10 @@ public sealed class UnitVision : MonoBehaviour
 	public void NotifyVisionProfileDirty()
 	{
 		m_ProfileFingerprint = int.MinValue;
+		m_ForceProfileRefresh = true;
+		m_ForceSmoothForwardUpdate = true;
+		if (m_Perception != null)
+			m_Perception.ForceNextVisionFrameApply();
 		if (!isActiveAndEnabled)
 			return;
 		RefreshResolvedProfile();
@@ -283,11 +322,26 @@ public sealed class UnitVision : MonoBehaviour
 	/// </summary>
 	public void RequestImmediateScan()
 	{
-		if (!isActiveAndEnabled || m_Registry == null || m_Team == null)
+		if (!isActiveAndEnabled)
 			return;
 
+		if (m_Team == null)
+			m_Team = GetComponent<UnitTeam>();
+		if (m_Team == null)
+			return;
+
+		ResolveRegistryIfNeeded();
+		if (m_Registry == null)
+			return;
+
+		EnsureScanHelpers();
+		if (m_Hits == null)
+			m_Hits = new RaycastHit[c_RaycastHitBuffer];
+		m_ForceSmoothForwardUpdate = true;
 		m_ForceDetailThisScan = true;
 		m_BypassLosCacheThisScan = true;
+		if (m_Perception != null)
+			m_Perception.ForceNextVisionFrameApply();
 		RunScheduledScan(true);
 	}
 
@@ -462,12 +516,17 @@ public sealed class UnitVision : MonoBehaviour
 		ResolveRegistryIfNeeded();
 		HookVisionSourceEvents();
 		ConfigureHelpers();
+		m_SmoothForwardState = default;
+		m_ProfileRefreshState = default;
 		m_SmoothedVisionForwardXZ = Vector3.zero;
+		m_ForceSmoothForwardUpdate = true;
+		m_ForceProfileRefresh = true;
 		if (m_ObservationSource != null)
 			m_ObservationSource.InvalidateSightCache();
 		ScheduleNextScan(0f);
 		if (m_Registry != null)
 			m_Registry.Register(this);
+		m_LastMovementWakePosition = transform.position;
 	}
 
 	private void OnDisable()
@@ -479,45 +538,144 @@ public sealed class UnitVision : MonoBehaviour
 
 	private void Update()
 	{
+		if (PerformanceIsolation.DisablePerception || PerformanceIsolation.DisableVision)
+			return;
 		if (!UnitLifeStateMath.AllowsPerception(UnitLifeStateMath.Resolve(this)))
 			return;
 
 		if (m_Registry == null || m_Team == null)
 			return;
 
-		if (Application.isPlaying)
-			UpdateSmoothedVisionForward();
-
-		RefreshResolvedProfile();
-		bool sweepDue = m_ScopeScan != null &&
-			m_ScopeScan.Tick(Time.deltaTime, m_CachedProfile.IsScopeActive, false);
-		UpdateScopeTrackGeometry();
-
-		bool due = Time.time >= m_NextScanTime;
-		bool aimMotion = false;
-		if (!due)
-			aimMotion = ShouldImmediateRescanForAimMotion();
-		bool fullScan = due || aimMotion || m_ForceDetailThisScan;
-		if (fullScan)
+		PerfDiagCpu.Begin(PerfDiagBucket.VisionUpdate);
+		PerfDiagAlloc.Begin(PerfDiagBucket.VisionUpdate);
+		try
 		{
-			bool immediate = m_ForceDetailThisScan || aimMotion;
-			if (immediate)
-				m_BypassLosCacheThisScan = true;
-			RunScheduledScan(immediate);
-			return;
-		}
+			if (Application.isPlaying)
+			{
+				Vector3 rawForward = GetVisionForwardXZRawForUpdate();
+				if (ShouldUpdateSmoothedVisionForward(rawForward))
+				{
+					PerfDiagWork.VisionSmoothForwardCalls++;
+					using (InfantryProfilerMarkers.VisionSmoothForward.Auto())
+					{
+						PerfDiagCpu.Begin(PerfDiagBucket.VisionSmoothForward);
+						PerfDiagAlloc.Begin(PerfDiagBucket.VisionSmoothForward);
+						try
+						{
+							UpdateSmoothedVisionForward(rawForward);
+						}
+						finally
+						{
+							PerfDiagAlloc.End();
+							PerfDiagCpu.End();
+						}
+					}
+				}
+			}
 
-		if (sweepDue && m_CachedProfile.IsScopeActive)
-			RunScopeSweepScan();
+			if (ShouldRefreshResolvedProfileForUpdate())
+			{
+				PerfDiagWork.VisionRefreshProfileCalls++;
+				using (InfantryProfilerMarkers.VisionRefreshProfile.Auto())
+				{
+					PerfDiagCpu.Begin(PerfDiagBucket.VisionRefreshProfile);
+					PerfDiagAlloc.Begin(PerfDiagBucket.VisionRefreshProfile);
+					try
+					{
+						RefreshResolvedProfile();
+					}
+					finally
+					{
+						PerfDiagAlloc.End();
+						PerfDiagCpu.End();
+					}
+				}
+			}
+
+			bool sweepDue;
+			using (InfantryProfilerMarkers.VisionScopeScanTick.Auto())
+			{
+				PerfDiagCpu.Begin(PerfDiagBucket.VisionScopeScanTick);
+				PerfDiagAlloc.Begin(PerfDiagBucket.VisionScopeScanTick);
+				try
+				{
+					sweepDue = m_ScopeScan != null &&
+						m_ScopeScan.Tick(Time.deltaTime, m_CachedProfile.IsScopeActive, false);
+					UpdateScopeTrackGeometry();
+				}
+				finally
+				{
+					PerfDiagAlloc.End();
+					PerfDiagCpu.End();
+				}
+			}
+
+			if (PerformanceIsolation.SkipVisionScans)
+				return;
+
+			TickVisionWakeEvents();
+
+			using (InfantryProfilerMarkers.VisionScheduleDecision.Auto())
+			{
+				PerfDiagCpu.Begin(PerfDiagBucket.VisionScheduleDecision);
+				PerfDiagAlloc.Begin(PerfDiagBucket.VisionScheduleDecision);
+				try
+				{
+					bool due = Time.time >= m_NextScanTime;
+					bool aimMotion = false;
+					if (!due)
+						aimMotion = ShouldImmediateRescanForAimMotion();
+					bool fullScan = due || aimMotion || m_ForceDetailThisScan;
+					if (fullScan)
+					{
+						bool immediate = m_ForceDetailThisScan || aimMotion;
+						if (immediate)
+							m_BypassLosCacheThisScan = true;
+						RunScheduledScan(immediate);
+						return;
+					}
+
+					if (sweepDue && m_CachedProfile.IsScopeActive)
+						RunScopeSweepScan();
+				}
+				finally
+				{
+					PerfDiagAlloc.End();
+					PerfDiagCpu.End();
+				}
+			}
+		}
+		finally
+		{
+			PerfDiagAlloc.End();
+			PerfDiagCpu.End();
+		}
 	}
 
 	private void LateUpdate()
 	{
+		if (PerformanceIsolation.DisablePerception || PerformanceIsolation.DisableVision)
+			return;
 		if (!UnitLifeStateMath.AllowsPerception(UnitLifeStateMath.Resolve(this)))
 			return;
 
-		if (Application.isPlaying)
-			CompleteGrantedDetailIfNeeded();
+		if (Application.isPlaying && !PerformanceIsolation.SkipVisionScans)
+		{
+			using (InfantryProfilerMarkers.VisionLateDetail.Auto())
+			{
+				PerfDiagCpu.Begin(PerfDiagBucket.VisionLateDetail);
+				PerfDiagAlloc.Begin(PerfDiagBucket.VisionLateDetail);
+				try
+				{
+					CompleteGrantedDetailIfNeeded();
+				}
+				finally
+				{
+					PerfDiagAlloc.End();
+					PerfDiagCpu.End();
+				}
+			}
+		}
 
 		if (!Application.isPlaying || !m_DrawEyeLookDebugRay)
 			return;
@@ -608,7 +766,10 @@ public sealed class UnitVision : MonoBehaviour
 
 		int fingerprint = ComputeProfileFingerprint(source, pose, attachments, passengerReady, turretOptic);
 		if (fingerprint == m_ProfileFingerprint)
+		{
+			RecordProfileRefreshStateFromRuntime();
 			return;
+		}
 
 		m_ProfileFingerprint = fingerprint;
 		m_ForceDetailThisScan = true;
@@ -632,6 +793,8 @@ public sealed class UnitVision : MonoBehaviour
 				" resolvedRange=" + m_CachedProfile.MaxRangeMeters.ToString("0") +
 				" profileChanged=1");
 		}
+
+		RecordProfileRefreshStateFromRuntime();
 	}
 
 	private VisionSourceKind ResolveVisionSource()
@@ -815,7 +978,7 @@ public sealed class UnitVision : MonoBehaviour
 		float scale = VisionLodMath.IntervalScale(_tier);
 		int idHash = GetEntityId().GetHashCode();
 		m_NextScanTime = Time.time + _delayOffset
-			+ UnityEngine.Random.Range(min, max) * scale
+			+ UnityEngine.Random.Range(min, max) * scale * PerformanceIsolation.PerceptionThrottleMul
 			+ PerceptionWorkStagger.FrameJitterSeconds(idHash);
 	}
 
@@ -846,7 +1009,17 @@ public sealed class UnitVision : MonoBehaviour
 	{
 		using (InfantryProfilerMarkers.VisionScan.Auto())
 		{
-			RunScheduledScanUnguarded(_immediate);
+			PerfDiagCpu.Begin(PerfDiagBucket.ScheduledScan);
+			PerfDiagAlloc.Begin(PerfDiagBucket.ScheduledScan);
+			try
+			{
+				RunScheduledScanUnguarded(_immediate);
+			}
+			finally
+			{
+				PerfDiagAlloc.End();
+				PerfDiagCpu.End();
+			}
 		}
 	}
 
@@ -875,6 +1048,7 @@ public sealed class UnitVision : MonoBehaviour
 			ScheduleNextScan(0f, VisionScanTier.Cheap);
 			m_ForceDetailThisScan = false;
 			m_ScanStats.AddFrameMilliseconds((Time.realtimeSinceStartup - started) * 1000f);
+			RecordScanTelemetry(_immediate, false);
 			return;
 		}
 
@@ -884,6 +1058,7 @@ public sealed class UnitVision : MonoBehaviour
 			ScheduleNextScan(0f, VisionScanTier.RangeFov);
 			m_ForceDetailThisScan = false;
 			m_ScanStats.AddFrameMilliseconds((Time.realtimeSinceStartup - started) * 1000f);
+			RecordScanTelemetry(_immediate, false);
 			return;
 		}
 
@@ -893,16 +1068,20 @@ public sealed class UnitVision : MonoBehaviour
 			if (!VisionScanScheduler.TryAcquireDetailSlot(true))
 			{
 				ScheduleDeniedDetailRetry();
+				RecordScanTelemetry(true, true);
 				if (UnitActionLog.Enabled)
 					UnitActionLog.Write(this, UnitActionLog.Scan, "skip=DetailSlot notALoss=1");
 				return;
 			}
 
-			ExecuteDetailScan(started);
+			ExecuteDetailScan(started, true);
 			return;
 		}
 
-		VisionScanScheduler.RequestDetailSlot(GetEntityId().GetHashCode(), ComputeDetailPriorityScore());
+		VisionScanScheduler.RequestDetailSlot(
+			GetEntityId().GetHashCode(),
+			ComputeDetailPriorityScore(),
+			m_CurrentFrequencyBand);
 		m_AwaitingDetailGrant = true;
 		m_ForceDetailThisScan = false;
 	}
@@ -918,6 +1097,7 @@ public sealed class UnitVision : MonoBehaviour
 		{
 			m_DetailStarveFrames++;
 			ScheduleDeniedDetailRetry();
+			RecordScanTelemetry(false, true);
 			if (UnitActionLog.Enabled)
 				UnitActionLog.Write(this, UnitActionLog.Scan, "skip=DetailSlot notALoss=1");
 			return;
@@ -925,10 +1105,10 @@ public sealed class UnitVision : MonoBehaviour
 
 		m_DetailStarveFrames = 0;
 		m_ScanStats.BeginFrame(Time.frameCount);
-		ExecuteDetailScan(Time.realtimeSinceStartup);
+		ExecuteDetailScan(Time.realtimeSinceStartup, false);
 	}
 
-	private void ExecuteDetailScan(float _started)
+	private void ExecuteDetailScan(float _started, bool _immediate)
 	{
 		m_ForceDetailThisScan = false;
 		RunVisionScan();
@@ -936,6 +1116,7 @@ public sealed class UnitVision : MonoBehaviour
 		m_BypassLosCacheThisScan = false;
 		ScheduleNextScan(0f, VisionScanTier.Detail);
 		m_ScanStats.AddFrameMilliseconds((Time.realtimeSinceStartup - _started) * 1000f);
+		RecordScanTelemetry(_immediate, false);
 	}
 
 	private float ComputeDetailPriorityScore()
@@ -1009,6 +1190,8 @@ public sealed class UnitVision : MonoBehaviour
 		if (m_DetectionProcessor == null)
 			m_DetectionProcessor = GetComponent<DetectionProcessor>();
 
+		m_CurrentFrequencyBand = ResolveFrequencyBand(_immediate, queuedDue);
+
 		VisionLodObserverContext ctx = new VisionLodObserverContext
 		{
 			ImmediateScan = _immediate,
@@ -1020,7 +1203,174 @@ public sealed class UnitVision : MonoBehaviour
 			DiscoverIntervalSeconds = m_DiscoverIntervalSeconds,
 			MembershipIntervalSeconds = m_MembershipIntervalSeconds
 		};
+		VisionFrequencyPolicy.ApplyBandToLodContext(m_CurrentFrequencyBand, ref ctx);
 		return VisionLodMath.ResolveObserverTier(ctx);
+	}
+
+	private VisionFrequencyBand ResolveFrequencyBand(bool _immediate, bool _queuedDue)
+	{
+		VisionFrequencyBand domain = VisionFrequencyPolicy.ResolveBand(BuildFrequencyContext(_immediate, _queuedDue));
+		UnitPerformanceLOD perfLod = UnitPerformanceLOD.Ensure(gameObject);
+		if (perfLod == null)
+			return domain;
+		bool immediate = _immediate ||
+		                 (m_ThreatSource != null && m_ThreatSource.WindowActive);
+		return PerformanceLodVisionAdapter.MergeBandFloor(domain, perfLod.EffectiveImportance, immediate);
+	}
+
+	private VisionFrequencyContext BuildFrequencyContext(bool _immediate, bool _queuedDue)
+	{
+		if (m_DetectionProcessor == null)
+			m_DetectionProcessor = GetComponent<DetectionProcessor>();
+		if (m_ThreatSource == null)
+			TryGetComponent(out m_ThreatSource);
+
+		float nearestSq;
+		bool hasOpponent = TryComputeNearestOpponentDistanceSq(out nearestSq);
+		float relevanceSq = VisionFrequencyPolicy.CombatRelevanceRangeSq(
+			Mathf.Min(ResolvedMaxRange, VisionFrequencyPolicy.DefaultCombatRelevanceMeters));
+		float farSq = VisionFrequencyPolicy.FarThreatRangeSq(
+			Mathf.Max(VisionFrequencyPolicy.DefaultFarThreatMeters, ResolvedMaxRange * 0.5f));
+
+		var ctx = new VisionFrequencyContext
+		{
+			ImmediateScan = _immediate,
+			HasImmediateThreatWindow = m_ThreatSource != null && m_ThreatSource.WindowActive,
+			HasSelectedTarget = SelectedCombatTarget != null,
+			HasRecentlyLostContact = m_DetectionProcessor != null && m_DetectionProcessor.HasRecentlyLostContact,
+			HasQueuedDetailDue = _queuedDue,
+			HasObservedHostileContact = HasObservedHostileContact(),
+			CombatWakeActive = Time.time < m_CombatWakeUntil,
+			HasAnyOpponent = hasOpponent,
+			NearestOpponentDistanceSq = hasOpponent ? nearestSq : float.MaxValue,
+			CombatRelevanceRangeSq = relevanceSq,
+			FarThreatRangeSq = farSq
+		};
+		return ctx;
+	}
+
+	private bool TryComputeNearestOpponentDistanceSq(out float _nearestSq)
+	{
+		_nearestSq = float.MaxValue;
+		EnsureScanHelpers();
+		if (m_CandidateProvider == null || m_Registry == null || m_Team == null)
+			return false;
+
+		m_CandidateProvider.CollectOpponentsRaw(m_OpponentBuffer);
+		Vector3 origin = GetVisionConeOriginWorld();
+		bool found = false;
+		for (int i = 0; i < m_OpponentBuffer.Count; i++)
+		{
+			UnitVision other = m_OpponentBuffer[i];
+			if (other == null || other == this || !other.isActiveAndEnabled)
+				continue;
+			if (!UnitConsciousness.IsTargetableTarget(other.transform))
+				continue;
+			if (other.TryGetComponent(out DamageableTarget damageable) && !damageable.IsAlive)
+				continue;
+
+			float distSq = VisionGeometry.HorizontalDistanceSq(origin, other.transform.position);
+			if (distSq < _nearestSq)
+			{
+				_nearestSq = distSq;
+				found = true;
+			}
+		}
+
+		return found;
+	}
+
+	private bool HasObservedHostileContact()
+	{
+		if (m_DetectionProcessor == null)
+			return false;
+
+		foreach (KeyValuePair<Transform, PerceivedContact> pair in m_DetectionProcessor.Contacts)
+		{
+			PerceivedContact contact = pair.Value;
+			if (contact == null)
+				continue;
+			if (contact.Relationship != PerceivedRelationship.Hostile)
+				continue;
+			if (contact.ObservationState == ObservationState.Observed ||
+			    contact.ObservationState == ObservationState.RecentlyLost)
+				return true;
+		}
+
+		return false;
+	}
+
+	private int CountHostileContacts()
+	{
+		if (m_DetectionProcessor == null)
+			return 0;
+
+		int count = 0;
+		foreach (KeyValuePair<Transform, PerceivedContact> pair in m_DetectionProcessor.Contacts)
+		{
+			PerceivedContact contact = pair.Value;
+			if (contact == null || contact.Relationship != PerceivedRelationship.Hostile)
+				continue;
+			if (contact.ObservationState == ObservationState.Observed ||
+			    contact.ObservationState == ObservationState.RecentlyLost)
+				count++;
+		}
+
+		return count;
+	}
+
+	private void TickVisionWakeEvents()
+	{
+		if (m_DetectionProcessor == null)
+			m_DetectionProcessor = GetComponent<DetectionProcessor>();
+		if (m_ThreatSource == null)
+			TryGetComponent(out m_ThreatSource);
+
+		float now = Time.time;
+
+		if (m_ThreatSource != null &&
+		    VisionWakeFilter.ShouldWakeForImmediateThreat(
+			    m_ThreatSource.WindowActive,
+			    ref m_HadImmediateThreatWindow))
+		{
+			VisionPerfRollup.RecordWake(true);
+			RequestImmediateScan();
+			return;
+		}
+
+		int hostileCount = CountHostileContacts();
+		if (VisionWakeFilter.ShouldWakeForCombatStarted(hostileCount, ref m_LastHostileContactCount))
+		{
+			VisionPerfRollup.RecordWake(true);
+			m_CombatWakeUntil = now + VisionWakeFilter.DefaultCombatWakeSeconds;
+			m_NextScanTime = Mathf.Min(m_NextScanTime, now);
+			return;
+		}
+
+		if (VisionWakeFilter.ShouldWakeForMovement(
+			    transform.position,
+			    ref m_LastMovementWakePosition,
+			    VisionWakeFilter.DefaultMovementThresholdMeters,
+			    VisionWakeFilter.DefaultMovementMinIntervalSeconds,
+			    ref m_LastMovementWakeTime,
+			    now))
+		{
+			VisionPerfRollup.RecordWake(true);
+			if (m_CurrentFrequencyBand == VisionFrequencyBand.Far)
+				m_NextScanTime = Mathf.Min(m_NextScanTime, now);
+			return;
+		}
+
+	}
+
+	private void RecordScanTelemetry(bool _immediate, bool _deferredByBudget)
+	{
+		VisionPerfRollup.RecordScanComplete(
+			m_CurrentScanTier,
+			m_CurrentFrequencyBand,
+			_immediate,
+			_deferredByBudget,
+			m_ScanStats);
 	}
 
 	private float CoarseCullDistanceSq()
@@ -1050,7 +1400,10 @@ public sealed class UnitVision : MonoBehaviour
 
 	private void RunCheapMembershipPass()
 	{
-		m_ScanStats.BeginScan();
+		PerfDiagAlloc.Begin(PerfDiagAlloc.CheapPass);
+		try
+		{
+			m_ScanStats.BeginScan();
 		Vector3 origin = GetVisionConeOriginWorld();
 		CollectCulledCandidates(origin);
 		m_ScanStats.AddCandidates(m_CandidateScratch.Count);
@@ -1064,12 +1417,20 @@ public sealed class UnitVision : MonoBehaviour
 
 		m_LastMembershipScanTime = Time.time;
 		m_ScanStats.EndScan();
+		}
+		finally
+		{
+			PerfDiagAlloc.End();
+		}
 	}
 
 	private void RunRangeFovPass()
 	{
-		RefreshResolvedProfile();
-		m_ScanStats.BeginScan();
+		PerfDiagAlloc.Begin(PerfDiagAlloc.RangeFovPass);
+		try
+		{
+			RefreshResolvedProfile();
+			m_ScanStats.BeginScan();
 		Vector3 origin = GetVisionConeOriginWorld();
 		Vector3 eyeForward = GetVisionForwardXZForGameplay();
 		Vector3 scopeForward = m_ScopeScan != null
@@ -1136,6 +1497,11 @@ public sealed class UnitVision : MonoBehaviour
 
 		m_LastMembershipScanTime = Time.time;
 		m_ScanStats.EndScan();
+		}
+		finally
+		{
+			PerfDiagAlloc.End();
+		}
 	}
 
 	private void RunVisionScan()
@@ -1237,6 +1603,7 @@ public sealed class UnitVision : MonoBehaviour
 			m_Perception.ApplyVisionFrame(m_ObservationScratch);
 
 		m_ScanStats.EndScan();
+		RecordScanTelemetry(false, false);
 	}
 
 	private void StoreLastEyeObservations()
@@ -1847,20 +2214,144 @@ public sealed class UnitVision : MonoBehaviour
 		return true;
 	}
 
-	private void UpdateSmoothedVisionForward()
+	private void UpdateSmoothedVisionForward(Vector3 _raw)
 	{
-		Vector3 raw = GetVisionForwardXZRawForUpdate();
 		if (m_VisionForwardSmoothTime <= 0.0001f)
+			m_SmoothedVisionForwardXZ = _raw;
+		else
 		{
-			m_SmoothedVisionForwardXZ = raw;
-			return;
+			float t = 1f - Mathf.Exp(-Time.deltaTime / m_VisionForwardSmoothTime);
+			if (m_SmoothedVisionForwardXZ.sqrMagnitude < 1e-6f)
+				m_SmoothedVisionForwardXZ = _raw;
+			else
+				m_SmoothedVisionForwardXZ = Vector3.Slerp(m_SmoothedVisionForwardXZ, _raw, t).normalized;
 		}
 
-		float t = 1f - Mathf.Exp(-Time.deltaTime / m_VisionForwardSmoothTime);
+		bool locomoting = IsLocomotingForSmoothForward();
+		float rootYaw = transform.eulerAngles.y;
+		m_SmoothForwardState = VisionSmoothForwardUpdatePolicy.RecordUpdate(
+			m_SmoothForwardState,
+			Time.time,
+			_raw,
+			m_SmoothedVisionForwardXZ,
+			locomoting,
+			rootYaw);
+	}
+
+	private bool ShouldUpdateSmoothedVisionForward(Vector3 _rawForward)
+	{
+		if (!Application.isPlaying)
+			return true;
+
+		if (PerformanceIsolation.BypassSmoothForwardThrottle)
+			return true;
+
+		if (PerformanceIsolation.DiagGateSmoothForward)
+			return DiagShouldUpdateSmoothForwardAngleOnly(_rawForward);
+
+		bool force = m_ForceSmoothForwardUpdate;
+		m_ForceSmoothForwardUpdate = false;
+		var config = new VisionSmoothForwardUpdatePolicy.Config
+		{
+			MinAngleDegrees = m_SmoothForwardMinAngleDegrees,
+			MaxStaleSeconds = m_SmoothForwardMaxStaleSeconds,
+			RootYawThresholdDegrees = m_SmoothForwardRootYawThresholdDegrees
+		};
+		return VisionSmoothForwardUpdatePolicy.ShouldUpdate(
+			m_SmoothForwardState,
+			config,
+			Time.time,
+			_rawForward,
+			IsLocomotingForSmoothForward(),
+			transform.eulerAngles.y,
+			force);
+	}
+
+	private bool DiagShouldUpdateSmoothForwardAngleOnly(Vector3 _rawForward)
+	{
 		if (m_SmoothedVisionForwardXZ.sqrMagnitude < 1e-6f)
-			m_SmoothedVisionForwardXZ = raw;
-		else
-			m_SmoothedVisionForwardXZ = Vector3.Slerp(m_SmoothedVisionForwardXZ, raw, t).normalized;
+			return true;
+
+		return Vector3.Angle(m_SmoothedVisionForwardXZ, _rawForward) >= c_DiagSmoothForwardMinAngleDeg;
+	}
+
+	private bool IsLocomotingForSmoothForward()
+	{
+		if (m_CachedNavDriver == null)
+			m_CachedNavDriver = GetComponent<UnitNavLocomotionDriver>();
+		if (m_CachedNavDriver != null && m_CachedNavDriver.HasMoveIntent)
+			return true;
+
+		if (m_CachedNavAgent == null)
+			m_CachedNavAgent = GetComponent<NavMeshAgent>();
+		if (m_CachedNavAgent != null && m_CachedNavAgent.enabled)
+		{
+			Vector3 velocity = m_CachedNavAgent.velocity;
+			velocity.y = 0f;
+			if (velocity.sqrMagnitude > 0.0064f)
+				return true;
+		}
+
+		return false;
+	}
+
+	private bool ShouldRefreshResolvedProfileForUpdate()
+	{
+		if (PerformanceIsolation.BypassProfileRefreshCache)
+			return true;
+
+		return VisionProfileRefreshPolicy.ShouldRefresh(
+			m_ProfileRefreshState,
+			CollectProfileRefreshInputs(),
+			m_ForceProfileRefresh);
+	}
+
+	private VisionProfileRefreshPolicy.Inputs CollectProfileRefreshInputs()
+	{
+		WeaponAttachmentDefinition[] attachments = ResolveVisionAttachments();
+		int attachmentCount = attachments != null ? attachments.Length : 0;
+		EnsureProfileRefreshAttachmentScratch(attachmentCount);
+		for (int i = 0; i < attachmentCount; i++)
+		{
+			m_ProfileRefreshAttachmentScratch[i] = attachments[i] != null
+				? attachments[i].GetEntityId().GetHashCode()
+				: 0;
+		}
+
+		if (m_WeaponRuntime == null)
+			m_WeaponRuntime = GetComponent<UnitWeaponRuntime>();
+		WeaponDefinition definition = m_WeaponRuntime != null ? m_WeaponRuntime.CurrentWeaponDefinition : null;
+
+		return new VisionProfileRefreshPolicy.Inputs
+		{
+			Source = ResolveVisionSource(),
+			VisionRange = m_VisionRange,
+			FieldOfViewDegrees = m_FieldOfViewDegrees,
+			Pose = ResolveVisionPose(),
+			HasPoseOverride = m_HasPoseOverride,
+			PoseOverride = m_PoseOverride,
+			OpticOverrideEntityId = m_OpticOverride != null ? m_OpticOverride.GetEntityId().GetHashCode() : 0,
+			WeaponDefinitionEntityId = definition != null ? definition.GetEntityId().GetHashCode() : 0,
+			PassengerFireCapable = m_PassengerState != null && m_PassengerState.IsFireCapable,
+			PassengerVehicleReady = m_PassengerState != null && m_PassengerState.IsVehicleReady,
+			IsOperatingVehicleTurret = m_Equipment != null && m_Equipment.IsOperatingVehicleTurret,
+			AttachmentEntityIds = m_ProfileRefreshAttachmentScratch,
+			AttachmentCount = attachmentCount
+		};
+	}
+
+	private void EnsureProfileRefreshAttachmentScratch(int _count)
+	{
+		if (_count < 1)
+			return;
+		if (m_ProfileRefreshAttachmentScratch == null || m_ProfileRefreshAttachmentScratch.Length < _count)
+			m_ProfileRefreshAttachmentScratch = new int[_count];
+	}
+
+	private void RecordProfileRefreshStateFromRuntime()
+	{
+		m_ProfileRefreshState = VisionProfileRefreshPolicy.RecordRefresh(CollectProfileRefreshInputs());
+		m_ForceProfileRefresh = false;
 	}
 
 	private Vector3 GetVisionForwardXZRawForUpdate()

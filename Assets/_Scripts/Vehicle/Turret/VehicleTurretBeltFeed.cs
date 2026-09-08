@@ -939,12 +939,11 @@ public sealed class VehicleTurretBeltFeed : MonoBehaviour
 		m_NextLodCheckTime = time + m_LodCheckInterval;
 
 		if (m_CachedCamera == null)
-			m_CachedCamera = Camera.main;
+			m_CachedCamera = VisualLod.ResolveActiveCamera();
 		if (m_CachedCamera == null)
 			return;
 
-		float sqrDist = (transform.position - m_CachedCamera.transform.position).sqrMagnitude;
-		bool shouldBeVisible = sqrDist <= m_BeltLodMaxDistance * m_BeltLodMaxDistance;
+		bool shouldBeVisible = VisualLod.IsWithin(transform.position, m_BeltLodMaxDistance);
 
 		if (shouldBeVisible == m_IsLodVisible)
 			return;

@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// #13.2 geometric classification. Shared potential vs candidate normal, not vs enemy E01.
@@ -9,7 +9,7 @@ public sealed class CoverClassifier
 {
 	#region Public Methods
 	public void Classify(
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		ICoverOcclusionProbe _probe,
 		CoverClassificationSettings _settings = null,
 		CoverThreatFrame _frame = CoverThreatFrame.CoverBacked)
@@ -58,7 +58,7 @@ public sealed class CoverClassifier
 		FinalizeBake(_candidate);
 	}
 
-	public static CoverType ResolveType(CoverCandidate _candidate)
+	public static CoverType ResolveType(LegacyCoverCandidate _candidate)
 	{
 		if (_candidate == null)
 			return CoverType.None;
@@ -79,7 +79,7 @@ public sealed class CoverClassifier
 		return CoverType.None;
 	}
 
-	public static void FinalizeBake(CoverCandidate _candidate)
+	public static void FinalizeBake(LegacyCoverCandidate _candidate)
 	{
 		if (_candidate == null)
 			return;
@@ -106,7 +106,7 @@ public sealed class CoverClassifier
 		}
 	}
 
-	public static bool HasGeometricCorner(CoverCandidate _candidate)
+	public static bool HasGeometricCorner(LegacyCoverCandidate _candidate)
 	{
 		return _candidate != null &&
 		       _candidate.CornerValid &&

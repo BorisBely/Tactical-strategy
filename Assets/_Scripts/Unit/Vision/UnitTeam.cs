@@ -94,5 +94,16 @@ public sealed class UnitTeam : MonoBehaviour
 		if (write < s_Active.Count)
 			s_Active.RemoveRange(write, s_Active.Count - write);
 	}
+
+	/// <summary>
+	/// EditMode tests: <see cref="OnEnable"/> may not populate <see cref="s_Active"/> until play;
+	/// harness calls this after creating teams so <see cref="CopyActive"/> is deterministic.
+	/// </summary>
+	internal static void EnsureActiveRegistry(UnitTeam _team)
+	{
+		if (_team == null || s_Active.Contains(_team))
+			return;
+		s_Active.Add(_team);
+	}
 	#endregion
 }

@@ -15,6 +15,8 @@ public sealed class UnitPerception : MonoBehaviour
 	private readonly List<VisionObservation> m_Observations = new List<VisionObservation>(32);
 	private readonly List<SoundObservation> m_SoundEvents = new List<SoundObservation>(8);
 	private readonly List<SharedObservation> m_SharedEvents = new List<SharedObservation>(8);
+	private VisionFrameApplyPolicy.State m_VisionFrameApplyState;
+	private bool m_ForceApplyVisionFrame;
 	#endregion
 
 	#region Public Properties
@@ -53,19 +55,63 @@ public sealed class UnitPerception : MonoBehaviour
 	/// <summary>Replace the current perception frame with the latest detections.</summary>
 	public void ApplyVisionFrame(IReadOnlyList<VisionObservation> _frame)
 	{
-		bool changed = !FramesEqual(m_Observations, _frame);
+		if (PerformanceIsolation.SkipApplyVisionFrame)
+			return;
 
-		m_Observations.Clear();
-		if (_frame != null)
+		int fingerprint = VisionObservationFrameSemantic.ComputeFingerprint(_frame);
+		bool forceApply = m_ForceApplyVisionFrame;
+		if (!VisionFrameApplyPolicy.ShouldApply(
+			    m_VisionFrameApplyState,
+			    fingerprint,
+			    forceApply,
+			    PerformanceIsolation.BypassApplyVisionFrameCache))
 		{
-			for (int i = 0; i < _frame.Count; i++)
-				m_Observations.Add(_frame[i]);
+			PerfDiagWork.VisionFrameApplySkipped++;
+			return;
 		}
 
-		if (changed)
-			PerceptionChanged?.Invoke();
+		using (InfantryProfilerMarkers.VisionApplyFrame.Auto())
+		{
+			PerfDiagCpu.Begin(PerfDiagBucket.VisionApplyFrame);
+			PerfDiagAlloc.Begin(PerfDiagBucket.VisionApplyFrame);
+			try
+			{
+				if (forceApply)
+					PerfDiagWork.VisionFrameApplyForced++;
 
-		PerceptionFrameApplied?.Invoke();
+				PerfDiagWork.VisionFrameApplyCalls++;
+				PerfDiagWork.VisionFramesApplied++;
+				bool changed = !VisionObservationFrameSemantic.FramesEqual(m_Observations, _frame);
+
+				m_Observations.Clear();
+				if (_frame != null)
+				{
+					for (int i = 0; i < _frame.Count; i++)
+						m_Observations.Add(_frame[i]);
+				}
+
+				if (changed)
+				{
+					PerfDiagWork.PerceptionChanged++;
+					PerceptionChanged?.Invoke();
+				}
+
+				PerceptionFrameApplied?.Invoke();
+				m_VisionFrameApplyState = VisionFrameApplyPolicy.RecordApply(fingerprint);
+				m_ForceApplyVisionFrame = false;
+			}
+			finally
+			{
+				PerfDiagAlloc.End();
+				PerfDiagCpu.End();
+			}
+		}
+	}
+
+	/// <summary>Next vision frame apply bypasses semantic dedupe (event-driven refresh).</summary>
+	public void ForceNextVisionFrameApply()
+	{
+		m_ForceApplyVisionFrame = true;
 	}
 
 	public void ApplySoundEvents(IReadOnlyList<SoundObservation> _events)
@@ -108,33 +154,6 @@ public sealed class UnitPerception : MonoBehaviour
 		}
 
 		return false;
-	}
-	#endregion
-
-	#region Private Methods
-	private static bool FramesEqual(
-		IReadOnlyList<VisionObservation> _a,
-		IReadOnlyList<VisionObservation> _b)
-	{
-		int countA = _a != null ? _a.Count : 0;
-		int countB = _b != null ? _b.Count : 0;
-		if (countA != countB)
-			return false;
-
-		for (int i = 0; i < countA; i++)
-		{
-			VisionObservation left = _a[i];
-			VisionObservation right = _b[i];
-			if (left.Target != right.Target ||
-			    left.HasAimPoint != right.HasAimPoint ||
-			    left.IsVisible != right.IsVisible)
-				return false;
-
-			if (left.HasAimPoint && (left.AimPoint - right.AimPoint).sqrMagnitude > 0.0001f)
-				return false;
-		}
-
-		return true;
 	}
 	#endregion
 }

@@ -258,6 +258,13 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private static readonly Vector3 s_FacingArrowYOffset = Vector3.up * 0.05f;
 	private readonly List<FacingArrowVisualSource> m_FacingArrowVisuals = new List<FacingArrowVisualSource>();
 	private bool m_FacingArrowsDirty;
+	private RtsRouteState m_RouteState;
+	private bool m_RouteStateEventsWired;
+	private readonly RtsRoutePresentationDirty m_PresentationDirty = new RtsRoutePresentationDirty();
+	public RtsRouteState RouteState => m_RouteState;
+#if UNITY_INCLUDE_TESTS || UNITY_EDITOR
+	internal int TestWaypointMaintenanceTicks { get; private set; }
+#endif
 	private List<FacingArrow> m_ActiveFacingArrows;
 	private int m_ActiveWaitGroup;
 	private bool m_IsWaitingAtRouteGate;
@@ -409,6 +416,12 @@ public sealed class RtsUnitMember : MonoBehaviour
 			ApplyDirectInputState(false);
 
 		EnsurePathLineMaterial();
+
+		if (m_RouteState == null)
+			m_RouteState = GetComponent<RtsRouteState>();
+		if (m_RouteState == null)
+			m_RouteState = gameObject.AddComponent<RtsRouteState>();
+		WireRouteStateEvents();
 	}
 
 	private void EnsurePathLineMaterial()
@@ -746,10 +759,13 @@ public sealed class RtsUnitMember : MonoBehaviour
 		SubscribeFallenStateListeners();
 		ApplyFallenRtsIsolationIfNeeded();
 		m_LastTrackedWantsReady = WantsReady;
+		RefreshRouteMaintenanceRegistration();
 	}
 
 	private void OnDisable()
 	{
+		RtsRouteMaintenanceScheduler.UnregisterRoute(this);
+		RtsRouteMaintenanceScheduler.UnregisterSelected(this);
 		UnsubscribeFallenStateListeners();
 		if (m_FormationSyncGroup != null)
 			m_FormationSyncGroup.Members.Remove(this);
@@ -800,27 +816,182 @@ public sealed class RtsUnitMember : MonoBehaviour
 		RtsUnitSelectionManager.Instance?.NotifyUnitBecameNonControllable(this);
 	}
 
-	private void Update()
+	/// <summary>
+	/// PERF-ARCH.2.8: periodic route maintenance (~5 Hz via <see cref="RtsRouteMaintenanceScheduler"/>).
+	/// No per-frame Update — inactive members register out and do zero work.
+	/// </summary>
+	internal void RunRouteMaintenanceTick(float _dt)
 	{
-		TrackReadyWantedTransition();
+		using (InfantryProfilerMarkers.NavRtsMember.Auto())
+		{
+			PerfDiagCpu.Begin(PerfDiagBucket.NavRtsMember);
+			try
+			{
+				PerfDiagWork.RtsRouteEvaluations++;
+				TrackReadyWantedTransition();
+				UpdateContinuousRouteLocomotionFlags();
+				UpdateRouteMarchEngaged();
+				UpdateActiveRouteOrders();
+				TryTriggerActiveDestinationWaitBinding();
+				if (!PerformanceIsolation.SkipNavPathQuery)
+				{
+					PerfDiagWork.RtsWaypointTicks++;
+#if UNITY_INCLUDE_TESTS || UNITY_EDITOR
+					TestWaypointMaintenanceTicks++;
+#endif
+					RunWaypointPathQuerySampled();
+				}
+
+				TryRemoveArrivedDestination();
+				if (!PerformanceIsolation.DisableNavFacing && NeedsFacingMaintenance())
+					RunRtsFacingMaintenanceTick();
+				RefreshPresentationIfDirty();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+				UpdateRouteDebugPeriodicState();
+#endif
+			}
+			finally
+			{
+				PerfDiagCpu.End();
+			}
+		}
+	}
+
+	/// <summary>Selected-unit presentation only (billboard + animator speed).</summary>
+	internal void RunSelectionPresentationTick()
+	{
+		PerfDiagWork.RtsPresentationUpdates++;
 		ApplyAnimatorSpeedVariation();
 		UpdateSelectionLabelBillboard();
+		if (m_HasActiveDestination && m_Waypoints.Count > 0)
+			m_PresentationDirty.MarkPathLine();
+	}
+
+	private bool NeedsRouteMaintenanceRegistration()
+	{
+		if (PerformanceIsolation.DisableNavigation || PerformanceIsolation.DisableRtsUnitMember)
+			return false;
+
+		return m_HasActiveDestination || HasQueuedCommands || m_IsRotatingToFacing || m_IsInFacingTurn ||
+		       m_IsWaitingAtRouteGate || HasPendingRtsCommand || m_IsExecutingGrenadeOrder || m_IsExecutingRouteOrder;
+	}
+
+	private bool NeedsFacingMaintenance()
+	{
+		return m_IsRotatingToFacing || m_IsInFacingTurn || m_FacingArrowsDirty ||
+		       m_ArrowPriorityPhase != ArrowPriorityPhase.None ||
+		       (m_HasActiveDestination && m_ActiveFacingArrows != null && m_ActiveFacingArrows.Count > 0);
+	}
+
+	private void RefreshPresentationIfDirty()
+	{
+		if (m_PresentationDirty.ConsumePathLineDirty())
+			RefreshPathLineIfNeeded();
+
+		if (m_PresentationDirty.ConsumeFacingArrowsDirty())
+			SyncFacingArrows();
+
+		if (m_HasActiveDestination)
+			UpdateActiveFacingArrows();
+	}
+
+	private void RefreshPathLineIfNeeded()
+	{
+		if (m_IsMovePreviewVisualActive)
+		{
+			RefreshMovePreviewPathLine();
+			return;
+		}
+
+		if (m_Waypoints.Count == 0)
+			return;
+
+		RefreshPathSegmentLines(_useLiveAgentPathForActiveLeg: true);
+	}
+
+	private void NotifyRouteLifecycleChanged()
+	{
+		if (m_RouteState == null)
+		{
+			m_RouteState = GetComponent<RtsRouteState>();
+			if (m_RouteState == null)
+				m_RouteState = gameObject.AddComponent<RtsRouteState>();
+			WireRouteStateEvents();
+		}
+
+		bool routeActive = m_HasActiveDestination || m_Waypoints.Count > 0 || m_CommandQueue.Count > 0;
+		Vector3 destination = m_HasActiveDestination && m_Waypoints.Count > 0 ? m_Waypoints[0] : default;
+		m_RouteState?.Publish(routeActive, m_IsWaitingAtRouteGate, destination, m_Waypoints.Count, m_CommandQueue.Count);
+		RefreshRouteMaintenanceRegistration();
+	}
+
+	private void RefreshRouteMaintenanceRegistration()
+	{
+		if (NeedsRouteMaintenanceRegistration())
+			RtsRouteMaintenanceScheduler.RegisterRoute(this);
+		else
+			RtsRouteMaintenanceScheduler.UnregisterRoute(this);
+	}
+
+	private void WireRouteStateEvents()
+	{
+		if (m_RouteState == null || m_RouteStateEventsWired)
+			return;
+
+		m_RouteStateEventsWired = true;
+		m_RouteState.RouteChanged += HandleRouteStateRouteChanged;
+		m_RouteState.WaypointChanged += HandleRouteStateWaypointChanged;
+	}
+
+	private void HandleRouteStateRouteChanged()
+	{
+		m_PresentationDirty.OnRouteChanged();
+		PerfDiagWork.RtsRouteChanges++;
 		UpdateContinuousRouteLocomotionFlags();
-		UpdatePathLinePosition();
-		UpdateActiveFacingArrows();
-		UpdateActiveRouteOrders();
-		UpdateFacingTurn();
-		UpdateArrowPriority();
-		SyncFacingArrows();
-		UpdateFacingArrows();
-		UpdateRouteMarchEngaged();
-		TryTriggerActiveDestinationWaitBinding();
-		TryRemoveArrivedDestination();
-		TryAdvanceWaypointEarly();
-		UpdateFacingRotation();
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-		UpdateRouteDebugPeriodicState();
-#endif
+	}
+
+	private void HandleRouteStateWaypointChanged()
+	{
+		m_PresentationDirty.OnWaypointChanged();
+		PerfDiagWork.RtsWaypointChanges++;
+	}
+
+	private void RunWaypointPathQuerySampled()
+	{
+		using (InfantryProfilerMarkers.NavPathQuery.Auto())
+		{
+			PerfDiagCpu.Begin(PerfDiagBucket.NavPathQuery);
+			try
+			{
+				TryAdvanceWaypointEarly();
+			}
+			finally
+			{
+				PerfDiagCpu.End();
+			}
+		}
+	}
+
+	private void RunRtsFacingMaintenanceTick()
+	{
+		using (InfantryProfilerMarkers.NavFacing.Auto())
+		{
+			PerfDiagCpu.Begin(PerfDiagBucket.NavFacing);
+			try
+			{
+				UpdateFacingTurn();
+				UpdateArrowPriority();
+				if (m_FacingArrowsDirty)
+					SyncFacingArrows();
+				UpdateFacingArrows();
+				UpdateFacingRotation();
+				PerfDiagWork.NoteNavFacingUpdate();
+			}
+			finally
+			{
+				PerfDiagCpu.End();
+			}
+		}
 	}
 
 	private void TryAdvanceWaypointEarly()
@@ -853,6 +1024,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		if (m_DestinationSetTime >= 0f && Time.time - m_DestinationSetTime < 0.15f)
 			return;
+
+		PerfDiagWork.NoteNavPathQuery();
 
 		NavMeshAgent agent = GetComponent<NavMeshAgent>();
 		if (agent == null || !agent.isOnNavMesh || agent.pathPending)
@@ -928,20 +1101,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 			m_LocomotionDriver.SuppressEarlyArrivalStop = false;
 	}
 
-	private void UpdatePathLinePosition()
-	{
-		if (m_IsMovePreviewVisualActive)
-		{
-			RefreshMovePreviewPathLine();
-			return;
-		}
-
-		if (m_Waypoints.Count == 0)
-			return;
-
-		RefreshPathSegmentLines(_useLiveAgentPathForActiveLeg: true);
-	}
-
 	private void RefreshMovePreviewPathLine()
 	{
 		if (!m_IsMovePreviewVisualActive)
@@ -961,23 +1120,22 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (ShouldDeferRouteFacingOverride())
 			return;
 
-		float rotateSpeed = GetEffectiveRotateSpeed();
 		float resolvedWantedYaw = UnitHorizontalFacingUtility.ResolveHorizontalFacingBodyYaw(
 			transform,
 			m_UnitEquipment,
 			m_ReadyHands,
 			m_WantedFacingAngle);
 
-		Quaternion targetRot = Quaternion.Euler(0f, resolvedWantedYaw, 0f);
-		float angle = Quaternion.Angle(transform.rotation, targetRot);
+		ApplyLocomotionFacingOverride(resolvedWantedYaw, "RouteInPlaceFacing");
+		float error = Mathf.Abs(Mathf.DeltaAngle(transform.eulerAngles.y, resolvedWantedYaw));
+		HandleFacingTurnReady(error);
 
-		HandleFacingTurnReady(angle);
-
-		if (angle < 0.5f)
+		if (error < 0.5f)
 		{
-			transform.rotation = targetRot;
+			ClearFacingOverride("RouteInPlaceFacing.complete");
 			m_IsRotatingToFacing = false;
 			m_HasWantedFacing = false;
+			RefreshRouteMaintenanceRegistration();
 			if (m_FacingSuppressedReady)
 			{
 				if (m_FacingAutoRestoreReady)
@@ -988,18 +1146,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 			}
 
 			TryAdvanceRouteQueue();
-			return;
 		}
-
-		float smoothAngle = Mathf.SmoothDampAngle(
-			transform.rotation.eulerAngles.y,
-			resolvedWantedYaw,
-			ref m_FacingRotateVelocity,
-			1f / rotateSpeed,
-			Mathf.Infinity,
-			Time.deltaTime);
-
-		transform.rotation = Quaternion.Euler(0f, smoothAngle, 0f);
 	}
 
 	private void HandleFacingTurnReady(float _angleDegrees)
@@ -1118,6 +1265,14 @@ public sealed class RtsUnitMember : MonoBehaviour
 			EnsureSelectionNameLabel();
 			RefreshSelectionNameLabel();
 			MarkFacingArrowsDirty();
+			m_PresentationDirty.OnSelectionChanged();
+			UnitHudSelectionBridge.NotifySelectionChanged(gameObject, true);
+			RtsRouteMaintenanceScheduler.RegisterSelected(this);
+		}
+		else
+		{
+			UnitHudSelectionBridge.NotifySelectionChanged(gameObject, false);
+			RtsRouteMaintenanceScheduler.UnregisterSelected(this);
 		}
 
 		SetPathSegmentLinesSelected(_selected);
@@ -1211,13 +1366,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 #endif
 
 		bool issued = false;
-		if (m_ClickToMove != null)
-		{
-			issued = _continuous
-				? m_ClickToMove.IssueNavOrderContinuous(_worldPosition, _moveTier)
-				: m_ClickToMove.IssueNavOrder(_worldPosition, _moveTier);
-		}
-		else if (m_LocomotionDriver != null)
+		if (m_LocomotionDriver != null)
 		{
 			UnitNavLocomotionDriver.MoveTier navTier = _moveTier switch
 			{
@@ -1228,6 +1377,12 @@ public sealed class RtsUnitMember : MonoBehaviour
 			issued = _continuous
 				? m_LocomotionDriver.IssueNavOrderContinuous(_worldPosition, navTier)
 				: m_LocomotionDriver.IssueNavOrder(_worldPosition, navTier);
+		}
+		else if (m_ClickToMove != null)
+		{
+			issued = _continuous
+				? m_ClickToMove.IssueNavOrderContinuous(_worldPosition, _moveTier)
+				: m_ClickToMove.IssueNavOrder(_worldPosition, _moveTier);
 		}
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -1381,6 +1536,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		RebuildPathLine();
 		MarkFacingArrowsDirty();
 		TryStartNextQueuedCommand(_groupStaggerDelaySeconds);
+		NotifyRouteLifecycleChanged();
 	}
 
 	public void EnqueueWaypoint(
@@ -1450,6 +1606,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 			TryStartNextQueuedCommand(_groupStaggerDelaySeconds);
 
 		MarkFacingArrowsDirty();
+		NotifyRouteLifecycleChanged();
 	}
 
 	/// <summary>
@@ -2607,12 +2764,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 		LogRouteMoveEvent($"STOP reason={_reason}");
 #endif
-		NavMeshAgent agent = GetComponent<NavMeshAgent>();
-		if (agent != null && agent.isOnNavMesh)
-		{
-			agent.isStopped = true;
-			agent.ResetPath();
-		}
+		if (m_LocomotionDriver != null)
+			m_LocomotionDriver.HardStop();
 	}
 
 	private void ResumeRouteAfterOrder(string _reason)
@@ -3785,6 +3938,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		ClearPendingFormationSlotArrivalYaw();
 		m_RouteMarchEngaged = false;
 		ClearAllRouteOrders();
+		NotifyRouteLifecycleChanged();
 	}
 
 	/// <summary>Заглушка для совместимости с менеджером выделения.</summary>
@@ -3853,6 +4007,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		// а не только OverrideFacingAngle (его глушит engage / idle-ветка locomotion).
 		m_IsRotatingToFacing = true;
 		m_FacingRotateVelocity = 0f;
+		RefreshRouteMaintenanceRegistration();
 
 		if (ShouldDeferRouteFacingOverride())
 		{
@@ -4487,6 +4642,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (m_IsWaitingAtRouteGate)
 			ClearRouteWaitState("ClearCommandQueue");
 		MarkFacingArrowsDirty();
+		NotifyRouteLifecycleChanged();
 	}
 
 	#endregion
@@ -4584,6 +4740,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 			RebindFacingArrowsAfterRouteTopologyChange();
 			MarkFacingArrowsDirty();
 			RebuildPathLine();
+			NotifyRouteLifecycleChanged();
 			return;
 		}
 
@@ -4594,6 +4751,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		MarkFacingArrowsDirty();
 		RebuildPathLine();
+		NotifyRouteLifecycleChanged();
 	}
 
 	private void ApplyFormationSlotPendingFromCommand(QueuedCommand _cmd)
@@ -5301,6 +5459,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		m_HasWantedFacing = true;
 		m_WantedFacingAngle = yaw;
 		m_IsRotatingToFacing = true;
+		RefreshRouteMaintenanceRegistration();
 		return true;
 	}
 
@@ -5330,6 +5489,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 			m_HasWantedFacing = true;
 			m_WantedFacingAngle = arrow.Angle;
 			m_IsRotatingToFacing = true;
+			RefreshRouteMaintenanceRegistration();
 			return true;
 		}
 
@@ -5338,12 +5498,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	private void StopNavAgentForArrivalFacing()
 	{
-		NavMeshAgent agent = GetComponent<NavMeshAgent>();
-		if (agent == null || !agent.enabled || !agent.isOnNavMesh)
-			return;
-
-		agent.isStopped = true;
-		agent.ResetPath();
+		if (m_LocomotionDriver != null)
+			m_LocomotionDriver.HardStop();
 	}
 
 	private void UpdateFacingTurn()
@@ -5981,6 +6137,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private void MarkFacingArrowsDirty()
 	{
 		m_FacingArrowsDirty = true;
+		m_PresentationDirty.MarkFacingArrows();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 		m_FacingArrowMissReportedKeys.Clear();
 		m_FacingArrowVisualDriftReportedKeys.Clear();
@@ -6303,6 +6460,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		}
 
 		m_PendingCommandCoroutine = StartCoroutine(ExecutePendingRtsCommandRoutine(version, totalDelay, _command));
+		RefreshRouteMaintenanceRegistration();
 	}
 
 	private float ResolveCommandReactionDelaySeconds()
@@ -6337,6 +6495,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		StopCoroutine(m_PendingCommandCoroutine);
 		m_PendingCommandCoroutine = null;
+		RefreshRouteMaintenanceRegistration();
 	}
 
 	private void EnsureSelectionNameLabel()
@@ -6568,6 +6727,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 			ResumeAgentAfterRouteGate("waitCleared:" + _reason);
 		else
 			ResumeAgentAfterRouteGate(_reason);
+		NotifyRouteLifecycleChanged();
 	}
 
 	private bool TryGetWaitGroupForWaypoint(int _waypointIndex, out int _waitGroup)
@@ -6672,10 +6832,12 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (arrivalWaitGroup >= 1 && waitAtSegmentEnd)
 		{
 			EnterWaitAfterArrival(arrivalWaitGroup, arrivalWaitIconPos);
+			NotifyRouteLifecycleChanged();
 			return;
 		}
 
 		TryStartNextQueuedCommand();
+		NotifyRouteLifecycleChanged();
 	}
 
 	/// <summary>
@@ -7038,17 +7200,14 @@ public sealed class RtsUnitMember : MonoBehaviour
 		ClearSmoothingArcState();
 		ResetContinuousRouteLocomotionFlags();
 
-		NavMeshAgent agent = GetComponent<NavMeshAgent>();
-		if (agent != null && agent.isOnNavMesh)
-		{
-			agent.isStopped = true;
-			agent.ResetPath();
-		}
+		if (m_LocomotionDriver != null)
+			m_LocomotionDriver.HardStop();
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 		LogRouteMoveEvent($"STOP reason=waitAfterArrival group={_waitGroup}");
 #endif
 		MarkFacingArrowsDirty();
+		NotifyRouteLifecycleChanged();
 	}
 
 	/// <summary>Pause on a wait binding without completing the active leg (segment-start waits).</summary>
@@ -7068,17 +7227,14 @@ public sealed class RtsUnitMember : MonoBehaviour
 		ClearSmoothingArcState();
 		ResetContinuousRouteLocomotionFlags();
 
-		NavMeshAgent agent = GetComponent<NavMeshAgent>();
-		if (agent != null && agent.isOnNavMesh)
-		{
-			agent.isStopped = true;
-			agent.ResetPath();
-		}
+		if (m_LocomotionDriver != null)
+			m_LocomotionDriver.HardStop();
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 		LogRouteMoveEvent($"STOP reason=waitRouteBinding group={_waitGroup}");
 #endif
 		MarkFacingArrowsDirty();
+		NotifyRouteLifecycleChanged();
 	}
 
 	private static bool IsWaitBindingAtSegmentEnd(float _segmentT)
@@ -7148,17 +7304,17 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	private void ResumeAgentAfterRouteGate(string _reason = "unspecified")
 	{
-		NavMeshAgent agent = GetComponent<NavMeshAgent>();
-		if (agent != null && agent.isOnNavMesh)
+		if (m_LocomotionDriver != null)
 		{
-			if (agent.isStopped)
+			NavMeshAgent agent = m_LocomotionDriver.GetComponent<NavMeshAgent>();
+			if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh && agent.isStopped)
 			{
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 				LogRouteMoveEvent($"AGENT_UNSTOP reason={_reason}");
 #endif
 			}
 
-			agent.isStopped = false;
+			m_LocomotionDriver.ResumeLocomotion();
 		}
 	}
 

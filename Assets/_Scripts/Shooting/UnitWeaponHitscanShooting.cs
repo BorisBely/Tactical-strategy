@@ -26,6 +26,7 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 	[SerializeField] private UnitStanceCombatModifiers m_StanceCombatModifiers;
 	[SerializeField] private UnitWeaponAimProgressController m_AimProgressController;
 	[SerializeField] private UnitWeaponFireDisciplineController m_FireDisciplineController;
+	[SerializeField] private UnitWeaponFireController m_FireController;
 	[SerializeField] private UnitWeaponRecoilController m_RecoilController;
 	[SerializeField] private UnitWeaponReadyHandsLayer m_ReadyHands;
 	[SerializeField] private UnitVision m_Vision;
@@ -98,6 +99,8 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 	private readonly HashSet<ProcessedBodyPartHit> m_ProcessedBodyPartHits = new HashSet<ProcessedBodyPartHit>();
 	private readonly Dictionary<DamageableTarget, ShotgunTargetPelletBudget> m_ShotgunPelletBudgets =
 		new Dictionary<DamageableTarget, ShotgunTargetPelletBudget>();
+	private Transform m_IncomingFireAimTarget;
+	private bool m_IncomingFirePublishedThisShot;
 	#endregion
 
 	#region Unity Lifecycle
@@ -125,6 +128,8 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 			m_AimProgressController = GetComponent<UnitWeaponAimProgressController>();
 		if (m_FireDisciplineController == null)
 			m_FireDisciplineController = GetComponent<UnitWeaponFireDisciplineController>();
+		if (m_FireController == null)
+			m_FireController = GetComponent<UnitWeaponFireController>();
 		if (m_RecoilController == null)
 			m_RecoilController = GetComponent<UnitWeaponRecoilController>();
 		if (m_ReadyHands == null)
@@ -188,6 +193,16 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		int _pelletCount,
 		in WeaponShotAccuracyContext _accuracy)
 	{
+		if (m_TargetSelector != null && m_TargetSelector.SelectedTarget != null)
+		{
+			m_IncomingFireAimTarget = m_TargetSelector.SelectedTarget;
+			if (!m_IncomingFirePublishedThisShot)
+			{
+				m_IncomingFirePublishedThisShot = true;
+				CombatEventHub.Publish(CombatEvent.Gunshot(this, this, m_IncomingFireAimTarget, _origin));
+			}
+		}
+
 		if (!UnitActionLog.Enabled)
 			return;
 
@@ -224,8 +239,47 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 			" pellet=" + (_pelletIndex + 1) + "/" + _pelletCount;
 		if (_ammo != null)
 			payload += " ammo=" + _ammo.name;
-		UnitActionLog.Write(this, UnitActionLog.Shot, payload);
-		UnitActionLog.Timeline(UnitActionLog.Shot, "actor=" + UnitActionLog.Slot(this) + " " + payload);
+		if (m_FireController != null && m_FireController.HasLastShotCadence)
+		{
+			float rpmAct = m_FireController.LastShotDtSeconds > 0.001f
+				? 60f / m_FireController.LastShotDtSeconds
+				: 0f;
+			float rpm = m_WeaponRuntime != null
+				? m_WeaponRuntime.GetFireRateRpm(m_FireController.LastShotFireMode)
+				: 0f;
+			string dtText = m_FireController.LastShotDtSeconds >= 0f
+				? UnitActionLog.F3(m_FireController.LastShotDtSeconds)
+				: "-";
+			string rpmActText = m_FireController.LastShotDtSeconds > 0.001f
+				? rpmAct.ToString("0", System.Globalization.CultureInfo.InvariantCulture)
+				: "-";
+			payload +=
+				" mode=" + m_FireController.LastShotFireMode +
+				" dt=" + dtText +
+				" expect=" + UnitActionLog.F3(m_FireController.LastShotExpectedIntervalSeconds) +
+				" rpm=" + rpm.ToString("0", System.Globalization.CultureInfo.InvariantCulture) +
+				" rpmAct=" + rpmActText;
+		}
+
+		if (m_FireDisciplineController != null && m_FireDisciplineController.HasActivePlan)
+		{
+			WeaponFireDisciplinePlan plan = m_FireDisciplineController.CurrentPlan;
+			payload +=
+				" series=" + (m_FireDisciplineController.DebugShotsFiredInSeries + 1) + "/" + plan.SeriesShotCount +
+				" band=" + plan.DistanceBand +
+				" disc=" + plan.EffectiveDiscipline;
+		}
+
+		if (m_AimProgressController != null)
+			payload += " aimTime=" + UnitActionLog.F3(m_AimProgressController.CurrentAimTimeSeconds);
+		UnitDiagnosticLog.Write(this, UnitActionLog.Shot, payload);
+		UnitDiagnosticLog.Write(this, UnitActionLog.ShotResult, payload);
+		if (_outcome.Result == WeaponShotHitResult.HitTarget)
+			UnitDiagnosticCounters.AddShot("targetHits");
+		else if (_outcome.Result == WeaponShotHitResult.HitOther)
+			UnitDiagnosticCounters.AddShot("worldHits");
+		else
+			UnitDiagnosticCounters.AddShot("otherHits");
 	}
 
 	private void HandleShotFired(AmmoDefinition _ammo)
@@ -237,6 +291,8 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		if (weapon == null)
 			return;
 
+		m_IncomingFireAimTarget = null;
+		m_IncomingFirePublishedThisShot = false;
 		Transform fireOrigin = weapon.FireOriginTransform;
 		Vector3 origin = fireOrigin.position + fireOrigin.forward * m_BarrelRayStartOffset;
 		Vector3 baseDirection = GetGameplayShotDirection(origin, fireOrigin, _ammo);
@@ -281,13 +337,26 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		}
 
 		m_ShotgunPelletBudgets.Clear();
-		PublishGunshotCombatEvent(origin);
+		if (!m_IncomingFirePublishedThisShot)
+		{
+			Transform aimed = m_IncomingFireAimTarget != null
+				? m_IncomingFireAimTarget
+				: ResolveAimedTarget();
+			CombatEventHub.Publish(CombatEvent.Gunshot(this, this, aimed, origin));
+		}
 	}
 
-	private void PublishGunshotCombatEvent(Vector3 _origin)
+	private Transform ResolveAimedTarget()
 	{
-		Transform aimed = m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
-		CombatEventHub.Publish(CombatEvent.Gunshot(this, this, aimed, _origin));
+		TargetSelector selector = m_TargetSelector != null
+			? m_TargetSelector
+			: GetComponentInParent<TargetSelector>();
+		if (selector == null)
+			return null;
+		Transform engageable = selector.GetEngageableSelectedTarget();
+		if (engageable != null)
+			return engageable;
+		return selector.SelectedTarget;
 	}
 
 	private UnitCombatStats ResolveCombatStats()

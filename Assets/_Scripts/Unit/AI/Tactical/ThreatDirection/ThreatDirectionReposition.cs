@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -68,8 +68,8 @@ public sealed class ThreatDirectionReposition
 
 	public ThreatDirectionRepositionResult Evaluate(
 		in ThreatDirectionKnowledge _knowledge,
-		CoverCandidate _occupying,
-		IReadOnlyList<CoverCandidate> _candidates,
+		LegacyCoverCandidate _occupying,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		in CoverSituation _situation,
 		float _angleDeltaDegrees)
 	{
@@ -146,7 +146,7 @@ public sealed class ThreatDirectionReposition
 	#endregion
 
 	#region Private Methods
-	private static CoverPositionEvaluation Stamp(CoverCandidate _candidate, in CoverSituation _situation)
+	private static CoverPositionEvaluation Stamp(LegacyCoverCandidate _candidate, in CoverSituation _situation)
 	{
 		return ThreatDirectionCoverMath.Stamp(
 			CoverScoreMath.EvaluateOne(_candidate, in _situation, null),
@@ -154,25 +154,33 @@ public sealed class ThreatDirectionReposition
 	}
 
 	private static void PickBest(
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		in CoverSituation _situation,
 		ref CoverPositionEvaluation _best,
 		ref int _bestId)
 	{
+		bool hasBest = ThreatDirectionCoverMath.IsUsableWithThreat(_best, in _situation);
+		if (!hasBest)
+		{
+			_best = default;
+			_bestId = 0;
+		}
+
 		if (_candidates == null)
 			return;
 		for (int i = 0; i < _candidates.Count; i++)
 		{
-			CoverCandidate candidate = _candidates[i];
+			LegacyCoverCandidate candidate = _candidates[i];
 			if (candidate == null)
 				continue;
 			CoverPositionEvaluation evaluation = Stamp(candidate, in _situation);
-			if (!evaluation.Valid)
+			if (!ThreatDirectionCoverMath.IsUsableWithThreat(evaluation, in _situation))
 				continue;
-			if (!ThreatDirectionCoverMath.IsBetterPreference(evaluation, _best))
+			if (hasBest && !ThreatDirectionCoverMath.IsBetterPreference(evaluation, _best))
 				continue;
 			_best = evaluation;
 			_bestId = candidate.CandidateId;
+			hasBest = true;
 		}
 	}
 	#endregion

@@ -33,6 +33,8 @@ public sealed class WeaponVisualRecoilApplicator : MonoBehaviour
 
 	private void LateUpdate()
 	{
+		if (PerformanceIsolation.DisableAnimationIk)
+			return;
 		AppliedThisFrame = false;
 		if (m_Recoil == null || !m_Recoil.isActiveAndEnabled ||
 		    !m_Recoil.ShouldApplyOverlayThisFrame() ||

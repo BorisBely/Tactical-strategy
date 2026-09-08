@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -101,8 +101,8 @@ public sealed class EmergencyCoverSolver
 		bool _immediateThreat,
 		UnitAIState _state,
 		in CoverSituation _situation,
-		CoverCandidate _occupying,
-		IReadOnlyList<CoverCandidate> _candidates)
+		LegacyCoverCandidate _occupying,
+		IReadOnlyList<LegacyCoverCandidate> _candidates)
 	{
 		if (!m_HasCache || !_immediateThreat || !AllowsOverlay(_state))
 			return false;
@@ -113,8 +113,8 @@ public sealed class EmergencyCoverSolver
 		bool _immediateThreat,
 		UnitAIState _state,
 		in CoverSituation _situation,
-		CoverCandidate _occupying,
-		IReadOnlyList<CoverCandidate> _lastCandidates,
+		LegacyCoverCandidate _occupying,
+		IReadOnlyList<LegacyCoverCandidate> _lastCandidates,
 		ICoverLineOfSightProbe _los)
 	{
 		if (!_immediateThreat || !AllowsOverlay(_state))
@@ -130,8 +130,8 @@ public sealed class EmergencyCoverSolver
 		bool _immediateThreat,
 		UnitAIState _state,
 		in CoverSituation _situation,
-		IReadOnlyList<CoverCandidate> _candidates,
-		CoverCandidate _occupying,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
+		LegacyCoverCandidate _occupying,
 		ICoverLineOfSightProbe _los = null,
 		CoverOccupancyBoard _occupancy = null)
 	{
@@ -186,7 +186,7 @@ public sealed class EmergencyCoverSolver
 	}
 
 	private EmergencyCoverDecision Stay(
-		CoverCandidate _occupying,
+		LegacyCoverCandidate _occupying,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los)
 	{
@@ -206,7 +206,7 @@ public sealed class EmergencyCoverSolver
 	}
 
 	private EmergencyCoverDecision Pick(
-		IReadOnlyList<CoverCandidate> _candidates,
+		IReadOnlyList<LegacyCoverCandidate> _candidates,
 		in CoverSituation _situation,
 		ICoverLineOfSightProbe _los,
 		CoverOccupancyBoard _occupancy)
@@ -220,7 +220,7 @@ public sealed class EmergencyCoverSolver
 		{
 			for (int i = 0; i < _candidates.Count; i++)
 			{
-				CoverCandidate candidate = _candidates[i];
+				LegacyCoverCandidate candidate = _candidates[i];
 				CoverEmergencyEvaluation evaluation = CoverEmergencyScoreMath.Evaluate(
 					candidate, in _situation, _los);
 				m_Scratch.Add(evaluation);
@@ -268,7 +268,7 @@ public sealed class EmergencyCoverSolver
 		EmergencyCoverResult _result,
 		EmergencyCoverReason _reason)
 	{
-		CoverCandidate candidate = _evaluation.Candidate;
+		LegacyCoverCandidate candidate = _evaluation.Candidate;
 		return new EmergencyCoverDecision
 		{
 			Active = true,
@@ -319,8 +319,8 @@ public sealed class EmergencyCoverSolver
 		bool _immediateThreat,
 		UnitAIState _state,
 		in CoverSituation _situation,
-		CoverCandidate _occupying,
-		IReadOnlyList<CoverCandidate> _candidates)
+		LegacyCoverCandidate _occupying,
+		IReadOnlyList<LegacyCoverCandidate> _candidates)
 	{
 		int fingerprint = 0;
 		int version = _situation.GeometryVersion;
@@ -328,7 +328,7 @@ public sealed class EmergencyCoverSolver
 		{
 			for (int i = 0; i < _candidates.Count; i++)
 			{
-				CoverCandidate candidate = _candidates[i];
+				LegacyCoverCandidate candidate = _candidates[i];
 				if (candidate == null)
 					continue;
 				fingerprint = (fingerprint * 397) ^ candidate.CandidateId;

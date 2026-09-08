@@ -67,6 +67,8 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	private ItemInstanceState m_ActiveInstanceState;
 	private GameObject m_HandLauncherInstance;
 	private GameObject m_HandRocketInstance;
+	private bool m_HandLauncherLodVisible = true;
+	private bool m_HandRocketLodVisible = true;
 	private Transform m_MuzzleTransform;
 	private Transform m_BackblastTransform;
 	private Transform m_RightHandIkTargetTransform;
@@ -232,6 +234,35 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	public bool HasAnyRocketLauncher()
 	{
 		return TryFindBestLauncher(out _, out _);
+	}
+
+	public void ApplyVisualLod(
+		float _distanceMeters,
+		VisualLodPolicy _policy,
+		bool _forceVisible,
+		float _showHysteresis)
+	{
+		float handPropHide = _policy != null
+			? _policy.HandPropHideMeters
+			: VisualLodPolicy.DefaultHandPropHideMeters;
+		float launcherHide = _policy != null
+			? _policy.HolsterHideMeters
+			: VisualLodPolicy.DefaultHolsterHideMeters;
+
+		m_HandLauncherLodVisible = VisualLodMath.ApplyGameObject(
+			m_HandLauncherInstance,
+			_distanceMeters,
+			launcherHide,
+			m_HandLauncherLodVisible,
+			_showHysteresis,
+			_forceVisible);
+		m_HandRocketLodVisible = VisualLodMath.ApplyGameObject(
+			m_HandRocketInstance,
+			_distanceMeters,
+			handPropHide,
+			m_HandRocketLodVisible,
+			_showHysteresis,
+			_forceVisible);
 	}
 
 	public bool TryGetBestLauncherBagIndex(out int _bagIndex)
@@ -1178,6 +1209,9 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 			poseTuner.ApplyActiveTargetPoseToWeapon();
 		else
 			m_EquippedWeaponPose?.ApplyImmediateFromEquipment();
+
+		m_HandLauncherLodVisible = false;
+		VisualLod.NotifyUnit(this);
 	}
 
 	private void SpawnRpgRocketHandVisual()
@@ -1213,6 +1247,8 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		}
 
 		DisablePhysicsRecursive(m_HandRocketInstance);
+		m_HandRocketLodVisible = false;
+		VisualLod.NotifyUnit(this);
 	}
 
 	private void TrySpawnProjectile()

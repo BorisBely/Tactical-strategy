@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -7,5 +7,5 @@ using UnityEngine;
 /// </summary>
 public interface ICoverCandidateSource
 {
-	void Generate(CoverRegionId _region, Bounds _bounds, int _geometryVersion, List<CoverCandidate> _destination);
+	void Generate(CoverRegionId _region, Bounds _bounds, int _geometryVersion, List<LegacyCoverCandidate> _destination);
 }

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -6,7 +6,7 @@ using UnityEngine;
 /// </summary>
 public interface ICoverWindowProbe
 {
-	bool TryInspect(CoverCandidate _opening, out CoverWindowHit _hit);
+	bool TryInspect(LegacyCoverCandidate _opening, out CoverWindowHit _hit);
 }
 
 /// <summary>
@@ -28,7 +28,7 @@ public static class CoverWindowGeometry
 {
 	#region Public Methods
 	public static void TagWindows(
-		List<CoverCandidate> _candidates,
+		List<LegacyCoverCandidate> _candidates,
 		ICoverWindowProbe _probe,
 		CoverGenerationSettings _settings)
 	{
@@ -38,7 +38,7 @@ public static class CoverWindowGeometry
 		_ = _settings;
 		for (int i = 0; i < _candidates.Count; i++)
 		{
-			CoverCandidate candidate = _candidates[i];
+			LegacyCoverCandidate candidate = _candidates[i];
 			if (candidate == null || !candidate.OpeningValid)
 				continue;
 			if (!_probe.TryInspect(candidate, out CoverWindowHit hit) || !hit.HasTransparentPane)

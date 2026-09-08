@@ -350,9 +350,6 @@ public sealed class ShootingRangeManager : MonoBehaviour
 
 	public void ApplyPlayerVisionRange()
 	{
-		if (DetectionHarnessPlayMode.IsCalibrationPlay)
-			return;
-
 #if UNITY_2023_1_OR_NEWER
 		UnitVision[] visions = FindObjectsByType<UnitVision>(FindObjectsInactive.Exclude);
 #else

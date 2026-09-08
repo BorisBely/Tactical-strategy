@@ -1,9 +1,9 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
 
 /// <summary>
-/// #13.1 local geometry → positional CoverCandidate. #13.2 classifies kept candidates in the same generate.
+/// #13.1 local geometry → positional LegacyCoverCandidate. #13.2 classifies kept candidates in the same generate.
 /// </summary>
 public sealed class CoverCandidateGenerator : ICoverCandidateSource
 {
@@ -21,7 +21,7 @@ public sealed class CoverCandidateGenerator : ICoverCandidateSource
 	private readonly List<CoverGeometrySurface> m_Surfaces = new List<CoverGeometrySurface>(32);
 	private readonly List<CoverOpeningSeed> m_Openings = new List<CoverOpeningSeed>(8);
 	private readonly List<CoverCornerSeed> m_Corners = new List<CoverCornerSeed>(8);
-	private readonly List<CoverCandidate> m_Scratch = new List<CoverCandidate>(32);
+	private readonly List<LegacyCoverCandidate> m_Scratch = new List<LegacyCoverCandidate>(32);
 	private readonly List<CoverRejectedSample> m_Rejected = new List<CoverRejectedSample>(32);
 	private readonly RaycastHit[] m_RayHits = new RaycastHit[8];
 	#endregion
@@ -64,7 +64,7 @@ public sealed class CoverCandidateGenerator : ICoverCandidateSource
 		CoverRegionId _region,
 		Bounds _bounds,
 		int _geometryVersion,
-		List<CoverCandidate> _destination)
+		List<LegacyCoverCandidate> _destination)
 	{
 		Stopwatch watch = Stopwatch.StartNew();
 		LastSampleCount = 0;
@@ -101,7 +101,7 @@ public sealed class CoverCandidateGenerator : ICoverCandidateSource
 		{
 			for (int i = 0; i < m_Scratch.Count; i++)
 			{
-				CoverCandidate candidate = m_Scratch[i];
+				LegacyCoverCandidate candidate = m_Scratch[i];
 				m_Classifier.Classify(candidate, m_Occlusion, m_ClassSettings, CoverThreatFrame.CoverBacked);
 				LastClassificationCount++;
 				candidate.CandidateId = i + 1;
@@ -120,7 +120,7 @@ public sealed class CoverCandidateGenerator : ICoverCandidateSource
 			CoverCornerGeometry.AbsorbCornerEdges(_destination, m_Settings);
 			for (int i = 0; i < _destination.Count; i++)
 			{
-				CoverCandidate candidate = _destination[i];
+				LegacyCoverCandidate candidate = _destination[i];
 				if (candidate == null)
 					continue;
 				CoverClassifier.FinalizeBake(candidate);
@@ -302,7 +302,7 @@ public sealed class CoverCandidateGenerator : ICoverCandidateSource
 			return;
 		}
 
-		var candidate = new CoverCandidate
+		var candidate = new LegacyCoverCandidate
 		{
 			Position = sampled,
 			Normal = _normal,
@@ -404,7 +404,7 @@ public sealed class CoverCandidateGenerator : ICoverCandidateSource
 		if (!UnitActionLog.Enabled)
 			return;
 		UnitActionLog.Timeline(
-			UnitActionLog.CoverCandidate,
+			UnitActionLog.LegacyCoverCandidate,
 			"region=" + _region.LogLabel + " kept=" + _kept);
 	}
 	#endregion

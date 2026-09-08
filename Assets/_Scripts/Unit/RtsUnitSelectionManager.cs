@@ -417,6 +417,9 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 	private void OnGUI()
 	{
+		if (PerformanceIsolation.DisableRuntimeImgui)
+			return;
+		PerfDiagWork.OnGuiCalls++;
 		if (m_IsDraggingSelection)
 		{
 			Rect rect = GetSelectionRect(m_LeftMouseDownScreen, Mouse.current != null ? Mouse.current.position.ReadValue() : m_LeftMouseDownScreen);

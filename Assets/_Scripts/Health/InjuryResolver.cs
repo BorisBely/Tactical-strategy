@@ -48,6 +48,7 @@ public sealed class InjuryResolver : MonoBehaviour
 		UnitBodyHitZone hitZone = ResolveHitZone(_info.HitCollider);
 		DamageSourceType source = ResolveDamageSource(_info.Ammo);
 		_injury = InjuryRollTable.ResolveFromHitZone(hitZone, source);
+		TacticalWoundContract.NoteIncomingHit(this, _info.Damage, "Damage");
 		m_UnitHealth.AddInjury(_injury);
 
 		LogInjury(
@@ -92,6 +93,7 @@ public sealed class InjuryResolver : MonoBehaviour
 		}
 
 		_injury = InjuryRollTable.RollBlunt(bodyPart, _severe);
+		TacticalWoundContract.NoteIncomingHit(this, _info.Damage, "Blunt");
 		m_UnitHealth.AddInjury(_injury);
 
 		LogInjury(

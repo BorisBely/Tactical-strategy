@@ -12,7 +12,7 @@ public static class CoverDiagnosticLog
 	#endregion
 
 	#region Public Methods
-	public static string CandidateRef(CoverCandidate _candidate)
+	public static string CandidateRef(LegacyCoverCandidate _candidate)
 	{
 		if (_candidate == null)
 			return "MISSING";
@@ -33,7 +33,6 @@ public static class CoverDiagnosticLog
 			" bestScore=" + UnitActionLog.F1(_decision.BestScore) +
 			" switchingCost=" + UnitActionLog.F1(_decision.SwitchingCost);
 		Write(_actor, UnitActionLog.CoverDecision, payload);
-		Write(_actor, UnitActionLog.PositionDecision, payload);
 	}
 
 	public static void Invalid(Component _actor, int _coverId, string _reason)
@@ -46,7 +45,7 @@ public static class CoverDiagnosticLog
 		Write(_actor, UnitActionLog.CoverInvalid, payload);
 	}
 
-	public static void Ref(Component _actor, int _coverId, CoverCandidate _candidate, string _phase)
+	public static void Ref(Component _actor, int _coverId, LegacyCoverCandidate _candidate, string _phase)
 	{
 		if (!UnitActionLog.Enabled || _coverId == 0 || string.IsNullOrEmpty(_phase))
 			return;

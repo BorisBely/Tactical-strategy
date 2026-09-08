@@ -11,7 +11,7 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 {
 	#region Constants
 	private const int c_HitCapacity = 256;
-	private const float c_MinFaceLength = 0.8f;
+	private const float c_LegacyMinFaceLength = 0.8f;
 	private const float c_MinFaceHeight = 0.8f;
 	private const int c_DetailedMeshTriangleThreshold = 24;
 	private const float c_MaxWallUpDot = 0.35f;
@@ -157,17 +157,33 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 	private void AppendColliderFaces(Collider _collider, List<CoverGeometrySurface> _destination)
 	{
 		int firstAdded = _destination.Count;
+		float minimumFaceLength = m_ObstacleCollectArmed
+			? Mathf.Max(0.05f, m_ObstacleSettings.MinZoneWidthMeters)
+			: c_LegacyMinFaceLength;
 		if (_collider is BoxCollider box)
 		{
-			AppendBoxFaces(box, _destination);
+			AppendBoxFaces(box, minimumFaceLength, _destination);
 		}
 		else if (_collider is MeshCollider meshCollider && meshCollider.sharedMesh != null)
 		{
-			if (!m_ObstacleCollectArmed || !TryAppendDetailedMeshFaces(meshCollider, _destination))
-				AppendOrientedBoundsFaces(_collider.transform, meshCollider.sharedMesh.bounds, _destination);
+			if (!m_ObstacleCollectArmed ||
+			    !TryAppendDetailedMeshFaces(meshCollider, minimumFaceLength, _destination))
+			{
+				AppendOrientedBoundsFaces(
+					_collider.transform,
+					meshCollider.sharedMesh.bounds,
+					minimumFaceLength,
+					_destination);
+			}
 		}
 		else
-			AppendOrientedBoundsFaces(_collider.transform, LocalColliderBounds(_collider), _destination);
+		{
+			AppendOrientedBoundsFaces(
+				_collider.transform,
+				LocalColliderBounds(_collider),
+				minimumFaceLength,
+				_destination);
+		}
 
 		if (m_ObstacleCollectArmed)
 			RemoveInternallyOccludedFaces(_collider, firstAdded, _destination);
@@ -232,6 +248,7 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 
 	private static bool TryAppendDetailedMeshFaces(
 		MeshCollider _collider,
+		float _minimumFaceLength,
 		List<CoverGeometrySurface> _destination)
 	{
 		Mesh mesh = _collider.sharedMesh;
@@ -298,7 +315,7 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 
 			float height = Mathf.Max(a.y, b.y, c.y) - Mathf.Min(a.y, b.y, c.y);
 			float length = Mathf.Sqrt(longestSqr);
-			if (length < c_MinFaceLength || height < c_MinFaceHeight)
+			if (length < _minimumFaceLength || height < c_MinFaceHeight)
 				continue;
 
 			Vector3 planarNormal = Flatten(triangleNormal);
@@ -316,6 +333,7 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 				tangent,
 				length,
 				height,
+				_minimumFaceLength,
 				_destination);
 		}
 
@@ -349,22 +367,34 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 		return new Bounds(localCenter, localSize);
 	}
 
-	private static void AppendBoxFaces(BoxCollider _box, List<CoverGeometrySurface> _destination)
+	private static void AppendBoxFaces(
+		BoxCollider _box,
+		float _minimumFaceLength,
+		List<CoverGeometrySurface> _destination)
 	{
-		AppendOrientedBoundsFaces(_box.transform, new Bounds(_box.center, _box.size), _destination);
+		AppendOrientedBoundsFaces(
+			_box.transform,
+			new Bounds(_box.center, _box.size),
+			_minimumFaceLength,
+			_destination);
 	}
 
 	private static void AppendOrientedBoundsFaces(
 		Transform _transform,
 		Bounds _localBounds,
+		float _minimumFaceLength,
 		List<CoverGeometrySurface> _destination)
 	{
 		Vector3 center = _localBounds.center;
 		Vector3 size = _localBounds.size;
-		TryAppendLocalFace(_transform, center, size, Vector3.right, Vector3.forward, _destination);
-		TryAppendLocalFace(_transform, center, size, Vector3.left, Vector3.forward, _destination);
-		TryAppendLocalFace(_transform, center, size, Vector3.forward, Vector3.right, _destination);
-		TryAppendLocalFace(_transform, center, size, Vector3.back, Vector3.right, _destination);
+		TryAppendLocalFace(
+			_transform, center, size, Vector3.right, Vector3.forward, _minimumFaceLength, _destination);
+		TryAppendLocalFace(
+			_transform, center, size, Vector3.left, Vector3.forward, _minimumFaceLength, _destination);
+		TryAppendLocalFace(
+			_transform, center, size, Vector3.forward, Vector3.right, _minimumFaceLength, _destination);
+		TryAppendLocalFace(
+			_transform, center, size, Vector3.back, Vector3.right, _minimumFaceLength, _destination);
 	}
 
 	private static void TryAppendLocalFace(
@@ -373,6 +403,7 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 		Vector3 _boxSize,
 		Vector3 _localNormal,
 		Vector3 _localTangent,
+		float _minimumFaceLength,
 		List<CoverGeometrySurface> _destination)
 	{
 		Vector3 localOrigin = _boxCenter + Vector3.Scale(_localNormal, _boxSize) * 0.5f;
@@ -381,7 +412,14 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 		Vector3 worldTangent = _transform.TransformDirection(_localTangent);
 		float length = _transform.TransformVector(Vector3.Scale(_localTangent, _boxSize)).magnitude;
 		float height = _transform.TransformVector(Vector3.Scale(Vector3.up, _boxSize)).magnitude;
-		TryAppendWorldFace(worldOrigin, worldNormal, worldTangent, length, height, _destination);
+		TryAppendWorldFace(
+			worldOrigin,
+			worldNormal,
+			worldTangent,
+			length,
+			height,
+			_minimumFaceLength,
+			_destination);
 	}
 
 	private static void TryAppendWorldFace(
@@ -390,9 +428,10 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 		Vector3 _tangent,
 		float _length,
 		float _height,
+		float _minimumFaceLength,
 		List<CoverGeometrySurface> _destination)
 	{
-		if (_length < c_MinFaceLength || _height < c_MinFaceHeight)
+		if (_length < _minimumFaceLength || _height < c_MinFaceHeight)
 			return;
 		if (_normal.sqrMagnitude < 0.01f)
 			return;

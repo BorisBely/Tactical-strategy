@@ -187,6 +187,8 @@ public sealed class UnitWeaponArmRecoil : MonoBehaviour
 
 	private void LateUpdate()
 	{
+		if (PerformanceIsolation.DisableAnimationIk)
+			return;
 		AppliedThisFrame = false;
 		m_HasDebugGeometry = false;
 		m_CurrentState = default;

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -210,7 +210,7 @@ public static class TacticalUrbanWallMath
 
 	private static void AddFromCovers(
 		List<TacticalWallAnchor> _destination,
-		IReadOnlyList<CoverCandidate> _covers)
+		IReadOnlyList<LegacyCoverCandidate> _covers)
 	{
 		if (_covers == null)
 			return;
@@ -218,7 +218,7 @@ public static class TacticalUrbanWallMath
 			AddFromCover(_destination, _covers[i]);
 	}
 
-	private static void AddFromCover(List<TacticalWallAnchor> _destination, CoverCandidate _cover)
+	private static void AddFromCover(List<TacticalWallAnchor> _destination, LegacyCoverCandidate _cover)
 	{
 		TacticalWallAnchor anchor = TacticalWallAnchor.FromCover(_cover, CoverWallInsetMeters);
 		AddUnique(_destination, anchor);

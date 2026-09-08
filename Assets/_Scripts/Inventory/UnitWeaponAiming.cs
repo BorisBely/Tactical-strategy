@@ -371,6 +371,11 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 
 	private void Update()
 	{
+		if (PerformanceIsolation.DisableAnimationIk)
+			return;
+		UnitPresentationHub hub = UnitPresentationHub.Ensure(gameObject);
+		if (hub != null && !hub.TryBeginAim())
+			return;
 		if (IsBlockedByRagdoll())
 			return;
 
@@ -430,6 +435,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 
 	private void LateUpdate()
 	{
+		if (PerformanceIsolation.DisableAnimationIk)
+			return;
 		try
 		{
 			TickAimResidualAfterBody();

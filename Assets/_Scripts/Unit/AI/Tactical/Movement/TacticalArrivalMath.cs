@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// #14.7 pure arrival validation. Local checks only. Does not generate cover. Does not replan.
@@ -57,7 +57,7 @@ public static class TacticalArrivalMath
 		return Mathf.Sqrt(CoverSpatialMath.PlanarDistanceSqr(_current, _target));
 	}
 
-	public static bool MatchesRequiredType(CoverCandidate _candidate, CoverType _required)
+	public static bool MatchesRequiredType(LegacyCoverCandidate _candidate, CoverType _required)
 	{
 		if (_candidate == null)
 			return false;
@@ -74,12 +74,18 @@ public static class TacticalArrivalMath
 				return _candidate.PartialValid;
 			case CoverType.Corner:
 				return _candidate.CornerValid;
+			case CoverType.Edge:
+				return _candidate.EdgeValid;
+			case CoverType.Opening:
+				return _candidate.OpeningValid;
+			case CoverType.Window:
+				return _candidate.WindowValid;
 			default:
 				return CoverScoreMath.IsSelectable(_candidate);
 		}
 	}
 
-	public static bool IsCandidateValid(CoverCandidate _candidate, CoverType _required)
+	public static bool IsCandidateValid(LegacyCoverCandidate _candidate, CoverType _required)
 	{
 		return CoverScoreMath.IsSelectable(_candidate) && MatchesRequiredType(_candidate, _required);
 	}
@@ -116,7 +122,7 @@ public static class TacticalArrivalMath
 			return Success(in seed, TacticalArrivalResult.Acquired, CurrentTacticalPosition.Invalid);
 		}
 
-		CoverCandidate candidate = _situation.Candidate;
+		LegacyCoverCandidate candidate = _situation.Candidate;
 		CoverType required = _situation.RequiredCoverType != CoverType.None
 			? _situation.RequiredCoverType
 			: candidate.CoverType;
@@ -189,7 +195,7 @@ public static class TacticalArrivalMath
 		};
 	}
 
-	private static bool HasGeometryMismatch(in TacticalArrivalSituation _situation, CoverCandidate _candidate)
+	private static bool HasGeometryMismatch(in TacticalArrivalSituation _situation, LegacyCoverCandidate _candidate)
 	{
 		if (_situation.GeometryVersion == 0)
 			return false;
@@ -209,7 +215,7 @@ public static class TacticalArrivalMath
 
 	private static bool TryOccupancyFail(
 		in TacticalArrivalSituation _situation,
-		CoverCandidate _candidate,
+		LegacyCoverCandidate _candidate,
 		in TacticalArrivalDecision _seed,
 		out TacticalArrivalDecision _failed)
 	{
