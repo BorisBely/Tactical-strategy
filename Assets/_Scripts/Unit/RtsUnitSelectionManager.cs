@@ -464,6 +464,45 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		}
 	}
 
+	/// <summary>
+	/// Stage 2.2a: programmatic group move with formation offsets (test seam,
+	/// no mouse required). Returns the number of units that received an order.
+	/// </summary>
+	public int IssueGroupMove(
+		List<RtsUnitMember> _units,
+		Vector3 _point,
+		UnitClickToMove.MoveTier _tier = UnitClickToMove.MoveTier.Walk)
+	{
+		if (_units == null)
+			return 0;
+
+		List<RtsUnitMember> valid = new List<RtsUnitMember>(_units.Count);
+		for (int i = 0; i < _units.Count; i++)
+		{
+			RtsUnitMember unit = _units[i];
+			if (unit != null && UnitFallenStateUtility.IsRtsControllable(unit) && !valid.Contains(unit))
+				valid.Add(unit);
+		}
+
+		if (valid.Count == 0)
+			return 0;
+
+		FormationLayoutUtility.FormationBuildResult built =
+			BuildFormationLayout(valid, _point, null, _forceRebuildBindings: true);
+
+		int issued = 0;
+		for (int i = 0; i < valid.Count; i++)
+		{
+			Vector3 offset = built.Offsets != null && i < built.Offsets.Count
+				? built.Offsets[i]
+				: Vector3.zero;
+			valid[i].IssueMoveOrder(ResolveFormationDestination(_point, offset), _tier);
+			issued++;
+		}
+
+		return issued;
+	}
+
 	public void CommandSelectedStanding()
 	{
 		CommandSelectedStance(LocomotionStance.Standing);
@@ -7231,13 +7270,20 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			RefreshSelectionState();
 	}
 
-	private void SetSelection(List<RtsUnitMember> _units)
+	/// <summary>Stage 2.2a: programmatic selection (test seam, no mouse required).</summary>
+	public void SetSelection(List<RtsUnitMember> _units)
 	{
 		ClearAllPathInteractions();
 		ClearSelectionVisualsOnly();
 		if (_units != null && _units.Count > 0)
 			ClearSelectedVehicle();
 		m_SelectedUnits.Clear();
+
+		if (_units == null)
+		{
+			RefreshSelectionState();
+			return;
+		}
 
 		for (int i = 0; i < _units.Count; i++)
 		{
