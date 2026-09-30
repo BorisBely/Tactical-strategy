@@ -496,7 +496,11 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			Vector3 offset = built.Offsets != null && i < built.Offsets.Count
 				? built.Offsets[i]
 				: Vector3.zero;
-			valid[i].IssueMoveOrder(ResolveFormationDestination(_point, offset), _tier);
+			// Same two-call sequence as ExecuteWalkOrder: route metadata first,
+			// then the driver order.
+			Vector3 dest = ResolveFormationDestination(_point, offset);
+			valid[i].SetDestinationDirect(dest, _tier);
+			valid[i].IssueMoveOrder(dest, _tier);
 			issued++;
 		}
 
