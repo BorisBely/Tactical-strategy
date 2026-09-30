@@ -6,7 +6,8 @@ using System.Text;
 using UnityEngine;
 
 /// <summary>
-/// Owns one Play-session folder under <c>Assets/_Docs/Logs/Runtime/Infantry_*</c>.
+/// Owns one Play-session folder under <c>&lt;ProjectRoot&gt;/Logs/Runtime/Infantry_*</c>
+/// (outside Assets, git-ignored — Stage 0.1).
 /// File-only. Closed on Play exit / domain reload.
 /// </summary>
 public static class UnitActionLogSession
@@ -288,6 +289,29 @@ public static class UnitActionLogSession
 	#endregion
 
 	#region Private Methods
+	/// <summary>Stage 0.1: session logs live outside Assets so Play sessions never dirty git.</summary>
+	private static string GetProjectLogsRoot()
+	{
+		try
+		{
+			string projectRoot = Directory.GetParent(Application.dataPath)?.FullName;
+			if (!string.IsNullOrEmpty(projectRoot))
+			{
+				string logs = Path.Combine(projectRoot, "Logs");
+				Directory.CreateDirectory(logs);
+				return logs;
+			}
+		}
+		catch
+		{
+			// fall through to persistentDataPath
+		}
+
+		string fallback = Path.Combine(Application.persistentDataPath, "Logs");
+		Directory.CreateDirectory(fallback);
+		return fallback;
+	}
+
 	private static void EnsureFolder()
 	{
 		if (!string.IsNullOrEmpty(s_Folder))
@@ -295,7 +319,7 @@ public static class UnitActionLogSession
 
 		try
 		{
-			string runtime = Path.Combine(Application.dataPath, "_Docs", "Logs", "Runtime");
+			string runtime = Path.Combine(GetProjectLogsRoot(), "Runtime");
 			Directory.CreateDirectory(runtime);
 			string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
 			s_Folder = Path.Combine(runtime, "Infantry_" + stamp);

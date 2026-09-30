@@ -7,13 +7,37 @@ using UnityEngine;
 namespace VehicleNavigation
 {
 	/// <summary>
-	/// File-only vehicle logging. Test harness → <c>_Docs/Logs/Tests</c>;
-	/// free-play vehicles → <c>_Docs/Logs/Runtime</c>. Never spams the Unity console.
-	/// </summary>
-	public static class VehicleFileLog
+		/// File-only vehicle logging. Test harness → <c>_Docs/Logs/Tests</c> (on-demand, git-ignored);
+		/// free-play vehicles → <c>&lt;ProjectRoot&gt;/Logs/VehicleRuntime</c> (outside Assets, git-ignored).
+		/// Never spams the Unity console.
+		/// </summary>
+		public static class VehicleFileLog
 	{
 		public const string TestsFolderRelative = "_Docs/Logs/Tests";
 		public const string RuntimeFolderRelative = "_Docs/Logs/Runtime";
+
+		/// <summary>Stage 0.1: runtime logs live outside Assets so Play sessions never dirty git.</summary>
+		private static string GetProjectLogsRoot()
+		{
+			try
+			{
+				string projectRoot = Directory.GetParent(Application.dataPath)?.FullName;
+				if (!string.IsNullOrEmpty(projectRoot))
+				{
+					string logs = Path.Combine(projectRoot, "Logs");
+					Directory.CreateDirectory(logs);
+					return logs;
+				}
+			}
+			catch
+			{
+				// fall through to persistentDataPath
+			}
+
+			string fallback = Path.Combine(Application.persistentDataPath, "Logs");
+			Directory.CreateDirectory(fallback);
+			return fallback;
+		}
 
 		private static StreamWriter s_TestWriter;
 		private static readonly HashSet<EntityId> s_TestVehicleIds = new HashSet<EntityId>();
@@ -32,7 +56,7 @@ namespace VehicleNavigation
 
 		public static string GetRuntimeDirectory()
 		{
-			string dir = Path.Combine(Application.dataPath, "_Docs", "Logs", "Runtime");
+			string dir = Path.Combine(GetProjectLogsRoot(), "VehicleRuntime");
 			Directory.CreateDirectory(dir);
 			return dir;
 		}

@@ -79,3 +79,12 @@ __pycache__/
 /_transcript_recovery/
 /[Aa]ssets/_Recovery/
 /[Aa]ssets/_Recovery.meta
+
+# Review roadmap 2026-09-30 (Stage 0.1): runtime/test logs must never be committed.
+# Writers were redirected to <ProjectRoot>/Logs (see VehicleFileLog, UnitActionLogSession).
+/[Aa]ssets/_Docs/Logs/
+/[Aa]ssets/_Docs/Logs.meta
+/[Aa]ssets/_DebugLogs/
+/[Aa]ssets/_DebugLogs.meta
+/ProfilerCaptures/
+/[Aa]ssets/Screenshots/
