@@ -50,12 +50,16 @@ public static class UiInteractionAudioUtility
 
 	public static void WireAllHoverSoundsInLoadedScenes()
 	{
-		Selectable[] selectables = Object.FindObjectsByType<Selectable>(
-			FindObjectsInactive.Include);
+		// Stage 1.1.#1: Selectable maintains its own registry — no native
+		// FindObjectsByType over all scenes. Dropdown items are Toggles
+		// (Selectable), so they are covered by the same sweep.
+		Selectable[] selectables = Selectable.allSelectablesArray;
 		for (int i = 0; i < selectables.Length; i++)
-			EnsureHoverSoundOn(selectables[i].gameObject);
-
-		WireExpandedDropdownItems();
+		{
+			Selectable selectable = selectables[i];
+			if (selectable != null)
+				EnsureHoverSoundOn(selectable.gameObject);
+		}
 	}
 
 	public static void WireExpandedDropdownItems()
