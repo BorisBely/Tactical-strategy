@@ -181,6 +181,10 @@ namespace VehicleNavigation
 			    && _geometry.FrontDiagonalRightClearance >= _minDistance * 0.6f;
 		}
 
+		// Stage 1.1.#3: reused probe buffer — RaycastNonAlloc instead of
+		// RaycastAll + Array.Sort with a lambda (both allocated per call).
+		private static readonly RaycastHit[] s_ClearanceHits = new RaycastHit[32];
+
 		private static float RayClearance(
 			Vector3 _origin,
 			Vector3 _dir,
@@ -193,29 +197,30 @@ namespace VehicleNavigation
 				return _max;
 			_dir.Normalize();
 
-			RaycastHit[] hits = Physics.RaycastAll(
+			int hitCount = Physics.RaycastNonAlloc(
 				_origin,
 				_dir,
+				s_ClearanceHits,
 				_max,
 				_mask,
 				QueryTriggerInteraction.Ignore);
 
-			if (hits == null || hits.Length == 0)
+			if (hitCount == 0)
 				return _max;
 
-			System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-
-			for (int i = 0; i < hits.Length; i++)
+			float best = _max;
+			for (int i = 0; i < hitCount; i++)
 			{
-				Collider col = hits[i].collider;
+				Collider col = s_ClearanceHits[i].collider;
 				if (col == null)
 					continue;
 				if (_ignoreSelf != null && _ignoreSelf.Contains(col))
 					continue;
-				return hits[i].distance;
+				if (s_ClearanceHits[i].distance < best)
+					best = s_ClearanceHits[i].distance;
 			}
 
-			return _max;
+			return best;
 		}
 	}
 }

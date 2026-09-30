@@ -52,6 +52,8 @@ public sealed class UnitStabilizedUnconsciousPoseController : MonoBehaviour
 
 	#region Private Fields
 	private static readonly int s_IsStabilizedSleeping = Animator.StringToHash(ParamIsStabilizedSleeping);
+	// Stage 1.1.#3: reused ground-probe buffer — RaycastNonAlloc instead of RaycastAll.
+	private static readonly RaycastHit[] s_GroundProbeHits = new RaycastHit[16];
 
 	private readonly List<PoseSample> m_BlendFromPose = new List<PoseSample>(64);
 	private readonly List<float> m_MutedLayerWeights = new List<float>(8);
@@ -544,25 +546,26 @@ public sealed class UnitStabilizedUnconsciousPoseController : MonoBehaviour
 		float probeStartY = Mathf.Max(sampleOrigin.y, transform.position.y) + m_GroundProbeUpMeters;
 		Vector3 probeOrigin = new Vector3(sampleOrigin.x, probeStartY, sampleOrigin.z);
 		float probeDistance = (probeStartY - sampleOrigin.y) + m_GroundProbeDownMeters;
-		RaycastHit[] hits = Physics.RaycastAll(
+		int hitCount = Physics.RaycastNonAlloc(
 			probeOrigin,
 			Vector3.down,
+			s_GroundProbeHits,
 			probeDistance,
 			m_GroundLayers,
 			QueryTriggerInteraction.Ignore);
-		if (hits == null || hits.Length == 0)
+		if (hitCount == 0)
 			return;
 
 		float bestGroundY = float.NegativeInfinity;
-		for (int i = 0; i < hits.Length; i++)
+		for (int i = 0; i < hitCount; i++)
 		{
-			Collider col = hits[i].collider;
+			Collider col = s_GroundProbeHits[i].collider;
 			if (col == null)
 				continue;
 			if (col.transform == transform || col.transform.IsChildOf(transform))
 				continue;
 
-			bestGroundY = Mathf.Max(bestGroundY, hits[i].point.y);
+			bestGroundY = Mathf.Max(bestGroundY, s_GroundProbeHits[i].point.y);
 		}
 
 		if (float.IsNegativeInfinity(bestGroundY))

@@ -16,6 +16,8 @@ public sealed class VehicleController : MonoBehaviour, CombatVehicleSystem.IVehi
 {
 	#region Static
 	private static readonly List<VehicleController> s_Instances = new List<VehicleController>(16);
+	// Stage 1.1.#3: reused ground-probe buffer — RaycastNonAlloc instead of RaycastAll.
+	private static readonly RaycastHit[] s_GroundProbeHits = new RaycastHit[16];
 
 	public static IReadOnlyList<VehicleController> Instances => s_Instances;
 	#endregion
@@ -862,27 +864,28 @@ public sealed class VehicleController : MonoBehaviour, CombatVehicleSystem.IVehi
 		out RaycastHit _hit)
 	{
 		_hit = default;
-		RaycastHit[] hits = Physics.RaycastAll(
+		int hitCount = Physics.RaycastNonAlloc(
 			_origin,
 			Vector3.down,
+			s_GroundProbeHits,
 			_maxDistance,
 			_mask,
 			QueryTriggerInteraction.Ignore);
-		if (hits == null || hits.Length == 0)
+		if (hitCount == 0)
 			return false;
 
 		float bestDist = float.MaxValue;
 		bool found = false;
-		for (int i = 0; i < hits.Length; i++)
+		for (int i = 0; i < hitCount; i++)
 		{
-			Collider col = hits[i].collider;
+			Collider col = s_GroundProbeHits[i].collider;
 			if (col == null || IsIgnoredGroundProbeCollider(col))
 				continue;
 
-			if (hits[i].distance < bestDist)
+			if (s_GroundProbeHits[i].distance < bestDist)
 			{
-				bestDist = hits[i].distance;
-				_hit = hits[i];
+				bestDist = s_GroundProbeHits[i].distance;
+				_hit = s_GroundProbeHits[i];
 				found = true;
 			}
 		}
