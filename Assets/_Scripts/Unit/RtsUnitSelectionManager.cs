@@ -5408,15 +5408,20 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			validUnits[i].SetPreviewLine(ResolveFormationDestination(m_PreviewCenterPoint, m_PreviewOffsets[i]));
 		}
 
-		UpdateMovePreviewVisuals();
+		UpdateMovePreviewVisuals(validUnits);
 	}
 
-	private void UpdateMovePreviewVisuals()
+	private void UpdateMovePreviewVisuals() => UpdateMovePreviewVisuals(GetValidSelectedUnits());
+
+	// Stage 1.1.#6: UpdateMovePreview passes its already-queried list so the
+	// per-frame preview path allocates once instead of twice. Other (event)
+	// callers keep the parameterless overload.
+	private void UpdateMovePreviewVisuals(List<RtsUnitMember> _validUnits)
 	{
 		if (!m_IsPreviewingMove || m_PreviewOffsets == null)
 			return;
 
-		List<RtsUnitMember> validUnits = GetValidSelectedUnits();
+		List<RtsUnitMember> validUnits = _validUnits;
 		EnsurePreviewDestinationMarkers(validUnits.Count);
 
 		for (int i = 0; i < validUnits.Count && i < m_PreviewOffsets.Count; i++)
