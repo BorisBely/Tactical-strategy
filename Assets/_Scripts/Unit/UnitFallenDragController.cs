@@ -46,7 +46,7 @@ public sealed class UnitFallenDragController : MonoBehaviour
 	[SerializeField, Min(0)] private int m_AttachAnimatorSettleFrames = 2;
 
 	[Header("Debug")]
-	[SerializeField] private bool m_LogFallenDrag = true;
+	[SerializeField] private bool m_LogFallenDrag = false;
 	[SerializeField] private string m_DebugLastFailureReason;
 	#endregion
 

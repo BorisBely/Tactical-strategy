@@ -20,7 +20,7 @@ public sealed class VehiclePassengerFireValidator : MonoBehaviour
 	[SerializeField] private LayerMask m_VehicleBodyMask = -1;
 
 	[Header("Diagnostics")]
-	[SerializeField] private bool m_LogDiagnostics = true;
+	[SerializeField] private bool m_LogDiagnostics = false;
 	#endregion
 
 	#region Private Fields

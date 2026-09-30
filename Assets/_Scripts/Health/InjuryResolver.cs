@@ -14,7 +14,7 @@ public sealed class InjuryResolver : MonoBehaviour
 	[SerializeField] private DamageSourceType m_DefaultDamageSource = DamageSourceType.Bullet;
 
 	[Header("Debug")]
-	[SerializeField] private bool m_LogInjuries = true;
+	[SerializeField] private bool m_LogInjuries = false;
 	#endregion
 
 	#region Unity Lifecycle

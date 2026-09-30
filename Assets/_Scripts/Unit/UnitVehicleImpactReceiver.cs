@@ -27,7 +27,7 @@ public sealed class UnitVehicleImpactReceiver : MonoBehaviour, IVehicleUnitHitRe
 	[SerializeField] private InjuryResolver m_InjuryResolver;
 	[SerializeField] private UnitRagdollController m_Ragdoll;
 	[SerializeField] private RtsUnitMember m_Unit;
-	[SerializeField] private bool m_LogImpacts = true;
+	[SerializeField] private bool m_LogImpacts = false;
 	#endregion
 
 	#region Runtime

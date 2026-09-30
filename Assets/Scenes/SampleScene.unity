@@ -41069,7 +41069,7 @@ MonoBehaviour:
   m_RuntimeTuner: {fileID: 0}
   m_WeaponModeCrossFadeSeconds: 0.22
   m_RelaxedReadyWalkCrossFadeSeconds: 0.18
-  m_LogCrouchTransitions: 1
+  m_LogCrouchTransitions: 0
 --- !u!114 &1243261163
 MonoBehaviour:
   m_ObjectHideFlags: 0

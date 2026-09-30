@@ -101,7 +101,7 @@ public sealed class UnitFiremanCarryController : MonoBehaviour
 
 	[Header("Debug")]
 
-	[SerializeField] private bool m_LogFiremanCarry = true;
+	[SerializeField] private bool m_LogFiremanCarry = false;
 
 	[SerializeField] private bool m_IsCarryingFallen;
 

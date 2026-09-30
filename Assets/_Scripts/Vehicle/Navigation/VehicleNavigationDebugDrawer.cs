@@ -31,11 +31,11 @@ public sealed class VehicleNavigationDebugDrawer : MonoBehaviour
 		[SerializeField] private bool m_DrawArrivalDebug = true;
 
 	[Header("Логирование")]
-	[SerializeField] private bool m_LogPlanRebuild = true;
+	[SerializeField] private bool m_LogPlanRebuild = false;
 	[SerializeField] private bool m_LogPursuitEveryFrame = false;
 	[SerializeField] private float m_LogPursuitPeriodSeconds = 2f;
-	[SerializeField] private bool m_LogManeuverTransitions = true;
-	[SerializeField] private bool m_LogArrival = true;
+	[SerializeField] private bool m_LogManeuverTransitions = false;
+	[SerializeField] private bool m_LogArrival = false;
 	[SerializeField] private bool m_LogGeometry = false;
 
 	[Header("Размеры (Gizmos)")]

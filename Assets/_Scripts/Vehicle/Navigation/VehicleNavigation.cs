@@ -17,7 +17,7 @@ namespace VehicleNavigation
 		[SerializeField] private VehicleController m_Vehicle;
 		[SerializeField] private VehicleBrain m_Brain;
 		[SerializeField] private WheeledMotor m_WheeledMotor;
-		[SerializeField] private bool m_LogNavigation = true;
+		[SerializeField] private bool m_LogNavigation = false;
 		#endregion
 
 		#region Private Fields

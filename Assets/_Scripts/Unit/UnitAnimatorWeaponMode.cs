@@ -57,7 +57,7 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 	[SerializeField, Min(0.02f)] private float m_RelaxedReadyWalkCrossFadeSeconds = 0.18f;
 
 	[Header("Debug")]
-	[SerializeField] private bool m_LogCrouchTransitions = true;
+	[SerializeField] private bool m_LogCrouchTransitions = false;
 
 	private static readonly int s_CrouchWalkFLoop = Animator.StringToHash("CrouchWalk_F_Loop");
 	private static readonly int s_RifleCrouchMove = Animator.StringToHash("RifleCrouch_Move");

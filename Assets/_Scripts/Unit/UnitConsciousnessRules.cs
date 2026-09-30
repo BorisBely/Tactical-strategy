@@ -42,7 +42,7 @@ public sealed class UnitConsciousnessRules : MonoBehaviour
 	[SerializeField, Min(0f)] private float m_HitUpImpulse = 0f;
 
 	[Header("Debug")]
-	[SerializeField] private bool m_LogConsciousness = true;
+	[SerializeField] private bool m_LogConsciousness = false;
 	#endregion
 
 	#region Private Fields

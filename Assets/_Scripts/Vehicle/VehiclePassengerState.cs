@@ -13,7 +13,7 @@ public sealed class VehiclePassengerState : MonoBehaviour
 	[SerializeField, Min(0.05f)] private float m_PrepareMinDuration = 0.35f;
 
 	[Header("Diagnostics")]
-	[SerializeField] private bool m_LogDiagnostics = true;
+	[SerializeField] private bool m_LogDiagnostics = false;
 	#endregion
 
 	#region Private Fields

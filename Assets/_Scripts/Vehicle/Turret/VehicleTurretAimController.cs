@@ -27,7 +27,7 @@ public sealed class VehicleTurretAimController : MonoBehaviour
 	[SerializeField] private TurretDriveType m_DriveType = TurretDriveType.Mechanical;
 
 	[Header("Debug")]
-	[SerializeField] private bool m_LogOscillation = true;
+	[SerializeField] private bool m_LogOscillation = false;
 
 	[Header("Rest local euler (captured on bind)")]
 	[SerializeField] private Vector3 m_TurretRestEuler;

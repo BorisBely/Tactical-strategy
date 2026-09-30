@@ -24,7 +24,7 @@ public sealed class VehiclePassengerAimController : MonoBehaviour
 	[SerializeField, Min(0.2f)] private float m_SectorRayLength = 2f;
 
 	[Header("Diagnostics")]
-	[SerializeField] private bool m_LogDiagnostics = true;
+	[SerializeField] private bool m_LogDiagnostics = false;
 	#endregion
 
 	#region Private Fields

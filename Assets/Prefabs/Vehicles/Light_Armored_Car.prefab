@@ -2215,7 +2215,7 @@ MonoBehaviour:
     Backlash: 0
     AimTolerance: 0
   m_DriveType: 0
-  m_LogOscillation: 1
+  m_LogOscillation: 0
   m_TurretRestEuler: {x: -0, y: 0, z: 0}
   m_GunBase127RestEuler: {x: -0, y: -0, z: -0}
   m_Gun127RestEuler: {x: -0, y: 0, z: 0}
@@ -2626,7 +2626,7 @@ MonoBehaviour:
   m_Vehicle: {fileID: 0}
   m_Brain: {fileID: 0}
   m_WheeledMotor: {fileID: 0}
-  m_LogNavigation: 1
+  m_LogNavigation: 0
 --- !u!114 &725216656642062097
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2718,11 +2718,11 @@ MonoBehaviour:
   m_DrawFeasibilityInfo: 1
   m_DrawQueuePreview: 1
   m_DrawArrivalDebug: 1
-  m_LogPlanRebuild: 1
+  m_LogPlanRebuild: 0
   m_LogPursuitEveryFrame: 0
   m_LogPursuitPeriodSeconds: 2
-  m_LogManeuverTransitions: 1
-  m_LogArrival: 1
+  m_LogManeuverTransitions: 0
+  m_LogArrival: 0
   m_LogGeometry: 0
   m_WaypointSphereRadius: 0.3
   m_CornerSphereRadius: 0.25
