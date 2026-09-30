@@ -286,9 +286,14 @@
 - **Цикл:** `refresh_unity` → `read_console` → `run_tests` (EditMode, затем PlayMode, `init_timeout` ~120000) → `get_test_job` (`wait_timeout` 30–60с, `include_failed_tests`) → `read_console` → скрин при нужде → коммит только на зеленом.
 - Автотесты не заменяют ручную проверку ощущений управления/анимации/звука — короткий ручной чек-лист в конце каждого этапа.
 
-### Итог этапа 0 (заполняется по ходу)
+### Итог этапа 0 — ВЫПОЛНЕН (2026-09-30)
 
-_Статус: в работе. 0.1 — ..._
+- **0.1 Коммит A (`4d5ddca3` + `68f61c98`):** рантайм-логи `VehicleFileLog` → `<ProjectRoot>/Logs/VehicleRuntime`, `UnitActionLogSession` → `<ProjectRoot>/Logs/Runtime`. `.gitignore`: `Assets/_Docs/Logs`, `Assets/_DebugLogs`, `ProfilerCaptures`, `Assets/Screenshots`. Удалено 4023 закоммиченных лог-файла. Play-сессии больше не пачкают git.
+- **0.2–0.3 (`21f5ccbf`, `e7abf67f`):** `_Scripts.Tests.EditMode` (Editor-only) + `_Scripts.Tests.PlayMode` (все платформы, `UNITY_INCLUDE_TESTS`), `InternalsVisibleTo` для обеих. `SampleSceneSmokeTest`: 300 кадров, падение при Error/Exception, метрики в `Logs/Baseline/sampleScene.json`.
+- **0.4 Коммит B (`0061dd78`):** удалены `_Scenes`, `_Prefabs`, `_GameData`, `_Resources`, `_Animations`, `Screenshots`, `TutorialInfo` (проверка: 0 ссылок на 49 GUID в 7547 файлах). Каноническая сцена — `Assets/Scenes/SampleScene.unity`.
+- **Тесты:** 8/8 EditMode + 1/1 PlayMode зеленые до и после чистки. Ошибок компиляции нет.
+- **Baseline SampleScene (300 кадров, Editor PlayMode):** до чистки avg 67.7 / p50 65.1 / p95 84.0 / max 114.4 мс; после чистки avg 77.3 / p50 75.3 / p95 95.2 / max 113.4 мс. Разброс ±15% — шум редактора, сравнивать только сериями из 3+ прогонов.
+- **Осталось вне скоупа (на решение владельца):** `Unit.prefab` (MaxDistance 18→14), `Game_Design.md` + `Unit_Runtime_Mechanics.md` (удалены с диска), `StreamingAssets.meta`, `EditorSettings.asset` (авто-апгрейд Unity 15→16), TMP Fallback asset (тронут Play-запуском), `Tests.meta`, `opencode.json`. Bootstrap-скрипты с автозапуском и флаги `.xxx_done` — не тронуты, вынос в меню `Tools/` отдельной задачей.
 
 ### Итог этапа 1 (заполняется по ходу)
 
