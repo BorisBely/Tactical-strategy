@@ -295,9 +295,18 @@
 - **Baseline SampleScene (300 кадров, Editor PlayMode):** до чистки avg 67.7 / p50 65.1 / p95 84.0 / max 114.4 мс; после чистки avg 77.3 / p50 75.3 / p95 95.2 / max 113.4 мс. Разброс ±15% — шум редактора, сравнивать только сериями из 3+ прогонов.
 - **Осталось вне скоупа (на решение владельца):** `Unit.prefab` (MaxDistance 18→14), `Game_Design.md` + `Unit_Runtime_Mechanics.md` (удалены с диска), `StreamingAssets.meta`, `EditorSettings.asset` (авто-апгрейд Unity 15→16), TMP Fallback asset (тронут Play-запуском), `Tests.meta`, `opencode.json`. Bootstrap-скрипты с автозапуском и флаги `.xxx_done` — не тронуты, вынос в меню `Tools/` отдельной задачей.
 
-### Итог этапа 1 (заполняется по ходу)
+### Итог этапа 1 — ВЫПОЛНЕН (2026-09-30, только быстрые победы; перенос Update на шедулеры НЕ входил)
 
-_Не начат._
+- **1.1.#1 (`e1ac00ba`):** `UiHoverClickSoundBootstrap` — 3× `FindObjectsByType` по всем сценам каждые 0.5с заменены на проход по `Selectable.allSelectablesArray` (элементы dropdown — Toggles, покрыты тем же проходом). +2 регрессионных EditMode-теста.
+- **1.1.#2 (`02acca28`):** `AICommandOwnershipGuard.Note*FromCallStack` — `[Conditional(UNITY_EDITOR)]` + `[Conditional(DEVELOPMENT_BUILD)]`, ноль оверхеда в релизе.
+- **1.1.#3 (`42da1d5e`):** `RaycastAll` → `RaycastNonAlloc` со статическими буферами: `VehicleController.TryRaycastGround`, ground snap позы, `VehicleLocalGeometry.RayClearance` (там же убран `Array.Sort` с лямбдой). Семантика min-дистанции сохранена.
+- **1.1.#4 (`5023716a`):** 14 лог-флагов в 12 файлах (`= true` → `= false`) + сериализованные оверрайды в `SampleScene` (1) и `Light_Armored_Car` (5). Update-логи проверены: все редкие/с флагами.
+- **1.1.#5 (`7ff19077`):** утечки `ShotFired` в `ShellEjection`/`GrenadeFiring`/`BeltFeed` — отписка шла через повторный резолв стрелка (мимо при unbind + возможен NRE). Кеш контроллера как в `WeaponRecoil`.
+- **1.1.#6 (`7c281d20`):** `UpdateMovePreviewVisuals` — перегрузка со списком, `UpdateMovePreview` передает свой (2 аллокации → 1 на кадр превью). Полный дедуп отложен до рефактора селекшна (Этап 2).
+- **1.2 (`2fd045d6`):** `UnitCombatLifecycleScheduler` и `ShellCasingBehaviour` переведены с unscaled на scaled время — боевые решения и гильзы замирают на паузе. Двойственность `PauseMenuController.IsPaused` vs `GamePauseState` оставлена (обе паузы идут через `timeScale=0`).
+- **Тесты после каждого пункта:** 10/10 EditMode + смоук зеленые. Ошибок компиляции нет.
+- **Инцидент:** после правок сцены/префаба (#4) Unity завис на ~15 мин (0% CPU, мост недоступен) на шаге `Requested script compilation`; после проверки окна пользователем мост ожил, реимпорт сцены/префаба в логе успешный. Один EditMode-прогон упал с `failed to initialize` на релоаде домена — повторный прошел.
+- **Не сделано (следующие этапы):** `WorldSoundHub` — только замер, индекса нет; перенос per-unit Update на шедулеры; вынос bootstrap-скриптов в меню.
 
 ### Итог этапа 2 (заполняется по ходу)
 
