@@ -27,6 +27,7 @@ public sealed class VehicleTurretShellEjection : MonoBehaviour
 	private GameObject[] m_BeltPool;
 	private GameObject[] m_Mk19ShellPool;
 	private bool m_Subscribed;
+	private UnitWeaponFireController m_SubscribedFireController;
 	private GameObject m_ShellPrefab;
 	private GameObject m_BeltLinkPrefab;
 	private GameObject m_Mk19ShellPrefab;
@@ -51,14 +52,18 @@ public sealed class VehicleTurretShellEjection : MonoBehaviour
 		var fc = m_Bridge.BoundGunner.GetComponent<UnitWeaponFireController>();
 		if (fc == null) return;
 		fc.ShotFired += HandleShotFired;
+		m_SubscribedFireController = fc;
 		m_Subscribed = true;
 	}
 
 	private void TryUnsubscribe()
 	{
 		if (!m_Subscribed) return;
-		if (m_Bridge != null && m_Bridge.HasBoundGunner)
-			m_Bridge.BoundGunner.GetComponent<UnitWeaponFireController>().ShotFired -= HandleShotFired;
+		// Stage 1.1.#5: unsubscribe from the cached controller — the gunner may
+		// already be unbound or swapped, re-resolving here leaked the old hook.
+		if (m_SubscribedFireController != null)
+			m_SubscribedFireController.ShotFired -= HandleShotFired;
+		m_SubscribedFireController = null;
 		m_Subscribed = false;
 	}
 

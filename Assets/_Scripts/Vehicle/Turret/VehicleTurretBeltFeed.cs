@@ -106,6 +106,7 @@ public sealed class VehicleTurretBeltFeed : MonoBehaviour
 	private Transform m_PoolRoot;
 	private int m_PoolIndex;
 	private bool m_Subscribed;
+	private UnitWeaponFireController m_SubscribedFireController;
 	private bool m_HadAmmoLastFrame;
 	private TurretWeaponVariant m_LastVariant;
 	private TurretWeaponVariant m_PoolVariant = TurretWeaponVariant.None;
@@ -276,6 +277,7 @@ public sealed class VehicleTurretBeltFeed : MonoBehaviour
 		if (fc == null)
 			return;
 		fc.ShotFired += HandleShotFired;
+		m_SubscribedFireController = fc;
 		m_Subscribed = true;
 	}
 
@@ -283,8 +285,11 @@ public sealed class VehicleTurretBeltFeed : MonoBehaviour
 	{
 		if (!m_Subscribed)
 			return;
-		if (m_Bridge != null && m_Bridge.HasBoundGunner)
-			m_Bridge.BoundGunner.GetComponent<UnitWeaponFireController>().ShotFired -= HandleShotFired;
+		// Stage 1.1.#5: unsubscribe from the cached controller — the gunner may
+		// already be unbound or swapped, re-resolving here leaked the old hook.
+		if (m_SubscribedFireController != null)
+			m_SubscribedFireController.ShotFired -= HandleShotFired;
+		m_SubscribedFireController = null;
 		m_Subscribed = false;
 	}
 	#endregion

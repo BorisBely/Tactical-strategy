@@ -26,6 +26,7 @@ public sealed class VehicleTurretGrenadeFiring : MonoBehaviour
 	private GameObject[] m_ProjectilePool;
 	private int m_ProjectileIndex;
 	private bool m_Subscribed;
+	private UnitWeaponFireController m_SubscribedFireController;
 
 	private void Awake()
 	{
@@ -49,6 +50,7 @@ public sealed class VehicleTurretGrenadeFiring : MonoBehaviour
 		if (fc == null)
 			return;
 		fc.ShotFired += HandleShotFired;
+		m_SubscribedFireController = fc;
 		m_Subscribed = true;
 	}
 
@@ -56,8 +58,11 @@ public sealed class VehicleTurretGrenadeFiring : MonoBehaviour
 	{
 		if (!m_Subscribed)
 			return;
-		if (m_Bridge != null && m_Bridge.HasBoundGunner)
-			m_Bridge.BoundGunner.GetComponent<UnitWeaponFireController>().ShotFired -= HandleShotFired;
+		// Stage 1.1.#5: unsubscribe from the cached controller — the gunner may
+		// already be unbound or swapped, re-resolving here leaked the old hook.
+		if (m_SubscribedFireController != null)
+			m_SubscribedFireController.ShotFired -= HandleShotFired;
+		m_SubscribedFireController = null;
 		m_Subscribed = false;
 	}
 
