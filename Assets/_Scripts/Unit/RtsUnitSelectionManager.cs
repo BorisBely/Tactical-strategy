@@ -383,6 +383,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		if (PauseMenuController.IsPaused)
 			return;
 
+		m_FKeyConsumedThisFrame = false;
+
 		bool tacticalPick = TacticalDebugOrderSession.IsPicking ||
 		                    TacticalDebugOrderSession.DidConsumeLeftClickThisFrame;
 		bool commandPointPending = TacticalDebugOrderSession.IsCommandPointPending ||
@@ -4837,6 +4839,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 				    (Keyboard.current.escapeKey.wasPressedThisFrame || Keyboard.current.fKey.wasPressedThisFrame))
 				{
 					CancelWaypointFacingEdit();
+					m_FKeyConsumedThisFrame = true;
 					return;
 				}
 
@@ -4985,6 +4988,11 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 	private void HandleRightMouseDown()
 	{
+		// Stage 2.1b: Alt+RMB is camera look (see RtsSceneFlyCameraController.
+		// CanLookWithRightMouse) — never start a move preview or order from it.
+		if (IsAltHeld())
+			return;
+
 		Vector2 mousePosition = Mouse.current.position.ReadValue();
 		FallenUnitInteractionMenuController menu = FallenUnitInteractionMenuController.Instance;
 		if (menu != null && menu.IsVisible && menu.IsScreenPointOverMenu(mousePosition))
@@ -6632,7 +6640,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		if (m_SelectedUnits.Count == 0)
 			return;
 
-		if (Keyboard.current.fKey.wasPressedThisFrame)
+		if (Keyboard.current.fKey.wasPressedThisFrame && !m_FKeyConsumedThisFrame)
 		{
 			if (m_IsGrenadeThrowMode)
 			{
@@ -6722,6 +6730,10 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	private void HandleFormationKeyInput()
 	{
 		if (Keyboard.current == null || m_SelectedUnits.Count < 2)
+			return;
+
+		// Stage 2.1c: X/digits must not fire while typing in a UI field.
+		if (GameInputGate.ShouldBlockGameplayInput())
 			return;
 
 		if (Keyboard.current.xKey.wasPressedThisFrame)

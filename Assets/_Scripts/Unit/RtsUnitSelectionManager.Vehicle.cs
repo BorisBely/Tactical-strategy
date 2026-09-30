@@ -13,6 +13,9 @@ public sealed partial class RtsUnitSelectionManager
 	private float m_LastDisembarkKeyTime = -1f;
 	private bool m_DisembarkDigitChord;
 	private bool m_VehicleEKeyConsumed;
+	// Stage 2.1a: one F press must trigger exactly one action per frame.
+	// Set wherever F is consumed before the hotkey section, checked at the F branch.
+	private bool m_FKeyConsumedThisFrame;
 	private readonly List<RtsUnitMember> m_PendingBoardUnits = new List<RtsUnitMember>(16);
 	private Coroutine m_VehicleClickCommitCoroutine;
 	private float m_LastVehicleRmbTime = -1f;
@@ -840,7 +843,10 @@ public sealed partial class RtsUnitSelectionManager
 		m_VehicleEKeyConsumed = false;
 
 		if (m_SelectedVehicle != null && Keyboard.current.fKey.wasPressedThisFrame)
+		{
 			m_SelectedVehicle.HardStop();
+			m_FKeyConsumedThisFrame = true;
+		}
 
 		if (m_SelectedVehicle != null && Keyboard.current.eKey.wasPressedThisFrame && !IsCtrlPressed())
 		{
