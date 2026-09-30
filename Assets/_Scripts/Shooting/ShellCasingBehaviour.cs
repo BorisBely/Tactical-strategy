@@ -21,9 +21,9 @@ public sealed class ShellCasingBehaviour : MonoBehaviour
 	private AmmoDefinition m_Ammo;
 	private Transform m_IgnoreCollisionRoot;
 	private bool m_HasPlayedImpact;
-	private float m_SpawnedAtUnscaledTime;
-	private float m_ReleaseAtUnscaledTime = -1f;
-	private float m_AirborneExpireAtUnscaledTime = -1f;
+	private float m_SpawnedAtTime;
+	private float m_ReleaseAtTime = -1f;
+	private float m_AirborneExpireAtTime = -1f;
 	private Rigidbody m_Rigidbody;
 	#endregion
 
@@ -35,13 +35,15 @@ public sealed class ShellCasingBehaviour : MonoBehaviour
 
 	private void Update()
 	{
-		if (m_ReleaseAtUnscaledTime >= 0f && Time.unscaledTime >= m_ReleaseAtUnscaledTime)
+		// Stage 1.2: scaled time — casings freeze mid-air on pause instead of
+		// silently returning to the pool (physics is scaled too).
+		if (m_ReleaseAtTime >= 0f && Time.time >= m_ReleaseAtTime)
 		{
 			ReleaseToPool();
 			return;
 		}
 
-		if (!m_HasPlayedImpact && m_AirborneExpireAtUnscaledTime >= 0f && Time.unscaledTime >= m_AirborneExpireAtUnscaledTime)
+		if (!m_HasPlayedImpact && m_AirborneExpireAtTime >= 0f && Time.time >= m_AirborneExpireAtTime)
 			ReleaseToPool();
 	}
 	#endregion
@@ -65,9 +67,9 @@ public sealed class ShellCasingBehaviour : MonoBehaviour
 		m_Ammo = _ammo;
 		m_IgnoreCollisionRoot = _ignoreCollisionRoot;
 		m_HasPlayedImpact = false;
-		m_SpawnedAtUnscaledTime = Time.unscaledTime;
-		m_ReleaseAtUnscaledTime = -1f;
-		m_AirborneExpireAtUnscaledTime = Time.unscaledTime + Mathf.Max(0.5f, _ammo.ShellMaxAirborneSeconds);
+		m_SpawnedAtTime = Time.time;
+		m_ReleaseAtTime = -1f;
+		m_AirborneExpireAtTime = Time.time + Mathf.Max(0.5f, _ammo.ShellMaxAirborneSeconds);
 
 		transform.SetPositionAndRotation(_worldPosition, _worldRotation);
 
@@ -89,7 +91,7 @@ public sealed class ShellCasingBehaviour : MonoBehaviour
 		if (_collision.contactCount <= 0)
 			return;
 
-		if (Time.unscaledTime - m_SpawnedAtUnscaledTime < c_MinAirborneSecondsBeforeImpact)
+		if (Time.time - m_SpawnedAtTime < c_MinAirborneSecondsBeforeImpact)
 			return;
 
 		if (IsIgnoredCollision(_collision.collider.transform))
@@ -115,13 +117,13 @@ public sealed class ShellCasingBehaviour : MonoBehaviour
 		}
 
 		float lifetime = Mathf.Max(0.05f, m_Ammo.ShellLifetimeAfterImpactSeconds);
-		m_ReleaseAtUnscaledTime = Time.unscaledTime + lifetime;
+		m_ReleaseAtTime = Time.time + lifetime;
 	}
 
 	private void ReleaseToPool()
 	{
-		m_ReleaseAtUnscaledTime = -1f;
-		m_AirborneExpireAtUnscaledTime = -1f;
+		m_ReleaseAtTime = -1f;
+		m_AirborneExpireAtTime = -1f;
 		m_Ammo = null;
 		m_SharedImpactAudio = null;
 		m_IgnoreCollisionRoot = null;

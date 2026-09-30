@@ -63,7 +63,9 @@ public sealed class UnitCombatLifecycleScheduler : MonoBehaviour
 	#region Unity Lifecycle
 	private void LateUpdate()
 	{
-		float now = Time.unscaledTime;
+		// Stage 1.2: scaled time — combat decisions must freeze on tactical/menu
+		// pause (timeScale=0). Unscaled time kept ticking them while paused.
+		float now = Time.time;
 		if (now < m_NextRefreshTime)
 			return;
 		m_NextRefreshTime = now + RefreshIntervalSeconds;
