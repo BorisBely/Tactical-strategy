@@ -198,6 +198,10 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 		new Dictionary<EntityId, SharedLogFingerprint>(16);
 	private readonly Dictionary<Transform, AllyReportThrottle> m_AllyReportThrottle =
 		new Dictionary<Transform, AllyReportThrottle>(8);
+	// Perf: single-item synthetic frames without per-call array allocs.
+	private readonly VisionObservation[] m_SingleVisionScratch = new VisionObservation[1];
+	private readonly SoundObservation[] m_SingleSoundScratch = new SoundObservation[1];
+	private readonly SharedObservation[] m_SingleSharedScratch = new SharedObservation[1];
 
 	private PerceivedContact m_DebugFocus;
 	private float m_SimulatedTime = -1f;
@@ -406,7 +410,8 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			Exposure01 = Mathf.Clamp01(_exposure01)
 		};
 
-		m_Perception.ApplyVisionFrame(new[] { obs });
+		m_SingleVisionScratch[0] = obs;
+		m_Perception.ApplyVisionFrame(m_SingleVisionScratch);
 	}
 
 	public void ApplyEmptyObservationFrame()
@@ -438,7 +443,8 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			Time = now,
 			SourceConfidence = Mathf.Clamp01(_confidence)
 		};
-		m_Perception.ApplySoundEvents(new[] { obs });
+		m_SingleSoundScratch[0] = obs;
+		m_Perception.ApplySoundEvents(m_SingleSoundScratch);
 	}
 
 	public void ReceiveWorldSound(in WorldSoundEvent _evt, float _confidence)
@@ -491,7 +497,8 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			FreshnessSeconds = m_SharedHorizonSeconds,
 			ReportedIdentity = _reportedIdentity
 		};
-		m_Perception.ApplySharedEvents(new[] { obs });
+		m_SingleSharedScratch[0] = obs;
+		m_Perception.ApplySharedEvents(m_SingleSharedScratch);
 	}
 	#endregion
 

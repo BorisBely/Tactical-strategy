@@ -295,17 +295,14 @@ public sealed class VisibilityChecker
 		if (hitCount <= 0)
 			return false;
 
-		for (int i = 1; i < hitCount; i++)
-		{
-			RaycastHit key = m_Hits[i];
-			int j = i - 1;
-			while (j >= 0 && m_Hits[j].distance > key.distance)
-			{
-				m_Hits[j + 1] = m_Hits[j];
-				j--;
-			}
-			m_Hits[j + 1] = key;
-		}
+		// Perf: single pass for the nearest target-hit vs nearest blocker —
+		// identical verdict to the old insertion-sort + first-hit scan.
+		float nearestTargetDist = float.MaxValue;
+		RaycastHit nearestTargetHit = default;
+		bool hasTargetHit = false;
+		float nearestBlockerDist = float.MaxValue;
+		RaycastHit nearestBlockerHit = default;
+		bool hasBlockerHit = false;
 
 		for (int h = 0; h < hitCount; h++)
 		{
@@ -320,14 +317,33 @@ public sealed class VisibilityChecker
 
 			if (hc == _primaryTargetCollider || hc.transform.IsChildOf(_opponentRoot))
 			{
-				_hitTargetCollider = true;
-				_rayEndDebug = hit.point;
-				return true;
+				if (hit.distance < nearestTargetDist)
+				{
+					nearestTargetDist = hit.distance;
+					nearestTargetHit = hit;
+					hasTargetHit = true;
+				}
 			}
+			else if (hit.distance < nearestBlockerDist)
+			{
+				nearestBlockerDist = hit.distance;
+				nearestBlockerHit = hit;
+				hasBlockerHit = true;
+			}
+		}
 
+		if (hasTargetHit && (!hasBlockerHit || nearestTargetDist <= nearestBlockerDist))
+		{
+			_hitTargetCollider = true;
+			_rayEndDebug = nearestTargetHit.point;
+			return true;
+		}
+
+		if (hasBlockerHit)
+		{
 			LastLosWasBlocked = true;
-			LastLosBlocker = hc.name;
-			_rayEndDebug = hit.point;
+			LastLosBlocker = nearestBlockerHit.collider != null ? nearestBlockerHit.collider.name : null;
+			_rayEndDebug = nearestBlockerHit.point;
 			return false;
 		}
 

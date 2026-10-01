@@ -61,6 +61,16 @@ public static class WorldAllyReportHub
 			return;
 
 		Vector3 origin = _evt.Reporter.position;
+		// Perf: resolve the reporter side once — not per listener.
+		DetectionProcessor reporterProcessor = ResolveReporterProcessor(_evt.Reporter);
+		UnitTeamId reporterTeam = UnitTeamId.Neutral;
+		bool reporterHasTeam = false;
+		if (reporterProcessor != null && reporterProcessor.TryGetComponent(out UnitTeam reporterTeamComp))
+		{
+			reporterTeam = reporterTeamComp.Team;
+			reporterHasTeam = reporterTeam != UnitTeamId.Neutral;
+		}
+
 		for (int i = s_Listeners.Count - 1; i >= 0; i--)
 		{
 			DetectionProcessor listener = s_Listeners[i];
@@ -72,7 +82,7 @@ public static class WorldAllyReportHub
 
 			if (IsSelf(_evt.Reporter, listener.transform))
 				continue;
-			if (!AreAllies(ResolveReporterProcessor(_evt.Reporter), listener))
+			if (!reporterHasTeam || !IsAllyTeam(reporterTeam, listener))
 				continue;
 			if (IsDead(listener))
 				continue;
@@ -91,6 +101,17 @@ public static class WorldAllyReportHub
 	#endregion
 
 	#region Private Methods
+	private static bool IsAllyTeam(UnitTeamId _reporterTeam, DetectionProcessor _listener)
+	{
+		if (_listener == null)
+			return false;
+		if (!_listener.TryGetComponent(out UnitTeam teamB))
+			return false;
+		if (teamB.Team == UnitTeamId.Neutral)
+			return false;
+		return teamB.Team == _reporterTeam;
+	}
+
 	private static bool IsSelf(Transform _reporter, Transform _listener)
 	{
 		if (_reporter == null || _listener == null)
