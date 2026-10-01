@@ -57,9 +57,24 @@
 
 **DoD:** отделение из 4 юнитов ходит по клику, строй/стоп/стойки работают, стамина читается в UI.
 
-## Этап 3 — Бой пехоты: огонь, перезарядка, точность, отдача
+## Этап 3 — Бой пехоты: огонь, перезарядка, точность, отдача — ВЫПОЛНЕН (2026-10-01)
 
 **Состав:** `UnitWeaponFireController`, `UnitWeaponHitscanShooting`, `UnitWeaponReloadController`, `UnitMagazineLoadingController`, `Malfunction`, `FireDiscipline`, `AimProgress`, `AutoFireWhenAimed`, `WeaponDefinition` + кривые (`WeaponDistanceCurveLibrary`, `OpticDistanceCurveLibrary`), `Recoil*` (~25 файлов), `Muzzle/Impact/FlightVfx`, гильзы, `CombatVfxBudgetService`, `WeaponFireSoundProfile`, аттачменты, `ShootingRange/*` (полигон), `WeaponBalance/`.
+
+**Проверено (код правится только тестами, баланс не тронут):**
+- [x] Гейты огня: ready/pose/visible-target/aim-progress/barrel/LoF — цепочка целостная, причины отказа диагностируются (`DescribeWeaponCannotFireReason`, `WeaponShotAttemptResult`).
+- [x] Баланс vs `CombatBalanceParameters.xlsx`: AK-74 и M4_ModA_1 сверены поле в поле (RPM, AimTime, BaseDispersion, Vertical/Horizontal/Recovery, Semi/Auto, seed) — **сходится 100%**. Маппинг полей: `m_FireRateRpm`, `m_AimTimeSeconds`, `m_BaseShotDispersion`, `m_RecoilPerShot` (legacy), `m_VerticalRecoil/m_HorizontalRecoil` (°), `m_RecoilPatternSeed`, `m_RecoilRecoveryPerSecond`, `m_SemiAutoRecoilMultiplier/m_AutoRecoilMultiplier`.
+- [x] Перезарядка: тактическая проверена живым тестом (см. ниже); типы (bolt-hold-open M4 vs AK, помпа, лента) — ревью, без расхождений.
+- [x] VFX-бюджет (`TryAcquire/Release` по категориям) реально заведён во все спавнеры эффектов; аудио-пул с квотами — ревью, без изменений.
+- [x] Живые тесты `SquadCombatTests` (`8df55bdd`, 2/2 PlayMode): выстрел ранит врага + расход патронов; тактическая перезарядка дозаправляет магазин.
+
+**Найдено по ходу (все исправлено в тестах/арене, не в игре):**
+- Мишень-капсула стояла между стрелком и врагом и резала exposure до 0.25 (порог 0.25!) — детект вечно «почти». Удалена из арены; вывод: Q-метрика честная, пороги работают как задумано.
+- В арене не было `UnitVisionRegistry` — зрение слепое без него. Добавлен как сценовый объект (как в боевой сцене).
+- Тестовые клоны идут штатным путём спавнера (`Configure` + `ApplyConfiguration` на активных объектах, loadout из ассетов сценового темплейта) — иначе поза/affiliation/роли не те. `SetReadyWanted(true)` в тесте ронял позу в HighReady (не стреляет) — вооружённые по умолчанию в Aiming, так и оставлено.
+- Баг в тест-хелпере `WaitUntil`: финальный assert перевызывал условие с сайд-эффектом (лишний выстрел после отдачи → ложный фейл). Исправлено на запись флага.
+
+**Тесты:** 2/2 PlayMode (бой) + 3/3 PlayMode (движение) + 10/10 EditMode + смоук зеленые. Всего 16 тестов (10 EditMode + 6 PlayMode).
 
 **Проверить:**
 - [ ] Гейты огня: ready + видимая цель + полное прицеливание + соосность ствола + LoF SphereCast 0.35м. Нет ли friendly-fire сквозь своих из-за LoF-safety?
