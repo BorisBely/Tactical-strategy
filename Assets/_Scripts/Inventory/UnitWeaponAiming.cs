@@ -371,6 +371,19 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 
 	private void Update()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.WeaponAim);
+		try
+		{
+			UpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void UpdateUnguarded()
+	{
 		if (PerformanceIsolation.DisableAnimationIk)
 			return;
 		UnitPresentationHub hub = UnitPresentationHub.Ensure(gameObject);
@@ -434,6 +447,19 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	}
 
 	private void LateUpdate()
+	{
+		PerfDiagCpu.Begin(PerfDiagBucket.WeaponAim);
+		try
+		{
+			LateUpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void LateUpdateUnguarded()
 	{
 		if (PerformanceIsolation.DisableAnimationIk)
 			return;

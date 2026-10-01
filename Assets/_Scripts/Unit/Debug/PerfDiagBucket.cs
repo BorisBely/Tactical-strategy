@@ -25,7 +25,11 @@ public static class PerfDiagBucket
 	public const int NavPathQuery = 19;
 	public const int NavFacing = 20;
 	public const int NavAnimatorPush = 21;
-	public const int Count = 22;
+	public const int AiTick = 22;
+	public const int WeaponAim = 23;
+	public const int HandIk = 24;
+	public const int FireControl = 25;
+	public const int Count = 26;
 
 	public static readonly string[] Names =
 	{
@@ -50,6 +54,10 @@ public static class PerfDiagBucket
 		"navRtsMember",
 		"navPathQuery",
 		"navFacing",
-		"navAnimatorPush"
+		"navAnimatorPush",
+		"aiTick",
+		"weaponAim",
+		"handIk",
+		"fireControl"
 	};
 }

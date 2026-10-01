@@ -279,6 +279,15 @@ public sealed class VisibilityChecker
 			return true;
 		}
 
+		// Perf §9.2/№2: global per-frame ray budget (UE MaxTracesPerTick analog).
+		// On exhaustion the check fails closed; the caller stores a 0.3s negative
+		// LOS entry, so deferred pairs are retested on the next scans.
+		if (!VisionRayBudget.TryTakeRay())
+		{
+			_rayEndDebug = _eye;
+			return false;
+		}
+
 		dir /= dist;
 		float castMax = Mathf.Min(dist + 0.1f, m_VisionRange);
 		Vector3 origin = _eye + dir * 0.08f;

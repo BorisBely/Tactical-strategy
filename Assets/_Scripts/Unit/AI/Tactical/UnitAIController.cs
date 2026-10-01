@@ -244,7 +244,15 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	{
 		if (PerformanceIsolation.DisableAi)
 			return;
-		Tick(Time.deltaTime);
+		PerfDiagCpu.Begin(PerfDiagBucket.AiTick);
+		try
+		{
+			Tick(Time.deltaTime);
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
 	}
 
 	private void OnGUI()

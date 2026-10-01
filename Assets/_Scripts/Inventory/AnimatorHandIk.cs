@@ -137,6 +137,19 @@ public class AnimatorHandIk : MonoBehaviour
 
 	private void LateUpdate()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.HandIk);
+		try
+		{
+			LateUpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void LateUpdateUnguarded()
+	{
 		if (PerformanceIsolation.DisableAnimationIk)
 			return;
 		if (m_PresentationHub != null && !m_PresentationHub.TryBeginIk())

@@ -253,6 +253,19 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 
 	private void Update()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.FireControl);
+		try
+		{
+			UpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void UpdateUnguarded()
+	{
 		if (PerformanceIsolation.DisableCombatStack)
 			return;
 		TrySyncEngagementTarget();
