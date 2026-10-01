@@ -1062,6 +1062,19 @@ public sealed class UnitVision : MonoBehaviour
 			return;
 		}
 
+		// Perf §9.2/№1: neutrals run Cheap even when an immediate scan is
+		// requested (turn/aim kick) — no detail slot, no emergency bypass.
+		if (IsNeutralObserver())
+		{
+			RunCheapMembershipPass();
+			ScheduleNextScan(0f, VisionScanTier.Cheap);
+			m_ForceDetailThisScan = false;
+			m_AwaitingDetailGrant = false;
+			m_ScanStats.AddFrameMilliseconds((Time.realtimeSinceStartup - started) * 1000f);
+			RecordScanTelemetry(_immediate, false);
+			return;
+		}
+
 		if (_immediate)
 		{
 			m_AwaitingDetailGrant = false;
@@ -1174,8 +1187,21 @@ public sealed class UnitVision : MonoBehaviour
 			m_DetailStarveFrames);
 	}
 
+	private bool IsNeutralObserver()
+	{
+		if (m_Team == null)
+			TryGetComponent(out m_Team);
+		return m_Team != null && m_Team.Team == UnitTeamId.Neutral;
+	}
+
 	private VisionScanTier ResolveObserverTier(bool _immediate)
 	{
+		// Perf §9.2/№1: neutrals never fight and their AI is off — no combat
+		// consumers of their perception. Membership only, never detail LOS.
+		// Live team read: a unit switching away from Neutral restores full scans.
+		if (IsNeutralObserver())
+			return VisionScanTier.Cheap;
+
 		float now = Time.time;
 		bool queuedDue = false;
 		foreach (KeyValuePair<Transform, float> pair in m_DetailDue)
