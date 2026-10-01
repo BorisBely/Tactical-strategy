@@ -425,7 +425,10 @@ public static class PerformanceIsolation
 	{
 		if (s_Cached)
 			return;
-		s_DisableActionLog = PlayerPrefs.GetInt(c_DisableActionLogKey, 0) == 1;
+		// Perf: action logging (80+ KB/s of string formatting + file IO in battle,
+		// measured ~35ms/frame) defaults OFF; enable via Tools/Diagnostics menu
+		// when debugging. Release builds exclude it entirely.
+		s_DisableActionLog = PlayerPrefs.GetInt(c_DisableActionLogKey, 1) == 1;
 		s_DisableDebugDraw = PlayerPrefs.GetInt(c_DisableDebugDrawKey, 0) == 1;
 		s_BypassSuppression = PlayerPrefs.GetInt(c_BypassSuppressionKey, 0) == 1;
 		s_DisableAi = PlayerPrefs.GetInt(c_DisableAiKey, 0) == 1;
