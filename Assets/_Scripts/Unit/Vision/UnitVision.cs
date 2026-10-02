@@ -30,7 +30,6 @@ public sealed class UnitVision : MonoBehaviour
 {
 	#region Constants
 	private const int c_RaycastHitBuffer = 16;
-	private const int c_AimCandidateCapacity = 32;
 	private const int c_MaxScopeLosPerScan = 6;
 	#endregion
 
@@ -123,8 +122,6 @@ public sealed class UnitVision : MonoBehaviour
 	private readonly List<VisionObservation> m_LastEyeObservations = new List<VisionObservation>(32);
 	private readonly HashSet<Transform> m_EyeObservedScratch = new HashSet<Transform>();
 	private readonly List<int> m_ScopeIndexScratch = new List<int>(32);
-	private readonly List<UnitBodyHitZoneVisionUtility.VisionAimCandidate> m_AimCandidateScratch =
-		new List<UnitBodyHitZoneVisionUtility.VisionAimCandidate>(c_AimCandidateCapacity);
 	private UnitBodyHitZone[] m_BodyHitZones = Array.Empty<UnitBodyHitZone>();
 	private readonly List<(Vector3 from, Vector3 to, bool hitTarget)> m_DebugRays = new List<(Vector3, Vector3, bool)>(256);
 
@@ -502,7 +499,7 @@ public sealed class UnitVision : MonoBehaviour
 			m_CachedRtsMember = GetComponent<RtsUnitMember>();
 
 		m_CandidateProvider = new VisionCandidateProvider(this);
-		m_VisibilityChecker = new VisibilityChecker(transform, m_Hits, m_AimCandidateScratch, m_DebugRays);
+		m_VisibilityChecker = new VisibilityChecker(transform, m_Hits, m_DebugRays);
 		m_DetectionProcessor = GetComponent<DetectionProcessor>();
 		m_ScopeScan = GetComponent<ScopeScanController>() ?? gameObject.AddComponent<ScopeScanController>();
 		SyncObservationSourceConfig();
@@ -523,7 +520,7 @@ public sealed class UnitVision : MonoBehaviour
 		m_ForceProfileRefresh = true;
 		if (m_ObservationSource != null)
 			m_ObservationSource.InvalidateSightCache();
-		ScheduleNextScan(0f);
+		ScheduleInitialScan();
 		if (m_Registry != null)
 			m_Registry.Register(this);
 		m_LastMovementWakePosition = transform.position;
@@ -982,6 +979,19 @@ public sealed class UnitVision : MonoBehaviour
 			+ PerceptionWorkStagger.FrameJitterSeconds(idHash);
 	}
 
+	/// <summary>
+	/// П1: desync the spawn / domain-reload herd — the first scan is spread
+	/// over a full interval by stable per-unit phase instead of firing at
+	/// once for all 40 observers.
+	/// </summary>
+	private void ScheduleInitialScan()
+	{
+		float max = ResolveScanIntervalMaxSeconds();
+		m_NextScanTime = Time.time
+			+ PerceptionWorkStagger.Phase01(GetEntityId().GetHashCode()) * Mathf.Max(0.05f, max);
+		m_ForceDetailThisScan = false;
+	}
+
 	private void ScheduleDeniedDetailRetry()
 	{
 		m_NextScanTime = Time.time + PerceptionWorkStagger.NextIntervalSeconds(GetEntityId().GetHashCode());
@@ -1047,6 +1057,21 @@ public sealed class UnitVision : MonoBehaviour
 			RunCheapMembershipPass();
 			ScheduleNextScan(0f, VisionScanTier.Cheap);
 			m_ForceDetailThisScan = false;
+			m_ScanStats.AddFrameMilliseconds((Time.realtimeSinceStartup - started) * 1000f);
+			RecordScanTelemetry(_immediate, false);
+			return;
+		}
+
+		// П1: Far band never earns detail slots (cap 0) — coarse passes and
+		// slot requests are pure overhead. Membership only: identical
+		// observations (denied detail applies no frame), far less work.
+		// Queued m_DetailDue entries are kept for catch-up on re-relevance.
+		if (m_CurrentFrequencyBand == VisionFrequencyBand.Far && !_immediate)
+		{
+			RunCheapMembershipPass();
+			ScheduleNextScan(0f, VisionScanTier.Cheap);
+			m_ForceDetailThisScan = false;
+			m_AwaitingDetailGrant = false;
 			m_ScanStats.AddFrameMilliseconds((Time.realtimeSinceStartup - started) * 1000f);
 			RecordScanTelemetry(_immediate, false);
 			return;
@@ -1413,7 +1438,6 @@ public sealed class UnitVision : MonoBehaviour
 			m_VisibilityChecker = new VisibilityChecker(
 				transform,
 				m_Hits ?? (m_Hits = new RaycastHit[c_RaycastHitBuffer]),
-				m_AimCandidateScratch,
 				m_DebugRays);
 		ConfigureHelpers();
 	}

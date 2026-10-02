@@ -39,7 +39,6 @@ public sealed class VisionSteppedLadderPhysicsTests
 		m_Checker = new VisibilityChecker(
 			m_Observer.transform,
 			m_Hits,
-			new List<UnitBodyHitZoneVisionUtility.VisionAimCandidate>(8),
 			new List<(Vector3 from, Vector3 to, bool hitTarget)>(8));
 		m_Checker.Configure(~0, QueryTriggerInteraction.Ignore, 150f, false);
 

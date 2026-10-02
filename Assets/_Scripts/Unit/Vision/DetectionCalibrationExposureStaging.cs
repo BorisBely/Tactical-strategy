@@ -1,9 +1,9 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// V1.9.1/V1.9.2 physical Exposure staging for calibration A–H.
-/// Spawns a real collider so LOS / hit-zones produce Exposure01. Does not write Exposure01.
+/// Physical Exposure staging for calibration: spawns a real wall so the
+/// runtime stepped ladder (chest → crown → flanks) produces Exposure01.
+/// Does not write Exposure01.
 /// </summary>
 public sealed class DetectionCalibrationExposureStaging
 {
@@ -28,8 +28,6 @@ public sealed class DetectionCalibrationExposureStaging
 	private bool m_YawMirrored;
 	private string m_Note = "none";
 	private readonly RaycastHit[] m_Hits = new RaycastHit[c_RaycastHitBuffer];
-	private readonly List<UnitBodyHitZoneVisionUtility.VisionAimCandidate> m_AimScratch =
-		new List<UnitBodyHitZoneVisionUtility.VisionAimCandidate>(32);
 	#endregion
 
 	#region Public Properties
@@ -66,7 +64,8 @@ public sealed class DetectionCalibrationExposureStaging
 	}
 
 	/// <summary>
-	/// Place a waist-to-head wall so weighted hit-zone samples match <paramref name="_desiredExposure01"/>.
+	/// Place a waist-to-head wall so the stepped ladder lands on
+	/// <paramref name="_desiredExposure01"/> (1 chest / 0.5 crown / 0.3 flank / 0 hidden).
 	/// </summary>
 	public void Apply(Transform _observer, Transform _target, float _desiredExposure01)
 	{
@@ -199,110 +198,6 @@ public sealed class DetectionCalibrationExposureStaging
 		return blocked == probes.Length;
 	}
 
-	/// <summary>
-	/// Ground-up wall so cheap Head/Chest/Abdomen visibility matches <paramref name="_desiredVisibleCount"/>.
-	/// Does not write Exposure01. E0=3 open, E1=2 lower body blocked, E2=1 head-only, E3=0 hidden.
-	/// </summary>
-	public bool TryApplyCheapVisibleCount(
-		Transform _observer,
-		Transform _target,
-		int _desiredVisibleCount,
-		out VisibilityChecker.CheapExposureSample _sample)
-	{
-		m_Observer = _observer;
-		m_Target = _target;
-		_sample = default;
-		int desired = Mathf.Clamp(_desiredVisibleCount, 0, 3);
-		if (_observer == null || _target == null)
-		{
-			Clear();
-			return false;
-		}
-
-		SetCoverActive(false);
-		Physics.SyncTransforms();
-		_sample = MeasureCheapZones(_observer, _target);
-
-		if (desired >= 3)
-		{
-			m_CoverHeightMeters = 0f;
-			m_MeasuredExposure01 = _sample.Exposure01;
-			m_Note = $"open-field cheap zones={_sample.VisibleZones}/{_sample.TestedZones}";
-			return _sample.VisibleZones == desired && _sample.TestedZones >= 3;
-		}
-
-		EnsureCover();
-		SetCoverActive(true);
-		IgnoreUnitCollisions(_observer);
-		IgnoreUnitCollisions(_target);
-		Follow();
-		Physics.SyncTransforms();
-
-		bool found = false;
-		float bestHeight = c_MinCoverHeight;
-		int bestError = int.MaxValue;
-
-		for (float height = c_MinCoverHeight; height <= c_MaxCoverHeight + 0.001f; height += 0.04f)
-		{
-			SetCoverHeight(height);
-			VisibilityChecker.CheapExposureSample probe = MeasureCheapZones(_observer, _target);
-			int error = Mathf.Abs(probe.VisibleZones - desired);
-			if (error < bestError)
-			{
-				bestError = error;
-				bestHeight = height;
-				_sample = probe;
-			}
-
-			if (probe.VisibleZones == desired && probe.TestedZones >= 3)
-			{
-				found = true;
-				bestHeight = height;
-				_sample = probe;
-				break;
-			}
-		}
-
-		SetCoverHeight(bestHeight);
-		_sample = MeasureCheapZones(_observer, _target);
-		m_MeasuredExposure01 = _sample.Exposure01;
-		m_Note =
-			$"cheap cover h={m_CoverHeightMeters:0.00}m visible={_sample.VisibleZones}/{_sample.TestedZones} " +
-			$"want={desired}";
-		return found && _sample.VisibleZones == desired;
-	}
-
-	public VisibilityChecker.CheapExposureSample MeasureCheapZones(Transform _observer, Transform _target)
-	{
-		var sample = new VisibilityChecker.CheapExposureSample();
-		if (_observer == null || _target == null)
-			return sample;
-
-		UnitBodyHitZone[] zones = _target.GetComponentsInChildren<UnitBodyHitZone>(true);
-		if (zones == null || zones.Length == 0)
-			return sample;
-
-		Vector3 eye = GetEye(_observer);
-		sample.ChestTested = ProbeCheapZone(eye, zones, _observer, _target, BodyPartType.Chest, out sample.ChestVisible);
-		sample.HeadTested = ProbeCheapZone(eye, zones, _observer, _target, BodyPartType.Head, out sample.HeadVisible);
-		sample.AbdomenTested = ProbeCheapZone(eye, zones, _observer, _target, BodyPartType.Abdomen, out sample.AbdomenVisible);
-		if (sample.ChestTested)
-			sample.TestedZones++;
-		if (sample.HeadTested)
-			sample.TestedZones++;
-		if (sample.AbdomenTested)
-			sample.TestedZones++;
-		if (sample.ChestVisible)
-			sample.VisibleZones++;
-		if (sample.HeadVisible)
-			sample.VisibleZones++;
-		if (sample.AbdomenVisible)
-			sample.VisibleZones++;
-		sample.Exposure01 = VisibilityChecker.CheapZoneExposure01(sample.VisibleZones, sample.TestedZones);
-		sample.HasLos = sample.VisibleZones > 0;
-		return sample;
-	}
-
 	public void HideCover()
 	{
 		SetCoverActive(false);
@@ -395,56 +290,60 @@ public sealed class DetectionCalibrationExposureStaging
 		}
 	}
 
+	/// <summary>Mirror of the runtime stepped ladder (chest → crown → flanks, early exit).</summary>
 	private float MeasureExposure(Transform _observer, Transform _target)
 	{
 		UnitBodyHitZone[] zones = _target.GetComponentsInChildren<UnitBodyHitZone>(true);
 		if (zones == null || zones.Length == 0)
-			return 0f;
+			return VisionSteppedExposure.HiddenExposure;
 
 		Vector3 eye = GetEye(_observer);
-		float totalWeight = 0f;
-		float visibleWeight = 0f;
+		Collider chest = UnitBodyHitZoneVisionUtility.TryGetPreferredCollider(zones, BodyPartType.Chest)
+			?? UnitBodyHitZoneVisionUtility.TryGetFirstCollider(zones);
+		Collider head = UnitBodyHitZoneVisionUtility.TryGetPreferredCollider(zones, BodyPartType.Head);
+		if (chest == null && head == null)
+			return VisionSteppedExposure.HiddenExposure;
 
-		for (int z = 0; z < zones.Length; z++)
+		if (chest != null &&
+		    HasLosToPoint(eye, chest.bounds.center, _observer, _target, out bool chestHit) && chestHit)
+			return VisionSteppedExposure.ChestExposure;
+
+		Vector3 crownPoint;
+		if (head != null)
 		{
-			UnitBodyHitZone zone = zones[z];
-			if (!UnitBodyHitZoneVisionUtility.IsUsableVisionZone(zone, out Collider zoneCol))
-				continue;
+			Bounds hb = head.bounds;
+			crownPoint = new Vector3(hb.center.x, hb.max.y - 0.02f, hb.center.z);
+		}
+		else
+		{
+			crownPoint = chest.bounds.center + Vector3.up * VisionSteppedExposure.CrownFallbackHeightMeters;
+		}
 
-			UnitBodyHitZoneVisionUtility.BuildAimCandidates(zone.BodyPart, zoneCol, m_AimScratch);
-			for (int i = 0; i < m_AimScratch.Count; i++)
+		if (HasLosToPoint(eye, crownPoint, _observer, _target, out bool crownHit) && crownHit)
+			return VisionSteppedExposure.CrownExposure;
+
+		if (chest != null)
+		{
+			Bounds cb = chest.bounds;
+			Vector3 axis = _target.right;
+			axis.y = 0f;
+			if (axis.sqrMagnitude < 1e-6f)
+				axis = Vector3.right;
+			axis.Normalize();
+			float shoulderHalfWidth =
+				Mathf.Abs(axis.x) * cb.extents.x +
+				Mathf.Abs(axis.y) * cb.extents.y +
+				Mathf.Abs(axis.z) * cb.extents.z;
+			float half = VisionSteppedExposure.FlankHalfOffset(shoulderHalfWidth);
+			for (int side = -1; side <= 1; side += 2)
 			{
-				UnitBodyHitZoneVisionUtility.VisionAimCandidate candidate = m_AimScratch[i];
-				float weight = Mathf.Max(0.0001f, candidate.Weight);
-				totalWeight += weight;
-				if (HasLosToPoint(eye, candidate.Point, _observer, _target, out bool hitTarget) && hitTarget)
-					visibleWeight += weight;
+				if (HasLosToPoint(
+					    eye, cb.center + axis * (half * side), _observer, _target, out bool flankHit) && flankHit)
+					return VisionSteppedExposure.FlankExposure;
 			}
 		}
 
-		return totalWeight > 0.0001f ? Mathf.Clamp01(visibleWeight / totalWeight) : 0f;
-	}
-
-	private bool ProbeCheapZone(
-		Vector3 _eye,
-		UnitBodyHitZone[] _hitZones,
-		Transform _observerRoot,
-		Transform _targetRoot,
-		BodyPartType _part,
-		out bool _visible)
-	{
-		_visible = false;
-		Collider zoneCol = UnitBodyHitZoneVisionUtility.TryGetPreferredCollider(_hitZones, _part);
-		if (zoneCol == null)
-			return false;
-
-		UnitBodyHitZoneVisionUtility.BuildAimCandidates(_part, zoneCol, m_AimScratch);
-		if (m_AimScratch.Count == 0)
-			return false;
-
-		_visible = HasLosToPoint(_eye, m_AimScratch[0].Point, _observerRoot, _targetRoot, out bool hitTarget) &&
-			hitTarget;
-		return true;
+		return VisionSteppedExposure.HiddenExposure;
 	}
 
 	private bool HasLosToPoint(

@@ -17,7 +17,6 @@ public sealed class TargetSelector : MonoBehaviour
 {
 	#region Constants
 	private const int c_RaycastHitBuffer = 16;
-	private const int c_AimCandidateCapacity = 32;
 	#endregion
 
 	#region Private Fields
@@ -64,8 +63,6 @@ public sealed class TargetSelector : MonoBehaviour
 	[SerializeField, Min(0.01f)] private float m_AimPointMaxProjectionSeconds = 0.5f;
 
 	private readonly Dictionary<Transform, float> m_LineOfFireSuppressedTargets = new Dictionary<Transform, float>();
-	private readonly List<UnitBodyHitZoneVisionUtility.VisionAimCandidate> m_AimCandidateScratch =
-		new List<UnitBodyHitZoneVisionUtility.VisionAimCandidate>(c_AimCandidateCapacity);
 	private readonly List<(Vector3 from, Vector3 to, bool hitTarget)> m_DebugRays =
 		new List<(Vector3, Vector3, bool)>(16);
 
@@ -301,7 +298,7 @@ public sealed class TargetSelector : MonoBehaviour
 		if (m_Vision == null)
 			m_Vision = GetComponent<UnitVision>();
 
-		m_VisibilityChecker = new VisibilityChecker(transform, m_Hits, m_AimCandidateScratch, m_DebugRays);
+		m_VisibilityChecker = new VisibilityChecker(transform, m_Hits, m_DebugRays);
 		RefreshVisibilityCheckerConfig();
 		BindContactRegistryEvents();
 	}
@@ -408,7 +405,7 @@ public sealed class TargetSelector : MonoBehaviour
 		if (m_Hits == null)
 			m_Hits = new RaycastHit[c_RaycastHitBuffer];
 		if (m_VisibilityChecker == null)
-			m_VisibilityChecker = new VisibilityChecker(transform, m_Hits, m_AimCandidateScratch, m_DebugRays);
+			m_VisibilityChecker = new VisibilityChecker(transform, m_Hits, m_DebugRays);
 	}
 
 	private void SelectFromContactsUnguarded(Vector3 _visionOrigin)
