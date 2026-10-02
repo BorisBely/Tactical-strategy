@@ -2016,46 +2016,36 @@ public sealed class UnitVision : MonoBehaviour
 			return true;
 		}
 
-		bool forceDetail = ShouldForceHitZoneDetail(_candidate.Root) || m_BypassLosCacheThisScan;
-		Collider primary = ResolvePrimaryCollider(_candidate);
-		if (!forceDetail && hasBounds)
+		// Stepped single-sensor ladder: chest → crown → flanks (max 4 rays,
+		// early exit). Hit zones are damage-only; the sensor reads only the
+		// chest/head colliders resolved below. The eye/optic (_cheapLos) paths
+		// share this ladder — optic differs by range/FOV only, not by rays.
+		Collider chest = ResolveVisionCollider(_candidate, BodyPartType.Chest);
+		Collider head = ResolveVisionCollider(_candidate, BodyPartType.Head);
+		if (chest == null)
+			chest = ResolvePrimaryCollider(_candidate);
+		if (chest == null && head == null)
+			return false;
+
+		if (!m_VisibilityChecker.TryResolveSteppedAimPoint(
+			    _origin,
+			    _candidate.Root,
+			    chest,
+			    head,
+			    out Vector3 aimPoint,
+			    out float exposure01,
+			    out _,
+			    out bool steppedExhausted))
 		{
-			if (!m_VisibilityChecker.TryCoarseLineOfSightToBounds(
-				    _origin, bounds, _candidate.Root, primary, out _) &&
-			    m_VisibilityChecker.LastLosWasBlocked)
-			{
+			// Budget exhaustion is NOT a visibility verdict: leave the cache
+			// alone so the next scan retries the pair instead of reading a
+			// false 0.3s negative.
+			if (!steppedExhausted)
 				m_LosCache.Store(_candidate.Root, false, Vector3.zero, 0f, now, _origin, _forwardXZ, targetPos);
-				return false;
-			}
+			return false;
 		}
 
-		Vector3 aimPoint;
-		float exposure01;
 		float distSq;
-		if (_candidate.HasHitZones)
-		{
-			bool losOk = _cheapLos
-				? m_VisibilityChecker.TryFindFirstVisibleAimPointCheap(
-					_origin, _candidate.HitZones, _candidate.Root, out aimPoint, out exposure01)
-				: m_VisibilityChecker.TryFindBestVisibleAimPointFromHitZones(
-					_origin, _candidate.HitZones, _candidate.Root, out aimPoint, out exposure01);
-			if (!losOk)
-			{
-				m_LosCache.Store(_candidate.Root, false, Vector3.zero, 0f, now, _origin, _forwardXZ, targetPos);
-				return false;
-			}
-		}
-		else
-		{
-			if (primary == null)
-				return false;
-			if (!m_VisibilityChecker.TryFindBestVisibleAimPointFromCollider(
-				    _origin, primary, _candidate.Root, out aimPoint, out exposure01))
-			{
-				m_LosCache.Store(_candidate.Root, false, Vector3.zero, 0f, now, _origin, _forwardXZ, targetPos);
-				return false;
-			}
-		}
 
 		if (!VisionGeometry.IsWithinRangeAndFov(_origin, _forwardXZ, aimPoint, _rangeSq, _halfFov, out distSq))
 			return false;
@@ -2089,19 +2079,17 @@ public sealed class UnitVision : MonoBehaviour
 		};
 	}
 
-	private bool ShouldForceHitZoneDetail(Transform _root)
+	/// <summary>
+	/// Sensor collider for one ladder rung: the preferred hit-zone collider
+	/// of the given body part (vision reads geometry only; damage owns zones).
+	/// </summary>
+	private static Collider ResolveVisionCollider(
+		VisionCandidateProvider.Candidate _candidate,
+		BodyPartType _part)
 	{
-		if (_root == null)
-			return false;
-		if (SelectedCombatTarget == _root)
-			return true;
-		if (m_DetectionProcessor != null &&
-		    m_DetectionProcessor.TryGetContact(_root, out PerceivedContact contact) &&
-		    contact != null &&
-		    (contact.ObservationState == ObservationState.Observed ||
-		     contact.ObservationState == ObservationState.RecentlyLost))
-			return true;
-		return false;
+		if (!_candidate.HasHitZones)
+			return null;
+		return UnitBodyHitZoneVisionUtility.TryGetPreferredCollider(_candidate.HitZones, _part);
 	}
 
 	private static void TryGetCandidateBounds(

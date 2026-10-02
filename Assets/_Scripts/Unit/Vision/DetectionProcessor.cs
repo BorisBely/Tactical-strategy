@@ -1364,7 +1364,9 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 
 		float fovFactor = DetectionQualityMath.FovFactor(
 			_obs.FovOffsetDegrees, fovHalf, m_FovEdgeFactor);
-		float exposureFactor = Mathf.Clamp01(_obs.Exposure01);
+		// Stepped sensor E × target stance: crouch/prone behind the same
+		// cover is detected slower (cover tactics survive the 1-sensor cut).
+		float exposureFactor = Mathf.Clamp01(_obs.Exposure01 * ResolveTargetStanceFactor(_obs.Target));
 		float movementFactor = EvaluateMovementFactor(_obs.Target, _obs.Position);
 		float q = DetectionQualityMath.VisibilityQuality(
 			distanceFactor, fovFactor, exposureFactor, movementFactor);
@@ -1379,6 +1381,16 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			MovementFactor = movementFactor,
 			VisibilityQuality = q
 		};
+	}
+
+	private static float ResolveTargetStanceFactor(Transform _target)
+	{
+		if (_target != null &&
+		    _target.TryGetComponent(out RtsUnitMember member) &&
+		    member != null &&
+		    member.TryGetCurrentStance(out LocomotionStance stance))
+			return VisionSteppedExposure.StanceFactor(stance);
+		return VisionSteppedExposure.StandingFactor;
 	}
 
 	private float ResolveAttentionMultiplier(in VisionObservation _lastObservation)

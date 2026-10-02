@@ -259,6 +259,150 @@ public sealed class VisibilityChecker
 		return found;
 	}
 
+	/// <summary>
+	/// Stepped single-sensor ladder: chest center → crown → chest flanks
+	/// (shoulder width, one ray each side), early exit on first visible step.
+	/// Max 4 rays per pair, average ~1 (open field resolves on the chest ray).
+	/// Hit zones are damage-only; the sensor reads only these probe points.
+	/// <paramref name="_budgetExhausted"/> = the pair was NOT tested (budget
+	/// spent): the caller must defer without writing a negative LOS cache entry.
+	/// </summary>
+	public bool TryResolveSteppedAimPoint(
+		Vector3 _eye,
+		Transform _opponentRoot,
+		Collider _chestCollider,
+		Collider _headCollider,
+		out Vector3 _aimPoint,
+		out float _exposure01,
+		out VisionSteppedStep _step,
+		out bool _budgetExhausted)
+	{
+		_aimPoint = Vector3.zero;
+		_exposure01 = VisionSteppedExposure.HiddenExposure;
+		_step = VisionSteppedStep.Hidden;
+		_budgetExhausted = false;
+
+		if (_opponentRoot == null)
+			return false;
+
+		// Step 1: chest center — full exposure.
+		if (_chestCollider != null)
+		{
+			Vector3 chestPoint = _chestCollider.bounds.center;
+			if (ProbeSteppedPoint(_eye, chestPoint, _opponentRoot, _chestCollider, out bool chestBudgetOut))
+			{
+				_aimPoint = chestPoint;
+				_exposure01 = VisionSteppedExposure.ChestExposure;
+				_step = VisionSteppedStep.Chest;
+				return true;
+			}
+
+			if (chestBudgetOut)
+			{
+				_budgetExhausted = true;
+				return false;
+			}
+		}
+
+		// Step 2: crown — head-only cover (parapet / trench / window).
+		Vector3 crownPoint;
+		Collider crownPrimary = _headCollider != null ? _headCollider : _chestCollider;
+		if (crownPrimary != null)
+		{
+			if (_headCollider != null)
+			{
+				Bounds hb = _headCollider.bounds;
+				crownPoint = new Vector3(hb.center.x, hb.max.y - 0.02f, hb.center.z);
+			}
+			else
+			{
+				crownPoint = _chestCollider.bounds.center + Vector3.up * VisionSteppedExposure.CrownFallbackHeightMeters;
+			}
+
+			if (ProbeSteppedPoint(_eye, crownPoint, _opponentRoot, crownPrimary, out bool crownBudgetOut))
+			{
+				_aimPoint = crownPoint;
+				_exposure01 = VisionSteppedExposure.CrownExposure;
+				_step = VisionSteppedStep.Crown;
+				return true;
+			}
+
+			if (crownBudgetOut)
+			{
+				_budgetExhausted = true;
+				return false;
+			}
+		}
+
+		// Steps 3-4: flanks on the chest surface (narrow cover: pillar / tree).
+		// Probe points sit ON the body (inset from the side surface), never in
+		// the air beside it — a ray into empty air can never hit the target.
+		if (_chestCollider != null)
+		{
+			Bounds cb = _chestCollider.bounds;
+			Vector3 axis = _opponentRoot.right;
+			axis.y = 0f;
+			if (axis.sqrMagnitude < 1e-6f)
+				axis = Vector3.right;
+			axis.Normalize();
+			// Shoulder half-width = chest AABB support along the shoulder axis
+			// (NOT extents.x: a rotated unit's local axes don't match world).
+			float shoulderHalfWidth =
+				Mathf.Abs(axis.x) * cb.extents.x +
+				Mathf.Abs(axis.y) * cb.extents.y +
+				Mathf.Abs(axis.z) * cb.extents.z;
+			float half = VisionSteppedExposure.FlankHalfOffset(shoulderHalfWidth);
+
+			for (int side = -1; side <= 1; side += 2)
+			{
+				Vector3 flankPoint = cb.center + axis * (half * side);
+				if (ProbeSteppedPoint(_eye, flankPoint, _opponentRoot, _chestCollider, out bool flankBudgetOut))
+				{
+					_aimPoint = flankPoint;
+					_exposure01 = VisionSteppedExposure.FlankExposure;
+					_step = VisionSteppedStep.Flank;
+					return true;
+				}
+
+				if (flankBudgetOut)
+				{
+					_budgetExhausted = true;
+					return false;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	private bool ProbeSteppedPoint(
+		Vector3 _eye,
+		Vector3 _point,
+		Transform _opponentRoot,
+		Collider _primaryTargetCollider,
+		out bool _budgetExhausted)
+	{
+		_budgetExhausted = false;
+		bool visible = HasLineOfSightToPointEx(
+			_eye,
+			_point,
+			_opponentRoot,
+			_primaryTargetCollider,
+			out Vector3 rayEnd,
+			out bool hitTarget,
+			out bool exhausted);
+		if (exhausted)
+		{
+			_budgetExhausted = true;
+			return false;
+		}
+
+		if (m_DrawVisionGizmos)
+			m_DebugRays.Add((_eye, rayEnd, hitTarget && visible));
+		m_Stats?.AddHitZoneCheck();
+		return visible;
+	}
+
 	public bool HasLineOfSightToPoint(
 		Vector3 _eye,
 		Vector3 _worldPoint,
@@ -267,9 +411,33 @@ public sealed class VisibilityChecker
 		out Vector3 _rayEndDebug,
 		out bool _hitTargetCollider)
 	{
+		return HasLineOfSightToPointEx(
+			_eye,
+			_worldPoint,
+			_opponentRoot,
+			_primaryTargetCollider,
+			out _rayEndDebug,
+			out _hitTargetCollider,
+			out _);
+	}
+
+	/// <summary>
+	/// Tri-state LOS: true = visible; false + <paramref name="_budgetExhausted"/>
+	/// = pair not tested (defer, never negative-cache); false without it = blocked.
+	/// </summary>
+	public bool HasLineOfSightToPointEx(
+		Vector3 _eye,
+		Vector3 _worldPoint,
+		Transform _opponentRoot,
+		Collider _primaryTargetCollider,
+		out Vector3 _rayEndDebug,
+		out bool _hitTargetCollider,
+		out bool _budgetExhausted)
+	{
 		LastLosWasBlocked = false;
 		LastLosBlocker = null;
 		_hitTargetCollider = false;
+		_budgetExhausted = false;
 		m_Stats?.AddLosCheck();
 		Vector3 dir = (_worldPoint - _eye);
 		float dist = dir.magnitude;
@@ -280,10 +448,11 @@ public sealed class VisibilityChecker
 		}
 
 		// Perf §9.2/№2: global per-frame ray budget (UE MaxTracesPerTick analog).
-		// On exhaustion the check fails closed; the caller stores a 0.3s negative
-		// LOS entry, so deferred pairs are retested on the next scans.
-		if (!VisionRayBudget.TryTakeRay())
+		// On exhaustion the pair is NOT tested: report exhausted so the caller
+		// defers (retries next scan) instead of caching a false negative.
+		if (VisionRayBudget.TryTake() == VisionRayTake.Exhausted)
 		{
+			_budgetExhausted = true;
 			_rayEndDebug = _eye;
 			return false;
 		}
@@ -397,6 +566,14 @@ public sealed class VisibilityChecker
 		float dist = dir.magnitude;
 		if (dist < 0.02f)
 			return false;
+
+		// Same global ray budget as the scan path: on exhaustion stay
+		// conservative (report a blocker) instead of claiming visibility.
+		if (VisionRayBudget.TryTake() == VisionRayTake.Exhausted)
+		{
+			_blockerName = "budget-exhausted";
+			return true;
+		}
 
 		dir /= dist;
 		float castDist = Mathf.Min(dist + 0.1f, m_VisionRange);

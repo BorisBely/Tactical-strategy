@@ -17,9 +17,8 @@ public struct VisionObservation
 	public float FovOffsetDegrees;
 
 	/// <summary>
-	/// Fraction of the sensor's tested target surface with LOS (0..1).
-	/// Eye detail = weighted hit-zone samples. Far optic cheap = Head/Chest/Abdomen count.
-	/// Legacy collider LOS → 1 if any sample hits.
+	/// Stepped sensor exposure (0..1): 1 chest, 0.5 crown, 0.3 flank, 0 hidden.
+	/// Hit zones are damage-only; the sensor reads one collider ladder.
 	/// </summary>
 	public float Exposure01;
 

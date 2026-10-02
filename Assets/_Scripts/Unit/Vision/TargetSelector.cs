@@ -1244,37 +1244,32 @@ public sealed class TargetSelector : MonoBehaviour
 		if (m_VisibilityChecker == null)
 			return false;
 
+		// Stepped single-sensor ladder (chest → crown → flanks), same as the
+		// scan path. Hit zones are damage-only; the sensor reads geometry.
 		UnitBodyHitZone[] zones = _targetRoot.GetComponentsInChildren<UnitBodyHitZone>(true);
-		if (zones != null && zones.Length > 0)
-		{
-			if (!m_VisibilityChecker.TryFindBestVisibleAimPointFromHitZones(
-				    _origin, zones, _targetRoot, out Vector3 aimPoint, out _))
-				return false;
-
-			if (!CombatRetainMath.CanRetainAtDistance(Vector3.Distance(_origin, aimPoint), retainRange))
-				return false;
-
-			_aimPoint = aimPoint;
-			_hasAimPoint = true;
-			return true;
-		}
-
-		Collider legacyTargetCol =
+		Collider chest =
 			UnitBodyHitZoneVisionUtility.TryGetPreferredCollider(zones, BodyPartType.Chest)
 			?? UnitBodyHitZoneVisionUtility.TryGetFirstCollider(zones)
 			?? _targetRoot.GetComponentInChildren<Collider>();
-		if (legacyTargetCol == null)
+		Collider head = UnitBodyHitZoneVisionUtility.TryGetPreferredCollider(zones, BodyPartType.Head);
+		if (chest == null && head == null)
 			return false;
 
-		Vector3 targetCenter = legacyTargetCol.bounds.center;
-		if (!CombatRetainMath.CanRetainAtDistance(Vector3.Distance(_origin, targetCenter), retainRange))
+		if (!m_VisibilityChecker.TryResolveSteppedAimPoint(
+			    _origin,
+			    _targetRoot,
+			    chest,
+			    head,
+			    out Vector3 aimPoint,
+			    out _,
+			    out _,
+			    out bool steppedExhausted))
 			return false;
 
-		if (!m_VisibilityChecker.TryFindBestVisibleAimPointFromCollider(
-			    _origin, legacyTargetCol, _targetRoot, out Vector3 legacyAimPoint, out _))
+		if (!CombatRetainMath.CanRetainAtDistance(Vector3.Distance(_origin, aimPoint), retainRange))
 			return false;
 
-		_aimPoint = legacyAimPoint;
+		_aimPoint = aimPoint;
 		_hasAimPoint = true;
 		return true;
 	}

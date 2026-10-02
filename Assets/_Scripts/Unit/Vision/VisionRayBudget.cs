@@ -4,13 +4,15 @@ using UnityEngine;
 /// Global per-frame budget for vision LOS raycasts (UE AISense_Sight
 /// MaxTracesPerTick analog). Candidates inside one observer are already
 /// distance-sorted, so near (important) pairs consume first; the rest defer
-/// to the next scans via the existing 0.3s negative LOS cache (self-healing).
+/// to the next scans (self-healing via retest — callers must NOT write a
+/// negative LOS cache entry on <see cref="VisionRayTake.Exhausted"/>, it
+/// would poison visibility for the cache TTL with a false negative).
 /// Formulas untouched — only the volume of raycasts per frame is capped.
 /// </summary>
 public static class VisionRayBudget
 {
 	#region Constants
-	public const int DefaultRaysPerFrame = 384;
+	public const int DefaultRaysPerFrame = 160;
 	#endregion
 
 	#region Private Fields
@@ -34,17 +36,38 @@ public static class VisionRayBudget
 	#endregion
 
 	#region Public Methods
-	public static bool TryTakeRay()
+	/// <summary>
+	/// Tri-state take: <see cref="VisionRayTake.Taken"/> means a ray may be
+	/// cast; <see cref="VisionRayTake.Exhausted"/> means the frame budget is
+	/// spent and the caller must defer (retry next scan) without caching a
+	/// negative LOS verdict.
+	/// </summary>
+	public static VisionRayTake TryTake()
 	{
 		EnsureFrame();
 		if (s_Used >= s_RayLimit)
 		{
 			s_DeniedTotal++;
-			return false;
+			return VisionRayTake.Exhausted;
 		}
 
 		s_Used++;
-		return true;
+		return VisionRayTake.Taken;
+	}
+
+	public static bool TryTakeRay()
+	{
+		return TryTake() == VisionRayTake.Taken;
+	}
+
+	/// <summary>True if at least one take was denied since the current frame began.</summary>
+	public static bool BudgetExhaustedThisFrame
+	{
+		get
+		{
+			EnsureFrame();
+			return s_Used >= s_RayLimit;
+		}
 	}
 
 	public static void ResetForTests()
