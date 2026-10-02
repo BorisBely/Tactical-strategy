@@ -177,6 +177,19 @@ public sealed class EngagementDecisionController : MonoBehaviour
 
 	private void RefreshDecision()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.EngageDecide);
+		try
+		{
+			RefreshDecisionUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void RefreshDecisionUnguarded()
+	{
 		if (!UnitLifeStateMath.AllowsCombatDecision(UnitLifeStateMath.Resolve(this)))
 			return;
 		EngagementDecision previous = m_CurrentDecision;

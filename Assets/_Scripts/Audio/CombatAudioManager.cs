@@ -460,6 +460,35 @@ public static class CombatAudioManager
 		bool _isBulletWhiz = false,
 		bool _forceMaximumPriority = false)
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.AudioEmit);
+		try
+		{
+			return TryPlayInternalUnguarded(
+				_clip, _position, _volume, _pitch, _maxDistance, _minDistance,
+				_category, _priority, _ownerEntityId, _weaponSignatureId,
+				_nonSpatial, _isBulletWhiz, _forceMaximumPriority);
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private static bool TryPlayInternalUnguarded(
+		AudioClip _clip,
+		Vector3 _position,
+		float _volume,
+		float _pitch,
+		float _maxDistance,
+		float _minDistance,
+		Category _category,
+		int _priority,
+		EntityId _ownerEntityId,
+		EntityId _weaponSignatureId,
+		bool _nonSpatial,
+		bool _isBulletWhiz = false,
+		bool _forceMaximumPriority = false)
+	{
 		EnsureVoicePool();
 		if (s_VoiceSlots == null || s_VoiceSlots.Length == 0)
 			return false;

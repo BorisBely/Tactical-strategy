@@ -345,6 +345,7 @@ public sealed class TargetSelector : MonoBehaviour
 		using (InfantryProfilerMarkers.TargetSelect.Auto())
 		{
 			PerfDiagWork.TargetSelects++;
+			PerfDiagCpu.Begin(PerfDiagBucket.TargetSelect);
 			PerfDiagAlloc.Begin(PerfDiagAlloc.TargetSelect);
 			try
 			{
@@ -353,6 +354,7 @@ public sealed class TargetSelector : MonoBehaviour
 			finally
 			{
 				PerfDiagAlloc.End();
+				PerfDiagCpu.End();
 			}
 		}
 	}

@@ -29,7 +29,13 @@ public static class PerfDiagBucket
 	public const int WeaponAim = 23;
 	public const int HandIk = 24;
 	public const int FireControl = 25;
-	public const int Count = 26;
+	public const int EngageDecide = 26;
+	public const int VfxSpawn = 27;
+	public const int AudioEmit = 28;
+	public const int HealthTick = 29;
+	public const int RouteMaintain = 30;
+	public const int ProjectileTick = 31;
+	public const int Count = 32;
 
 	public static readonly string[] Names =
 	{
@@ -58,6 +64,12 @@ public static class PerfDiagBucket
 		"aiTick",
 		"weaponAim",
 		"handIk",
-		"fireControl"
+		"fireControl",
+		"engageDecide",
+		"vfxSpawn",
+		"audioEmit",
+		"healthTick",
+		"routeMaintain",
+		"projectileTick"
 	};
 }

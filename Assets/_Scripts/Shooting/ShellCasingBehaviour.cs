@@ -37,6 +37,19 @@ public sealed class ShellCasingBehaviour : MonoBehaviour
 	{
 		// Stage 1.2: scaled time — casings freeze mid-air on pause instead of
 		// silently returning to the pool (physics is scaled too).
+		PerfDiagCpu.Begin(PerfDiagBucket.ProjectileTick);
+		try
+		{
+			UpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void UpdateUnguarded()
+	{
 		if (m_ReleaseAtTime >= 0f && Time.time >= m_ReleaseAtTime)
 		{
 			ReleaseToPool();

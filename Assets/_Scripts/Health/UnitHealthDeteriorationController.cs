@@ -39,7 +39,15 @@ public sealed class UnitHealthDeteriorationController : MonoBehaviour
 
 		float tickSeconds = Mathf.Max(0.1f, m_TickSeconds);
 		m_DebugNextTickTime = Time.time + tickSeconds;
-		TickDeterioration(tickSeconds);
+		PerfDiagCpu.Begin(PerfDiagBucket.HealthTick);
+		try
+		{
+			TickDeterioration(tickSeconds);
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
 	}
 	#endregion
 

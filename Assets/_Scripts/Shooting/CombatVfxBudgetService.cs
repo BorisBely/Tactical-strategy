@@ -218,6 +218,26 @@ public static class CombatVfxBudgetService
 		float _maxDistanceMeters,
 		float _fallbackLifetimeSeconds)
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.VfxSpawn);
+		try
+		{
+			return TrySpawnExplosionUnguarded(
+				_prefab, _position, _rotation, _scale, _maxDistanceMeters, _fallbackLifetimeSeconds);
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private static bool TrySpawnExplosionUnguarded(
+		GameObject _prefab,
+		Vector3 _position,
+		Quaternion _rotation,
+		Vector3 _scale,
+		float _maxDistanceMeters,
+		float _fallbackLifetimeSeconds)
+	{
 		if (_prefab == null)
 			return false;
 
@@ -286,6 +306,35 @@ public static class CombatVfxBudgetService
 	/// Долгое дымовое облако: не форсирует non-loop и не делит бюджет со взрывами.
 	/// </summary>
 	public static bool TrySpawnSmokeCloud(
+		GameObject _prefab,
+		Vector3 _position,
+		Quaternion _rotation,
+		Vector3 _scale,
+		float _maxDistanceMeters,
+		float _fallbackLifetimeSeconds,
+		AudioClip _loopClip = null,
+		float _loopVolume = 0.7f,
+		float _loopMaxDistance = 45f,
+		float _fadeInSeconds = 1.4f,
+		float _fadeOutSeconds = 3f,
+		float _crossfadeSeconds = 2.2f,
+		float _dissipateSeconds = 10f)
+	{
+		PerfDiagCpu.Begin(PerfDiagBucket.VfxSpawn);
+		try
+		{
+			return TrySpawnSmokeCloudUnguarded(
+				_prefab, _position, _rotation, _scale, _maxDistanceMeters, _fallbackLifetimeSeconds,
+				_loopClip, _loopVolume, _loopMaxDistance, _fadeInSeconds, _fadeOutSeconds,
+				_crossfadeSeconds, _dissipateSeconds);
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private static bool TrySpawnSmokeCloudUnguarded(
 		GameObject _prefab,
 		Vector3 _position,
 		Quaternion _rotation,

@@ -49,6 +49,19 @@ public sealed class UnitWeaponBulletFlightVfx : MonoBehaviour
 	#region Private Methods
 	private void HandleShotTrace(WeaponShotTraceInfo _trace)
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.VfxSpawn);
+		try
+		{
+			HandleShotTraceUnguarded(_trace);
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void HandleShotTraceUnguarded(WeaponShotTraceInfo _trace)
+	{
 		if (_trace.HitSelf)
 			return;
 

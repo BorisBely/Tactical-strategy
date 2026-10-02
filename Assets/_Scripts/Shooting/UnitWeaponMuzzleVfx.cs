@@ -50,6 +50,19 @@ public sealed class UnitWeaponMuzzleVfx : MonoBehaviour
 	#region Private Methods
 	private void HandleShotFired(AmmoDefinition _ammo)
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.VfxSpawn);
+		try
+		{
+			HandleShotFiredUnguarded(_ammo);
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void HandleShotFiredUnguarded(AmmoDefinition _ammo)
+	{
 		WeaponVfxProfile profile = WeaponVfxUtility.GetCurrentProfile(m_WeaponRuntime);
 		if (profile == null || !profile.EnableMuzzleFlash)
 			return;

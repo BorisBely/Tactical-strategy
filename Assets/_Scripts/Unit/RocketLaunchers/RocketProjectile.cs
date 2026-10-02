@@ -47,6 +47,19 @@ public sealed class RocketProjectile : MonoBehaviour
 
 	private void Update()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.ProjectileTick);
+		try
+		{
+			UpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void UpdateUnguarded()
+	{
 		if (!m_Launched || m_HasExploded)
 			return;
 

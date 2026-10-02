@@ -65,22 +65,38 @@ public sealed class RtsRouteMaintenanceScheduler : MonoBehaviour
 	public static void RunRouteSweepNow(float _dt)
 	{
 		PerfDiagWork.RtsSchedulerTicks++;
-		RuntimeSweepExecutor.ExecuteReverse(
-			s_RouteRegistry.Clients,
-			_member => !RuntimeSchedulerGates.IsComponentActive(_member),
-			_member => _member.RunRouteMaintenanceTick(_dt),
-			() => PerfDiagWork.RtsSchedulerExecuted++,
-			() => PerfDiagWork.RtsSchedulerSkipped++);
+		PerfDiagCpu.Begin(PerfDiagBucket.RouteMaintain);
+		try
+		{
+			RuntimeSweepExecutor.ExecuteReverse(
+				s_RouteRegistry.Clients,
+				_member => !RuntimeSchedulerGates.IsComponentActive(_member),
+				_member => _member.RunRouteMaintenanceTick(_dt),
+				() => PerfDiagWork.RtsSchedulerExecuted++,
+				() => PerfDiagWork.RtsSchedulerSkipped++);
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
 	}
 
 	public static void RunSelectedPresentationNow()
 	{
-		RuntimeSweepExecutor.ExecuteReverse(
-			s_SelectedRegistry.Clients,
-			_member => !RuntimeSchedulerGates.IsComponentActive(_member),
-			_member => _member.RunSelectionPresentationTick(),
-			() => PerfDiagWork.RtsSchedulerPresentationExecuted++,
-			() => PerfDiagWork.RtsSchedulerSkipped++);
+		PerfDiagCpu.Begin(PerfDiagBucket.RouteMaintain);
+		try
+		{
+			RuntimeSweepExecutor.ExecuteReverse(
+				s_SelectedRegistry.Clients,
+				_member => !RuntimeSchedulerGates.IsComponentActive(_member),
+				_member => _member.RunSelectionPresentationTick(),
+				() => PerfDiagWork.RtsSchedulerPresentationExecuted++,
+				() => PerfDiagWork.RtsSchedulerSkipped++);
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
 	}
 	#endregion
 
