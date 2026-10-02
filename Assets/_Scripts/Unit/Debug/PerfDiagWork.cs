@@ -10,6 +10,7 @@ public static class PerfDiagWork
 	public static int VisionScans;
 	public static int DetectionTicks;
 	public static int ContactsProcessed;
+	public static int ContactTickSkipped;
 	public static int TargetSelects;
 	public static int TargetSelectSkipped;
 	public static int TargetSelectionSwitches;
@@ -179,6 +180,7 @@ public static class PerfDiagWork
 		VisionScans = 0;
 		DetectionTicks = 0;
 		ContactsProcessed = 0;
+		ContactTickSkipped = 0;
 		TargetSelects = 0;
 		TargetSelectSkipped = 0;
 		TargetSelectionSwitches = 0;

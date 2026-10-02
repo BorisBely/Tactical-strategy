@@ -198,6 +198,8 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 		new Dictionary<EntityId, SharedLogFingerprint>(16);
 	private readonly Dictionary<Transform, AllyReportThrottle> m_AllyReportThrottle =
 		new Dictionary<Transform, AllyReportThrottle>(8);
+	// Perf §7 #2: last quiet-gate fingerprint per contact (never a gameplay field).
+	private readonly Dictionary<Transform, int> m_QuietTickFingerprint = new Dictionary<Transform, int>(16);
 	// Perf: single-item synthetic frames without per-call array allocs.
 	private readonly VisionObservation[] m_SingleVisionScratch = new VisionObservation[1];
 	private readonly SoundObservation[] m_SingleSoundScratch = new SoundObservation[1];
@@ -300,6 +302,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 	public void ClearContacts()
 	{
 		m_Contacts.Clear();
+		m_QuietTickFingerprint.Clear();
 		m_Pending.Clear();
 		m_LastKnownPositions.Clear();
 		m_LastPositionSampleTime.Clear();
@@ -718,8 +721,19 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 				continue;
 			}
 
-			PerceivedContact contact = m_Contacts[key];
-			ObservationState prevObservation = contact.ObservationState;
+		PerceivedContact contact = m_Contacts[key];
+
+		// Perf §7 #2: quiet contacts (observed, saturated, identified, no
+		// decaying channels) recompute to bit-identical outputs — skip.
+		// Time-driven branches (RecentlyLost, Lost decay, sound/shared)
+		// never qualify, so timers cannot starve.
+		if (TrySkipQuietContact(contact, key, _lose))
+		{
+			PerfDiagWork.ContactTickSkipped++;
+			continue;
+		}
+
+		ObservationState prevObservation = contact.ObservationState;
 			DetectionState prevState = contact.State;
 			PerceivedIdentity prevIdentity = contact.Identity;
 			PerceivedRelationship prevRelationship = contact.Relationship;
@@ -1004,6 +1018,43 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 		return contact;
 	}
 
+	/// <summary>
+	/// Quiet gate: true when a full tick body would reproduce every field
+	/// bit-identically (saturated progress under consistent Q, capped
+	/// identity, idempotent memory writes, no decaying channels, matching
+	/// input fingerprint). Removal-eligible contacts (Undetected+Lost) can
+	/// never qualify (Observed is required).
+	/// </summary>
+	private bool TrySkipQuietContact(
+		PerceivedContact _contact, Transform _target, float _loseThreshold)
+	{
+		if (_contact == null || _target == null)
+			return false;
+		if (_contact.ObservationState != ObservationState.Observed)
+			return false;
+		if (_contact.Identity == PerceivedIdentity.Unknown || _contact.IdentityConfidence < 1f)
+			return false;
+		if (_contact.SoundConfidence > 0f || _contact.SoundConfidenceInitial > 0f)
+			return false;
+		if (_contact.SharedConfidence > 0f || _contact.SharedConfidenceInitial > 0f)
+			return false;
+
+		float q = _contact.CurrentEvaluation.VisibilityQuality;
+		if (!DetectionQuietGate.ProgressPinned(_contact.DetectionProgress, q, _loseThreshold))
+			return false;
+
+		ObservableAffiliation cue = ResolveAffiliationCue(_target);
+		int fingerprint = DetectionQuietGate.Fingerprint(
+			true, cue, q, _contact.LastObservation.DistanceSq, _contact.Identity);
+		if (!m_QuietTickFingerprint.TryGetValue(_target, out int stored) || stored != fingerprint)
+		{
+			m_QuietTickFingerprint[_target] = fingerprint;
+			return false;
+		}
+
+		return true;
+	}
+
 	private void TickIdentity(PerceivedContact _contact, Transform _target, float _dt)
 	{
 		if (_contact == null || _target == null)
@@ -1116,6 +1167,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 		}
 
 		m_Contacts.Remove(_key);
+		m_QuietTickFingerprint.Remove(_key);
 		m_Pending.Remove(_key);
 		m_LastKnownPositions.Remove(_key);
 		m_LastPositionSampleTime.Remove(_key);
