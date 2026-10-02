@@ -10,16 +10,23 @@ public static class PerceptionWorkStagger
 	#region Constants
 	public const float DefaultMinSeconds = 0.2f;
 	public const float DefaultMaxSeconds = 0.3f;
-	private const float c_Golden = 0.6180339887f;
 	private const float c_FrameJitterSeconds = 0.05f;
 	#endregion
 
 	#region Public Methods
+	/// <summary>
+	/// Stable per-id phase in [0,1). Integer Knuth hash — exact, no float
+	/// fract. (The old float golden-ratio fract degraded past ~1e6: float
+	/// precision cliffs made Mathf.Floor return garbage up to ±hundreds,
+	/// poisoning every scan schedule with ±50 s offsets. Measured live.)
+	/// </summary>
 	public static float Phase01(int _idHash)
 	{
-		uint u = unchecked((uint)_idHash);
-		float x = u * c_Golden;
-		return x - Mathf.Floor(x);
+		unchecked
+		{
+			uint h = (uint)_idHash * 2654435761u;
+			return (h >> 8) * (1f / 16777216f);
+		}
 	}
 
 	/// <summary>0…50 ms stable offset so neighbors do not share the same frame.</summary>

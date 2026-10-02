@@ -44,11 +44,7 @@ public sealed class SquadCombatTests
 		m_Spawned.Clear();
 	}
 
-	// QUARANTINE (perf pass): pose-blend restart flake blocks the barrel gate
-	// intermittently (blend01 frozen at 0, IK 0, muzzle sideways). Game bug for
-	// Этап 4 (poses/IK); tests passed 2/2 twice when the blend settles.
-	// Re-enable by removing Ignore after the pose fix.
-	[UnityTest, Ignore("pose-blend flake: barrel gate NotAimed, see PerfAudit §7")]
+	[UnityTest]
 	public IEnumerator SingleShot_WoundsEnemy_ConsumesAmmo()
 	{
 		EnemyPair pair = SpawnFaceoff();
@@ -78,7 +74,7 @@ public sealed class SquadCombatTests
 		Assert.That(MagazineAmmo(pair.Shooter.Runtime), Is.LessThan(ammoBefore), "ammo not consumed");
 	}
 
-	[UnityTest, Ignore("pose-blend flake: barrel gate NotAimed, see PerfAudit §7")]
+	[UnityTest]
 	public IEnumerator TacticalReload_RefillsMagazine()
 	{
 		EnemyPair pair = SpawnFaceoff();
