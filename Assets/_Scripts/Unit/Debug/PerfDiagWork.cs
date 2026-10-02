@@ -11,6 +11,8 @@ public static class PerfDiagWork
 	public static int DetectionTicks;
 	public static int ContactsProcessed;
 	public static int TargetSelects;
+	public static int TargetSelectSkipped;
+	public static int TargetSelectionSwitches;
 	public static int LineOfFireChecks;
 	public static int AiTicks;
 	public static int AiPerceptionReads;
@@ -178,6 +180,8 @@ public static class PerfDiagWork
 		DetectionTicks = 0;
 		ContactsProcessed = 0;
 		TargetSelects = 0;
+		TargetSelectSkipped = 0;
+		TargetSelectionSwitches = 0;
 		LineOfFireChecks = 0;
 		AiTicks = 0;
 		AiPerceptionReads = 0;

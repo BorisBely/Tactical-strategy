@@ -1534,7 +1534,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			return;
 		if (!TryGetComponent(out TargetSelector selector) || selector == null || !selector.isActiveAndEnabled)
 			return;
-		selector.SelectFromContacts();
+		selector.RequestSelection(false);
 	}
 
 	/// <summary>

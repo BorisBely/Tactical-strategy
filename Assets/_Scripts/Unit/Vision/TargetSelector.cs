@@ -45,6 +45,9 @@ public sealed class TargetSelector : MonoBehaviour
 	[SerializeField, Min(0f)] private float m_SwitchThreshold = TargetSwitchMath.DefaultSwitchThreshold;
 	[SerializeField, Min(0f)] private float m_WeaponSuitabilityWeight = TargetSelectionMath.DefaultWeaponSuitabilityWeight;
 	[SerializeField, Min(0f)] private float m_MissionBonus = TargetSelectionMath.DefaultMissionBonus;
+	[Tooltip("PERF: at most one full selection pass per interval (force events bypass).")]
+	[SerializeField, Min(0f)] private float m_MinSelectionIntervalSeconds = TargetSelectionThrottle.DefaultMinIntervalSeconds;
+	private float m_LastSelectionTime = -999f;
 
 	[Header("Physics / retain LOS")]
 	[SerializeField] private LayerMask m_LayerMask = ~0;
@@ -127,7 +130,7 @@ public sealed class TargetSelector : MonoBehaviour
 				return;
 			m_ForcedPriorityTarget = value;
 			if (isActiveAndEnabled)
-				SelectFromContacts();
+				RequestSelection(true);
 		}
 	}
 
@@ -157,7 +160,7 @@ public sealed class TargetSelector : MonoBehaviour
 				return;
 			m_MissionTarget = value;
 			if (isActiveAndEnabled)
-				SelectFromContacts();
+				RequestSelection(true);
 		}
 	}
 
@@ -315,33 +318,58 @@ public sealed class TargetSelector : MonoBehaviour
 	#endregion
 
 	#region Public Methods
-	/// <summary>Run selection from perceived contacts using ObservationSource origin.</summary>
-	public void SelectFromPerception()
+	/// <summary>
+	/// Rate-gated selection request. Non-force requests run at most once per
+	/// <see cref="m_MinSelectionIntervalSeconds"/>; force bypasses the gate
+	/// (priority/mission change, target loss).
+	/// </summary>
+	public void RequestSelection(bool _force)
 	{
 		Vector3 origin = m_ObservationSource != null
 			? m_ObservationSource.GetOriginWorld()
 			: transform.position + Vector3.up * 1.6f;
-		SelectFromContacts(origin);
+		RequestSelectionAt(origin, _force);
+	}
+
+	public void RequestSelectionAt(Vector3 _visionOrigin, bool _force)
+	{
+		if (PerformanceIsolation.DisableTargetSelector)
+			return;
+		if (!TargetSelectionThrottle.ShouldRun(
+			    Time.time, m_LastSelectionTime, m_MinSelectionIntervalSeconds, _force))
+		{
+			PerfDiagWork.TargetSelectSkipped++;
+			return;
+		}
+
+		m_LastSelectionTime = Time.time;
+		SelectFromContactsUnguardedAt(_visionOrigin);
+	}
+
+	/// <summary>Run selection from perceived contacts using ObservationSource origin.</summary>
+	public void SelectFromPerception()
+	{
+		RequestSelection(false);
 	}
 
 	/// <summary>Run selection against observer-local perceived contacts.</summary>
 	public void SelectFromPerception(Vector3 _visionOrigin)
 	{
-		SelectFromContacts(_visionOrigin);
+		RequestSelectionAt(_visionOrigin, false);
 	}
 
 	public void SelectFromContacts()
 	{
-		Vector3 origin = m_ObservationSource != null
-			? m_ObservationSource.GetOriginWorld()
-			: transform.position + Vector3.up * 1.6f;
-		SelectFromContacts(origin);
+		RequestSelection(false);
 	}
 
 	public void SelectFromContacts(Vector3 _visionOrigin)
 	{
-		if (PerformanceIsolation.DisableTargetSelector)
-			return;
+		RequestSelectionAt(_visionOrigin, false);
+	}
+
+	private void SelectFromContactsUnguardedAt(Vector3 _visionOrigin)
+	{
 		using (InfantryProfilerMarkers.TargetSelect.Auto())
 		{
 			PerfDiagWork.TargetSelects++;
@@ -652,6 +680,7 @@ public sealed class TargetSelector : MonoBehaviour
 			m_LastSwitchFrom = TargetKey(previousSelected);
 			m_LastSwitchTo = TargetKey(newTarget);
 			m_LastSwitchAt = Time.time;
+			PerfDiagWork.TargetSelectionSwitches++;
 			ClearLofHold();
 		}
 		m_SelectedTarget = newTarget;
@@ -728,6 +757,7 @@ public sealed class TargetSelector : MonoBehaviour
 
 		if (had)
 		{
+			PerfDiagWork.TargetSelectionSwitches++;
 			m_LastSelectionResult = TargetSelectionResultMath.Clear(
 				previousKey,
 				m_LastSelectionResult.SelectedScore,
@@ -1019,7 +1049,7 @@ public sealed class TargetSelector : MonoBehaviour
 
 	private void HandleContactsChanged()
 	{
-		SelectFromContacts();
+		RequestSelection(false);
 	}
 
 	private ContactSelectionPolicy BuildPolicy()
