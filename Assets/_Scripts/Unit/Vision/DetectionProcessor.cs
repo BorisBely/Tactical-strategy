@@ -469,6 +469,19 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			return;
 		if (IsOwnAllyReporter(_evt.Reporter))
 			return;
+		// Perf §7 #3: skip reports that add no knowledge (listener already
+		// observes the subject with committed matching identity). First
+		// sightings, unobserved contacts and identity conflicts always flow.
+		bool hasContact = m_Contacts.TryGetValue(_evt.Subject, out PerceivedContact existing) && existing != null;
+		bool observed = hasContact && existing.ObservationState == ObservationState.Observed;
+		PerceivedIdentity committed = hasContact ? existing.Identity : PerceivedIdentity.Unknown;
+		if (!AllyReportDelivery.ShouldDeliver(hasContact, observed, committed, _evt.ReportedIdentity))
+		{
+			PerfDiagWork.AllyReportSkippedRedundant++;
+			return;
+		}
+
+		PerfDiagWork.AllyReportDeliveries++;
 		ApplySyntheticShared(
 			_evt.Subject,
 			_evt.Position,

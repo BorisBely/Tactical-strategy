@@ -86,6 +86,8 @@ public static class PerfDiagWork
 	public static int PerceptionChanged;
 	public static int ContactsChanged;
 	public static int AllyReports;
+	public static int AllyReportDeliveries;
+	public static int AllyReportSkippedRedundant;
 	public static int VisionSmoothForwardCalls;
 	public static int VisionRefreshProfileCalls;
 	public static int VisionFrameApplyCalls;
@@ -256,6 +258,8 @@ public static class PerfDiagWork
 		PerceptionChanged = 0;
 		ContactsChanged = 0;
 		AllyReports = 0;
+		AllyReportDeliveries = 0;
+		AllyReportSkippedRedundant = 0;
 		VisionSmoothForwardCalls = 0;
 		VisionRefreshProfileCalls = 0;
 		VisionFrameApplyCalls = 0;
