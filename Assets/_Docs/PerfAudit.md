@@ -654,3 +654,27 @@ native-опросах движущихся: intent/velocity/remaining по не�
 горячий melee надо ловить в середине. Вывод по рейтингу: навигация
 закрыта, следующий мясной пункт — AI-тики #5, затем build-замеры
 и pose-баг.
+
+## 18. AI-тики #5: кэш life-референсов (2026-10-02, оболочка тонкая)
+
+Разбор `UnitAIController.Tick`: решения и хендлеры уже на шедулере
+(`AIScheduler`, dirty-флаги, подавление дубликатов) — per-frame оболочка
+это хаускипинг: `EnsureStarted` (флаг), `BeginTick`, `ReadPerception`
+(кэшированный кадр), `NotifyTick`, heartbeat cover-борда (ранний выход
+без резервации) и 5 `TryGetComponent` на юнит на кадр (2×
+`UnitLifeStateMath.Resolve(this)` + 1× stats в `EnsureRankBehaviourProfile`).
+Срезано: `m_CachedHealth/m_CachedConsciousness/m_CachedCombatStats`
+(`EnsureLifeRefs`, резолв один раз — смерть компоненты не удаляет),
+двойной резолв схлопнут (жизнь считается раз и пробрасывается в
+`TickCoverOccupancy`). Поведение то же: те же значения, те же ветки.
+
+Замер жгутом (прогрев 1800, 2×300; жгут удалён): `aiTick`
+0.37–0.43мс/кадр при 6000 тиков/окно — как было (0.30–0.45), в пределах
+шума (бой в прогоне горячее: кадр 20–21мс). Вывод честно: оболочка тика
+и так тонкая (~0.4мс на 20 юнитов); архивные 0.30мс/контроллер из
+статичной перестрелки сидят в scheduled-оценках решений
+(`ResolveAction`/`TryAutonomousTransitions`/хендлеры), а не в оболочке —
+их разбирать следующим шагом #5b через существующие счётчики
+(`AiScheduledEvaluations`, `AiHandlerTicks`, `AiResolveActionCalls`).
+Код оставлен (убрано ~100 `GetComponent`/кадр, нулевой риск). Тесты:
+50/50 EditMode + 4/4 PlayMode.

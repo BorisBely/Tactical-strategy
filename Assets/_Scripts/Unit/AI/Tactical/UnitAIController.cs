@@ -67,6 +67,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private EntityId m_LastLoggedEngageId;
 	private UseOfForceLevel m_LastLoggedRoe = (UseOfForceLevel)(-1);
 	private ImmediateThreatSource m_ThreatSource;
+	private UnitHealth m_CachedHealth;
+	private UnitConsciousness m_CachedConsciousness;
+	private UnitCombatStats m_CachedCombatStats;
 	private readonly UnitAISearchSession m_SearchSession = new UnitAISearchSession();
 	private bool m_SearchSessionActive;
 	private UnitAISearchCompletionReason m_LastSearchCompletionReason;
@@ -330,7 +333,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			EnsureStarted();
 			EnsureRankBehaviourProfile();
 			TacticalUpdateScheduler.Shared.BeginTick(Time.frameCount, Time.time);
-			UnitLifeState life = UnitLifeStateMath.Resolve(this);
+			EnsureLifeRefs();
+			UnitLifeState life = UnitLifeStateMath.Resolve(m_CachedHealth, m_CachedConsciousness);
 			if (!UnitLifeStateMath.AllowsTactical(life))
 			{
 				NotifyLifeState(life);
@@ -338,7 +342,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 				return;
 			}
 
-			TickCoverOccupancy();
+			TickCoverOccupancy(life);
 			if (_dt < 0f)
 				_dt = 0f;
 			m_StateTime += _dt;
@@ -2058,8 +2062,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	{
 		if (m_RankBehaviour == null && !TryGetComponent(out m_RankBehaviour))
 			m_RankBehaviour = gameObject.AddComponent<UnitRankBehaviourProfile>();
-		TryGetComponent(out UnitCombatStats stats);
-		m_RankBehaviour.SyncFromStats(stats);
+		if (m_CachedCombatStats == null)
+			TryGetComponent(out m_CachedCombatStats);
+		m_RankBehaviour.SyncFromStats(m_CachedCombatStats);
 	}
 
 	private void UpdatePeekCover()
@@ -2118,7 +2123,20 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		m_PeekCover.ForceReturn(m_LeanExecutor, _reason, this, Time.time);
 	}
 
-	private void TickCoverOccupancy()
+	/// <summary>
+	/// Health / consciousness refs never change at runtime (death does not
+	/// remove components), so resolve once instead of 2× TryGetComponent
+	/// per unit per frame inside the AI tick.
+	/// </summary>
+	private void EnsureLifeRefs()
+	{
+		if (m_CachedHealth == null)
+			TryGetComponent(out m_CachedHealth);
+		if (m_CachedConsciousness == null)
+			TryGetComponent(out m_CachedConsciousness);
+	}
+
+	private void TickCoverOccupancy(UnitLifeState _life)
 	{
 		if (m_CoverOccupancy == null)
 			return;
@@ -2126,10 +2144,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		if (m_EmergencyCover.Cache != null)
 			m_CoverOccupancy.NotifyGeometryVersion(m_EmergencyCover.Cache.GeometryVersion, Time.time);
 		m_CoverOccupancy.Tick(Time.time);
-		UnitLifeState life = UnitLifeStateMath.Resolve(this);
-		if (UnitLifeStateMath.RequiresCoverRelease(life))
+		if (UnitLifeStateMath.RequiresCoverRelease(_life))
 		{
-			NotifyLifeState(life);
+			NotifyLifeState(_life);
 		}
 	}
 
