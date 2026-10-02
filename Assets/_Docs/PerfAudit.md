@@ -678,3 +678,21 @@ native-опросах движущихся: intent/velocity/remaining по не�
 (`AiScheduledEvaluations`, `AiHandlerTicks`, `AiResolveActionCalls`).
 Код оставлен (убрано ~100 `GetComponent`/кадр, нулевой риск). Тесты:
 50/50 EditMode + 4/4 PlayMode.
+
+## 19. AI-оценки #5b: кэш готовности + census (2026-10-02)
+
+Мелочь: `TickReadiness` переведён на закэшированные life-рефы (ещё
+2 `TryGetComponent` долой), `NotifyCombatReadinessPose` — на кэшированный
+`CombatReadinessController` (поле + `Ensure` вместо поиска каждый раз).
+Census оценок жгутом (прогрев 1800, 2×300; бой горячий: кадр 25–29мс):
+
+| Окно | aiTicks | scheduledEvals | handlerTicks | resolveCalls | duplicateSuppressed | aiTick мс/кадр |
+|---|---|---|---|---|---|---|
+| A/B | 6000/6000 | 736 / 913 | 1008 / 1226 | 786 / 927 | 0 / 0 | 0.49 / 0.59 |
+
+Чтение: шедулер и так держит оценки в узде (~3 eval + ~4 handler-тиков
+на кадр при 20 юнитах, тиры 0.10/0.25/0.50с + dirty fast-path);
+дедупликация замороженных eval'ов в этой фазе не стреляет. Ретюн тиров
+(0.25→0.35) дал бы ~0.1мс ценой таймингов решений — без sign-off не
+делаем, AI-трек закрываем на этом. Тесты: 50/50 EditMode + 4/4 PlayMode.
+Дальше: build-замеры (правда про Editor ×2), затем pose-баг Этапа 4.

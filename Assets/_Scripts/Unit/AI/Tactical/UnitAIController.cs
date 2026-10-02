@@ -1473,10 +1473,12 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		MarkAiDirty(AIDirtyFlag.Perception);
 	}
 
+	private CombatReadinessController m_CachedCombatReadiness;
+
 	private void EnsureCombatReadiness()
 	{
-		if (GetComponent<CombatReadinessController>() == null)
-			gameObject.AddComponent<CombatReadinessController>();
+		if (m_CachedCombatReadiness == null && !TryGetComponent(out m_CachedCombatReadiness))
+			m_CachedCombatReadiness = gameObject.AddComponent<CombatReadinessController>();
 	}
 
 	private void EnsureReadiness()
@@ -1502,7 +1504,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	private void TickReadiness()
 	{
-		UnitLifeState life = UnitLifeStateMath.Resolve(this);
+		EnsureLifeRefs();
+		UnitLifeState life = UnitLifeStateMath.Resolve(m_CachedHealth, m_CachedConsciousness);
 		if (!UnitLifeStateMath.AllowsTactical(life))
 		{
 			if (m_ReadinessBound)
@@ -1540,9 +1543,10 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	private void NotifyCombatReadinessPose()
 	{
-		if (!TryGetComponent(out CombatReadinessController readiness))
+		EnsureCombatReadiness();
+		if (m_CachedCombatReadiness == null)
 			return;
-		readiness.NotifyReadinessOrIntentChanged();
+		m_CachedCombatReadiness.NotifyReadinessOrIntentChanged();
 	}
 
 	private void TickReadinessFrozen()
