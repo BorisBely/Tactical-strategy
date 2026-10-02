@@ -174,6 +174,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	private MoveTier m_LastIssuedTier;
 	private UnitNavigationReason m_LastIssuedReason;
 	private int m_LastIssueFrame = -1;
+	private int m_IntentCacheFrame = -1;
+	private bool m_IntentCacheValue;
 	private float m_TargetAgentSpeed;
 	public float FormationSpeedMultiplier = 1f;
 	public float StaminaSpeedMultiplier = 1f;
@@ -653,12 +655,12 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			return true;
 		if (m_PresentationDirty.AnimatorDirty)
 			return true;
-		return IsPlanarMoving() || HasActiveMoveIntent();
+		return IsPlanarMoving() || HasActiveMoveIntentCached();
 	}
 
 	private void ObserveContinuousPresentationDirty()
 	{
-		bool moving = IsPlanarMoving() || HasActiveMoveIntent();
+		bool moving = IsPlanarMoving() || HasActiveMoveIntentCached();
 		if (!moving)
 		{
 			m_HasLastObservedMoveDirection = false;
@@ -1017,11 +1019,11 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (m_Agent == null)
 			return;
 
-		m_TargetAgentSpeed = ResolveCurrentCruiseSpeed();
-
 		// Idle (same semantics as PushAnimator:moving): clear NavMeshAgent.speed smoothing leftovers.
+		// Cruise resolve (Animator.GetBool + equipment reads) runs only when moving —
+		// the idle branch below uses the stale m_TargetAgentSpeed exactly as before.
 		Vector3 planarVelocity = new Vector3(m_Agent.velocity.x, 0f, m_Agent.velocity.z);
-		bool moving = planarVelocity.magnitude > m_StopVelocityEpsilon || HasActiveMoveIntent();
+		bool moving = planarVelocity.magnitude > m_StopVelocityEpsilon || HasActiveMoveIntentCached();
 		if (!moving)
 		{
 			m_Agent.speed = 0f;
@@ -1030,6 +1032,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			m_Agent.acceleration = Mathf.Max(m_AgentAcceleration, accelBasisWhileStopped * 4.5f);
 			return;
 		}
+
+		m_TargetAgentSpeed = ResolveCurrentCruiseSpeed();
 
 		float target = Mathf.Max(0.01f, m_TargetAgentSpeed * FormationSpeedMultiplier * StaminaSpeedMultiplier);
 
@@ -1081,6 +1085,22 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		}
 	}
 
+	/// <summary>
+	/// Per-frame memoized intent for the driver's own polling (Update calls it
+	/// up to 3× per unit per frame, each read is ~6 native NavMeshAgent calls).
+	/// External readers keep the direct <see cref="HasMoveIntent"/> property:
+	/// orders issued mid-frame by other scripts must be visible immediately.
+	/// </summary>
+	private bool HasActiveMoveIntentCached()
+	{
+		int frame = Time.frameCount;
+		if (m_IntentCacheFrame == frame)
+			return m_IntentCacheValue;
+		m_IntentCacheFrame = frame;
+		m_IntentCacheValue = HasActiveMoveIntent();
+		return m_IntentCacheValue;
+	}
+
 	private bool HasActiveMoveIntent()
 	{
 		if (!IsNavAgentOperational())
@@ -1126,7 +1146,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 		Vector3 velocity = new Vector3(m_Agent.velocity.x, 0f, m_Agent.velocity.z);
 		_planarSpeed = velocity.magnitude;
-		_hasGoalAhead = HasActiveMoveIntent();
+		_hasGoalAhead = HasActiveMoveIntentCached();
 
 		if (_planarSpeed > m_StopVelocityEpsilon)
 			return velocity.normalized;
