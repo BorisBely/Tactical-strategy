@@ -449,6 +449,12 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	{
 		if (_desired == m_TargetPose && m_IsPoseBlendAnimating)
 			return;
+		// Stuck-blend guard: a repeated request for the pose we already hold
+		// restarts the blend from 0 every call (elapsed reset, animating stuck
+		// near 0) when callers notify redundantly. Nothing to do — no-op.
+		// An interrupted blend (blend01 < 1 while idle) still restarts below.
+		if (_desired == m_TargetPose && !m_IsPoseBlendAnimating && m_PoseBlend01 >= 1f)
+			return;
 
 		if (m_IsPoseBlendAnimating && m_PoseBlend01 < 1f)
 		{
