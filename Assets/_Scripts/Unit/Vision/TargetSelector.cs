@@ -70,6 +70,7 @@ public sealed class TargetSelector : MonoBehaviour
 	// damage path checks IsAlive live). Kills up to 2 GetComponent × contacts per pass.
 	private readonly Dictionary<Transform, (bool Value, int Frame)> m_EngageableCache =
 		new Dictionary<Transform, (bool Value, int Frame)>(64);
+	private readonly CandidateTeamCache m_TeamCache = new CandidateTeamCache();
 	private readonly List<(Vector3 from, Vector3 to, bool hitTarget)> m_DebugRays =
 		new List<(Vector3, Vector3, bool)>(16);
 
@@ -865,10 +866,11 @@ public sealed class TargetSelector : MonoBehaviour
 	{
 		if (m_Team == null)
 			m_Team = GetComponent<UnitTeam>();
-		UnitTeam other = UnitTeam.Resolve(_target);
-		if (m_Team == null || other == null)
+		if (m_Team == null)
 			return false;
-		return !UnitTeam.AreHostile(m_Team.Team, other.Team);
+		if (!m_TeamCache.TryGetTeamId(_target, out UnitTeamId other))
+			return false;
+		return !UnitTeam.AreHostile(m_Team.Team, other);
 	}
 
 	private void LogSelectionIfNeeded(
@@ -1190,6 +1192,8 @@ public sealed class TargetSelector : MonoBehaviour
 
 			for (int i = 0; i < m_ExpiredSuppressedKeys.Count; i++)
 				m_EngageableCache.Remove(m_ExpiredSuppressedKeys[i]);
+
+			m_TeamCache.PurgeUnreachable();
 		}
 	}
 

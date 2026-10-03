@@ -21,7 +21,6 @@ GameObject:
   - component: {fileID: 4518466402016938}
   - component: {fileID: 33631634943726130}
   - component: {fileID: 23567075391077120}
-  - component: {fileID: 95154512978058590}
   - component: {fileID: 65238407330461430}
   m_Layer: 0
   m_Name: SM_Prop_Crate_Cube_01
@@ -94,20 +93,3 @@ BoxCollider:
   serializedVersion: 2
   m_Size: {x: 0.8282752, y: 0.818296, z: 0.82839644}
   m_Center: {x: -0.000000029802322, y: 0.409148, z: 0}
---- !u!95 &95154512978058590
-Animator:
-  serializedVersion: 3
-  m_ObjectHideFlags: 1
-  m_PrefabParentObject: {fileID: 0}
-  m_PrefabInternal: {fileID: 100100000}
-  m_GameObject: {fileID: 1674779952516064}
-  m_Enabled: 1
-  m_Avatar: {fileID: 9000000, guid: 5e6dd2d9576f35e47919f606e9f2340b, type: 3}
-  m_Controller: {fileID: 0}
-  m_CullingMode: 0
-  m_UpdateMode: 0
-  m_ApplyRootMotion: 0
-  m_LinearVelocityBlending: 0
-  m_WarningMessage: 
-  m_HasTransformHierarchy: 1
-  m_AllowConstantClipSamplingOptimization: 1

@@ -12,10 +12,17 @@ public sealed class UnitTeam : MonoBehaviour
 	[SerializeField] private UnitTeamId m_Team = UnitTeamId.Enemy;
 
 	private static readonly List<UnitTeam> s_Active = new List<UnitTeam>(64);
+	private static int s_TeamVersion;
 	#endregion
 
 	#region Public Properties
 	public UnitTeamId Team => m_Team;
+
+	/// <summary>
+	/// Bumps on every real team switch. Caches keyed by (target, version)
+	/// re-resolve exactly once after a switch — never stale, never polling.
+	/// </summary>
+	public static int TeamVersion => s_TeamVersion;
 	#endregion
 
 	#region Unity Lifecycle
@@ -43,6 +50,7 @@ public sealed class UnitTeam : MonoBehaviour
 		if (m_Team == _team)
 			return;
 		m_Team = _team;
+		s_TeamVersion++;
 	}
 
 	/// <summary>World hostility for ImmediateThreat. Neutral is never hostile. Identity is not used.</summary>
