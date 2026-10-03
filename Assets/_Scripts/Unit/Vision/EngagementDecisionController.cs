@@ -41,6 +41,8 @@ public sealed class EngagementDecisionController : MonoBehaviour
 	private ForcePermissionReason m_LastLoggedForceReason;
 	private EntityId m_LastLoggedSelectedId;
 	private readonly UnitRuntimeDirtyState m_Dirty = new UnitRuntimeDirtyState();
+	private UnitHealth m_CachedHealth;
+	private UnitConsciousness m_CachedConsciousness;
 	[Tooltip("PERF: event-driven decision refreshes coalesce to this interval (dirty flags preserved).")]
 	[SerializeField, Min(0f)] private float m_MinDecisionIntervalSeconds = 0.1f;
 	private float m_LastDecisionRefreshTime = -999f;
@@ -209,9 +211,19 @@ public sealed class EngagementDecisionController : MonoBehaviour
 		}
 	}
 
+	private void EnsureLifeRefs()
+	{
+		if (m_CachedHealth == null)
+			TryGetComponent(out m_CachedHealth);
+		if (m_CachedConsciousness == null)
+			TryGetComponent(out m_CachedConsciousness);
+	}
+
 	private void RefreshDecisionUnguarded()
 	{
-		if (!UnitLifeStateMath.AllowsCombatDecision(UnitLifeStateMath.Resolve(this)))
+		EnsureLifeRefs();
+		if (!UnitLifeStateMath.AllowsCombatDecision(
+			    UnitLifeStateMath.Resolve(m_CachedHealth, m_CachedConsciousness)))
 			return;
 		EngagementDecision previous = m_CurrentDecision;
 		BindCombatRefs();

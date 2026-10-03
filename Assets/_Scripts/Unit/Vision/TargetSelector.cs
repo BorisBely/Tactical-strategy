@@ -63,6 +63,13 @@ public sealed class TargetSelector : MonoBehaviour
 	[SerializeField, Min(0.01f)] private float m_AimPointMaxProjectionSeconds = 0.5f;
 
 	private readonly Dictionary<Transform, float> m_LineOfFireSuppressedTargets = new Dictionary<Transform, float>();
+	// Perf: chest collider per target root (reference is stable, bounds are live).
+	// Kills the GetComponentsInChildren walk + array alloc on every revalidate.
+	private readonly Dictionary<Transform, Collider> m_RoughCenterColliders = new Dictionary<Transform, Collider>(16);
+	// Perf: engageability verdict memoized per frame (death lands next frame;
+	// damage path checks IsAlive live). Kills up to 2 GetComponent × contacts per pass.
+	private readonly Dictionary<Transform, (bool Value, int Frame)> m_EngageableCache =
+		new Dictionary<Transform, (bool Value, int Frame)>(64);
 	private readonly List<(Vector3 from, Vector3 to, bool hitTarget)> m_DebugRays =
 		new List<(Vector3, Vector3, bool)>(16);
 
@@ -418,7 +425,7 @@ public sealed class TargetSelector : MonoBehaviour
 		Transform missionTarget = ResolveMissionTarget();
 
 		Transform previousSelected = m_SelectedTarget;
-		bool previousEngageable = previousSelected != null && TargetEngageability.IsEngageable(previousSelected);
+		bool previousEngageable = previousSelected != null && IsEngageableCached(previousSelected);
 		bool previousVisibleNow = false;
 		if (previousSelected != null && m_ContactRegistry != null &&
 		    m_ContactRegistry.TryGetContact(previousSelected, out PerceivedContact previousContact) &&
@@ -448,7 +455,7 @@ public sealed class TargetSelector : MonoBehaviour
 					continue;
 				}
 
-				bool worldOk = TargetEngageability.IsEngageable(contact.Target);
+				bool worldOk = IsEngageableCached(contact.Target);
 				if (IsWorldNonHostile(contact.Target))
 				{
 					AppendReject(contact.Target, "WorldNonHostile");
@@ -1158,6 +1165,32 @@ public sealed class TargetSelector : MonoBehaviour
 
 		for (int i = 0; i < m_ExpiredSuppressedKeys.Count; i++)
 			m_LineOfFireSuppressedTargets.Remove(m_ExpiredSuppressedKeys[i]);
+
+		// Stale cache entries self-heal on access (destroyed == null
+		// re-resolves); purge the unreachable rest so the dicts cannot grow
+		// without bound across long battles.
+		if (m_RoughCenterColliders.Count > 64 || m_EngageableCache.Count > 128)
+		{
+			m_ExpiredSuppressedKeys.Clear();
+			foreach (var kvp in m_RoughCenterColliders)
+			{
+				if (kvp.Key == null || kvp.Value == null)
+					m_ExpiredSuppressedKeys.Add(kvp.Key);
+			}
+
+			for (int i = 0; i < m_ExpiredSuppressedKeys.Count; i++)
+				m_RoughCenterColliders.Remove(m_ExpiredSuppressedKeys[i]);
+
+			m_ExpiredSuppressedKeys.Clear();
+			foreach (var kvp in m_EngageableCache)
+			{
+				if (kvp.Key == null)
+					m_ExpiredSuppressedKeys.Add(kvp.Key);
+			}
+
+			for (int i = 0; i < m_ExpiredSuppressedKeys.Count; i++)
+				m_EngageableCache.Remove(m_ExpiredSuppressedKeys[i]);
+		}
 	}
 
 	private bool TryRevalidateSuppressedTarget(Transform _candidate, Vector3 _origin)
@@ -1190,8 +1223,25 @@ public sealed class TargetSelector : MonoBehaviour
 		return false;
 	}
 
-	private static Vector3 GetCandidateRoughCenter(Transform _candidate)
+	private bool IsEngageableCached(Transform _target)
 	{
+		if (_target == null)
+			return false;
+		int frame = Time.frameCount;
+		if (m_EngageableCache.TryGetValue(_target, out (bool Value, int Frame) cached) && cached.Frame == frame)
+			return cached.Value;
+		bool value = TargetEngageability.IsEngageable(_target);
+		m_EngageableCache[_target] = (value, frame);
+		return value;
+	}
+
+	private Vector3 GetCandidateRoughCenter(Transform _candidate)
+	{
+		if (_candidate != null &&
+		    m_RoughCenterColliders.TryGetValue(_candidate, out Collider cached) &&
+		    cached != null)
+			return cached.bounds.center;
+
 		UnitBodyHitZone[] zones = _candidate.GetComponentsInChildren<UnitBodyHitZone>(true);
 		if (zones != null && zones.Length > 0 &&
 		    UnitBodyHitZoneVisionUtility.TryGetCombinedBounds(zones, out Bounds combined))
@@ -1201,7 +1251,10 @@ public sealed class TargetSelector : MonoBehaviour
 			?? UnitBodyHitZoneVisionUtility.TryGetFirstCollider(zones)
 			?? _candidate.GetComponentInChildren<Collider>();
 		if (body != null)
+		{
+			m_RoughCenterColliders[_candidate] = body;
 			return body.bounds.center;
+		}
 
 		if (_candidate.TryGetComponent(out ShootingRangeTarget rangeTarget) && rangeTarget.TargetCollider != null)
 			return rangeTarget.TargetCollider.bounds.center;
