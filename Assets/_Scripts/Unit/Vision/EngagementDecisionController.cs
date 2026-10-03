@@ -41,6 +41,9 @@ public sealed class EngagementDecisionController : MonoBehaviour
 	private ForcePermissionReason m_LastLoggedForceReason;
 	private EntityId m_LastLoggedSelectedId;
 	private readonly UnitRuntimeDirtyState m_Dirty = new UnitRuntimeDirtyState();
+	[Tooltip("PERF: event-driven decision refreshes coalesce to this interval (dirty flags preserved).")]
+	[SerializeField, Min(0f)] private float m_MinDecisionIntervalSeconds = 0.1f;
+	private float m_LastDecisionRefreshTime = -999f;
 	#endregion
 
 	#region Public Properties
@@ -91,7 +94,7 @@ public sealed class EngagementDecisionController : MonoBehaviour
 	public void RefreshDecisionNow()
 	{
 		MarkDecisionDirty();
-		RefreshDecisionIfDirty();
+		RequestDecisionRefresh(true);
 	}
 
 	/// <summary>PERF-ARCH.1: 4 Hz safety refresh from <see cref="UnitCombatLifecycleScheduler"/>.</summary>
@@ -100,6 +103,24 @@ public sealed class EngagementDecisionController : MonoBehaviour
 		if (PerformanceIsolation.DisableCombatStack)
 			return;
 		RefreshDecision();
+	}
+
+	/// <summary>
+	/// Rate gate for event-driven refreshes (contact/selection churn fires
+	/// these far above the 4 Hz safety cadence). Dirty flags are preserved —
+	/// the decision is delayed by at most the interval, never lost. Force
+	/// bypasses (manual refresh, weapon events).
+	/// </summary>
+	public void RequestDecisionRefresh(bool _force)
+	{
+		if (!_force && Time.time - m_LastDecisionRefreshTime < m_MinDecisionIntervalSeconds)
+		{
+			PerfDiagWork.EngageDecideSkipped++;
+			return;
+		}
+
+		m_LastDecisionRefreshTime = Time.time;
+		RefreshDecisionIfDirty();
 	}
 
 	public void MarkDecisionDirty()
@@ -153,7 +174,7 @@ public sealed class EngagementDecisionController : MonoBehaviour
 	private void HandleWeaponEvent(AmmoDefinition _)
 	{
 		MarkDecisionDirty();
-		RefreshDecisionIfDirty();
+		RequestDecisionRefresh(true);
 	}
 
 	private void RefreshDecisionIfDirty()
@@ -166,13 +187,13 @@ public sealed class EngagementDecisionController : MonoBehaviour
 	private void HandleSelectionOrContactsChanged()
 	{
 		MarkDecisionDirty();
-		RefreshDecisionIfDirty();
+		RequestDecisionRefresh(false);
 	}
 
 	private void HandleSelectionOrContactsChanged(Transform _)
 	{
 		MarkDecisionDirty();
-		RefreshDecisionIfDirty();
+		RequestDecisionRefresh(false);
 	}
 
 	private void RefreshDecision()
@@ -270,7 +291,8 @@ public sealed class EngagementDecisionController : MonoBehaviour
 
 	private void RefreshEngageTargetMismatch()
 	{
-		TryGetComponent(out m_Ai);
+		if (m_Ai == null)
+			TryGetComponent(out m_Ai);
 		if (m_TargetSelector == null)
 			TryGetComponent(out m_TargetSelector);
 
