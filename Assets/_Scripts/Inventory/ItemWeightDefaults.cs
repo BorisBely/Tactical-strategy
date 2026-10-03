@@ -156,11 +156,6 @@ public static class ItemWeightDefaults
 		return 0f;
 	}
 
-	public static int GetBackpackCapacity(string _localizationKey)
-	{
-		return (int)GetBackpackWeightLimit(_localizationKey);
-	}
-
 	public static float GetWeaponModificationWeight(InventorySlotRuntimeData _slot)
 	{
 		if (_slot.IsEmpty || _slot.Definition == null)

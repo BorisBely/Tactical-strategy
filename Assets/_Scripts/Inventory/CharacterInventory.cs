@@ -66,7 +66,6 @@ public class CharacterInventory : MonoBehaviour
 		}
 	}
 	public bool IsBagOverweight => CargoWeightKg > MaxBagWeightKg;
-	public int MaxBagCapacity => (int)MaxBagWeightKg;
 	#endregion
 
 	#region Unity Lifecycle

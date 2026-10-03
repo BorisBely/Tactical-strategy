@@ -31,7 +31,6 @@ public sealed class MissionPrepPresetSnapshot
 	public float CargoWeightKg => TotalWeightKg - ArmorWeightKg;
 	public float TotalMaxWeightKg => MaxBagWeightKg + ArmorWeightKg;
 	public float MaxBagWeightKg => CalculateMaxBagWeightKg();
-	public int MaxBagCapacity => (int)MaxBagWeightKg;
 	public bool IsBagOverweight => CargoWeightKg > MaxBagWeightKg;
 	public bool CanAddToBag(InventorySlotRuntimeData _data)
 	{
