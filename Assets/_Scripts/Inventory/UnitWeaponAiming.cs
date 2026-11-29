@@ -934,7 +934,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		WeaponPoseState pose = m_ReadyHands != null
 			? m_ReadyHands.EffectivePoseState
 			: WeaponPoseState.LowReady;
-		return pose == WeaponPoseState.PointAim || pose == WeaponPoseState.Aiming;
+		return pose.IsArmedCombatPose();
 	}
 
 	private bool IsMoveHoldAimMix()
@@ -966,8 +966,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	}
 
 	private static bool PoseWantsAimPointOverlay(WeaponPoseState _pose) =>
-		_pose == WeaponPoseState.Aiming
-		|| _pose == WeaponPoseState.PointAim;
+		_pose == WeaponPoseState.Aiming;
 
 	private WeaponPoseState ResolveAimPointPose()
 	{
@@ -1857,7 +1856,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		                                m_AimAtVisibleTarget &&
 		                                !throwBlocks &&
 		                                !magazineLoadingBlocks;
-		bool aimPitchActive = combatAim || keepAimPitchDuringReload || keepAimPitchDuringStance;
+		bool aimPitchPose = PoseWantsAimPointOverlay(ResolveAimPointPose());
+		bool aimPitchActive = aimPitchPose && (combatAim || keepAimPitchDuringReload || keepAimPitchDuringStance);
 		int currentStance = m_Animator != null ? m_Animator.GetInteger(s_Stance) : 0;
 
 		bool canUseAimLayerForStance = currentStance == (int)LocomotionStance.Standing || currentStance == (int)LocomotionStance.Crouch;

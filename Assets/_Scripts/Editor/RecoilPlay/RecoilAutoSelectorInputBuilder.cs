@@ -103,8 +103,6 @@ public static class RecoilAutoSelectorInputBuilder
 			WeaponPose = _scenario.Pose,
 			PoseSpreadMultiplier = poseSpread,
 			ExcludeOpticAttachments = _scenario.Pose.IsHipFireHold()
-			                          || _scenario.Pose == WeaponPoseState.PointAim
-			                          || _scenario.Pose == WeaponPoseState.PreAim
 		};
 
 		return new WeaponAutoModeSelectionInput

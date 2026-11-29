@@ -35,15 +35,13 @@ public class ItemDefinition : ScriptableObject
 	[Header("Снаряжение (Category = Equipment)")]
 	[Tooltip("Префаб модели в правой руке (без физики лута). Родитель — якорь правой руки в UnitEquipment.")]
 	[SerializeField] private GameObject m_EquippedVisualPrefab;
-	[Tooltip("Source of truth for Standing/Crouch/Vehicle × Ready/NotReady weapon local poses. When set, preferred over flat Hand_R fields.")]
-	[SerializeField] private WeaponPoseDefinition m_WeaponPoseDefinition;
-	[Tooltip("LEGACY fallback Hand_R NotReady position when WeaponPoseDefinition is null. Prefer WeaponPoseDefinition.")]
+	[Tooltip("LEGACY fallback Hand_R NotReady position.")]
 	[SerializeField] private Vector3 m_RightHandLocalPosition;
-	[Tooltip("LEGACY fallback. Prefer WeaponPoseDefinition.")]
+	[Tooltip("LEGACY fallback.")]
 	[SerializeField] private Vector3 m_RightHandLocalEulerAngles;
-	[Tooltip("LEGACY fallback Hand_R Ready position when WeaponPoseDefinition is null.")]
+	[Tooltip("LEGACY fallback Hand_R Ready position.")]
 	[SerializeField] private Vector3 m_RightHandReadyLocalPosition;
-	[Tooltip("LEGACY fallback. Prefer WeaponPoseDefinition.")]
+	[Tooltip("LEGACY fallback.")]
 	[SerializeField] private Vector3 m_RightHandReadyLocalEulerAngles;
 
 	[Header("Crouch — weapon pose (Hand_R local) — LEGACY if PoseDefinition set")]
@@ -174,7 +172,6 @@ public class ItemDefinition : ScriptableObject
 		}
 	}
 	public GameObject EquippedVisualPrefab => m_EquippedVisualPrefab;
-	public WeaponPoseDefinition WeaponPoseDefinition => m_WeaponPoseDefinition;
 	public Vector3 RightHandLocalPosition => m_RightHandLocalPosition;
 	public Vector3 RightHandLocalEulerAngles => m_RightHandLocalEulerAngles;
 	public Quaternion RightHandLocalRotation => Quaternion.Euler(m_RightHandLocalEulerAngles);
@@ -307,8 +304,6 @@ public class ItemDefinition : ScriptableObject
 
 	public Vector3 ResolveRightHandLocalPosition(LocomotionStance _stance)
 	{
-		if (TryGetPoseFromDefinition(ToWeaponStance(_stance, vehicle: false), WeaponPoseState.LowReady, out WeaponPoseEntry e))
-			return e.Position;
 		return UsesCrouchHandPose(_stance) && HasCrouchWeaponPoseConfigured()
 			? m_CrouchRightHandLocalPosition
 			: m_RightHandLocalPosition;
@@ -316,8 +311,6 @@ public class ItemDefinition : ScriptableObject
 
 	public Quaternion ResolveRightHandLocalRotation(LocomotionStance _stance)
 	{
-		if (TryGetPoseFromDefinition(ToWeaponStance(_stance, vehicle: false), WeaponPoseState.LowReady, out WeaponPoseEntry e))
-			return e.Rotation;
 		return UsesCrouchHandPose(_stance) && HasCrouchWeaponPoseConfigured()
 			? CrouchRightHandLocalRotation
 			: RightHandLocalRotation;
@@ -325,8 +318,6 @@ public class ItemDefinition : ScriptableObject
 
 	public Vector3 ResolveRightHandReadyLocalPosition(LocomotionStance _stance)
 	{
-		if (TryGetPoseFromDefinition(ToWeaponStance(_stance, vehicle: false), WeaponPoseState.PointAim, out WeaponPoseEntry e))
-			return e.Position;
 
 		if (!UsesCrouchHandPose(_stance) || !HasCrouchWeaponPoseConfigured())
 			return m_RightHandReadyLocalPosition;
@@ -339,8 +330,6 @@ public class ItemDefinition : ScriptableObject
 
 	public Quaternion ResolveRightHandReadyLocalRotation(LocomotionStance _stance)
 	{
-		if (TryGetPoseFromDefinition(ToWeaponStance(_stance, vehicle: false), WeaponPoseState.PointAim, out WeaponPoseEntry e))
-			return e.Rotation;
 
 		if (!UsesCrouchHandPose(_stance) || !HasCrouchWeaponPoseConfigured())
 			return RightHandReadyLocalRotation;
@@ -356,8 +345,6 @@ public class ItemDefinition : ScriptableObject
 	/// <summary>Vehicle NotReady weapon local position; falls back to standing NotReady when unset.</summary>
 	public Vector3 ResolveVehicleRightHandLocalPosition()
 	{
-		if (TryGetPoseFromDefinition(WeaponStance.Vehicle, WeaponPoseState.LowReady, out WeaponPoseEntry e))
-			return e.Position;
 		return HasVehicleWeaponPoseConfigured()
 			? m_VehicleRightHandLocalPosition
 			: m_RightHandLocalPosition;
@@ -366,8 +353,6 @@ public class ItemDefinition : ScriptableObject
 	/// <summary>Vehicle NotReady weapon local rotation; falls back to standing NotReady when unset.</summary>
 	public Quaternion ResolveVehicleRightHandLocalRotation()
 	{
-		if (TryGetPoseFromDefinition(WeaponStance.Vehicle, WeaponPoseState.LowReady, out WeaponPoseEntry e))
-			return e.Rotation;
 		return HasVehicleWeaponPoseConfigured()
 			? VehicleRightHandLocalRotation
 			: RightHandLocalRotation;
@@ -375,8 +360,6 @@ public class ItemDefinition : ScriptableObject
 
 	public Vector3 ResolveVehicleRightHandReadyLocalPosition()
 	{
-		if (TryGetPoseFromDefinition(WeaponStance.Vehicle, WeaponPoseState.PointAim, out WeaponPoseEntry e))
-			return e.Position;
 
 		if (!HasVehicleWeaponPoseConfigured())
 			return m_RightHandReadyLocalPosition;
@@ -390,8 +373,6 @@ public class ItemDefinition : ScriptableObject
 
 	public Quaternion ResolveVehicleRightHandReadyLocalRotation()
 	{
-		if (TryGetPoseFromDefinition(WeaponStance.Vehicle, WeaponPoseState.PointAim, out WeaponPoseEntry e))
-			return e.Rotation;
 
 		if (!HasVehicleWeaponPoseConfigured())
 			return RightHandReadyLocalRotation;
@@ -401,43 +382,6 @@ public class ItemDefinition : ScriptableObject
 			return VehicleRightHandLocalRotation;
 
 		return VehicleRightHandReadyLocalRotation;
-	}
-
-	/// <summary>Editor/migration: assign pose SO (runtime must not call).</summary>
-	public void SetWeaponPoseDefinition(WeaponPoseDefinition _definition)
-	{
-		m_WeaponPoseDefinition = _definition;
-	}
-
-	public bool TryGetBlendedWeaponPose(
-		WeaponStance _stance,
-		float _readyBlend01,
-		out Vector3 _position,
-		out Quaternion _rotation)
-	{
-		if (m_WeaponPoseDefinition == null)
-		{
-			_position = Vector3.zero;
-			_rotation = Quaternion.identity;
-			return false;
-		}
-
-		m_WeaponPoseDefinition.GetBlended(_stance, _readyBlend01, out _position, out _rotation);
-		return true;
-	}
-
-	private bool TryGetPoseFromDefinition(WeaponStance _stance, WeaponPoseState _pose, out WeaponPoseEntry _entry)
-	{
-		_entry = null;
-		if (m_WeaponPoseDefinition == null)
-			return false;
-		if (m_WeaponPoseDefinition.TryGetPose(_stance, _pose, out _entry) && _entry != null)
-			return true;
-		if (_stance != WeaponStance.Standing
-		    && m_WeaponPoseDefinition.TryGetPose(WeaponStance.Standing, _pose, out _entry)
-		    && _entry != null)
-			return true;
-		return false;
 	}
 
 	private static WeaponStance ToWeaponStance(LocomotionStance _stance, bool vehicle)

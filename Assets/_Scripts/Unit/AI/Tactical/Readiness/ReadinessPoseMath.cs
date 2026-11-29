@@ -12,13 +12,13 @@ public static class ReadinessPoseMath
 			case ReadinessState.NotReady:
 				return WeaponPoseState.NotReady;
 			case ReadinessState.Patrol:
-				return WeaponPoseState.NotReadyPatrol;
+				return WeaponPoseState.NotReady;
 			case ReadinessState.LowReady:
 				return WeaponPoseState.LowReady;
 			case ReadinessState.HighReady:
 				return WeaponPoseState.HighReady;
 			case ReadinessState.PreAim:
-				return WeaponPoseState.PreAim;
+				return WeaponPoseState.Aiming;
 			case ReadinessState.Aim:
 				return WeaponPoseState.Aiming;
 			default:
@@ -32,10 +32,12 @@ public static class ReadinessPoseMath
 	{
 		switch (_pose)
 		{
+			case WeaponPoseState.LowReady:
+				return WeaponPoseMode.LowReady;
 			case WeaponPoseState.HighReady:
 				return WeaponPoseMode.HighReady;
-			case WeaponPoseState.PreAim:
-				return WeaponPoseMode.PreAim;
+			case WeaponPoseState.HipFire:
+				return WeaponPoseMode.HipFire;
 			case WeaponPoseState.Aiming:
 				return WeaponPoseMode.Aiming;
 			default:

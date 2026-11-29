@@ -31,7 +31,7 @@ public static class WeaponPoseAutoRangesReport
 	public static void Report()
 	{
 		var sb = new StringBuilder();
-		sb.AppendLine("Weapon | Rank | HipFireMax m | PointAimMax m (w/ LCU)");
+		sb.AppendLine("Weapon | Rank | HipFireMax m | AimingMax m (w/ optic)");
 		sb.AppendLine("--- | --- | --- | ---");
 
 		foreach (string weaponName in s_WeaponNames)
@@ -68,17 +68,17 @@ public static class WeaponPoseAutoRangesReport
 					0.35f,
 					WeaponPoseAutoCapabilityBaker.DefaultAcceptableHitRadiusMeters,
 					500f);
-				float point = WeaponPoseAutoCapabilityBaker.FindMaxAcceptableDistance(
+				float aim = WeaponPoseAutoCapabilityBaker.FindMaxAcceptableDistance(
 					weapon,
 					null,
 					_includeOptics: false,
 					weapon.BaseShotDispersion,
 					skillDisp,
-					WeaponPoseAutoCapabilityBaker.DefaultPointAimSpreadMult,
+					WeaponPoseAutoCapabilityBaker.DefaultAimingSpreadMult,
 					0.35f,
 					WeaponPoseAutoCapabilityBaker.DefaultAcceptableHitRadiusMeters,
 					500f);
-				sb.AppendLine($"{weapon.name} | {rank.Name} | {hip:0} | {point:0}");
+				sb.AppendLine($"{weapon.name} | {rank.Name} | {hip:0} | {aim:0}");
 			}
 		}
 

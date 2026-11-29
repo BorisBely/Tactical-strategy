@@ -135,7 +135,7 @@ public sealed class WeaponGripRig : MonoBehaviour
 
 	public Transform GetRightHandTarget(WeaponStance _stance, bool _ready)
 	{
-		return GetRightHandTarget(_stance, _ready ? WeaponPoseState.PointAim : WeaponPoseState.LowReady);
+		return GetRightHandTarget(_stance, _ready ? WeaponPoseState.Aiming : WeaponPoseState.LowReady);
 	}
 
 	public bool TryGetRightHandTargets(WeaponStance _stance, out Transform _lowReady, out Transform _pointAim)
@@ -143,7 +143,7 @@ public sealed class WeaponGripRig : MonoBehaviour
 		if (!CachedRightTargets.HasAny)
 			BuildCache();
 		_lowReady = CachedRightTargets.Pick(_stance, WeaponPoseState.LowReady);
-		_pointAim = CachedRightTargets.Pick(_stance, WeaponPoseState.PointAim);
+		_pointAim = CachedRightTargets.Pick(_stance, WeaponPoseState.Aiming);
 		return _lowReady != null || _pointAim != null;
 	}
 

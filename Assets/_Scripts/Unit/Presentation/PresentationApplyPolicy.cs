@@ -31,14 +31,11 @@ public static class PresentationApplyPolicy
 			return true;
 		if (!PresentationLodPolicy.AllowsIk(_input.Lod))
 			return false;
-		if ((_input.Dirty & (PresentationDirtyKind.Ik | PresentationDirtyKind.Weapon |
-		                     PresentationDirtyKind.CombatPose | PresentationDirtyKind.Aim |
-		                     PresentationDirtyKind.Stance | PresentationDirtyKind.Lean)) != 0)
-			return true;
-		if (_input.CombatRelevant || _input.Moving)
-			return _input.IkIntervalSeconds <= 0f ||
-			       _input.SecondsSinceLastIk >= _input.IkIntervalSeconds;
-		return false;
+
+		// Hand IK is a persistent constraint: SetIKPositionWeight/RotationWeight are per-frame.
+		// Skipping an idle frame releases the hand back to animation, so only LOD may gate it.
+		// Dirty/interval throttling is valid for aim/detail overlays, not for held hand targets.
+		return true;
 	}
 
 	public static bool ShouldEvaluateAim(in IkInput _input)

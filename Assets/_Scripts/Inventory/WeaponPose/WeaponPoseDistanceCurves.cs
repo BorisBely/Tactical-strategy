@@ -32,18 +32,6 @@ public static class WeaponPoseDistanceCurves
 		new Key(300f, 13f),
 	};
 
-	private static readonly Key[] s_PointAimAccuracy =
-	{
-		new Key(0f, 1f),
-		new Key(5f, 1f),
-		new Key(10f, 1.05f),
-		new Key(25f, 1.20f),
-		new Key(50f, 1.45f),
-		new Key(100f, 1.90f),
-		new Key(200f, 3f),
-		new Key(300f, 4.20f),
-	};
-
 	private static readonly Key[] s_AimingAccuracy =
 	{
 		new Key(0f, 1f),
@@ -63,14 +51,6 @@ public static class WeaponPoseDistanceCurves
 		new Key(300f, 1.20f),
 	};
 
-	private static readonly Key[] s_PointAimAimTime =
-	{
-		new Key(0f, 1f),
-		new Key(25f, 1f),
-		new Key(100f, 1.08f),
-		new Key(300f, 1.15f),
-	};
-
 	private static readonly Key[] s_AimingAimTime =
 	{
 		new Key(0f, 1f),
@@ -79,27 +59,13 @@ public static class WeaponPoseDistanceCurves
 		new Key(300f, 1.10f),
 	};
 
-	private static readonly Key[] s_PreAimAimTime =
-	{
-		new Key(0f, 1f),
-		new Key(50f, 1.02f),
-		new Key(200f, 1.08f),
-		new Key(300f, 1.12f),
-	};
-
 	public static float GetAccuracyMultiplier(WeaponPoseState _pose, float _distanceMeters)
 	{
 		switch (_pose)
 		{
 			case WeaponPoseState.HipFire:
-			case WeaponPoseState.HipFireWalk:
-			case WeaponPoseState.HipFireCrouchWalk:
 				return Evaluate(s_HipFireAccuracy, _distanceMeters);
-			case WeaponPoseState.PointAim:
-				return Evaluate(s_PointAimAccuracy, _distanceMeters);
 			case WeaponPoseState.Aiming:
-				return Evaluate(s_AimingAccuracy, _distanceMeters);
-			case WeaponPoseState.PreAim:
 				return Evaluate(s_AimingAccuracy, _distanceMeters);
 			default:
 				return 1f;
@@ -111,15 +77,9 @@ public static class WeaponPoseDistanceCurves
 		switch (_pose)
 		{
 			case WeaponPoseState.HipFire:
-			case WeaponPoseState.HipFireWalk:
-			case WeaponPoseState.HipFireCrouchWalk:
 				return Evaluate(s_HipFireAimTime, _distanceMeters);
-			case WeaponPoseState.PointAim:
-				return Evaluate(s_PointAimAimTime, _distanceMeters);
 			case WeaponPoseState.Aiming:
 				return Evaluate(s_AimingAimTime, _distanceMeters);
-			case WeaponPoseState.PreAim:
-				return Evaluate(s_PreAimAimTime, _distanceMeters);
 			default:
 				return 1f;
 		}

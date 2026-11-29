@@ -75,6 +75,49 @@ public sealed class SquadCombatTests
 	}
 
 	[UnityTest]
+	public IEnumerator LeftHandIk_HoldsGrip_AndFollowsMovedTarget()
+	{
+		EnemyPair pair = SpawnFaceoff();
+		Animator animator = pair.ShooterRoot.GetComponentInChildren<Animator>(true);
+		AnimatorHandIk handIk = pair.ShooterRoot.GetComponentInChildren<AnimatorHandIk>(true);
+		UnitEquipment equipment = pair.ShooterRoot.GetComponentInChildren<UnitEquipment>(true);
+		Assert.That(animator, Is.Not.Null, "no Animator");
+		Assert.That(handIk, Is.Not.Null, "no AnimatorHandIk");
+		Assert.That(equipment, Is.Not.Null, "no UnitEquipment");
+
+		UnitPresentationHub hub = handIk.GetComponent<UnitPresentationHub>() ??
+		                          UnitPresentationHub.Ensure(handIk.gameObject);
+		hub.SetForcePresentation(false);
+		hub.SetLodOverride(PresentationLodBand.Near, true);
+		hub.RegisterWithScheduler();
+
+		for (int i = 0; i < 15; i++)
+			yield return null;
+
+		Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+		Transform target = equipment.GripLeftHandTarget;
+		Assert.That(leftHand, Is.Not.Null, "no LeftHand bone");
+		Assert.That(target, Is.Not.Null, "no left grip target");
+		Debug.Log($"[LeftIk] target={target.name} parent={target.parent?.name} " +
+		          $"local={target.localPosition} weight={handIk.CurrentLeftIkWeight:F2} " +
+		          $"usesGripRig={equipment.UsesWeaponGripRig} gripName={equipment.GripLeftHandTarget?.name}");
+		Assert.That(handIk.CurrentLeftIkWeight, Is.GreaterThan(0.8f),
+			$"left IK weight={handIk.CurrentLeftIkWeight:F2}");
+		Assert.That(Vector3.Distance(leftHand.position, target.position), Is.LessThan(0.08f),
+			"left hand did not settle on the grip target");
+
+		Vector3 before = leftHand.position;
+		target.localPosition += new Vector3(0.05f, 0f, 0f);
+		for (int i = 0; i < 15; i++)
+			yield return null;
+
+		Assert.That(Vector3.Distance(leftHand.position, target.position), Is.LessThan(0.08f),
+			"left hand did not follow the moved grip target");
+		Assert.That(Vector3.Distance(leftHand.position, before), Is.GreaterThan(0.01f),
+			"left hand position did not change after moving the target");
+	}
+
+	[UnityTest]
 	public IEnumerator TacticalReload_RefillsMagazine()
 	{
 		EnemyPair pair = SpawnFaceoff();

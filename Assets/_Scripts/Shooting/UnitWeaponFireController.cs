@@ -1100,13 +1100,6 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 			return moving ? m_MaxBarrelAimErrorDegreesHipFireMoving : m_MaxBarrelAimErrorDegreesHipFire;
 		}
 
-		if (pose == WeaponPoseState.PointAim)
-		{
-			if (crouch)
-				return moving ? m_MaxBarrelAimErrorDegreesPointAimCrouchMoving : m_MaxBarrelAimErrorDegreesPointAimCrouch;
-			return moving ? m_MaxBarrelAimErrorDegreesPointAimMoving : m_MaxBarrelAimErrorDegreesPointAim;
-		}
-
 		if (crouch)
 			return moving ? m_MaxBarrelAimErrorDegreesCrouchMoving : m_MaxBarrelAimErrorDegreesCrouch;
 		return moving ? m_MaxBarrelAimErrorDegreesMoving : m_MaxBarrelAimErrorDegrees;
@@ -1166,7 +1159,7 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		WeaponPoseState pose = m_ReadyHands != null
 			? m_ReadyHands.EffectivePoseState
 			: WeaponPoseState.Aiming;
-		float requiredProgress = PreAimPoseUtility.GetPoseFireThreshold01(pose);
+		float requiredProgress = WeaponPoseFireThresholds.GetPoseFireThreshold01(pose);
 		if (m_FireDisciplineController != null &&
 		    m_FireDisciplineController.TryGetAimGateOverride(out float disciplineRequiredProgress, out _))
 			requiredProgress = Mathf.Max(requiredProgress, disciplineRequiredProgress);

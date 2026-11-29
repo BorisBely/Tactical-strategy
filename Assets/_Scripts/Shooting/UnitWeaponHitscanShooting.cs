@@ -475,21 +475,17 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		WeaponPoseState weaponPose = m_ReadyHands != null
 			? m_ReadyHands.EffectivePoseState
 			: WeaponPoseState.Aiming;
-		bool excludeOptics = weaponPose.IsHipFireHold()
-		                     || weaponPose == WeaponPoseState.PointAim
-		                     || weaponPose == WeaponPoseState.PreAim;
+		bool excludeOptics = weaponPose.IsHipFireHold();
 		float poseSpread = 1f;
 		if (m_ReadyHands != null && m_ReadyHands.PoseCapabilityCache.IsValid)
 			poseSpread = m_ReadyHands.PoseCapabilityCache.GetSpreadMult(weaponPose);
 		else if (weaponPose.IsHipFireHold())
 			poseSpread = WeaponPoseAutoCapabilityBaker.DefaultHipFireSpreadMult;
-		else if (weaponPose == WeaponPoseState.PointAim)
-			poseSpread = WeaponPoseAutoCapabilityBaker.DefaultPointAimSpreadMult;
-		else if (weaponPose == WeaponPoseState.PreAim)
-			poseSpread = PreAimPoseUtility.SpreadMult;
+		else
+			poseSpread = WeaponPoseAutoCapabilityBaker.DefaultAimingSpreadMult;
 
 		poseSpread *= WeaponPoseDistanceCurves.GetAccuracyMultiplier(weaponPose, _targetDistanceMeters);
-		if (weaponPose == WeaponPoseState.PointAim)
+		if (weaponPose.IsHipFireHold())
 		{
 			WeaponAttachmentDefinition[] attachments = m_WeaponRuntime != null && m_WeaponRuntime.RuntimeState != null
 				? m_WeaponRuntime.RuntimeState.EquippedAttachments

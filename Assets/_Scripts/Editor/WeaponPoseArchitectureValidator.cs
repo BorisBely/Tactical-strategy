@@ -3,7 +3,7 @@ using System.Text;
 using UnityEditor;
 using UnityEngine;
 
-/// <summary>Editor validation for GripRig + WeaponPoseDefinition integrity (errors, not silent fallback).</summary>
+/// <summary>Editor validation for the left-hand GripRig contract (errors, not silent fallback).</summary>
 public static class WeaponPoseArchitectureValidator
 {
 	private static readonly string[] c_ItemFolders =
@@ -45,27 +45,11 @@ public static class WeaponPoseArchitectureValidator
 					continue;
 				}
 
-				if (item.WeaponPoseDefinition == null)
-				{
-					sb.AppendLine($"ERROR {item.name}: missing WeaponPoseDefinition");
-					errors++;
-				}
-				else if (!item.WeaponPoseDefinition.TryGetPose(WeaponStance.Standing, WeaponPoseState.PointAim, out _))
-				{
-					sb.AppendLine($"ERROR {item.name}: WeaponPoseDefinition missing Standing/Ready");
-					errors++;
-				}
-				else if (!item.WeaponPoseDefinition.TryGetPose(WeaponStance.Standing, WeaponPoseState.HighReady, out _))
-				{
-					sb.AppendLine($"WARN {item.name}: Standing/HighReady missing (fallback Aiming until authored)");
-					warnings++;
-				}
-
 				GameObject prefab = item.EquippedVisualPrefab;
 				WeaponGripRig grip = prefab.GetComponentInChildren<WeaponGripRig>(true);
 				if (grip == null)
 				{
-					sb.AppendLine($"ERROR {item.name}: prefab has no WeaponGripRig");
+					sb.AppendLine($"ERROR {item.name}: prefab has no WeaponGripRig (left hand IK target)");
 					errors++;
 					continue;
 				}
@@ -76,11 +60,8 @@ public static class WeaponPoseArchitectureValidator
 					errors++;
 				}
 
-				if (!grip.HasRightHandIkTargets)
-				{
-					sb.AppendLine($"ERROR {item.name}: missing RightHand Standing Ready/NotReady targets");
-					errors++;
-				}
+				// Right-hand grip data is retired for infantry: the weapon is a child of Hand_R
+				// and the right arm is posed by the WeaponHold animator layer.
 			}
 		}
 

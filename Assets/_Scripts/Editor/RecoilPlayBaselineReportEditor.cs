@@ -26,7 +26,6 @@ public static class RecoilPlayBaselineReportEditor
 	private const string c_BalanceSheetN7LogFile = "RecoilBalanceSheet_N7_LAST.txt";
 	private const string c_B13SanityLogFile = "RecoilPlayB13Sanity_LAST.txt";
 	private const string c_C1StanceFormLogFile = "RecoilPlayC1StanceForm_LAST.txt";
-	private const string c_C2PoseFormLogFile = "RecoilPlayC2PoseForm_LAST.txt";
 	private const string c_D1ModuleFormLogFile = "RecoilPlayD1ModuleForm_LAST.txt";
 	private const string c_D2ModulePairLogFile = "RecoilPlayD2ModulePair_LAST.txt";
 	private const string c_E1PlannerFormLogFile = "RecoilPlayE1PlannerForm_LAST.txt";
@@ -157,21 +156,6 @@ public static class RecoilPlayBaselineReportEditor
 		File.WriteAllText(path, report, Encoding.UTF8);
 		AssetDatabase.Refresh();
 		Debug.Log("[RecoilPlayD1ModuleForm]\n" + report);
-	}
-
-	/// <summary>Replay C2 pose. Не Current.</summary>
-	public static void RunC2PoseFormFromMenu()
-	{
-		WeaponDefinition m4 = LoadWeapon(RecoilPlayBaselineProtocol.ReferenceWeaponAssetName);
-		WeaponDefinition ak47 = LoadWeapon(RecoilPlayC2PoseFormRunner.Ak47WeaponAssetName);
-		WeaponDefinition m249 = LoadWeapon(RecoilPlayBaselineProtocol.M249WeaponAssetName);
-		WeaponDefinition pkm = LoadWeapon(RecoilPlayBaselineProtocol.PkmWeaponAssetName);
-		string report = RecoilPlayC2PoseFormRunner.Run(m4, ak47, m249, pkm);
-		Directory.CreateDirectory(RecoilPlayBaselineProtocol.LogFolder);
-		string path = Path.Combine(RecoilPlayBaselineProtocol.LogFolder, c_C2PoseFormLogFile);
-		File.WriteAllText(path, report, Encoding.UTF8);
-		AssetDatabase.Refresh();
-		Debug.Log("[RecoilPlayC2PoseForm]\n" + report);
 	}
 
 	/// <summary>Replay C1 stance. Не Current.</summary>

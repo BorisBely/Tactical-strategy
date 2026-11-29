@@ -4,22 +4,14 @@ using UnityEngine.InputSystem.Controls;
 using UnityEngine.Serialization;
 
 /// <summary>
-/// Weapon pose mode selection (LowReady / HighReady / PreAim / HipFire / PointAim / Aiming / Auto).
-/// Does not write equipped weapon local TRS — BASE is <see cref="UnitEquippedWeaponPose"/>.
-/// NotReady and NotReadyPatrol are peaceful carry flags (Ctrl+E), not WeaponPoseMode values.
-/// E cycles LowReady → HighReady → PreAim → Aiming → PointAim. Ctrl+E cycles NotReady ↔ NotReadyPatrol.
-	/// Patrol wanted stay: walk/run/sprint uses NotReady hands; idle uses NotReadyPatrol.
-/// Run/sprint: non-combat stays; HipFire → NotReady; combat → HighReady; then restore wanted mode.
-/// Turn >90°: NotReady/Patrol stay; LowReady/PreAim → LowReady; PointAim/Aiming/HighReady → HighReady; HipFire → NotReady.
-/// Animator bool <c>WeaponReady</c> picks locomotion clips (Jog_Aim vs Run_F), not the pose slot.
-/// LowReady and HighReady: on the move WeaponReady stays on so walk uses Walk_Aim / RifleCrouch_Move, not Walk_F.
-/// Standing idle uses the IK-delayed pose so HighReady does not flip WeaponReady mid E-cycle.
-/// Run: LowReady and HighReady → Jog_Aim_F_Loop. Sprint: Sprint_F.
-/// Int <c>WeaponStandIdle</c>: NotReady/NotReadyPatrol/HipFire → relaxed body
-/// (Stand_Relaxed_Idle / RifleCrouch_Idle); HipFireWalk / HipFireCrouchWalk use aim-walk clips;
-/// LowReady and combat poses → aim body (Stand_Aim_Idle / RifleCrouch_Idle_Ready).
-/// HighReady and Aiming share the aim clip.
-/// Vehicle seat: HipFire and combat → Seat_Aim; Frozen / NotReady / Patrol → Seat_relax.
+/// Weapon pose mode selection (LowReady / HighReady / Aiming / HipFire / Auto).
+/// Does not write equipped weapon local TRS: the weapon is parented to Hand_R and posed by
+/// the <c>WeaponHold</c> animator layer. NotReady is the peaceful carry pose (Ctrl+E).
+/// E cycles LowReady -> HighReady -> Aiming -> HipFire. Ctrl+E toggles NotReady.
+/// Run/sprint/turn: LowReady stays; HipFire -> NotReady; HighReady/Aiming -> HighReady.
+/// Animator bool <c>WeaponReady</c> picks the aim locomotion branch for all armed combat poses.
+/// Int <c>WeaponStandIdle</c>: NotReady -> relaxed body; LowReady/HighReady/Aiming/HipFire -> aim body.
+/// Vehicle seat: combat poses -> Seat_Aim plus <c>WeaponHold</c> hands; NotReady -> Seat_relax.
 /// </summary>
 [DefaultExecutionOrder(50)]
 [DisallowMultipleComponent]
@@ -242,28 +234,26 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		ApplyPeacefulCarry(WeaponPoseState.NotReady);
 	}
 
-	/// <summary>Ctrl+E / non-combat menu: NotReady ↔ NotReadyPatrol. From combat (including LowReady) enters NotReady.</summary>
+	/// <summary>Ctrl+E / non-combat menu: toggle peaceful NotReady. Exiting returns to Aiming.</summary>
 	public void TogglePeacefulNotReady()
 	{
 		if (m_IsPeacefulNotReady)
 		{
-			EnterPeacefulCarry(m_PeacefulCarryPose == WeaponPoseState.NotReady
-				? WeaponPoseState.NotReadyPatrol
-				: WeaponPoseState.NotReady);
+			ExitPeacefulNotReady();
 			return;
 		}
 
 		EnterPeacefulCarry(WeaponPoseState.NotReady);
 	}
 
-	/// <summary>Force a peaceful carry pose (tuner / debug). Same fire and idle rules as NotReady.</summary>
+	/// <summary>Force the peaceful carry pose (debug). Only NotReady remains.</summary>
 	public void SetPeacefulCarryPose(WeaponPoseState _pose)
 	{
-		if (!_pose.IsPeacefulCarryPose())
+		if (_pose != WeaponPoseState.NotReady)
 			return;
-		if (m_IsPeacefulNotReady && m_PeacefulCarryPose == _pose)
+		if (m_IsPeacefulNotReady)
 			return;
-		ApplyPeacefulCarry(_pose);
+		ApplyPeacefulCarry(WeaponPoseState.NotReady);
 	}
 
 	/// <summary>E / combat menu: peaceful/HipFire/Auto → LowReady, then LowReady → HighReady → PreAim → Aiming → PointAim → LowReady.</summary>
@@ -435,7 +425,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		if (m_RocketLauncherFireReadyOverride)
 			return;
 		m_RocketLauncherFireReadyOverride = true;
-		ApplyPoseModeWanted(WeaponPoseMode.PointAim, true, true);
+		ApplyPoseModeWanted(WeaponPoseMode.Aiming, true, true);
 	}
 
 	public void ForceNotReadyAfterRocketLauncherFire()
@@ -722,12 +712,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 				_target = WeaponPoseState.LowReady;
 				return true;
 			case WeaponPoseState.HipFire:
-			case WeaponPoseState.HipFireWalk:
-			case WeaponPoseState.HipFireCrouchWalk:
 				_target = WeaponPoseState.NotReady;
 				return true;
-			case WeaponPoseState.PreAim:
-			case WeaponPoseState.PointAim:
 			case WeaponPoseState.Aiming:
 			case WeaponPoseState.HighReady:
 				_target = WeaponPoseState.HighReady;
@@ -762,12 +748,10 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			case WeaponPoseMode.LowReady:
 				return WeaponPoseMode.HighReady;
 			case WeaponPoseMode.HighReady:
-				return WeaponPoseMode.PreAim;
-			case WeaponPoseMode.PreAim:
 				return WeaponPoseMode.Aiming;
 			case WeaponPoseMode.Aiming:
-				return WeaponPoseMode.PointAim;
-			case WeaponPoseMode.PointAim:
+				return WeaponPoseMode.HipFire;
+			case WeaponPoseMode.HipFire:
 				return WeaponPoseMode.LowReady;
 			default:
 				return WeaponPoseMode.LowReady;
@@ -790,9 +774,12 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private void ApplyPeacefulCarry(WeaponPoseState _pose)
 	{
+		if (_pose != WeaponPoseState.NotReady)
+			return;
+
 		CancelDeferredReadyRestores();
 		m_IsPeacefulNotReady = true;
-		m_PeacefulCarryPose = _pose;
+		m_PeacefulCarryPose = WeaponPoseState.NotReady;
 		m_WantedMode = WeaponPoseMode.LowReady;
 		WeaponPoseState previous = m_EffectivePose;
 		m_EffectivePose = ResolvePeacefulCarryHoldPose();
@@ -816,7 +803,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	{
 		m_IsPeacefulNotReady = false;
 		m_PeacefulCarryPose = WeaponPoseState.NotReady;
-		ApplyPoseModeWanted(WeaponPoseMode.LowReady, false, true);
+		ApplyPoseModeWanted(WeaponPoseMode.Aiming, false, true);
 	}
 
 	private void TryApplyPendingLowReady()
@@ -927,17 +914,12 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		{
 			case WeaponPoseMode.HighReady:
 				return WeaponPoseState.HighReady;
-			case WeaponPoseMode.PreAim:
-				return WeaponPoseState.PreAim;
 			case WeaponPoseMode.HipFire:
-				return ResolveHipFireHoldPose();
-			case WeaponPoseMode.PointAim:
-				return WeaponPoseState.PointAim;
+				return WeaponPoseState.HipFire;
 			case WeaponPoseMode.Aiming:
 				return WeaponPoseState.Aiming;
 			case WeaponPoseMode.Auto:
-				WeaponPoseState autoPose = ResolveAutoPose();
-				return autoPose == WeaponPoseState.HipFire ? ResolveHipFireHoldPose() : autoPose;
+				return ResolveAutoPose();
 			default:
 				return WeaponPoseState.LowReady;
 		}
@@ -945,60 +927,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private WeaponPoseState ResolvePeacefulCarryHoldPose()
 	{
-		WeaponPoseState carry = m_PeacefulCarryPose.IsPeacefulCarryPose()
-			? m_PeacefulCarryPose
-			: WeaponPoseState.NotReady;
-		if (carry != WeaponPoseState.NotReadyPatrol)
-			return carry;
-		return ShouldUseNotReadyHoldWhilePatrolMoving()
-			? WeaponPoseState.NotReady
-			: WeaponPoseState.NotReadyPatrol;
-	}
-
-	/// <summary>
-	/// Patrol idle keeps HoldNotReadyPatrol. On the move the body already plays Walk_F,
-	/// so hands switch to the NotReady slot. Tuner always shows the selected peaceful slot.
-	/// </summary>
-	private bool ShouldUseNotReadyHoldWhilePatrolMoving()
-	{
-		if (m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive)
-			return false;
-		if (m_Animator != null && m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Prone)
-			return false;
-		if (IsFastMoveModeNow())
-			return true;
-		return m_Animator != null && m_Animator.GetFloat(s_NavSpeed) >= 0.055f;
-	}
-
-	private WeaponPoseState ResolveHipFireHoldPose()
-	{
-		if (!ShouldUseHipFireWalkHold())
-			return WeaponPoseState.HipFire;
-		if (IsCrouchHoldNow())
-			return WeaponPoseState.HipFireCrouchWalk;
-		return WeaponPoseState.HipFireWalk;
-	}
-
-	private bool ShouldUseHipFireWalkHold()
-	{
-		if (m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive)
-		{
-			return m_RuntimeTuner.ActiveTarget == UnitEquippedWeaponPoseRuntimeTuner.TuningTarget.HipFireWalk
-			       || m_RuntimeTuner.ActiveTarget == UnitEquippedWeaponPoseRuntimeTuner.TuningTarget.HipFireCrouchWalk;
-		}
-		if (IsFastMoveModeNow())
-			return false;
-		if (m_Animator != null && m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Prone)
-			return false;
-		return m_Animator != null && m_Animator.GetFloat(s_NavSpeed) >= 0.055f;
-	}
-
-	private bool IsCrouchHoldNow()
-	{
-		if (m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive)
-			return m_RuntimeTuner.ActiveTarget == UnitEquippedWeaponPoseRuntimeTuner.TuningTarget.HipFireCrouchWalk
-			       || m_RuntimeTuner.ActivePosture == UnitEquippedWeaponPoseRuntimeTuner.TuningPosture.Crouch;
-		return m_Animator != null && m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Crouch;
+		m_PeacefulCarryPose = WeaponPoseState.NotReady;
+		return WeaponPoseState.NotReady;
 	}
 
 	private WeaponPoseState ResolveAutoPose()
@@ -1241,7 +1171,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		    (pose == WeaponPoseState.LowReady || pose == WeaponPoseState.HighReady))
 			return true;
 
-		return pose.CanFireFromPose();
+		return pose.IsArmedCombatPose();
 	}
 
 	/// <summary>
@@ -1278,12 +1208,12 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private static bool IsSilentPreAimAimingBlend(WeaponPoseState _from, WeaponPoseState _to)
 	{
-		if (_from.IsHipFireHold() && _to.IsHipFireHold())
+		if (_from == _to)
 			return true;
 		if (_from.IsPeacefulCarryPose() && _to.IsPeacefulCarryPose())
 			return true;
-		return (_from == WeaponPoseState.PreAim && _to == WeaponPoseState.Aiming)
-			|| (_from == WeaponPoseState.Aiming && _to == WeaponPoseState.PreAim);
+		return (_from == WeaponPoseState.Aiming && _to == WeaponPoseState.HipFire)
+			|| (_from == WeaponPoseState.HipFire && _to == WeaponPoseState.Aiming);
 	}
 
 	private bool ShouldLogPoseTransitions()

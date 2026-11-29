@@ -8444,15 +8444,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UnitEquippedWeaponPose
   m_UnitEquipment: {fileID: 5322687323565292150}
   m_ReadyHands: {fileID: 1703047740406568110}
-  m_MagazineLoading: {fileID: 2625859228613252192}
-  m_WeaponReload: {fileID: 4859917004016156609}
-  m_SelfStabilization: {fileID: 0}
-  m_StabilizeOther: {fileID: 0}
-  m_BusyState: {fileID: 383407823447829567}
   m_RagdollController: {fileID: 0}
-  m_RuntimeTuner: {fileID: 0}
   m_RocketLauncherOrder: {fileID: 0}
-  m_Stance: {fileID: 0}
   m_Animator: {fileID: 0}
   m_VehiclePassengerState: {fileID: 0}
   m_FallbackBlendDuration: 0.28
@@ -8480,9 +8473,7 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  m_LogHighReadyToPreAim: 0
-  m_LogStandingPoseSwitch: 0
-  m_LogPoseOwnership: 0
+  m_LogPoseTransitions: 0
 --- !u!114 &731500000000000302
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9428,11 +9419,7 @@ MonoBehaviour:
   m_Stance: {fileID: 3741241907743255212}
   m_VehiclePassengerState: {fileID: 0}
   m_RuntimeTuner: {fileID: 0}
-  m_DefaultRightWeight: 0.35
   m_DefaultLeftWeight: 0.9
-  m_StanceIkBlendSeconds: 0.2
-  m_RightTargetMaxMetersPerSecond: 2.5
-  m_RightTargetMaxDegreesPerSecond: 540
 --- !u!114 &9123456789012345678
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9608,6 +9595,7 @@ MonoBehaviour:
   m_RequireNavAgentMoving: 1
   m_ApplySpatialPreset: 1
   m_SpatialMaxDistance: 14
+  m_MaxPlanarDistanceFromListener: 25
   m_SyncAudioSourceWorldPositionToEmitPoint: 1
   m_VolumeJitter: 0.05
   m_PitchJitter: 0.035

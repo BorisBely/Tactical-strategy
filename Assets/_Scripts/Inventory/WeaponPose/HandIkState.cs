@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// <summary>Authored right-hand IK empties for one stance.</summary>
+/// <summary>Authored right-hand IK empties for one stance (legacy right-hand grip data).</summary>
 [System.Serializable]
 public struct HandIkPoseSet
 {
@@ -20,28 +20,14 @@ public struct HandIkPoseSet
 		{
 			case WeaponPoseState.NotReady:
 				return HoldNotReady != null ? HoldNotReady : LowReady;
-			case WeaponPoseState.NotReadyPatrol:
-				return HoldNotReadyPatrol != null
-					? HoldNotReadyPatrol
-					: (HoldNotReady != null ? HoldNotReady : LowReady);
+			case WeaponPoseState.LowReady:
+				return LowReady;
 			case WeaponPoseState.HipFire:
-				return HipFire != null ? HipFire : (PointAim != null ? PointAim : LowReady);
-			case WeaponPoseState.HipFireWalk:
-				return HipFireWalk != null
-					? HipFireWalk
-					: (HipFire != null ? HipFire : (PointAim != null ? PointAim : LowReady));
-			case WeaponPoseState.HipFireCrouchWalk:
-				return HipFireCrouchWalk != null
-					? HipFireCrouchWalk
-					: (HipFire != null ? HipFire : (HipFireWalk != null ? HipFireWalk : (PointAim != null ? PointAim : LowReady)));
+				return HipFire != null ? HipFire : LowReady;
 			case WeaponPoseState.Aiming:
-				return Aiming != null ? Aiming : PointAim;
-			case WeaponPoseState.PointAim:
-				return PointAim != null ? PointAim : Aiming;
-			case WeaponPoseState.PreAim:
-				return null;
+				return Aiming != null ? Aiming : LowReady;
 			case WeaponPoseState.HighReady:
-				return HighReady != null ? HighReady : (Aiming != null ? Aiming : PointAim);
+				return HighReady != null ? HighReady : (Aiming != null ? Aiming : LowReady);
 			default:
 				return LowReady;
 		}
@@ -66,10 +52,10 @@ public struct CachedRightHandTargets
 		return null;
 	}
 
-	/// <summary>Legacy bool API: ready → PointAim, not ready → LowReady.</summary>
+	/// <summary>Legacy bool API: ready → Aiming, not ready → LowReady.</summary>
 	public Transform Pick(WeaponStance _stance, bool _ready)
 	{
-		return Pick(_stance, _ready ? WeaponPoseState.PointAim : WeaponPoseState.LowReady);
+		return Pick(_stance, _ready ? WeaponPoseState.Aiming : WeaponPoseState.LowReady);
 	}
 
 	public HandIkPoseSet PickSet(WeaponStance _stance)
@@ -86,8 +72,9 @@ public struct CachedRightHandTargets
 	}
 
 	public bool HasAny =>
-		Standing.LowReady != null || Standing.PointAim != null || Standing.HipFire != null || Standing.Aiming != null
-		|| Standing.HoldNotReady != null || Standing.HoldNotReadyPatrol != null || Standing.HighReady != null;
+		Standing.LowReady != null || Standing.Aiming != null
+		|| Standing.HipFire != null || Standing.HighReady != null
+		|| Standing.HoldNotReady != null;
 }
 
 /// <summary>Resolved IK targets + weights for one frame (cached between state changes).</summary>

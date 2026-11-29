@@ -598,7 +598,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		}
 
 		float blend = _pose == WeaponPoseState.NotReady ||
-		              _pose == WeaponPoseState.NotReadyPatrol ||
+		              _pose == WeaponPoseState.NotReady ||
 		              _pose == WeaponPoseState.LowReady
 			? 0f
 			: 1f;

@@ -2,18 +2,16 @@ using UnityEngine;
 
 /// <summary>
 /// Bakes <see cref="WeaponPoseAutoCapabilityCache"/> once on equip.
-/// HipFire / PointAim ignore Optic attachments for spread and aim-time; Aiming includes them.
+/// HipFire ignores Optic attachments for spread and aim-time; Aiming includes them.
 /// </summary>
 public static class WeaponPoseAutoCapabilityBaker
 {
 	public const float DefaultAcceptableHitRadiusMeters = 0.35f;
 	public const float DefaultHipFireSpreadMult = WeaponPoseCombatModifiers.HipFireSpreadMultiplier;
-	public const float DefaultPointAimSpreadMult = WeaponPoseCombatModifiers.PointAimSpreadMultiplier;
 	public const float DefaultAimingSpreadMult = WeaponPoseCombatModifiers.AimingSpreadMultiplier;
-	public const float DefaultPreAimSpreadMult = WeaponPoseCombatModifiers.PreAimSpreadMultiplier;
 	public const float DefaultBaseSpreadToDegrees = 1f;
 	public const float DefaultHipFirePreferredMeters = 6f;
-	public const float DefaultPointAimPreferredMeters = 32f;
+	public const float DefaultAimingPreferredMeters = 32f;
 	private const float c_MaxScanMeters = 500f;
 	private const float c_SampleStepMeters = 2f;
 
@@ -26,7 +24,6 @@ public static class WeaponPoseAutoCapabilityBaker
 		float _acceptableHitRadiusMeters = DefaultAcceptableHitRadiusMeters,
 		float _baseSpreadToDegrees = DefaultBaseSpreadToDegrees,
 		float _hipFireSpreadMult = DefaultHipFireSpreadMult,
-		float _pointAimSpreadMult = DefaultPointAimSpreadMult,
 		float _aimingSpreadMult = DefaultAimingSpreadMult)
 	{
 		bool hasLaser = WeaponLaserModifiers.HasLaserDesignator(_attachments);
@@ -37,10 +34,8 @@ public static class WeaponPoseAutoCapabilityBaker
 			HasLaserDesignator = hasLaser,
 			HasImprovedLaser = improvedLaser,
 			HipFireSpreadMult = _hipFireSpreadMult,
-			PointAimSpreadMult = _pointAimSpreadMult,
 			AimingSpreadMult = _aimingSpreadMult,
-			PreAimSpreadMult = DefaultPreAimSpreadMult,
-			LaserPointAimSpreadMult = WeaponLaserModifiers.GetPointAimSpreadProduct(_attachments, 0f),
+			LaserHipFireSpreadMult = WeaponLaserModifiers.GetPointAimSpreadProduct(_attachments, 0f),
 			LaserAimingAimTimeMult = WeaponLaserModifiers.GetAimingAimTimeProduct(_attachments),
 			TransitionSeconds = WeaponPoseAutoCapabilityCache.BuildDefaultTransitionTable(),
 		};
@@ -58,14 +53,12 @@ public static class WeaponPoseAutoCapabilityBaker
 		float baseDisp = _weapon != null ? Mathf.Max(0.01f, _weapon.BaseShotDispersion) : 1f;
 		float baseAim = _weapon != null ? Mathf.Max(0.01f, _weapon.AimTimeSeconds) : 0.28f;
 
-		// Flat attachment aim modifiers (optics excluded for hip/point)
+		// Flat attachment aim modifiers (optics excluded for hip, included for aiming)
 		float aimFlatNoOptic = GetAttachmentAimTimeProduct(_attachments, _includeOptics: false);
 		float aimFlatWithOptic = GetAttachmentAimTimeProduct(_attachments, _includeOptics: true);
 
 		cache.HipFireAimTimeMult = Mathf.Max(0.05f, unitAimProduct * aimFlatNoOptic * 0.55f);
-		cache.PointAimAimTimeMult = Mathf.Max(0.05f, unitAimProduct * aimFlatNoOptic * 0.85f);
 		cache.AimingAimTimeMult = Mathf.Max(0.05f, unitAimProduct * aimFlatWithOptic * cache.LaserAimingAimTimeMult);
-		cache.PreAimAimTimeMult = Mathf.Max(0.05f, unitAimProduct * aimFlatNoOptic * PreAimPoseUtility.AimTimeMult);
 
 		float hitRadius = Mathf.Max(0.05f, _acceptableHitRadiusMeters);
 		float maxScan = ResolveMaxScanMeters(_weapon);
@@ -81,30 +74,29 @@ public static class WeaponPoseAutoCapabilityBaker
 			hitRadius,
 			maxScan);
 
-		cache.PointAimMaxMeters = Mathf.Max(
+		cache.AimingMaxMeters = Mathf.Max(
 			cache.HipFireMaxMeters,
 			FindMaxAcceptableDistance(
 				_weapon,
 				_attachments,
-				_includeOptics: false,
+				_includeOptics: true,
 				baseDisp,
 				unitDispProduct,
-				_pointAimSpreadMult,
+				_aimingSpreadMult,
 				_baseSpreadToDegrees,
 				hitRadius,
-				maxScan,
-				_applyLaserPointAim: true));
+				maxScan));
 
 		float marksmanship01 = _combatStats != null
 			? Mathf.Clamp01(_combatStats.Marksmanship / 100f)
 			: 0.5f;
 		cache.HipFirePreferredMeters = Mathf.Lerp(3.5f, 7f, marksmanship01);
-		float pointBase = Mathf.Lerp(18f, 45f, marksmanship01);
+		float aimBase = Mathf.Lerp(18f, 45f, marksmanship01);
 		if (cache.HasImprovedLaser)
-			pointBase += 12f;
+			aimBase += 12f;
 		else if (cache.HasLaserDesignator)
-			pointBase += 6f;
-		cache.PointAimPreferredMeters = Mathf.Max(cache.HipFirePreferredMeters + 1f, pointBase);
+			aimBase += 6f;
+		cache.AimingPreferredMeters = Mathf.Max(cache.HipFirePreferredMeters + 1f, aimBase);
 
 		_ = baseAim;
 
@@ -114,7 +106,7 @@ public static class WeaponPoseAutoCapabilityBaker
 	public static bool HasImprovedLaser(WeaponAttachmentDefinition[] _attachments) =>
 		WeaponLaserModifiers.HasImprovedLaser(_attachments);
 
-	public static float EvaluateLaserPointAimSpreadMult(WeaponAttachmentDefinition[] _attachments) =>
+	public static float EvaluateLaserHipFireSpreadMult(WeaponAttachmentDefinition[] _attachments) =>
 		WeaponLaserModifiers.GetPointAimSpreadProduct(_attachments, 0f);
 
 	public static float EvaluateLaserAimingAimTimeMult(WeaponAttachmentDefinition[] _attachments) =>
@@ -137,7 +129,7 @@ public static class WeaponPoseAutoCapabilityBaker
 		float _baseSpreadToDegrees,
 		float _hitRadiusMeters,
 		float _maxScanMeters,
-		bool _applyLaserPointAim = false)
+		bool _applyLaserSpread = false)
 	{
 		float lastGood = 0f;
 		float step = c_SampleStepMeters;
@@ -152,7 +144,7 @@ public static class WeaponPoseAutoCapabilityBaker
 				_unitDispersionProduct,
 				_poseSpreadMult,
 				_baseSpreadToDegrees,
-				_applyLaserPointAim);
+				_applyLaserSpread);
 			float radius = d * Mathf.Tan(halfAngle * Mathf.Deg2Rad);
 			if (radius <= _hitRadiusMeters)
 				lastGood = d;
@@ -172,13 +164,13 @@ public static class WeaponPoseAutoCapabilityBaker
 		float _unitDispersionProduct,
 		float _poseSpreadMult,
 		float _baseSpreadToDegrees,
-		bool _applyLaserPointAim = false)
+		bool _applyLaserSpread = false)
 	{
 		float weaponDist = _weapon != null
 			? Mathf.Max(0.01f, _weapon.GetDistanceDispersionMultiplier(_distanceMeters))
 			: 1f;
 		float attachDist = GetAttachmentDistanceDispersionProduct(_attachments, _distanceMeters, _includeOptics);
-		float laser = _applyLaserPointAim
+		float laser = _applyLaserSpread
 			? WeaponLaserModifiers.GetPointAimSpreadProduct(_attachments, _distanceMeters)
 			: 1f;
 		return Mathf.Max(

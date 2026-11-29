@@ -926,6 +926,13 @@ public class AnimatorHandIk : MonoBehaviour
 	{
 		bool useRocketLauncher = m_RocketLauncherOrder != null && m_RocketLauncherOrder.ShouldDriveWeaponPose;
 
+		// Infantry: the weapon is a child of Hand_R and the right hand is fully animation-driven.
+		if (!useRocketLauncher && !IsOperatingVehicleTurretIk())
+		{
+			ClearRightHandIk();
+			return;
+		}
+
 		if (!useRocketLauncher &&
 		    TryResolveTurretHandIkWorldPose(
 			    _leftHand: false,

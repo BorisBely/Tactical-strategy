@@ -219,7 +219,7 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 		}
 
 		if (m_ReadyHands != null && m_HadReadyWanted)
-			m_ReadyHands.SetReadyWanted(true);
+			m_ReadyHands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
 		if (m_ReadyHands != null)
 			m_ReadyHands.SetKeyboardInputEnabled(m_HadKeyboardInputEnabled);
 
@@ -402,7 +402,7 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 
 		if (_vehicle != null)
 		{
-			m_ReadyHands?.SetReadyWanted(true);
+			m_ReadyHands?.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
 			m_ReadyHands?.SetKeyboardInputEnabled(false);
 		}
 	}
@@ -607,7 +607,8 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 				m_Animator.Play(s_SeatRelaxState, m_PassengerHandsLayerIndex, 0f);
 			}
 
-			m_ReadyHands?.SetReadyWanted(wantsReady);
+			m_ReadyHands?.SetPoseModeWanted(
+				wantsReady ? WeaponPoseMode.Aiming : WeaponPoseMode.LowReady, true);
 
 			// В режиме готов в машине — отключаем пехотный доворот оружия,
 			// иначе он конфликтует с боковой анимацией Seat_aim.

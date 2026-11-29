@@ -94,10 +94,6 @@ public static class WeaponBalanceCaseEnumerator
 		var list = new List<WeaponPoseState>(4);
 		if (_config.IncludeAiming)
 			list.Add(WeaponPoseState.Aiming);
-		if (_config.IncludePointAim)
-			list.Add(WeaponPoseState.PointAim);
-		if (_config.IncludePreAim)
-			list.Add(WeaponPoseState.PreAim);
 		if (_config.IncludeHipFire)
 			list.Add(WeaponPoseState.HipFire);
 		if (list.Count == 0)

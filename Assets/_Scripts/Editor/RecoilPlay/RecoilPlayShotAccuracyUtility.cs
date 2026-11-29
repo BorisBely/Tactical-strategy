@@ -13,7 +13,7 @@ public static class RecoilPlayShotAccuracyUtility
 	{
 		float poseSpread = ResolveBasePoseSpreadMultiplier(_pose);
 		poseSpread *= WeaponPoseDistanceCurves.GetAccuracyMultiplier(_pose, _distanceMeters);
-		if (_pose == WeaponPoseState.PointAim)
+		if (_pose.IsHipFireHold())
 			poseSpread *= WeaponLaserModifiers.GetPointAimSpreadProduct(_attachments, _distanceMeters);
 		return poseSpread;
 	}
@@ -58,8 +58,6 @@ public static class RecoilPlayShotAccuracyUtility
 			WeaponPose = _pose,
 			PoseSpreadMultiplier = ResolvePoseSpreadMultiplier(_pose, _distanceMeters),
 			ExcludeOpticAttachments = _pose.IsHipFireHold()
-			                          || _pose == WeaponPoseState.PointAim
-			                          || _pose == WeaponPoseState.PreAim
 		};
 	}
 
@@ -74,10 +72,6 @@ public static class RecoilPlayShotAccuracyUtility
 	{
 		if (_pose.IsHipFireHold())
 			return WeaponPoseAutoCapabilityBaker.DefaultHipFireSpreadMult;
-		if (_pose == WeaponPoseState.PointAim)
-			return WeaponPoseAutoCapabilityBaker.DefaultPointAimSpreadMult;
-		if (_pose == WeaponPoseState.PreAim)
-			return PreAimPoseUtility.SpreadMult;
 		return WeaponPoseCombatModifiers.GetSpreadMultiplier(_pose);
 	}
 	#endregion

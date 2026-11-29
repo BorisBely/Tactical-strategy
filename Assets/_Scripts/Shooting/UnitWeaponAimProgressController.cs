@@ -326,10 +326,7 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour, IUnitWeapon
 		}
 		else
 		{
-			float poseScale = pose.IsHipFireHold() ? 0.55f
-				: pose == WeaponPoseState.PointAim ? 0.85f
-				: pose == WeaponPoseState.PreAim ? PreAimPoseUtility.AimTimeMult
-				: 1f;
+			float poseScale = pose.IsHipFireHold() ? 0.55f : 1f;
 			seconds = weaponAimTimeSeconds * unitMultiplier * individualMultiplier * conditionMultiplier * postureMult * poseScale * poseDistanceAimMult;
 			seconds = ApplyLaserAimTime(seconds, pose, attachments, distance, _cacheIncludesAimingLaser: false);
 		}
@@ -365,7 +362,7 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour, IUnitWeapon
 		float _distanceMeters,
 		bool _cacheIncludesAimingLaser)
 	{
-		if (_pose == WeaponPoseState.PointAim)
+		if (_pose == WeaponPoseState.HipFire)
 			return _seconds * WeaponLaserModifiers.GetPointAimAimTimeProduct(_attachments, _distanceMeters);
 		if (_pose == WeaponPoseState.Aiming && !_cacheIncludesAimingLaser)
 			return _seconds * WeaponLaserModifiers.GetAimingAimTimeProduct(_attachments);

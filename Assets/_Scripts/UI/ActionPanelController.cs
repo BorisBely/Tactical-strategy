@@ -732,7 +732,7 @@ public sealed class ActionPanelController : MonoBehaviour
 	{
 		if (_hands != null &&
 		    _hands.IsPeacefulNotReady &&
-		    _hands.PeacefulCarryPose == WeaponPoseState.NotReadyPatrol)
+		    false)
 			return "Патруль";
 		return "Не готов";
 	}
@@ -747,10 +747,8 @@ public sealed class ActionPanelController : MonoBehaviour
 				return "Low ready";
 			case WeaponPoseMode.HighReady:
 				return "High ready";
-			case WeaponPoseMode.PreAim:
-				return "Pre-aim";
-			case WeaponPoseMode.PointAim:
-				return "Point aim";
+			case WeaponPoseMode.HipFire:
+				return "Hip fire";
 			case WeaponPoseMode.Aiming:
 				return "Прицел";
 			default:
@@ -915,17 +913,17 @@ public sealed class ActionPanelController : MonoBehaviour
 		SetSelectedPeacefulCarry(WeaponPoseState.NotReady);
 
 	private static void OnClickDebugNotReadyPatrol() =>
-		SetSelectedPeacefulCarry(WeaponPoseState.NotReadyPatrol);
+		SetSelectedPeacefulCarry(WeaponPoseState.NotReady);
 
 	private static void OnClickDebugHipFire() => SetSelectedDebugPose(WeaponPoseMode.HipFire);
 
-	private static void OnClickDebugPointAim() => SetSelectedDebugPose(WeaponPoseMode.PointAim);
+	private static void OnClickDebugPointAim() => SetSelectedDebugPose(WeaponPoseMode.Aiming);
 
 	private static void OnClickDebugAiming() => SetSelectedDebugPose(WeaponPoseMode.Aiming);
 
 	private static void OnClickDebugHighReady() => SetSelectedDebugPose(WeaponPoseMode.HighReady);
 
-	private static void OnClickDebugPreAim() => SetSelectedDebugPose(WeaponPoseMode.PreAim);
+	private static void OnClickDebugPreAim() => SetSelectedDebugPose(WeaponPoseMode.Aiming);
 
 	private static void OnClickDebugAuto() => SetSelectedDebugPose(WeaponPoseMode.Auto);
 

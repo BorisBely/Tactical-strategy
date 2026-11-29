@@ -11,6 +11,7 @@ public struct WeaponAutoPoseContext
 
 /// <summary>
 /// Distance + alert Auto pose. Rank is already baked into preferred distances on the cache.
+/// No target: LowReady (calm) / HighReady (alert). With target: HipFire near, Aiming far.
 /// </summary>
 public static class WeaponAutoPoseResolver
 {
@@ -24,20 +25,16 @@ public static class WeaponAutoPoseResolver
 
 		float distance = _ctx.DistanceMeters;
 		float hipPref = _cache.HipFirePreferredMeters > 0.1f ? _cache.HipFirePreferredMeters : 6f;
-		float pointPref = _cache.PointAimPreferredMeters > 0.1f ? _cache.PointAimPreferredMeters : 32f;
+		float aimPref = _cache.AimingPreferredMeters > 0.1f ? _cache.AimingPreferredMeters : 32f;
 
 		if (_ctx.CurrentPose == WeaponPoseState.LowReady && distance <= EmergencyHipFireMeters)
 			return WeaponPoseState.HipFire;
 
-		WeaponPoseState desired;
-		if (distance <= hipPref)
-			desired = WeaponPoseState.HipFire;
-		else if (distance <= pointPref)
-			desired = WeaponPoseState.PointAim;
-		else
-			desired = WeaponPoseState.Aiming;
+		WeaponPoseState desired = distance <= hipPref
+			? WeaponPoseState.HipFire
+			: WeaponPoseState.Aiming;
 
-		return ApplyHysteresis(_ctx.CurrentPose, desired, distance, hipPref, pointPref);
+		return ApplyHysteresis(_ctx.CurrentPose, desired, distance, hipPref, aimPref);
 	}
 
 	private static WeaponPoseState ApplyHysteresis(
@@ -45,24 +42,21 @@ public static class WeaponAutoPoseResolver
 		WeaponPoseState _desired,
 		float _distance,
 		float _hipPref,
-		float _pointPref)
+		float _aimPref)
 	{
-		WeaponPoseState current = _current.IsHipFireHold() ? WeaponPoseState.HipFire : _current;
-		if (current == _desired)
+		if (_current == _desired)
 			return _desired;
 
 		float hipStay = _hipPref * (1f + HysteresisBand);
-		float pointStay = _pointPref * (1f + HysteresisBand);
+		float aimStay = _aimPref * (1f + HysteresisBand);
 
-		if (current == WeaponPoseState.HipFire && _desired == WeaponPoseState.PointAim && _distance <= hipStay)
+		if (_current == WeaponPoseState.HipFire && _desired == WeaponPoseState.Aiming && _distance <= hipStay)
 			return WeaponPoseState.HipFire;
-		if (current == WeaponPoseState.PointAim && _desired == WeaponPoseState.Aiming && _distance <= pointStay)
-			return WeaponPoseState.PointAim;
-		if (current == WeaponPoseState.PointAim && _desired == WeaponPoseState.HipFire && _distance >= _hipPref * (1f - HysteresisBand))
-			return WeaponPoseState.PointAim;
-		if (current == WeaponPoseState.Aiming && _desired == WeaponPoseState.PointAim && _distance >= _pointPref * (1f - HysteresisBand))
+		if (_current == WeaponPoseState.Aiming && _desired == WeaponPoseState.HipFire &&
+		    _distance >= _hipPref * (1f - HysteresisBand))
 			return WeaponPoseState.Aiming;
 
+		_ = aimStay;
 		return _desired;
 	}
 }

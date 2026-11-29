@@ -297,9 +297,8 @@ public class UnitEquipment : MonoBehaviour
 			return true;
 		}
 
+		// The weapon prefab owns its pivot/model offset; keep the authored local TRS.
 		m_MainWeaponInstance = Instantiate(prefab, m_RightHand);
-		m_MainWeaponInstance.transform.localPosition = Vector3.zero;
-		m_MainWeaponInstance.transform.localRotation = Quaternion.identity;
 		DisablePhysicsOnEquippedVisual(m_MainWeaponInstance);
 
 		m_EquippedWeapon = m_MainWeaponInstance.GetComponentInChildren<EquippedWeapon>(true);
@@ -359,7 +358,7 @@ public class UnitEquipment : MonoBehaviour
 			return;
 
 		gripRig.BuildCache();
-		m_UsesWeaponGripRig = gripRig.HasRightHandIkTargets;
+		m_UsesWeaponGripRig = gripRig.HasLeftHandIk;
 
 		Transform foregripRoot = m_EquippedWeapon != null ? m_EquippedWeapon.UnderBarrelForegripVisualRoot : null;
 		if (foregripRoot != null)
@@ -566,9 +565,8 @@ public class UnitEquipment : MonoBehaviour
 		if (prefab == null)
 			return;
 
+		// The weapon prefab owns its pivot/model offset; keep the authored local TRS.
 		m_MainWeaponInstance = Instantiate(prefab, m_RightHand);
-		m_MainWeaponInstance.transform.localPosition = Vector3.zero;
-		m_MainWeaponInstance.transform.localRotation = Quaternion.identity;
 		DisablePhysicsOnEquippedVisual(m_MainWeaponInstance);
 		m_EquippedWeapon = m_MainWeaponInstance.GetComponentInChildren<EquippedWeapon>(true);
 		RefreshHandIkTargets();

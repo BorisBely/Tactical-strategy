@@ -523,7 +523,7 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour, IUnitWea
 	{
 		if (_pose.IsHipFireHold())
 			return 0;
-		if (_pose == WeaponPoseState.PointAim || _pose == WeaponPoseState.PreAim)
+		if (_pose == WeaponPoseState.LowReady || _pose == WeaponPoseState.HighReady)
 			return 1;
 		return 2;
 	}

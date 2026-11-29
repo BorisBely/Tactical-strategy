@@ -1,44 +1,30 @@
-/// <summary>Visual / IK weapon hold pose (source of truth for weapon transform + right-hand IK).</summary>
+/// <summary>Visual / IK weapon hold pose (gameplay-facing pose identity).</summary>
 public enum WeaponPoseState
 {
-	/// <summary>Combat barrel-down. Was NotReady in the first pose split.</summary>
-	LowReady = 0,
-	/// <summary>Was Ready — raised without optic ADS. Value 1 keeps existing pose assets valid.</summary>
-	PointAim = 1,
-	/// <summary>From the hip.</summary>
-	HipFire = 2,
-	/// <summary>Full aiming; optics apply.</summary>
+	/// <summary>«Не готов» — peaceful carry. Base relaxed body, no WeaponHold hands layer.</summary>
+	NotReady = 0,
+	/// <summary>Combat weapon down. Base aim body, LowReady hands animation.</summary>
+	LowReady = 1,
+	/// <summary>Weapon raised, fire forbidden. Base aim body, HighReady hands animation.</summary>
+	HighReady = 2,
+	/// <summary>Sights / full aim. Base aim body, Aiming hands animation, aim layer + AimPitch.</summary>
 	Aiming = 3,
-	/// <summary>«Не готов» — safe carry; not combat LowReady. Saved on character; excluded from AI auto.</summary>
-	NotReady = 4,
-	/// <summary>Former HighReady — nearly on target, derived LowReady→Aiming. Fire forbidden.</summary>
-	PreAim = 5,
-	/// <summary>Muzzle up toward a threat sector. Authored pose; fire and AimProgress forbidden.</summary>
-	HighReady = 6,
-	/// <summary>Peaceful patrol carry. Same rules as NotReady; own authored coordinates.</summary>
-	NotReadyPatrol = 7,
-	/// <summary>HipFire while walking standing. Own authored local + IK; player mode stays HipFire.</summary>
-	HipFireWalk = 8,
-	/// <summary>HipFire while walking crouched. Own authored local + IK; player mode stays HipFire.</summary>
-	HipFireCrouchWalk = 9,
+	/// <summary>From the hip. Base aim body, HipFire hands animation, no aim layer / pitch.</summary>
+	HipFire = 4,
 }
 
-/// <summary>Pose classification used by fire, aim, animator, and Auto AI.</summary>
+/// <summary>Pose classification used by fire, aim, animator, base-clip and Auto AI paths.</summary>
 public static class WeaponPoseStateExtensions
 {
-	public static bool IsAiAutoPose(this WeaponPoseState _pose) =>
-		!_pose.IsPeacefulCarryPose();
-
 	public static bool IsPeacefulCarryPose(this WeaponPoseState _pose) =>
-		_pose == WeaponPoseState.NotReady || _pose == WeaponPoseState.NotReadyPatrol;
+		_pose == WeaponPoseState.NotReady;
 
+	/// <summary>Combat raised poses used by run/sprint/turn suppression (LowReady is "already down").</summary>
 	public static bool IsCombatPose(this WeaponPoseState _pose)
 	{
 		switch (_pose)
 		{
 			case WeaponPoseState.HighReady:
-			case WeaponPoseState.PreAim:
-			case WeaponPoseState.PointAim:
 			case WeaponPoseState.Aiming:
 				return true;
 			default:
@@ -46,19 +32,12 @@ public static class WeaponPoseStateExtensions
 		}
 	}
 
-	/// <summary>
-	/// Poses that raise toward a target (barrel correction / ready). PreAim is included.
-	/// Actual trigger pull uses <see cref="CanShootFromPose"/>.
-	/// </summary>
+	/// <summary>Poses allowed to accumulate aim progress. Trigger pull uses <see cref="CanShootFromPose"/>.</summary>
 	public static bool CanFireFromPose(this WeaponPoseState _pose)
 	{
 		switch (_pose)
 		{
-			case WeaponPoseState.PreAim:
 			case WeaponPoseState.HipFire:
-			case WeaponPoseState.HipFireWalk:
-			case WeaponPoseState.HipFireCrouchWalk:
-			case WeaponPoseState.PointAim:
 			case WeaponPoseState.Aiming:
 				return true;
 			default:
@@ -66,15 +45,12 @@ public static class WeaponPoseStateExtensions
 		}
 	}
 
-	/// <summary>Огонь только из HipFire / HipFireWalk / HipFireCrouchWalk / PointAim / Aiming. PreAim — нет.</summary>
+	/// <summary>Trigger pull is allowed only from HipFire / Aiming.</summary>
 	public static bool CanShootFromPose(this WeaponPoseState _pose)
 	{
 		switch (_pose)
 		{
 			case WeaponPoseState.HipFire:
-			case WeaponPoseState.HipFireWalk:
-			case WeaponPoseState.HipFireCrouchWalk:
-			case WeaponPoseState.PointAim:
 			case WeaponPoseState.Aiming:
 				return true;
 			default:
@@ -82,44 +58,39 @@ public static class WeaponPoseStateExtensions
 		}
 	}
 
-	/// <summary>Idle HipFire or walk HipFire (stand / crouch) — same fire, aim, and facing rules.</summary>
+	/// <summary>Hip-fire hold (idle or moving; body base is the same aim base).</summary>
 	public static bool IsHipFireHold(this WeaponPoseState _pose) =>
-		_pose == WeaponPoseState.HipFire
-		|| _pose == WeaponPoseState.HipFireWalk
-		|| _pose == WeaponPoseState.HipFireCrouchWalk;
+		_pose == WeaponPoseState.HipFire;
 
 	public static bool CanAccumulateAimFromPose(this WeaponPoseState _pose) =>
 		_pose.CanFireFromPose();
 
-	/// <summary>
-	/// Standing / crouch relaxed idle: Stand_Relaxed_Idle, RifleCrouch_Idle
-	/// (NotReady, NotReadyPatrol, HipFire). HipFireWalk / HipFireCrouchWalk use aim-walk clips, not this idle.
-	/// Combat poses use the aim idle. Vehicle HipFire is an exception — see UsesVehicleSeatAimClip.
-	/// </summary>
+	/// <summary>Relaxed idle/body: NotReady only. All combat states use the aim base.</summary>
 	public static bool UsesRelaxedStandIdle(this WeaponPoseState _pose) =>
-		_pose == WeaponPoseState.NotReady
-		|| _pose == WeaponPoseState.NotReadyPatrol
-		|| _pose == WeaponPoseState.HipFire;
+		_pose == WeaponPoseState.NotReady;
 
-	/// <summary>
-	/// Vehicle seat clip: Seat_Aim for HipFire / walk HipFire and combat poses, Seat_relax for NotReady / Patrol.
-	/// </summary>
+	/// <summary>Vehicle seat clip: Seat_Aim for all combat states, Seat_relax for NotReady.</summary>
 	public static bool UsesVehicleSeatAimClip(this WeaponPoseState _pose) =>
-		_pose.IsHipFireHold() || !_pose.UsesRelaxedStandIdle();
+		!_pose.IsPeacefulCarryPose();
 
 	/// <summary>
-	/// Raised toward a threat sector (HighReady / PreAim / HipFire / walk HipFire / PointAim / Aiming).
-	/// Used by body/spine facing. Not the fire gate — see <see cref="CanShootFromPose"/>.
+	/// Armed combat base (LowReady / HighReady / Aiming / HipFire).
+	/// Drives animator <c>WeaponReady</c> (aim locomotion/idle branch) and <c>WeaponStandIdle</c>.
+	/// This is not the fire gate — see <see cref="CanShootFromPose"/>.
+	/// </summary>
+	public static bool IsArmedCombatPose(this WeaponPoseState _pose) =>
+		_pose != WeaponPoseState.NotReady;
+
+	/// <summary>
+	/// Raised toward a threat sector (HighReady / Aiming / HipFire).
+	/// Used by body/spine facing. Not the fire gate.
 	/// </summary>
 	public static bool IsWeaponRaised(this WeaponPoseState _pose) =>
-		_pose != WeaponPoseState.NotReady
-		&& _pose != WeaponPoseState.NotReadyPatrol
-		&& _pose != WeaponPoseState.LowReady;
+		_pose == WeaponPoseState.HighReady
+		|| _pose == WeaponPoseState.Aiming
+		|| _pose == WeaponPoseState.HipFire;
 
-	/// <summary>
-	/// Full right-hand IK onto the authored grip slot. LowReady matches HighReady.
-	/// Peaceful carry keeps the weaker NotReady weight.
-	/// </summary>
+	/// <summary>Full right/left hand grip hold. NotReady keeps the weaker peaceful weight.</summary>
 	public static bool UsesFullGripHold(this WeaponPoseState _pose) =>
 		!_pose.IsPeacefulCarryPose();
 }
@@ -128,28 +99,23 @@ public static class WeaponPoseStateExtensions
 public enum WeaponPoseMode
 {
 	LowReady = 0,
-	PointAim = 1,
-	HipFire = 2,
-	Aiming = 3,
+	HighReady = 1,
+	Aiming = 2,
+	HipFire = 3,
 	Auto = 4,
-	/// <summary>Former HighReady combat raise (fire forbidden). Value 5 keeps serialized debug/UI.</summary>
-	PreAim = 5,
-	/// <summary>Muzzle-up readiness. Fire forbidden.</summary>
-	HighReady = 6,
 }
 
 public static class WeaponPoseModeExtensions
 {
-	/// <summary>Manual E cycle: LowReady / HighReady / PreAim / Aiming / PointAim. HipFire and Auto are not in this set.</summary>
+	/// <summary>Manual E cycle: LowReady → HighReady → Aiming → HipFire → LowReady.</summary>
 	public static bool IsManualCombatMode(this WeaponPoseMode _mode)
 	{
 		switch (_mode)
 		{
 			case WeaponPoseMode.LowReady:
 			case WeaponPoseMode.HighReady:
-			case WeaponPoseMode.PreAim:
 			case WeaponPoseMode.Aiming:
-			case WeaponPoseMode.PointAim:
+			case WeaponPoseMode.HipFire:
 				return true;
 			default:
 				return false;
