@@ -44,6 +44,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private float m_StateTime;
 	private float m_SchedulerClock;
 	private float m_HandlerAccumulatedDt;
+	private float m_NextCoverOccupancyTickTime;
 	private int m_LastImmediateDecisionEvalFrame = -1;
 	private float m_LastImmediateDecisionEvalTime = -1f;
 	private bool m_Started;
@@ -52,6 +53,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private AIPerceptionSensor m_Sensor;
 	private AIPerceptionFrame m_Perception = AIPerceptionFrame.Empty;
 	private bool m_UseInjectedFrame;
+	private bool m_PerceptionDirty = true;
+	private bool m_HasPerceptionFrame;
 	private UnitAIAction m_Action = UnitAIAction.None;
 	private Transform m_EngageTarget;
 	private bool m_HasHostileVisible;
@@ -106,9 +109,6 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private float m_DebugAcquireLogAt = -1f;
 	private readonly ReadinessController m_Readiness = new ReadinessController();
 	private readonly ThreatDirectionController m_ThreatDirection = new ThreatDirectionController();
-	private readonly ThreatDirectionFacingController m_ThreatFacing = new ThreatDirectionFacingController();
-	private ThreatDirectionReorientation m_ThreatReorientation;
-	private ThreatDirectionReposition m_ThreatReposition;
 	private bool m_ReadinessBound;
 	private bool m_ThreatDirectionBound;
 	private bool m_ReadinessSawHostile;
@@ -189,28 +189,6 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	public bool TacticalWorldBound => m_WorldBound;
 	public ReadinessController Readiness => m_Readiness;
 	public ThreatDirectionController ThreatDirection => m_ThreatDirection;
-	public ThreatDirectionFacingController ThreatFacing => m_ThreatFacing;
-	public ThreatDirectionReorientation ThreatReorientation
-	{
-		get
-		{
-			if (m_ThreatReorientation == null)
-				m_ThreatReorientation = new ThreatDirectionReorientation(m_ThreatFacing);
-			return m_ThreatReorientation;
-		}
-	}
-
-	public ThreatDirectionReposition ThreatReposition
-	{
-		get
-		{
-			if (m_ThreatReposition == null)
-				m_ThreatReposition = new ThreatDirectionReposition();
-			return m_ThreatReposition;
-		}
-	}
-
-	public bool ThreatRepositionAllowed => ThreatReposition.AllowsCoverReevaluation;
 
 	public bool SearchHasMoveIntent =>
 		TryGetComponent(out IUnitMoveCommand move) && move.HasMoveIntent;
@@ -243,19 +221,17 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		EnsureStarted();
 	}
 
-	private void Update()
+	private void OnEnable()
 	{
-		if (PerformanceIsolation.DisableAi)
-			return;
-		PerfDiagCpu.Begin(PerfDiagBucket.AiTick);
-		try
-		{
-			Tick(Time.deltaTime);
-		}
-		finally
-		{
-			PerfDiagCpu.End();
-		}
+		if (!m_Started)
+			EnsureStarted();
+		else
+			AIScheduler.Shared.Register(this);
+	}
+
+	private void OnDisable()
+	{
+		AIScheduler.Shared.Unregister(this);
 	}
 
 	private void OnGUI()
@@ -332,7 +308,6 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			PerfDiagWork.AiTicks++;
 			EnsureStarted();
 			EnsureRankBehaviourProfile();
-			TacticalUpdateScheduler.Shared.BeginTick(Time.frameCount, Time.time);
 			EnsureLifeRefs();
 			UnitLifeState life = UnitLifeStateMath.Resolve(m_CachedHealth, m_CachedConsciousness);
 			if (!UnitLifeStateMath.AllowsTactical(life))
@@ -342,13 +317,16 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 				return;
 			}
 
-			TickCoverOccupancy(life);
+			if (Time.time >= m_NextCoverOccupancyTickTime)
+			{
+				m_NextCoverOccupancyTickTime = Time.time + 0.2f;
+				TickCoverOccupancy(life);
+			}
 			if (_dt < 0f)
 				_dt = 0f;
 			m_StateTime += _dt;
 			m_SchedulerClock += _dt;
 			m_HandlerAccumulatedDt += _dt;
-			RefreshPerception();
 			AIScheduler.Shared.NotifyTick(this, m_SchedulerClock, m_HandlerAccumulatedDt);
 		}
 	}
@@ -479,6 +457,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	{
 		m_Perception = _frame.AllContacts != null ? _frame : AIPerceptionFrame.Empty;
 		m_UseInjectedFrame = true;
+		m_HasPerceptionFrame = true;
+		m_PerceptionDirty = false;
 		EnsureStarted();
 		ResolveActionImmediate(AIDirtyFlag.Perception);
 	}
@@ -486,8 +466,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	public void ClearPerceptionOverride()
 	{
 		m_UseInjectedFrame = false;
-		EnsureStarted();
-		ReadPerceptionSituation();
+		m_PerceptionDirty = true;
+		m_HasPerceptionFrame = false;
+		RefreshPerception();
 		ResolveActionImmediate(AIDirtyFlag.Perception);
 	}
 
@@ -870,8 +851,6 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			m_TacticalDestinationReached = true;
 		else if (decision.Result != TacticalArrivalResult.Traversed && !coverApproach)
 			m_TacticalDestinationReached = true;
-		if (acquired && !m_LastArrivalWasAcquired)
-			NotifyThreatFacing(ThreatDirectionFacingReason.CoverAcquired);
 		m_LastArrivalWasAcquired = acquired;
 		if (m_ZoneIntegration != null)
 			m_ZoneIntegration.NotifyArrival(this, m_TacticalWorld);
@@ -1457,6 +1436,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 		UnwirePerceptionDirty();
 		m_Registry = _registry;
+		m_PerceptionDirty = true;
+		m_HasPerceptionFrame = false;
 		if (m_Registry != null)
 			m_Registry.ContactsChanged += HandlePerceptionContactsChanged;
 	}
@@ -1470,6 +1451,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	private void HandlePerceptionContactsChanged()
 	{
+		m_PerceptionDirty = true;
 		MarkAiDirty(AIDirtyFlag.Perception);
 	}
 
@@ -1536,7 +1518,6 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		TickThreatDirection();
 		if (m_Readiness.Context.ChangeCount != readinessChanges)
 		{
-			NotifyThreatFacing(ThreatDirectionFacingReason.ReadinessChanged);
 			NotifyCombatReadinessPose();
 		}
 	}
@@ -1570,9 +1551,6 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			return;
 
 		m_ThreatDirection.LogActor = this;
-		m_ThreatFacing.LogActor = this;
-		ThreatReorientation.LogActor = this;
-		ThreatReposition.LogActor = this;
 		m_ThreatDirectionBound = true;
 		UnitTeamId team = UnitTeamId.Neutral;
 		if (TryGetComponent(out UnitTeam unitTeam) && unitTeam != null)
@@ -1584,34 +1562,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private void TickThreatDirection()
 	{
 		EnsureThreatDirection();
-		int logCount = m_ThreatDirection.LogCount;
 		m_ThreatDirection.Tick(Time.time, transform.position, in m_Perception);
-		if (m_ThreatDirection.LogCount != logCount ||
-		    (!m_ThreatFacing.HasDesiredFacing && m_ThreatDirection.HasThreatDirection))
-			NotifyThreatFacing(ThreatDirectionFacingReason.ThreatDirectionChanged);
-	}
-
-	private void NotifyThreatFacing(ThreatDirectionFacingReason _reason)
-	{
-		if (!m_ThreatDirection.TryGetThreatDirection(out ThreatDirectionKnowledge knowledge))
-			return;
-		ThreatDirectionReorientationResult result = ThreatReorientation.Observe(
-			in knowledge,
-			ResolveOccupyingCover(),
-			transform.eulerAngles.y,
-			_reason);
-		RefreshThreatReposition(in knowledge, result.AngleDeltaDegrees);
-		if (!result.FacingUpdated)
-			return;
-		if (m_HasHostileVisible)
-			return;
-		if (TryGetComponent(out UnitWeaponReadyHandsLayer readyHands) &&
-		    readyHands.WantsCombatTargetFacing())
-			return;
-		if (TryGetComponent(out UnitClickToMove clickToMove))
-			clickToMove.OverrideFacingAngle = m_ThreatFacing.DesiredYaw;
-		if (TryGetComponent(out UnitNavLocomotionDriver locomotion))
-			locomotion.OverrideFacingAngle = m_ThreatFacing.DesiredYaw;
 	}
 
 	private LegacyCoverCandidate ResolveOccupyingCover()
@@ -1632,17 +1583,6 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		}
 
 		return null;
-	}
-
-	private void RefreshThreatReposition(in ThreatDirectionKnowledge _knowledge, float _angleDeltaDegrees)
-	{
-		CoverSituation situation = BuildCoverSituation();
-		ThreatReposition.Evaluate(
-			in _knowledge,
-			ResolveOccupyingCover(),
-			m_TacticalCover.LastCandidates,
-			in situation,
-			_angleDeltaDegrees);
 	}
 
 	private void TickThreatDirectionFrozen()
@@ -1691,7 +1631,18 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	/// </summary>
 	private void RefreshPerception()
 	{
+		if (m_UseInjectedFrame)
+		{
+			m_HasPerceptionFrame = true;
+			return;
+		}
+
+		if (!m_PerceptionDirty && m_HasPerceptionFrame)
+			return;
+
 		ReadPerceptionSituation();
+		m_PerceptionDirty = false;
+		m_HasPerceptionFrame = true;
 	}
 
 	/// <summary>ARCH.2.9.8: scheduler may skip when frozen EVENT eval already ran this frame.</summary>
@@ -1944,17 +1895,6 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			return;
 		UnitDiagnosticCounters.AddZone("LegacyCoverConsumer_" + m_State);
 		CoverSituation situation = BuildCoverSituation();
-		if (m_ThreatDirectionBound &&
-		    m_ThreatDirection.TryGetThreatDirection(out ThreatDirectionKnowledge knowledge))
-		{
-			ThreatReposition.Evaluate(
-				in knowledge,
-				ResolveOccupyingCover(),
-				m_TacticalCover.LastCandidates,
-				in situation,
-				ThreatReorientation.LastAngleDeltaDegrees);
-			situation.ThreatRepositionAllowed = ThreatReposition.AllowsCoverReevaluation;
-		}
 
 		TacticalCoverDecision decision = m_TacticalCover.Update(
 			m_ImmediateThreat,

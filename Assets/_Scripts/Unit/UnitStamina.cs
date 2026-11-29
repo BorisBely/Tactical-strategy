@@ -27,6 +27,7 @@ public class UnitStamina : MonoBehaviour
 	private const float ReadyStaminaRecoveryRate = 3f;
 	private const float JuniorReadyDrainRate = 100f / (30f * 60f);
 	private const float SeniorReadyDrainRate = 100f / (50f * 60f);
+	private const float c_TickIntervalSeconds = 0.1f;
 	#endregion
 
 	#region Serialized Fields
@@ -62,6 +63,7 @@ public class UnitStamina : MonoBehaviour
 	private int m_LastStaminaBucket;
 	private float m_BaseRotateSpeed = 6f;
 	private float m_RankReduction;
+	private float m_TickAccumulator;
 	#endregion
 
 	#region Public Properties
@@ -94,6 +96,17 @@ public class UnitStamina : MonoBehaviour
 
 	private void Update()
 	{
+		m_TickAccumulator += Time.deltaTime;
+		if (m_TickAccumulator < c_TickIntervalSeconds)
+			return;
+
+		float dt = m_TickAccumulator;
+		m_TickAccumulator = 0f;
+		Tick(dt);
+	}
+
+	private void Tick(float _dt)
+	{
 		ApplyLoadBasedRotateSpeed();
 
 		bool running = IsRunning();
@@ -102,14 +115,14 @@ public class UnitStamina : MonoBehaviour
 			m_IsRunning = true;
 			m_IsRecovering = false;
 			m_CurrentRecoveryRate = 0f;
-			DrainStamina();
+			DrainStamina(_dt);
 		}
 		else if (!IsMoving())
 		{
 			m_IsRunning = false;
 			m_IsRecovering = true;
 			m_CurrentDrainRate = 0f;
-			RecoverStamina();
+			RecoverStamina(_dt);
 		}
 		else
 		{
@@ -119,7 +132,7 @@ public class UnitStamina : MonoBehaviour
 			m_CurrentRecoveryRate = 0f;
 		}
 
-		UpdateReadyStamina();
+		UpdateReadyStamina(_dt);
 		ApplyReadyExhaustionPenalties();
 
 		int bucket = ResolveStaminaBucket();
@@ -174,11 +187,11 @@ public class UnitStamina : MonoBehaviour
 		return m_ClickToMove != null && m_ClickToMove.HasMoveIntent;
 	}
 
-	private void DrainStamina()
+	private void DrainStamina(float _dt)
 	{
 		m_LoadRatio = GetEffectiveLoadRatio();
 		m_CurrentDrainRate = m_LoadRatio <= LoadLight ? DrainLight : m_LoadRatio <= LoadHeavy ? DrainMedium : DrainHeavy;
-		m_Stamina = Mathf.Max(0f, m_Stamina - m_CurrentDrainRate * Time.deltaTime);
+		m_Stamina = Mathf.Max(0f, m_Stamina - m_CurrentDrainRate * _dt);
 
 		if (m_Stamina <= 0f && !m_ForceWalkActive)
 			ApplyForceWalk();
@@ -186,10 +199,10 @@ public class UnitStamina : MonoBehaviour
 			ClearForceWalk();
 	}
 
-	private void RecoverStamina()
+	private void RecoverStamina(float _dt)
 	{
 		m_CurrentRecoveryRate = GetRecoveryRate();
-		m_Stamina = Mathf.Min(MaxStamina, m_Stamina + m_CurrentRecoveryRate * Time.deltaTime);
+		m_Stamina = Mathf.Min(MaxStamina, m_Stamina + m_CurrentRecoveryRate * _dt);
 
 		if (m_Stamina > ExhaustedRecoveryThreshold && m_ForceWalkActive)
 			ClearForceWalk();
@@ -269,15 +282,15 @@ public class UnitStamina : MonoBehaviour
 		return key.Contains("Recruit") || key.Contains("Soldier");
 	}
 
-	private void UpdateReadyStamina()
+	private void UpdateReadyStamina(float _dt)
 	{
 		if (m_ReadyHands != null && m_ReadyHands.WantsReady && m_ReadyHands.IsWeaponEquipped())
 		{
-			m_ReadyStamina -= m_ReadyStaminaDrainRate * Time.deltaTime;
+			m_ReadyStamina -= m_ReadyStaminaDrainRate * _dt;
 		}
 		else
 		{
-			m_ReadyStamina = Mathf.Min(MaxReadyStamina, m_ReadyStamina + ReadyStaminaRecoveryRate * Time.deltaTime);
+			m_ReadyStamina = Mathf.Min(MaxReadyStamina, m_ReadyStamina + ReadyStaminaRecoveryRate * _dt);
 		}
 
 		bool exhausted = m_ReadyStamina <= 0f;

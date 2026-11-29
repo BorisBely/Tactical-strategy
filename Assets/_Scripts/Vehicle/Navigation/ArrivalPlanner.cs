@@ -11,7 +11,7 @@ namespace VehicleNavigation
 	{
 		private readonly ArrivalPlanningSettings m_Settings;
 		private readonly List<IArrivalStrategy> m_Strategies;
-		public static bool DebugLog = true;
+		public static bool DebugLog = false;
 
 		public ArrivalPlanner(float _turnRadius)
 		{

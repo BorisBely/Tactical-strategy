@@ -4,7 +4,7 @@ namespace VehicleNavigation
 {
 	public sealed class ManeuverFeasibilityChecker
 	{
-		public static bool DebugLog = true;
+		public static bool DebugLog = false;
 		private readonly TrajectoryPrediction m_Prediction;
 
 		private const float c_MinFrontClearance = 1.8f;

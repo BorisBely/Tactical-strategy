@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 /// <summary>
 /// Один чек дистанции на юнит. Прячет мелкий декор, аттачи тела, предметы в руках, модули оружия, holster, бороду.
@@ -27,6 +28,11 @@ public sealed class UnitVisualLod : MonoBehaviour
 	private float m_NextCheckTime;
 	private float m_LastDistanceMeters = -1f;
 	private bool m_IsApplying;
+	private UnitPerformanceLOD m_PerfLod;
+	private SkinnedMeshRenderer[] m_SkinnedRenderers;
+	private ShadowCastingMode[] m_BaseShadowModes;
+	private bool m_ShadowCacheReady;
+	private bool m_ShadowsHidden;
 	#endregion
 
 	#region Public Properties
@@ -54,6 +60,11 @@ public sealed class UnitVisualLod : MonoBehaviour
 
 	private void Start()
 	{
+		// Phase 5: spawn jitter so same-frame-spawned units don't resolve LOD synchronously.
+		float interval = m_Policy != null
+			? m_Policy.CheckIntervalSeconds
+			: VisualLodPolicy.DefaultCheckIntervalSeconds;
+		m_NextCheckTime = Time.unscaledTime + Random.Range(0f, Mathf.Max(0.05f, interval));
 		ApplyNow();
 	}
 
@@ -85,6 +96,13 @@ public sealed class UnitVisualLod : MonoBehaviour
 		try
 		{
 			ResolveConsumers();
+
+			// Phase 5: prefer the shared LOD frame over a fourth own measurement.
+			if (m_PerfLod != null)
+			{
+				ApplyDistance(m_PerfLod.DistanceMeters, false);
+				return;
+			}
 
 			if (!VisualLod.TryGetViewerDistance(transform.position, out float distance))
 			{
@@ -127,6 +145,54 @@ public sealed class UnitVisualLod : MonoBehaviour
 			? m_Policy.HolsterHideMeters
 			: VisualLodPolicy.DefaultHolsterHideMeters;
 		m_Holster?.ApplyCameraDistanceLod(_distanceMeters, holsterHide, hysteresis, _forceVisible);
+		ApplyShadowCasterLod(_distanceMeters, _forceVisible, hysteresis);
+	}
+
+	private void ApplyShadowCasterLod(float _distanceMeters, bool _forceVisible, float _hysteresis)
+	{
+		if (!m_ShadowCacheReady)
+			CacheShadowRenderers();
+		if (m_SkinnedRenderers == null || m_SkinnedRenderers.Length == 0)
+			return;
+
+		float hide = m_Policy != null
+			? m_Policy.ShadowCasterHideMeters
+			: VisualLodPolicy.DefaultShadowCasterHideMeters;
+		bool visible = _forceVisible || VisualLodMath.ShouldBeVisible(
+			_distanceMeters,
+			hide,
+			!m_ShadowsHidden,
+			_hysteresis);
+		bool hideNow = !visible;
+		if (hideNow == m_ShadowsHidden)
+			return;
+
+		m_ShadowsHidden = hideNow;
+		for (int i = 0; i < m_SkinnedRenderers.Length; i++)
+		{
+			SkinnedMeshRenderer renderer = m_SkinnedRenderers[i];
+			if (renderer == null)
+				continue;
+			renderer.shadowCastingMode = hideNow
+				? ShadowCastingMode.Off
+				: m_BaseShadowModes[i];
+		}
+	}
+
+	private void CacheShadowRenderers()
+	{
+		m_SkinnedRenderers = GetComponentsInChildren<SkinnedMeshRenderer>(true);
+		m_BaseShadowModes = new ShadowCastingMode[m_SkinnedRenderers.Length];
+		for (int i = 0; i < m_SkinnedRenderers.Length; i++)
+		{
+			SkinnedMeshRenderer renderer = m_SkinnedRenderers[i];
+			m_BaseShadowModes[i] = renderer != null
+				? renderer.shadowCastingMode
+				: ShadowCastingMode.Off;
+		}
+
+		m_ShadowCacheReady = true;
+		m_ShadowsHidden = false;
 	}
 
 	private void ResolveConsumers()
@@ -155,6 +221,8 @@ public sealed class UnitVisualLod : MonoBehaviour
 			TryGetComponent(out m_SelfStabilization);
 		if (m_RocketLauncherOrder == null)
 			TryGetComponent(out m_RocketLauncherOrder);
+		if (m_PerfLod == null)
+			TryGetComponent(out m_PerfLod);
 	}
 	#endregion
 }

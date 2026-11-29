@@ -101,6 +101,8 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		new Dictionary<DamageableTarget, ShotgunTargetPelletBudget>();
 	private Transform m_IncomingFireAimTarget;
 	private bool m_IncomingFirePublishedThisShot;
+	private bool m_ShotHitEventPublishedThisShot;
+	private bool m_ShotImpactEventPublishedThisShot;
 	#endregion
 
 	#region Unity Lifecycle
@@ -293,6 +295,8 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 
 		m_IncomingFireAimTarget = null;
 		m_IncomingFirePublishedThisShot = false;
+		m_ShotHitEventPublishedThisShot = false;
+		m_ShotImpactEventPublishedThisShot = false;
 		Transform fireOrigin = weapon.FireOriginTransform;
 		Vector3 origin = fireOrigin.position + fireOrigin.forward * m_BarrelRayStartOffset;
 		Vector3 baseDirection = GetGameplayShotDirection(origin, fireOrigin, _ammo);
@@ -690,11 +694,22 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 				                     !string.IsNullOrWhiteSpace(resolvedInjury.StatusDisplayName));
 			}
 
-			CombatEventHub.Publish(CombatEvent.Hit(this, this, target, _hit.point));
+			// One Hit event per shot: threat/underfire only need "was shot at",
+			// damage itself is already applied above per pellet.
+			if (!m_ShotHitEventPublishedThisShot)
+			{
+				m_ShotHitEventPublishedThisShot = true;
+				CombatEventHub.Publish(CombatEvent.Hit(this, this, target, _hit.point));
+			}
 		}
 		else
 		{
-			CombatEventHub.Publish(CombatEvent.Impact(this, this, _hit.collider, _hit.point));
+			// One Impact event per shot, same reason as above.
+			if (!m_ShotImpactEventPublishedThisShot)
+			{
+				m_ShotImpactEventPublishedThisShot = true;
+				CombatEventHub.Publish(CombatEvent.Impact(this, this, _hit.collider, _hit.point));
+			}
 		}
 
 		BodyPartType bodyPart = bodyPartPreview;

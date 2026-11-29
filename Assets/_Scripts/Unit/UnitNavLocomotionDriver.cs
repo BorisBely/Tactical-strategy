@@ -258,26 +258,6 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		m_ReadyHands?.TryRestoreReadyAfterRun(false);
 	}
 
-	/// <summary>
-	/// After releasing a manual facing override in low ready: smooth root rotation via normal UpdateFacing.
-	/// </summary>
-	public void BeginNotReadyMovementFacingRealign()
-	{
-		m_TurnSuppressedReady = false;
-		m_EngageYawVelocity = 0f;
-		m_SmoothDirVel = Vector2.zero;
-
-		if (!TryGetMovementFacingDirection(out Vector3 worldDirection))
-		{
-			m_SmoothDir = new Vector2(0f, 1f);
-			return;
-		}
-
-		Vector3 localDirection = transform.InverseTransformDirection(worldDirection);
-		Vector2 targetDir = new Vector2(localDirection.x, localDirection.z);
-		m_SmoothDir = targetDir.sqrMagnitude > 1e-6f ? targetDir.normalized : new Vector2(0f, 1f);
-	}
-
 	public void SetMoveTier(MoveTier _moveTier)
 	{
 		if (_moveTier == MoveTier.Sprint)

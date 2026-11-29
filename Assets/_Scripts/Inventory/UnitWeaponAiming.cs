@@ -87,29 +87,17 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	[Tooltip("Ориентир бюджета остаточного pitch рук. Residual выше — AimQuality < 1, не weapon local.")]
 	[SerializeField, Min(0.5f)] private float m_MaxArmAimPitchDegrees = 5f;
 
-	[Header("Коррекция модели оружия (legacy, не применяется)")]
-	[Tooltip("Устарело: PointAim больше не крутит weapon local. Флаг оставлен, чтобы не ломать префаб.")]
-	[SerializeField] private bool m_EnableWeaponModelAimCorrection = true;
-	[Tooltip("Максимальный локальный дововорот модели оружия по горизонту (yaw), в градусах.")]
+	[Header("Лимиты остаточной диагностики (spin-лог)")]
+	[Tooltip("Порог spin-лога по горизонту (yaw), в градусах.")]
 	[SerializeField, Min(0f)] private float m_WeaponModelYawLimitDegrees = 5f;
 	[Tooltip("Максимальный локальный подъём модели оружия вверх (pitch up), в градусах.")]
 	[SerializeField, Min(0f)] private float m_WeaponModelPitchUpLimitDegrees = 18f;
 	[Tooltip("Максимальный локальный увод модели оружия вниз (pitch down), в градусах.")]
 	[SerializeField, Min(0f)] private float m_WeaponModelPitchDownLimitDegrees = 10f;
-	[Tooltip("Сглаживание локальной коррекции модели оружия. Больше — мягче, меньше — точнее и быстрее.")]
-	[SerializeField, Min(0f)] private float m_WeaponModelCorrectionSmoothTime = 0.04f;
-	[Tooltip("При стрельбе — не ниже этого smooth time для коррекции модели (гасит мелкие колебания).")]
+	[Tooltip("При стрельбе — не ниже этого smooth time для сглаживания desired yaw (гасит мелкие колебания).")]
 	[SerializeField] private bool m_SofterWeaponModelCorrectionWhileFiring = true;
 	[SerializeField, Min(0f)] private float m_WeaponModelCorrectionSmoothTimeWhileFiring = 0.12f;
-	[Tooltip("После spine lean: макс. FromTo ствол→цель (градусы).")]
-	[SerializeField, Min(1f)] private float m_LeanAimYawLimitDegrees = 36f;
-	[Tooltip("Устарело: без цели больше не доворачиваем ствол к корпусу — это ломало E-cycle (Aiming/HipFire vs PointAim). Оружие = слот позы, как в тюнере.")]
-	[SerializeField] private bool m_AlignBarrelToBodyWhenReadyNoTarget = true;
-	[Tooltip("Отдельный yaw-лимит для body-align (ready-поза может давать ~90° ошибку; боевой лимит 5° для этого мал).")]
-	[SerializeField, Range(1f, 120f)] private float m_BodyAlignYawLimitDegrees = 90f;
-	[Tooltip("Сглаживание world-yaw коррекции body-align. Меньше — быстрее подтягивает ствол при стрейфе.")]
-	[SerializeField, Min(0f)] private float m_BodyAlignYawSmoothTime = 0.02f;
-	[Tooltip("После HighReady→PreAim и после остановки шага коррекция ствола включается не сразу, а за это время.")]
+	[Tooltip("После HighReady→PreAim и после остановки шага aim-решения включаются не сразу, а за это время.")]
 	[SerializeField, Min(0.05f)] private float m_FireRaiseAimCorrectionEaseSeconds = 0.22f;
 	[Tooltip("Логировать в Console состояние body-align (сила бленда, ошибка yaw до/после).")]
 	[SerializeField] private bool m_LogReadyBodyAlign;
@@ -252,8 +240,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	private bool m_HasSpinLastWeaponLocal;
 	private bool m_HasSpinLastHandWorld;
 	private bool m_HasSpinLastBarrelFwd;
-	private bool m_PendingWeaponSpinLog;
-	private string m_PendingWeaponSpinLine;
 	private UnitWeaponRecoil m_WeaponRecoil;
 	private WeaponVisualRecoilApplicator m_VisualRecoilApplicator;
 	private AnimatorHandIk m_HandIk;
@@ -308,9 +294,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		if (m_AnimatorWeaponMode == null)
 			m_AnimatorWeaponMode = GetComponent<UnitAnimatorWeaponMode>();
 
-		if (GetComponent<WeaponAimVisualBarrelSpinFlush>() == null)
-			gameObject.AddComponent<WeaponAimVisualBarrelSpinFlush>();
-
 		ResolveAimLayerIndices();
 	}
 
@@ -350,8 +333,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		m_LoggedHipFireReloadBusy = false;
 		m_HipFireReloadSession = false;
 		m_HipFireAimLogUntilTime = -1f;
-		m_PendingWeaponSpinLog = false;
-		m_PendingWeaponSpinLine = null;
 		m_HasWeaponSpinBaseline = false;
 		m_SpinLoggedReloadBusy = false;
 		m_SpinLoggedMoving = false;
@@ -440,9 +421,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		}
 		finally
 		{
-			TickPoseAimTransitionLog();
-			TickReloadAimMixLog();
-			TickHipFireAimMixLog();
 		}
 	}
 
@@ -521,11 +499,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		MeasureBarrelPitchAndTargetError(out barrelPitchDegrees, out yawErrorDegrees, out residualPitchDegrees);
 	}
 
-	/// <summary>One-line weapon-correction snapshot for <see cref="UnitFacingDebugLog"/>.</summary>
+	/// <summary>One-line weapon-aim snapshot for <see cref="UnitFacingDebugLog"/>.</summary>
 	public string FormatFacingDebugLine()
 	{
-		float pointAimW = GetPointAimCorrectionWeight();
-		return $"weapon corr={FormatAimCorrectionMode(pointAimW)} localAim={(ShouldApplyWeaponLocalOnlyForAim() ? 1 : 0)} " +
+		return $"weapon corr=authored " +
 		       $"combatAim={(m_DebugCombatAimActive ? 1 : 0)} fireBlend={GetFireCapableAimBlend01():F2} " +
 		       $"desiredYaw={m_DesiredAimYawDegrees:F1}° desiredPitch={m_DesiredAimPitchDegrees:F1}° " +
 		       $"residualYaw={m_ResidualYawDegrees:F1}° residualPitch={m_ResidualPitchDegrees:F1}° " +
@@ -805,84 +782,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Infantry gameplay never writes weapon local for aim. PointAim uses root + spine + AimPitch.
-	/// </summary>
-	private bool AllowsWeaponLocalAimCorrection()
-	{
-		return false;
-	}
-
-	private void SubmitWeaponLocalAimRotation(Transform _weaponRoot, Quaternion _localRotation)
-	{
-		if (m_EquippedWeaponPose != null)
-		{
-			m_EquippedWeaponPose.ComposeAimLocalRotation(
-				_localRotation,
-				UnitEquippedWeaponPose.WeaponLocalComposeLayer.AimCorrection);
-			return;
-		}
-
-		if (_weaponRoot != null)
-			_weaponRoot.localRotation = _localRotation;
-	}
-
-	private bool ShouldApplyWeaponLocalOnlyForAim()
-	{
-		if (!AllowsWeaponLocalAimCorrection())
-			return false;
-
-		if (!m_RequireReadyAndTarget)
-			return false;
-
-		if (GetModelAimAlignStrength() <= 0.001f)
-			return false;
-
-		bool hasTarget = m_TargetSelector != null &&
-		                 m_TargetSelector.HasSelectedAimPoint &&
-		                 m_TargetSelector.SelectedTarget != null;
-		if (!hasTarget || !m_AimAtVisibleTarget)
-			return false;
-
-		return true;
-	}
-
-	/// <summary>
-	/// Spine lean крутит торс в LateUpdate после обычного aim. Доворот ствола — тоже после lean,
-	/// иначе roll съедает 8–13° и лимит pitch-down 10° не хватает.
-	/// </summary>
-	private bool ShouldApplyLeanTargetAim()
-	{
-		if (!AllowsWeaponLocalAimCorrection())
-			return false;
-		if (!m_EnableWeaponModelAimCorrection)
-			return false;
-		if (!IsSpineLeanActiveForBodyAlignSkip())
-			return false;
-		if (m_TargetSelector == null || m_TargetSelector.SelectedTarget == null || !m_AimAtVisibleTarget)
-			return false;
-		if (IsBlockedByRagdoll())
-			return false;
-		if (IsAimBlockedByStanceOrReload())
-			return false;
-		if (IsHoldingWeaponModelAimAfterReload())
-			return false;
-		if (GetHipFirePoseWeight() >= 0.999f)
-			return false;
-		if (GetShoulderedAimingPoseWeight() >= 0.999f)
-			return false;
-		if (IsLocomotionMovingNow())
-			return false;
-		return true;
-	}
-
-	private Quaternion ResolveAimBaseLocalRotation()
-	{
-		if (m_EquippedWeaponPose != null)
-			return m_EquippedWeaponPose.BaseWeaponLocalRotation;
-		return m_BaseWeaponLocalRotation;
-	}
-
-	/// <summary>
 	/// Combat aim overlay follows FireCapableBlend01 (0 in HighReady/PreAim, 1 in HipFire/PointAim/Aiming).
 	/// </summary>
 	private float GetFireCapableAimBlend01()
@@ -924,34 +823,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			m_ModelAimGate01 = 1f;
 			m_WasLocomotionMovingForAim = false;
 		}
-	}
-
-	/// <summary>
-	/// Recoil rotates Hand_R. Recomputing PointAim FromTo in that parent space twists the gun in the fingers.
-	/// Hold the last good local until the hand settles. Never across locomotion — walk changes the parent.
-	/// </summary>
-	private bool ShouldHoldWeaponModelAim(Transform _hand)
-	{
-		if (IsLocomotionMovingNow())
-			return false;
-
-		if (IsFiringForSteadyAim())
-		{
-			m_HoldModelAimAfterFireUntil = Time.time + 0.22f;
-			return true;
-		}
-
-		if (Time.time < m_HoldModelAimAfterFireUntil)
-			return true;
-
-		if (_hand != null && m_HasLastAimHandWorld)
-		{
-			float handDelta = Quaternion.Angle(m_LastAimHandWorld, _hand.rotation);
-			if (handDelta >= 2.5f)
-				return true;
-		}
-
-		return false;
 	}
 
 	private bool IsLocomotionMovingNow()
@@ -1073,12 +944,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		return IsLocomotionMovingNow() || m_WasLocomotionMovingForAim;
 	}
 
-	private float GetModelAimAlignStrength() =>
-		GetFireCapableAimBlend01()
-		* GetPointAimCorrectionWeight()
-		* (1f - GetHipFirePoseWeight())
-		* m_ModelAimGate01;
-
 	/// <summary>
 	/// 1 = HipFire (authored hip slot, no local barrel twist).
 	/// 0 = not HipFire.
@@ -1100,54 +965,9 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		return Mathf.Lerp(from, to, m_EquippedWeaponPose.PoseBlend01);
 	}
 
-	/// <summary>
-	/// 1 = Aiming (authored shoulder slot + AimPitch). FromTo in Hand_R twists the rifle and IK-yanks the support arm.
-	/// </summary>
-	private float GetShoulderedAimingPoseWeight()
-	{
-		if (m_EquippedWeaponPose == null)
-		{
-			return m_ReadyHands != null && m_ReadyHands.EffectivePoseState == WeaponPoseState.Aiming
-				? 1f
-				: 0f;
-		}
-
-		float from = m_EquippedWeaponPose.CurrentPose == WeaponPoseState.Aiming ? 1f : 0f;
-		float to = m_EquippedWeaponPose.TargetPose == WeaponPoseState.Aiming ? 1f : 0f;
-		if (!m_EquippedWeaponPose.IsPoseBlendAnimating)
-			return to;
-
-		return Mathf.Lerp(from, to, m_EquippedWeaponPose.PoseBlend01);
-	}
-
 	private static bool PoseWantsAimPointOverlay(WeaponPoseState _pose) =>
 		_pose == WeaponPoseState.Aiming
 		|| _pose == WeaponPoseState.PointAim;
-
-	private static bool PoseWantsBarrelFromToCorrection(WeaponPoseState _pose) =>
-		_pose == WeaponPoseState.PointAim;
-
-	/// <summary>
-	/// 1 = FromTo in the barrel→target plane (PointAim only, standing).
-	/// Aiming keeps the authored slot; the Aim_Point layer still runs via <see cref="PoseWantsAimPointOverlay"/>.
-	/// </summary>
-	private float GetPointAimCorrectionWeight()
-	{
-		if (m_EquippedWeaponPose == null)
-		{
-			WeaponPoseState pose = m_ReadyHands != null
-				? m_ReadyHands.EffectivePoseState
-				: WeaponPoseState.NotReady;
-			return PoseWantsBarrelFromToCorrection(pose) ? 1f : 0f;
-		}
-
-		float from = PoseWantsBarrelFromToCorrection(m_EquippedWeaponPose.CurrentPose) ? 1f : 0f;
-		float to = PoseWantsBarrelFromToCorrection(m_EquippedWeaponPose.TargetPose) ? 1f : 0f;
-		if (!m_EquippedWeaponPose.IsPoseBlendAnimating)
-			return to;
-
-		return Mathf.Max(from, to);
-	}
 
 	private WeaponPoseState ResolveAimPointPose()
 	{
@@ -1168,50 +988,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		return Mathf.Lerp(fromWants ? 1f : 0f, toWants ? 1f : 0f, m_EquippedWeaponPose.PoseBlend01);
 	}
 
-	private bool TryGetReadyBodyAlignContext(out float _strength)
-	{
-		_strength = 0f;
-
-		if (!m_AlignBarrelToBodyWhenReadyNoTarget || !m_EnableWeaponModelAimCorrection)
-			return false;
-
-		if (IsSpineLeanActiveForBodyAlignSkip())
-			return false;
-
-		if (IsManualBarrelFacingOverrideActive())
-			return false;
-
-		float fireBlend = GetFireCapableAimBlend01();
-		if (fireBlend <= 0.001f)
-			return false;
-
-		bool hasTarget = m_TargetSelector != null &&
-		                 m_TargetSelector.HasSelectedAimPoint &&
-		                 m_TargetSelector.SelectedTarget != null;
-		if (hasTarget && m_AimAtVisibleTarget)
-			return false;
-
-		if (IsAimBlockedByStanceOrReload())
-			return false;
-
-		if (m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsPoseBlendAnimating)
-			return false;
-
-		if (GetPointAimCorrectionWeight() > 0.001f)
-			return false;
-
-		_strength = GetReadyBodyAlignStrength() * m_ModelAimGate01;
-		return _strength > 0.001f;
-	}
-
-	private float GetReadyBodyAlignStrength()
-	{
-		if (m_EquippedWeaponPose == null)
-			return 1f;
-
-		return Mathf.Clamp01(m_EquippedWeaponPose.ReadyPoseBlend01);
-	}
-
 	private bool IsAimBlockedByStanceOrReload()
 	{
 		if (m_BlockAimDuringStanceTransition && m_BusyState != null && m_BusyState.IsBusy &&
@@ -1226,168 +1002,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		return false;
 	}
 
-	private bool IsSpineLeanActiveForBodyAlignSkip()
-	{
-		if (m_SpineLean == null)
-			m_SpineLean = GetComponent<UnitSpineLean>();
-		if (m_SpineLean == null)
-			return false;
-
-		return Mathf.Abs(m_SpineLean.CurrentLean01) >= m_SkipBodyAlignWhenLeanAbove
-		       || Mathf.Abs(m_SpineLean.CurrentLeanDegrees) >= 1f;
-	}
-
-	private bool IsManualBarrelFacingOverrideActive()
-	{
-		if (m_RtsMember == null)
-			m_RtsMember = GetComponent<RtsUnitMember>();
-		if (m_RtsMember != null && m_RtsMember.ShouldYieldRouteFacingToCombatTarget)
-			return false;
-		if (m_RtsMember != null && m_RtsMember.IsManualBarrelFacingActive)
-			return true;
-
-		if (m_ClickToMove == null)
-			m_ClickToMove = GetComponent<UnitClickToMove>();
-		if (m_ClickToMove != null && m_ClickToMove.OverrideFacingAngle.HasValue)
-			return true;
-
-		if (m_LocomotionDriver == null)
-			m_LocomotionDriver = GetComponent<UnitNavLocomotionDriver>();
-		if (m_LocomotionDriver != null && m_LocomotionDriver.OverrideFacingAngle.HasValue)
-			return true;
-
-		return false;
-	}
-
 	private Vector3 GetBodyForwardXZ()
 	{
 		Transform forwardSource = m_UnitForwardSource != null ? m_UnitForwardSource : transform;
 		return ProjectOnHorizontalPlane(forwardSource.forward);
-	}
-
-	/// <summary>
-	/// PointAim, no target: ease leftover FromTo to zero. Do not apply upright yaw/pitch
-	/// (FromTo-weight 0 means BASE, not a reduced upright limit).
-	/// </summary>
-	private void ApplyNoTargetAuthoredWeaponRotation(Transform _weaponRoot, Quaternion _baseLocalRotation)
-	{
-		DampWeaponModelCorrectionToZero();
-
-		float pointAimWeight = GetPointAimCorrectionWeight();
-		if (pointAimWeight <= 0.001f)
-			return;
-
-		Quaternion finalLocal = _baseLocalRotation;
-		if (_weaponRoot != null && _weaponRoot.parent != null && Mathf.Abs(m_SmoothedPointAimDegrees) > 0.0001f)
-		{
-			Transform parent = _weaponRoot.parent;
-			Quaternion pointAimCorrection = Quaternion.AngleAxis(
-				m_SmoothedPointAimDegrees,
-				ToParentAxis(parent, m_PointAimAxisWorld));
-			Quaternion localCorrection = Quaternion.Slerp(Quaternion.identity, pointAimCorrection, pointAimWeight);
-			finalLocal = localCorrection * _baseLocalRotation;
-		}
-
-		SubmitWeaponLocalAimRotation(_weaponRoot, finalLocal);
-
-		m_DebugWeaponYawErrorDegrees = 0f;
-		m_DebugWeaponPitchErrorDegrees = 0f;
-		m_DebugWeaponYawAppliedDegrees = 0f;
-		m_DebugWeaponPitchAppliedDegrees = m_SmoothedPointAimDegrees * pointAimWeight;
-	}
-
-	private void DampWeaponModelCorrectionToZero()
-	{
-		float smoothTime = Mathf.Max(0.0001f, m_WeaponModelCorrectionSmoothTime);
-		if (smoothTime <= 0.0001f)
-		{
-			ClearWeaponModelCorrectionVelocities();
-			m_SmoothedWeaponYawDegrees = 0f;
-			m_SmoothedWeaponPitchDegrees = 0f;
-			m_SmoothedPointAimDegrees = 0f;
-			return;
-		}
-
-		m_SmoothedWeaponYawDegrees = SmoothExpAngle(m_SmoothedWeaponYawDegrees, 0f, smoothTime);
-		m_SmoothedWeaponPitchDegrees = SmoothExpAngle(m_SmoothedWeaponPitchDegrees, 0f, smoothTime);
-		m_SmoothedPointAimDegrees = SmoothExp(m_SmoothedPointAimDegrees, 0f, smoothTime);
-		ClearWeaponModelCorrectionVelocities();
-
-		if (Mathf.Abs(m_SmoothedWeaponYawDegrees) < 0.01f)
-			m_SmoothedWeaponYawDegrees = 0f;
-		if (Mathf.Abs(m_SmoothedWeaponPitchDegrees) < 0.01f)
-			m_SmoothedWeaponPitchDegrees = 0f;
-		if (Mathf.Abs(m_SmoothedPointAimDegrees) < 0.01f)
-			m_SmoothedPointAimDegrees = 0f;
-	}
-
-	private void ApplyWorldBodyBarrelYawAlignment(
-		Transform _weaponRoot,
-		Quaternion _baseLocalRotation,
-		float _alignStrength)
-	{
-		if (_weaponRoot == null || m_BarrelTransform == null || _weaponRoot.parent == null)
-		{
-			ResetWeaponModelCorrectionDebug();
-			return;
-		}
-
-		// Compute as if weapon were at base pose — do not write localRotation (PoseController owns that).
-		Transform parent = _weaponRoot.parent;
-		Quaternion baseWorld = parent.rotation * _baseLocalRotation;
-		Vector3 barrelLocalDir = Quaternion.Inverse(_weaponRoot.rotation) * m_BarrelTransform.forward;
-		Vector3 barrelFwd = ProjectOnHorizontalPlane(baseWorld * barrelLocalDir);
-		Vector3 bodyFwd = GetBodyForwardXZ();
-		if (bodyFwd.sqrMagnitude < 1e-6f || barrelFwd.sqrMagnitude < 1e-6f)
-		{
-			ResetWeaponModelCorrectionDebug();
-			if (AllowsWeaponLocalAimCorrection())
-				SubmitWeaponLocalAimRotation(_weaponRoot, _baseLocalRotation);
-			return;
-		}
-
-		float alignStrength = Mathf.Clamp01(_alignStrength);
-		float rawWorldYawError = Vector3.SignedAngle(barrelFwd, bodyFwd, Vector3.up);
-		float targetYaw = Mathf.Clamp(rawWorldYawError * alignStrength, -m_BodyAlignYawLimitDegrees, m_BodyAlignYawLimitDegrees);
-
-		float smoothTime = Mathf.Max(0.0001f, m_BodyAlignYawSmoothTime);
-		if (m_BodyAlignYawSmoothTime <= 0.0001f)
-		{
-			m_SmoothedWeaponYawDegrees = targetYaw;
-			m_SmoothedWeaponPitchDegrees = 0f;
-			m_WeaponYawVelocity = 0f;
-			m_SmoothedPointAimDegrees = 0f;
-		}
-		else
-		{
-			m_SmoothedWeaponYawDegrees = Mathf.SmoothDampAngle(
-				m_SmoothedWeaponYawDegrees,
-				targetYaw,
-				ref m_WeaponYawVelocity,
-				smoothTime,
-				Mathf.Infinity,
-				Time.deltaTime);
-			m_SmoothedWeaponPitchDegrees = 0f;
-			m_SmoothedPointAimDegrees = 0f;
-		}
-
-		Quaternion finalWorld = baseWorld;
-		if (Mathf.Abs(m_SmoothedWeaponYawDegrees) > 0.0001f)
-			finalWorld = Quaternion.AngleAxis(m_SmoothedWeaponYawDegrees, Vector3.up) * baseWorld;
-
-		Quaternion finalLocal = Quaternion.Inverse(parent.rotation) * finalWorld;
-		if (!AllowsWeaponLocalAimCorrection())
-		{
-			ResetWeaponModelCorrectionDebug();
-			return;
-		}
-
-		SubmitWeaponLocalAimRotation(_weaponRoot, finalLocal);
-
-		m_DebugWeaponYawErrorDegrees = rawWorldYawError;
-		m_DebugWeaponPitchErrorDegrees = 0f;
-		m_DebugWeaponYawAppliedDegrees = m_SmoothedWeaponYawDegrees;
-		m_DebugWeaponPitchAppliedDegrees = 0f;
 	}
 
 	private static Vector3 ProjectOnHorizontalPlane(Vector3 _vector)
@@ -1398,163 +1016,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			return Vector3.zero;
 
 		return projected.normalized;
-	}
-
-	private void LogReadyBodyAlignIfNeeded(float _alignStrength)
-	{
-		if (!m_LogReadyBodyAlign || Time.unscaledTime < m_NextReadyBodyAlignLogTime)
-			return;
-		if (m_BarrelTransform == null)
-			return;
-
-		Transform forwardSource = m_UnitForwardSource != null ? m_UnitForwardSource : transform;
-		Vector3 bodyFwd = forwardSource.forward;
-		bodyFwd.y = 0f;
-		if (bodyFwd.sqrMagnitude < 1e-6f)
-			return;
-		bodyFwd.Normalize();
-
-		Vector3 barrelFwd = m_BarrelTransform.forward;
-		barrelFwd.y = 0f;
-		if (barrelFwd.sqrMagnitude < 1e-6f)
-			return;
-		barrelFwd.Normalize();
-
-		float bodyBarrelDelta = Vector3.SignedAngle(bodyFwd, barrelFwd, Vector3.up);
-		float blend = m_EquippedWeaponPose != null ? m_EquippedWeaponPose.ReadyPoseBlend01 : 1f;
-
-		m_NextReadyBodyAlignLogTime = Time.unscaledTime + Mathf.Max(0.05f, m_LogReadyBodyAlignIntervalSeconds);
-		Debug.Log(
-			$"[ReadyBodyAlign] unit={name} blend={blend:F2} strength={_alignStrength:F2} " +
-			$"body↔barrel={bodyBarrelDelta:F1}° worldYawErr={m_DebugWeaponYawErrorDegrees:F1}° " +
-			$"appliedWorldYaw={m_DebugWeaponYawAppliedDegrees:F1}° limit={m_BodyAlignYawLimitDegrees:F0}°",
-			this);
-	}
-
-	private void TickPoseAimTransitionLog()
-	{
-		if (!m_LogPoseAimTransitions)
-			return;
-		if (m_EquippedWeaponPose == null)
-			return;
-
-		WeaponPoseState from = m_EquippedWeaponPose.CurrentPose;
-		WeaponPoseState to = m_EquippedWeaponPose.TargetPose;
-		bool blending = m_EquippedWeaponPose.IsPoseBlendAnimating;
-		if (!m_HasPoseAimLogBaseline)
-		{
-			m_HasPoseAimLogBaseline = true;
-			m_LoggedPoseFrom = from;
-			m_LoggedPoseTo = to;
-			m_LoggedPoseBlending = blending;
-			return;
-		}
-
-		bool pairChanged = from != m_LoggedPoseFrom || to != m_LoggedPoseTo;
-		bool blendEnded = m_LoggedPoseBlending && !blending;
-		string label = null;
-		if (blendEnded)
-			label = "END";
-		else if (pairChanged && blending && m_LoggedPoseBlending)
-			label = "INVERT";
-		else if (pairChanged && blending)
-			label = "START";
-		else if (pairChanged)
-			label = "SNAP";
-		else if (blending && Time.unscaledTime >= m_NextPoseAimTransitionLogTime)
-			label = "BLEND";
-
-		if (label != null)
-		{
-			WeaponPoseState logFrom = from;
-			WeaponPoseState logTo = to;
-			if (blendEnded)
-			{
-				logFrom = m_LoggedPoseFrom;
-				logTo = m_LoggedPoseTo;
-			}
-			else if (label == "SNAP")
-			{
-				logFrom = m_LoggedPoseFrom;
-				logTo = from;
-			}
-
-			LogPoseAimTransition(label, logFrom, logTo, blending);
-		}
-
-		m_LoggedPoseFrom = from;
-		m_LoggedPoseTo = to;
-		m_LoggedPoseBlending = blending;
-	}
-
-	private void LogPoseAimTransition(string _label, WeaponPoseState _from, WeaponPoseState _to, bool _blending)
-	{
-		if (!m_LogPoseAimTransitions)
-			return;
-		if (m_RtsMember == null)
-			m_RtsMember = GetComponent<RtsUnitMember>();
-		if (m_RtsMember != null && !m_RtsMember.IsSelected)
-			return;
-
-		if (_label == "START" || _label == "SNAP" || _label == "INVERT")
-			m_PoseAimTransitionLogId++;
-
-		float pointAimW = GetPointAimCorrectionWeight();
-		bool hasTarget = m_TargetSelector != null &&
-		                 m_TargetSelector.HasSelectedAimPoint &&
-		                 m_TargetSelector.SelectedTarget != null;
-		float barrelPitch = 0f;
-		if (m_BarrelTransform != null)
-		{
-			Vector3 f = m_BarrelTransform.forward;
-			float horiz = Mathf.Sqrt(f.x * f.x + f.z * f.z);
-			barrelPitch = Mathf.Atan2(f.y, horiz) * Mathf.Rad2Deg;
-		}
-
-		m_NextPoseAimTransitionLogTime = Time.unscaledTime + Mathf.Max(0.05f, m_LogPoseAimTransitionIntervalSeconds);
-		Debug.Log(
-			$"[PoseAim #{m_PoseAimTransitionLogId}] {_label} unit={name} {_from}→{_to} " +
-			$"t={m_EquippedWeaponPose.PoseBlend01:F3} blending={_blending} " +
-			$"fireBlend={m_EquippedWeaponPose.FireCapableBlend01:F3} " +
-			$"raisedBlend={m_EquippedWeaponPose.ReadyPoseBlend01:F3} " +
-			$"corr={FormatAimCorrectionMode(pointAimW)} pointAimW={pointAimW:F2} " +
-			$"hasTarget={hasTarget} modelAim={ShouldApplyWeaponLocalOnlyForAim()} " +
-			$"aimGate={m_ModelAimGate01:F3} " +
-			$"yawErr={m_DebugWeaponYawErrorDegrees:F1}° pitchErr={m_DebugWeaponPitchErrorDegrees:F1}° " +
-			$"appliedYaw={m_DebugWeaponYawAppliedDegrees:F1}° appliedPitch={m_DebugWeaponPitchAppliedDegrees:F1}° " +
-			$"fromTo={m_SmoothedPointAimDegrees:F1}° barrelPitch={barrelPitch:F1}° " +
-			$"AimPitch={m_SmoothedPitch01:F3} layerW={m_SmoothedLayerWeight:F3}",
-			this);
-	}
-
-	private string FormatAimCorrectionMode(float _pointAimWeight)
-	{
-		if (IsHoldingWeaponModelAimAfterReload())
-			return "reloadSettle";
-		if (!ShouldKeepCombatWalkBodyAim() &&
-		    (IsLocomotionMovingNow() || (m_WasLocomotionMovingForAim && m_ModelAimGate01 < 0.999f)))
-			return "moveHold";
-		if (GetShoulderedAimingPoseWeight() >= 0.999f)
-			return "authoredAiming";
-		if (m_DebugCombatAimActive)
-			return "bodyAim";
-		if (IsFiringForSteadyAim() || Time.time < m_HoldModelAimAfterFireUntil)
-			return "recoilHold";
-
-		if (ShouldApplyWeaponLocalOnlyForAim())
-		{
-			if (_pointAimWeight >= 0.999f)
-				return "barrel-FromTo";
-			if (_pointAimWeight <= 0.001f)
-				return "upright-yaw/pitch";
-			return "blend-upright/FromTo";
-		}
-
-		return Mathf.Abs(m_SmoothedWeaponYawDegrees) > 0.01f
-		       || Mathf.Abs(m_SmoothedWeaponPitchDegrees) > 0.01f
-		       || Mathf.Abs(m_SmoothedPointAimDegrees) > 0.01f
-			? "ease-out"
-			: "none";
 	}
 
 	private void TickReloadAimMixLog()
@@ -1720,7 +1181,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		bool busy = reloadBusy || boltHeld || magLoad;
 		bool moving = IsLocomotionMovingNow();
 		bool firing = IsFiringForSteadyAim();
-		bool lean = IsSpineLeanActiveForBodyAlignSkip();
+		bool lean = false;
 
 		Transform weaponRoot = m_UnitEquipment != null ? m_UnitEquipment.MainWeaponRoot : null;
 		Transform hand = weaponRoot != null ? weaponRoot.parent : null;
@@ -1961,8 +1422,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	{
 		bool stanceBusy = m_BusyState != null && m_BusyState.IsBusy &&
 		                  (m_BusyState.Reasons & UnitBusyState.BusyReason.StanceTransition) != 0;
-		bool modelAim = ShouldApplyWeaponLocalOnlyForAim();
-		float pointAimW = GetPointAimCorrectionWeight();
+		bool modelAim = false;
+		float pointAimW = 0f;
 		bool hasTarget = m_TargetSelector != null &&
 		                 m_TargetSelector.HasSelectedAimPoint &&
 		                 m_TargetSelector.SelectedTarget != null;
@@ -2019,7 +1480,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			$"localVsHand={(_weaponLocalDelta - _handDelta):F1}° composeJump={_composeJump:F1}° " +
 			$"wpnLocal=({weaponEu.x:F1},{weaponEu.y:F1},{weaponEu.z:F1}) " +
 			$"mix={mix} combatAim={(m_DebugCombatAimActive ? 1 : 0)} modelAim={(modelAim ? 1 : 0)} " +
-			$"fireBlend={GetFireCapableAimBlend01():F2} gate={m_ModelAimGate01:F2} corr={FormatAimCorrectionMode(pointAimW)} " +
+			$"fireBlend={GetFireCapableAimBlend01():F2} gate={m_ModelAimGate01:F2} corr=authored " +
 			$"AimPitch={m_SmoothedPitch01:F2} walkComp={m_DebugWalkPitchCompensationDegrees:F1} layerW={m_SmoothedLayerWeight:F2} " +
 			$"yawErr={m_DebugWeaponYawErrorDegrees:F1}° appliedYaw={m_DebugWeaponYawAppliedDegrees:F1}° " +
 			$"pitchErr={m_DebugWeaponPitchErrorDegrees:F1}° appliedPitch={m_DebugWeaponPitchAppliedDegrees:F1}° " +
@@ -2029,40 +1490,16 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			$"residualYaw={m_ResidualYawDegrees:F1} residualPitch={m_ResidualPitchDegrees:F1} " +
 			$"aimResidualPitch={m_ResidualPitchDegrees:F1} aimQuality={m_AimQuality01:F2} saturation={m_AimSaturation} " +
 			$"{FormatVisualRecoilSpinTag()} {FormatHandIkSpinTag()} " +
-			$"owner={ResolveWeaponLocalOwnerTag()} composeΔ=({_composeEuler.x:F1},{_composeEuler.y:F1},{_composeEuler.z:F1}) " +
+			$"owner=base composeΔ=({_composeEuler.x:F1},{_composeEuler.y:F1},{_composeEuler.z:F1}) " +
 			$"hasTarget={(hasTarget ? 1 : 0)}";
 
-		m_PendingWeaponSpinLine = line;
-		m_PendingWeaponSpinLog = true;
+		Debug.Log(line, this);
 	}
 
 	/// <summary>
 	/// Completes a deferred WeaponSpin line after visual recoil overlay (order 201).
 	/// AimBarrel was captured at 65; VisualBarrel is the bore now.
 	/// </summary>
-	public void FlushWeaponSpinLogAfterVisualRecoil()
-	{
-		if (!m_PendingWeaponSpinLog)
-			return;
-
-		if (!m_LogWeaponSpin || !LogWeaponSpinMasterEnabled)
-		{
-			m_PendingWeaponSpinLog = false;
-			m_PendingWeaponSpinLine = null;
-			return;
-		}
-
-		m_PendingWeaponSpinLog = false;
-		string line = m_PendingWeaponSpinLine ?? string.Empty;
-		m_PendingWeaponSpinLine = null;
-
-		MeasureBarrelPitchAndTargetError(out float visualBarrelPitch, out float visualYawErr, out float visualResidualPitch);
-		float visualError = visualResidualPitch;
-		Debug.Log(
-			$"{line} visualBarrelPitch={visualBarrelPitch:F1}° visualYawErr={visualYawErr:F1}° visualError={visualError:F1}°",
-			this);
-	}
-
 	private void MeasureBarrelPitchAndTargetError(out float _barrelPitch, out float _yawErr, out float _residualPitch)
 	{
 		_barrelPitch = 0f;
@@ -2092,20 +1529,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		float targetHoriz = Mathf.Sqrt(toTarget.x * toTarget.x + toTarget.z * toTarget.z);
 		float targetPitch = Mathf.Atan2(toTarget.y, Mathf.Max(1e-6f, targetHoriz)) * Mathf.Rad2Deg;
 		_residualPitch = _barrelPitch - targetPitch;
-	}
-
-	private string ResolveWeaponLocalOwnerTag()
-	{
-		if (IsRuntimePoseTuningActive())
-			return "tuner";
-		if (m_UnitEquipment != null && m_UnitEquipment.IsWeaponHeldForBoltCycle)
-			return "bolt";
-		if (m_EquippedWeaponPose != null)
-			return m_EquippedWeaponPose.GetWeaponLocalOwnerTag();
-		return AllowsWeaponLocalAimCorrection() &&
-		       (ShouldApplyWeaponLocalOnlyForAim() || ShouldApplyLeanTargetAim())
-			? "pointAimCorr"
-			: "base";
 	}
 
 	private string FormatVisualRecoilSpinTag()
@@ -2182,8 +1605,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		bool magLoad = m_MagazineLoadingController != null && m_MagazineLoadingController.IsLoadingMagazine;
 		bool stanceBusy = m_BusyState != null && m_BusyState.IsBusy &&
 		                  (m_BusyState.Reasons & UnitBusyState.BusyReason.StanceTransition) != 0;
-		bool modelAim = ShouldApplyWeaponLocalOnlyForAim();
-		float pointAimW = GetPointAimCorrectionWeight();
+		bool modelAim = false;
+		float pointAimW = 0f;
 		bool hasTarget = m_TargetSelector != null &&
 		                 m_TargetSelector.HasSelectedAimPoint &&
 		                 m_TargetSelector.SelectedTarget != null;
@@ -2222,7 +1645,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			modelAim,
 			m_DebugCombatAimActive,
 			blending,
-			IsHoldingWeaponModelAimAfterReload(),
+			false,
 			IsMoveHoldAimMix());
 
 		float nav = m_Animator != null ? m_Animator.GetFloat(s_NavSpeed) : 0f;
@@ -2230,10 +1653,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			$"[{_tag} #{_id}] {_phase} unit={name} pose={pose} {poseFrom}→{poseTo} " +
 			$"t={poseT:F2} blending={(blending ? 1 : 0)} " +
 			$"reload={(reloadBusy ? 1 : 0)} mag={(mag ? 1 : 0)} bolt={(bolt ? 1 : 0)} boltHeld={(boltHeld ? 1 : 0)} belt={(belt ? 1 : 0)} " +
-			$"magLoad={(magLoad ? 1 : 0)} stance={(stanceBusy ? 1 : 0)} settle={(IsHoldingWeaponModelAimAfterReload() ? 1 : 0)} " +
+			$"magLoad={(magLoad ? 1 : 0)} stance={(stanceBusy ? 1 : 0)} settle=0 " +
 			$"nav={nav:F2} move={(IsLocomotionMovingNow() ? 1 : 0)} gate={m_ModelAimGate01:F2} " +
 			$"mix={mix} combatAim={ (m_DebugCombatAimActive ? 1 : 0)} modelAim={ (modelAim ? 1 : 0)} " +
-			$"fireBlend={GetFireCapableAimBlend01():F2} corr={FormatAimCorrectionMode(pointAimW)} " +
+			$"fireBlend={GetFireCapableAimBlend01():F2} corr=authored " +
 			$"AimPitch={m_SmoothedPitch01:F2} rawPitch={m_DebugRawPitchDegrees:F1}° layerW={m_SmoothedLayerWeight:F2} " +
 			$"yawErr={m_DebugWeaponYawErrorDegrees:F1}° appliedYaw={m_DebugWeaponYawAppliedDegrees:F1}° " +
 			$"pitchErr={m_DebugWeaponPitchErrorDegrees:F1}° appliedPitch={m_DebugWeaponPitchAppliedDegrees:F1}° " +
@@ -2538,9 +1961,9 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 				$"logicalReady={logicalReady} layerW={m_SmoothedLayerWeight:F3} targetLayer={targetLayer:F3} " +
 				$"poseDrivesLayer={poseBlendDrivesAimLayer} aimPitch01={m_SmoothedPitch01:F3} " +
 				$"rawPitchDeg={m_DebugRawPitchDegrees:F1} barrelPitch={barrelPitch:F1}° " +
-				$"WeaponReady={weaponReady} corrYaw={m_DebugWeaponYawAppliedDegrees:F1} " +
-				$"corrPitch={m_DebugWeaponPitchAppliedDegrees:F1} hasTarget={hasTarget} " +
-				$"modelAim={ShouldApplyWeaponLocalOnlyForAim()} aimGate={m_ModelAimGate01:F3} " +
+			$"WeaponReady={weaponReady} corrYaw={m_DebugWeaponYawAppliedDegrees:F1} " +
+			$"corrPitch={m_DebugWeaponPitchAppliedDegrees:F1} hasTarget={hasTarget} " +
+			$"aimGate={m_ModelAimGate01:F3} " +
 				$"pose={m_EquippedWeaponPose.CurrentPose}→{m_EquippedWeaponPose.TargetPose} " +
 				$"t={m_EquippedWeaponPose.PoseBlend01:F3}",
 				this);
@@ -2585,211 +2008,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	private bool IsFiringForSteadyAim()
 	{
 		return m_FireController != null && m_FireController.IsFiringCommandActive;
-	}
-
-	/// <summary>
-	/// После lean: FromTo оставшейся ошибки ствол→цель в пространстве руки (уже с roll).
-	/// Считаем от текущего ствола и доворачиваем текущий local, иначе лимит от authored-позы
-	/// оставляет 10°+ навсегда, а world yaw/pitch выпрямляет винтовку против наклона.
-	/// </summary>
-	private void ApplyLeanParentSpaceFromToCorrection(Transform _weaponRoot, Vector3 _aimPointWorld)
-	{
-		if (!m_EnableWeaponModelAimCorrection || _weaponRoot == null || _weaponRoot.parent == null || m_BarrelTransform == null)
-			return;
-		if (!AllowsWeaponLocalAimCorrection())
-			return;
-
-		int leanSign = 0;
-		if (m_SpineLean != null)
-			leanSign = m_SpineLean.CurrentLean01 < -0.05f ? -1 : (m_SpineLean.CurrentLean01 > 0.05f ? 1 : 0);
-		if (leanSign != m_LastLeanAimSign)
-		{
-			m_LastLeanAimSign = leanSign;
-			m_SmoothedWeaponYawDegrees = 0f;
-			m_SmoothedWeaponPitchDegrees = 0f;
-			m_SmoothedPointAimDegrees = 0f;
-		}
-
-		Transform parent = _weaponRoot.parent;
-		if (ShouldHoldWeaponModelAim(parent) && m_HasLastLeanAimLocal)
-		{
-			SubmitWeaponLocalAimRotation(_weaponRoot, m_LastLeanAimLocal);
-			return;
-		}
-
-		Vector3 origin = m_BarrelTransform.position;
-		Vector3 barrelWorld = m_BarrelTransform.forward;
-		Vector3 desiredWorld = _aimPointWorld - origin;
-		if (desiredWorld.sqrMagnitude < 1e-6f || barrelWorld.sqrMagnitude < 1e-6f)
-			return;
-
-		Vector3 barrelParent = parent.InverseTransformDirection(barrelWorld.normalized);
-		Vector3 desiredParent = parent.InverseTransformDirection(desiredWorld.normalized);
-		if (barrelParent.sqrMagnitude < 1e-8f || desiredParent.sqrMagnitude < 1e-8f)
-			return;
-		barrelParent.Normalize();
-		desiredParent.Normalize();
-
-		Quaternion remainingQ = Quaternion.FromToRotation(barrelParent, desiredParent);
-		float remainingDeg = Quaternion.Angle(Quaternion.identity, remainingQ);
-		float maxDeg = Mathf.Max(1f, m_LeanAimYawLimitDegrees);
-		if (remainingDeg > maxDeg)
-			remainingQ = Quaternion.Slerp(Quaternion.identity, remainingQ, maxDeg / remainingDeg);
-
-		Quaternion currentLocal = _weaponRoot.localRotation;
-		Quaternion finalLocal = remainingDeg < 0.12f ? currentLocal : remainingQ * currentLocal;
-
-		m_LastLeanAimLocal = finalLocal;
-		m_HasLastLeanAimLocal = true;
-
-		SubmitWeaponLocalAimRotation(_weaponRoot, finalLocal);
-
-		m_DebugWeaponYawErrorDegrees = remainingDeg;
-		m_DebugWeaponPitchErrorDegrees = Vector3.Angle(barrelWorld, desiredWorld.normalized);
-		m_DebugWeaponYawAppliedDegrees = 0f;
-		m_DebugWeaponPitchAppliedDegrees = remainingDeg < 0.12f ? 0f : Mathf.Min(remainingDeg, maxDeg);
-	}
-
-	private void ApplyWeaponModelAimCorrection(
-		Transform _weaponRoot,
-		Vector3 _aimPointWorld,
-		bool _useFiringStability,
-		Quaternion _baseLocalRotation,
-		float _yawLimitOverride = -1f,
-		float _pitchUpOverride = -1f,
-		float _pitchDownOverride = -1f,
-		float _smoothTimeOverride = -1f,
-		float _alignStrength = 1f,
-		bool _measureFromBasePose = false)
-	{
-		if (!m_EnableWeaponModelAimCorrection || _weaponRoot == null || _weaponRoot.parent == null)
-		{
-			ResetWeaponModelCorrectionDebug();
-			return;
-		}
-
-		if (!AllowsWeaponLocalAimCorrection() || GetPointAimCorrectionWeight() <= 0.001f)
-		{
-			ResetWeaponModelCorrectionDebug();
-			return;
-		}
-
-		float yawLimit = _yawLimitOverride >= 0f ? _yawLimitOverride : m_WeaponModelYawLimitDegrees;
-		float pitchUpLimit = _pitchUpOverride >= 0f ? _pitchUpOverride : m_WeaponModelPitchUpLimitDegrees;
-		float pitchDownLimit = _pitchDownOverride >= 0f ? _pitchDownOverride : m_WeaponModelPitchDownLimitDegrees;
-		float alignStrength = Mathf.Clamp01(_alignStrength);
-
-		Transform parent = _weaponRoot.parent;
-		Quaternion savedLocal = _weaponRoot.localRotation;
-		// Measure barrel from BASE only; restore immediately so this is not a FINAL write.
-		if (_measureFromBasePose)
-			_weaponRoot.localRotation = _baseLocalRotation;
-
-		Vector3 aimOrigin = m_BarrelTransform.position;
-		Vector3 barrelWorld = m_BarrelTransform.forward.normalized;
-
-		if (_measureFromBasePose)
-			_weaponRoot.localRotation = savedLocal;
-
-		Vector3 desiredWorldDir = _aimPointWorld - aimOrigin;
-		if (desiredWorldDir.sqrMagnitude < 1e-6f)
-		{
-			ResetWeaponModelCorrectionDebug();
-			return;
-		}
-
-		desiredWorldDir.Normalize();
-		Vector3 worldUpParent = ToParentAxis(parent, Vector3.up);
-		Vector3 desiredDirParent = parent.InverseTransformDirection(desiredWorldDir);
-		Vector3 currentForwardParent = parent.InverseTransformDirection(barrelWorld);
-
-		float rawYawError = SignedAngleOnPlane(currentForwardParent, desiredDirParent, worldUpParent);
-		float targetYaw = Mathf.Clamp(rawYawError * alignStrength, -yawLimit, yawLimit);
-
-		Quaternion yawRotation = Quaternion.AngleAxis(targetYaw, worldUpParent);
-		Vector3 yawedForwardParent = yawRotation * currentForwardParent;
-		Vector3 pitchAxisParent = ResolveWorldHorizontalPitchAxisParent(parent, parent.TransformDirection(yawedForwardParent));
-		float rawPitchError = SignedAngleOnPlane(yawedForwardParent, desiredDirParent, pitchAxisParent);
-		float targetPitch = Mathf.Clamp(rawPitchError * alignStrength, -pitchDownLimit, pitchUpLimit);
-
-		float maxFromTo = Mathf.Sqrt(
-			yawLimit * yawLimit
-			+ Mathf.Max(pitchUpLimit, pitchDownLimit) * Mathf.Max(pitchUpLimit, pitchDownLimit));
-		float rawFromTo = Vector3.Angle(barrelWorld, desiredWorldDir);
-		Vector3 fromToAxisWorld = Vector3.Cross(barrelWorld, desiredWorldDir);
-		if (fromToAxisWorld.sqrMagnitude > 1e-10f)
-			m_PointAimAxisWorld = fromToAxisWorld.normalized;
-		else if (m_PointAimAxisWorld.sqrMagnitude < 1e-8f)
-			m_PointAimAxisWorld = Vector3.up;
-
-		float targetFromTo = Mathf.Min(rawFromTo * alignStrength, maxFromTo);
-
-		float baselineSmooth = _smoothTimeOverride >= 0f
-			? _smoothTimeOverride
-			: m_WeaponModelCorrectionSmoothTime;
-		if (_smoothTimeOverride < 0f && m_SofterWeaponModelCorrectionWhileFiring && _useFiringStability)
-			baselineSmooth = Mathf.Max(baselineSmooth, m_WeaponModelCorrectionSmoothTimeWhileFiring);
-		float smoothTime = Mathf.Max(0.0001f, baselineSmooth);
-		if (baselineSmooth <= 0.0001f)
-		{
-			m_SmoothedWeaponYawDegrees = targetYaw;
-			m_SmoothedWeaponPitchDegrees = targetPitch;
-			m_SmoothedPointAimDegrees = targetFromTo;
-			ClearWeaponModelCorrectionVelocities();
-		}
-		else
-		{
-			m_SmoothedWeaponYawDegrees = SmoothExpAngle(m_SmoothedWeaponYawDegrees, targetYaw, smoothTime);
-			m_SmoothedWeaponPitchDegrees = SmoothExpAngle(m_SmoothedWeaponPitchDegrees, targetPitch, smoothTime);
-			m_SmoothedPointAimDegrees = SmoothExp(m_SmoothedPointAimDegrees, targetFromTo, smoothTime);
-			ClearWeaponModelCorrectionVelocities();
-		}
-
-		Quaternion appliedYawRotation = Quaternion.AngleAxis(m_SmoothedWeaponYawDegrees, worldUpParent);
-		Vector3 appliedPitchAxisParent = ResolveWorldHorizontalPitchAxisParent(
-			parent,
-			parent.TransformDirection(appliedYawRotation * currentForwardParent));
-		Quaternion uprightCorrection =
-			Quaternion.AngleAxis(m_SmoothedWeaponPitchDegrees, appliedPitchAxisParent) * appliedYawRotation;
-
-		Vector3 pointAimAxisParent = ToParentAxis(parent, m_PointAimAxisWorld);
-		Quaternion pointAimCorrection = Mathf.Abs(m_SmoothedPointAimDegrees) > 0.0001f
-			? Quaternion.AngleAxis(m_SmoothedPointAimDegrees, pointAimAxisParent)
-			: Quaternion.identity;
-
-		float pointAimWeight = GetPointAimCorrectionWeight();
-		if (pointAimWeight >= 0.999f)
-		{
-			m_SmoothedWeaponYawDegrees = 0f;
-			m_SmoothedWeaponPitchDegrees = 0f;
-		}
-
-		Quaternion localCorrection = Quaternion.Slerp(uprightCorrection, pointAimCorrection, pointAimWeight);
-		Quaternion finalLocal = localCorrection * _baseLocalRotation;
-		SubmitWeaponLocalAimRotation(_weaponRoot, finalLocal);
-
-		m_DebugWeaponYawErrorDegrees = rawYawError;
-		m_DebugWeaponPitchErrorDegrees = pointAimWeight > 0.5f ? rawFromTo : rawPitchError;
-		m_DebugWeaponYawAppliedDegrees = Mathf.Lerp(m_SmoothedWeaponYawDegrees, 0f, pointAimWeight);
-		m_DebugWeaponPitchAppliedDegrees = Mathf.Lerp(m_SmoothedWeaponPitchDegrees, m_SmoothedPointAimDegrees, pointAimWeight);
-	}
-
-	private static Vector3 ToParentAxis(Transform _parent, Vector3 _worldAxis)
-	{
-		Vector3 parentAxis = _parent.InverseTransformDirection(_worldAxis);
-		return parentAxis.sqrMagnitude < 1e-8f ? Vector3.up : parentAxis.normalized;
-	}
-
-	private static Vector3 ResolveWorldHorizontalPitchAxisParent(Transform _parent, Vector3 _yawedBarrelWorld)
-	{
-		Vector3 horiz = ProjectOnHorizontalPlane(_yawedBarrelWorld);
-		Vector3 pitchAxisWorld = Vector3.Cross(Vector3.up, horiz);
-		if (pitchAxisWorld.sqrMagnitude < 1e-8f)
-			pitchAxisWorld = Vector3.Cross(Vector3.up, Vector3.forward);
-		if (pitchAxisWorld.sqrMagnitude < 1e-8f)
-			pitchAxisWorld = Vector3.right;
-
-		return ToParentAxis(_parent, pitchAxisWorld);
 	}
 
 	private void ResetWeaponModelCorrectionDebug()

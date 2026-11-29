@@ -50,6 +50,14 @@ public sealed class VisionCandidateProvider
 		m_RangeTargetRegistry = _rangeTargetRegistry;
 	}
 
+	/// <summary>
+	/// Phase 3: nearest alive/conscious opponent seen during the last Collect
+	/// (all opponents, before the coarse cull). Band decisions use this instead of
+	/// a second full opponent pass — stale by at most one scan, harmless for banding.
+	/// </summary>
+	public bool LastHasOpponent { get; private set; }
+	public float LastNearestOpponentSq { get; private set; } = float.MaxValue;
+
 	/// <summary>Fill <paramref name="_out"/> with alive/targetable candidates for the current viewer.</summary>
 	public void Collect(List<Candidate> _out, Func<Transform, bool> _shouldSkip)
 	{
@@ -71,20 +79,43 @@ public sealed class VisionCandidateProvider
 			return;
 
 		bool cullDistance = _maxDistanceSq >= 0f;
+		LastHasOpponent = false;
+		LastNearestOpponentSq = float.MaxValue;
 		m_Registry.GetOpponents(m_Team.Team, m_OpponentBuffer);
 		for (int i = 0; i < m_OpponentBuffer.Count; i++)
 		{
 			UnitVision other = m_OpponentBuffer[i];
 			if (other == null || other == m_Self || !other.isActiveAndEnabled)
 				continue;
-			if (!UnitConsciousness.IsTargetableTarget(other.transform))
+			UnitVisionRegistry.VisionUnitRefs refs;
+			UnitConsciousness consciousness = null;
+			DamageableTarget damageable = null;
+			if (m_Registry != null && m_Registry.TryGetRefs(other, out UnitVisionRegistry.VisionUnitRefs cached) && cached != null)
+			{
+				consciousness = cached.Consciousness;
+				damageable = cached.Damageable;
+			}
+			else
+			{
+				other.TryGetComponent(out consciousness);
+				other.TryGetComponent(out damageable);
+			}
+
+			if (consciousness != null && !consciousness.IsTargetable)
 				continue;
-			if (other.TryGetComponent(out DamageableTarget damageable) && !damageable.IsAlive)
+			if (damageable != null && !damageable.IsAlive)
 				continue;
+
+			float distSq = VisionGeometry.HorizontalDistanceSq(_origin, other.transform.position);
+			if (distSq < LastNearestOpponentSq)
+			{
+				LastNearestOpponentSq = distSq;
+				LastHasOpponent = true;
+			}
+
 			if (_shouldSkip != null && _shouldSkip(other.transform))
 				continue;
-			if (cullDistance &&
-			    VisionGeometry.HorizontalDistanceSq(_origin, other.transform.position) > _maxDistanceSq)
+			if (cullDistance && distSq > _maxDistanceSq)
 				continue;
 
 			UnitBodyHitZone[] zones = other.GetBodyHitZonesArray();

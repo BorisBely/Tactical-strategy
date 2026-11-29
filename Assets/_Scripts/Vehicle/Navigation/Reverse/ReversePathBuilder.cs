@@ -81,7 +81,8 @@ namespace VehicleNavigation
 			path.TotalLength = dist;
 			path.CurrentSegment = 0;
 
-			// Diagnostic: visualize raw vs smoothed
+			// Diagnostic: visualize raw vs smoothed (editor only).
+			#if UNITY_EDITOR
 			for (int i = 0; i < corners.Length - 1; i++)
 				Debug.DrawLine(corners[i], corners[i + 1], Color.red, 5f);
 			for (int i = 0; i < finalPoints.Count - 1; i++)
@@ -94,6 +95,7 @@ namespace VehicleNavigation
 				Debug.Log($"[RevPathBuilder] maxAngle={maxAngle:F1}° smoothed={needsSmooth} corners={corners.Length} pts={path.Points.Count} " +
 					$"length={path.TotalLength:F1}m start=({first.x:F2},{first.z:F2}) end=({last.x:F2},{last.z:F2})");
 			}
+			#endif
 
 			return path;
 		}

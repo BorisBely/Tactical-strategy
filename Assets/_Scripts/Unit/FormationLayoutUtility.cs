@@ -8,6 +8,9 @@ using UnityEngine.AI;
 /// </summary>
 public static class FormationLayoutUtility
 {
+	/// <summary>Phase 6: Hungarian assignment runs only up to this squad size. Above it, ordered wins by default.</summary>
+	private const int MinCostMaxUnits = 6;
+
 	#region Constants
 	private const float c_WideReconScoutForwardDepthFraction = 0.25f;
 	private const float c_WideReconFrontToCenterDepthFraction = 0.60f;
@@ -717,43 +720,50 @@ public static class FormationLayoutUtility
 		if (remainingSlots.Count == 0)
 			return true;
 
-		if (TryBuildOrderedRemainingAssignment(
-			    _units,
-			    _slots,
-			    _slotWorldPositions,
-			    remainingUnits,
-			    remainingSlots,
-			    _sortMode,
-			    _forward,
-			    _right,
-			    out var orderedPairs,
-			    out float orderedTravel)
-		    && TryBuildMinCostRemainingAssignment(
+		// Phase 6: Hungarian (O(n^3) + matrix alloc) only pays off for small squads,
+		// where crossing paths are most visible. Larger groups use ordered (no crossing).
+		bool orderedOk = TryBuildOrderedRemainingAssignment(
+			_units,
+			_slots,
+			_slotWorldPositions,
+			remainingUnits,
+			remainingSlots,
+			_sortMode,
+			_forward,
+			_right,
+			out var orderedPairs,
+			out float orderedTravel);
+		if (!orderedOk)
+		{
+			_totalTravel = float.MaxValue;
+			return false;
+		}
+
+		List<(int unitIndex, int slotIndex, float distance)> chosenPairs = orderedPairs;
+		string reason = "ordered (no crossing)";
+		if (remainingUnits.Count <= MinCostMaxUnits &&
+		    TryBuildMinCostRemainingAssignment(
 			    _units,
 			    _slotWorldPositions,
 			    remainingUnits,
 			    remainingSlots,
 			    out var minCostPairs,
-			    out float minCostTravel))
+			    out float minCostTravel) &&
+		    minCostTravel < orderedTravel)
 		{
-			bool useOrdered = orderedTravel <= minCostTravel;
-			var chosenPairs = useOrdered ? orderedPairs : minCostPairs;
-			float chosenTravel = useOrdered ? orderedTravel : minCostTravel;
-			string reason = useOrdered ? "ordered (no crossing)" : "min-cost matching";
-
-			for (int i = 0; i < chosenPairs.Count; i++)
-			{
-				(int unitIndex, int slotIndex, float distance) = chosenPairs[i];
-				_unitToSlot[unitIndex] = slotIndex;
-				_totalTravel += distance;
-				_steps.Add(new PendingAssignmentStep(unitIndex, slotIndex, distance, reason));
-			}
-
-			return true;
+			chosenPairs = minCostPairs;
+			reason = "min-cost matching";
 		}
 
-		_totalTravel = float.MaxValue;
-		return false;
+		for (int i = 0; i < chosenPairs.Count; i++)
+		{
+			(int unitIndex, int slotIndex, float distance) = chosenPairs[i];
+			_unitToSlot[unitIndex] = slotIndex;
+			_totalTravel += distance;
+			_steps.Add(new PendingAssignmentStep(unitIndex, slotIndex, distance, reason));
+		}
+
+		return true;
 	}
 
 	private static bool TryBuildOrderedRemainingAssignment(
@@ -848,22 +858,25 @@ public static class FormationLayoutUtility
 
 	private static List<int> CollectLeaderCandidates(IReadOnlyList<RtsUnitMember> _units)
 	{
+		// Phase 6: single pass — resolve each unit's rank once instead of twice.
+		int count = _units != null ? _units.Count : 0;
+		var ranks = new int[count];
 		int bestRank = -1;
-		for (int i = 0; i < _units.Count; i++)
+		for (int i = 0; i < count; i++)
 		{
 			RtsUnitMember unit = _units[i];
-			if (unit == null)
-				continue;
-			bestRank = Mathf.Max(bestRank, ResolveUnitRankIndex(unit));
+			int rank = ResolveUnitRankIndex(unit);
+			ranks[i] = rank;
+			if (unit != null)
+				bestRank = Mathf.Max(bestRank, rank);
 		}
 
 		var candidates = new List<int>();
-		for (int i = 0; i < _units.Count; i++)
+		for (int i = 0; i < count; i++)
 		{
-			RtsUnitMember unit = _units[i];
-			if (unit == null)
+			if (_units[i] == null)
 				continue;
-			if (ResolveUnitRankIndex(unit) == bestRank)
+			if (ranks[i] == bestRank)
 				candidates.Add(i);
 		}
 

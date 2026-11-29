@@ -15,6 +15,8 @@ public sealed class AIScheduler
 		public AISchedulerTier Tier;
 		public float NextDecisionDueTime;
 		public float NextHandlerDueTime;
+		public float PendingDt;
+		public int LastHostTickFrame;
 		public bool EmergencyQueued;
 		public bool Registered;
 	}
@@ -25,6 +27,7 @@ public sealed class AIScheduler
 	private readonly RuntimeIndexedRegistry<UnitAIController, Entry> m_Registry =
 		new RuntimeIndexedRegistry<UnitAIController, Entry>(_entry => _entry.Controller);
 	private float m_SimulatedTime = -1f;
+	private int m_SweepCursor;
 	#endregion
 
 	#region Public Properties
@@ -57,6 +60,8 @@ public sealed class AIScheduler
 	{
 		m_Registry.Clear();
 		m_SimulatedTime = -1f;
+		m_SweepCursor = 0;
+		AISchedulerRunner.ReleaseForTests();
 	}
 
 	public void SetSimulatedTimeForTests(float _time)
@@ -78,6 +83,8 @@ public sealed class AIScheduler
 			Tier = tier,
 			NextDecisionDueTime = -1f,
 			NextHandlerDueTime = -1f,
+			PendingDt = 0f,
+			LastHostTickFrame = -1,
 			EmergencyQueued = false,
 			Registered = true
 		};
@@ -86,6 +93,97 @@ public sealed class AIScheduler
 			entry,
 			() => PerfDiagWork.AiSchedulerRegistered++,
 			() => PerfDiagWork.AiSchedulerDuplicateRegistrationsSuppressed++);
+		AISchedulerRunner.Ensure();
+	}
+
+	public void TickRegistered(float _dt)
+	{
+		if (PerformanceIsolation.DisableAi)
+			return;
+
+		List<Entry> entries = m_Registry.Entries;
+		for (int i = 0; i < entries.Count; i++)
+		{
+			Entry entry = entries[i];
+			UnitAIController controller = entry.Controller;
+			if (controller == null || !controller.isActiveAndEnabled)
+				continue;
+			entry.PendingDt += Mathf.Max(0f, _dt);
+			entry.LastHostTickFrame = Time.frameCount;
+			entries[i] = entry;
+			controller.Tick(entry.PendingDt);
+			entry = entries[i];
+			entry.PendingDt = 0f;
+			entries[i] = entry;
+		}
+	}
+
+	public void TickSliced(float _frameDt, int _maxClientsPerFrame)
+	{
+		if (PerformanceIsolation.DisableAi)
+			return;
+
+		List<Entry> entries = m_Registry.Entries;
+		int count = entries.Count;
+		if (count == 0)
+			return;
+
+		float frameDt = Mathf.Max(0f, _frameDt);
+		for (int i = 0; i < entries.Count; i++)
+		{
+			Entry entry = entries[i];
+			if (!entry.Registered)
+				continue;
+			entry.PendingDt = Mathf.Min(1f, entry.PendingDt + frameDt);
+			entries[i] = entry;
+		}
+
+		int frame = Time.frameCount;
+		for (int i = 0; i < entries.Count; i++)
+		{
+			Entry entry = entries[i];
+			if (!entry.Registered || entry.LastHostTickFrame == frame)
+				continue;
+			UnitAIController controller = entry.Controller;
+			if (controller == null || !controller.isActiveAndEnabled)
+				continue;
+			if (!entry.EmergencyQueued &&
+			    !controller.DirtyFlags.IsDirty(AIDirtyFlag.ImmediateThreat))
+				continue;
+			TickEntry(i, entries, frame);
+		}
+
+		int max = Mathf.Max(1, _maxClientsPerFrame);
+		int start = m_SweepCursor % count;
+		int processed = 0;
+		int scanned = 0;
+		while (scanned < count && processed < max)
+		{
+			if (entries.Count == 0)
+				break;
+			int index = (start + scanned) % entries.Count;
+			scanned++;
+			Entry entry = entries[index];
+			if (!entry.Registered || entry.LastHostTickFrame == frame)
+				continue;
+			UnitAIController controller = entry.Controller;
+			if (controller == null || !controller.isActiveAndEnabled)
+				continue;
+			TickEntry(index, entries, frame);
+			processed++;
+		}
+
+		m_SweepCursor = (start + scanned) % Mathf.Max(1, entries.Count);
+	}
+
+	private void TickEntry(int _index, List<Entry> _entries, int _frame)
+	{
+		Entry entry = _entries[_index];
+		entry.LastHostTickFrame = _frame;
+		float dt = entry.PendingDt;
+		entry.PendingDt = 0f;
+		_entries[_index] = entry;
+		entry.Controller.Tick(dt);
 	}
 
 	public void Unregister(UnitAIController _controller)

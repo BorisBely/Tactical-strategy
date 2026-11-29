@@ -24,6 +24,7 @@ public sealed class VisualLodPolicy : ScriptableObject
 	public const float DefaultWeaponModuleHideMeters = 32f;
 	public const float DefaultMagPouchHideMeters = 35f;
 	public const float DefaultHolsterHideMeters = 45f;
+	public const float DefaultShadowCasterHideMeters = 50f;
 	public const float DefaultMuzzleFlashMaxMeters = 50f;
 	public const float DefaultImpactFxMaxMeters = 30f;
 	public const float DefaultBulletFlightMaxMeters = 40f;
@@ -61,6 +62,8 @@ public sealed class VisualLodPolicy : ScriptableObject
 
 	[Header("Already-lodded large extras")]
 	[SerializeField, Min(1f)] private float m_HolsterHideMeters = DefaultHolsterHideMeters;
+	[Tooltip("Far units stop casting the expensive main-light shadow pass.")]
+	[SerializeField, Min(1f)] private float m_ShadowCasterHideMeters = DefaultShadowCasterHideMeters;
 
 	[Header("Combat VFX (canonical; WeaponVfxProfile is fallback)")]
 	[SerializeField, Min(0f)] private float m_MuzzleFlashMaxMeters = DefaultMuzzleFlashMaxMeters;
@@ -91,6 +94,7 @@ public sealed class VisualLodPolicy : ScriptableObject
 	public float ChestPouchHideMeters => m_ChestPouchHideMeters;
 	public float MagPouchHideMeters => m_MagPouchHideMeters;
 	public float HolsterHideMeters => m_HolsterHideMeters;
+	public float ShadowCasterHideMeters => m_ShadowCasterHideMeters;
 	public float MuzzleFlashMaxMeters => m_MuzzleFlashMaxMeters;
 	public float ImpactFxMaxMeters => m_ImpactFxMaxMeters;
 	public float BulletFlightMaxMeters => m_BulletFlightMaxMeters;

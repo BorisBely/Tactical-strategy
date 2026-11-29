@@ -65,7 +65,7 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 	private void OnEnable()
 	{
 		m_IsBlocked = false;
-		m_NextCheckTime = 0f;
+		m_NextCheckTime = Time.time + Random.Range(0f, Mathf.Max(0.01f, m_CheckInterval));
 		m_LastUnblockTime = 0f;
 	}
 

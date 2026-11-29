@@ -227,21 +227,25 @@ public sealed class UnitHudPresentationHub : MonoBehaviour
 			return;
 		}
 
+		UnitPerformanceLOD perfLod = UnitPerformanceLOD.Ensure(gameObject);
+		if (perfLod != null)
+		{
+			// Phase 5: reuse the shared LOD frame (measured at 5 Hz) instead of
+			// a second Camera.main + Distance + WorldToViewport per resolve.
+			bool combatRelevant = ResolveCombatRelevant();
+			perfLod.SetCombatRelevant(m_CombatRelevantOverride || combatRelevant);
+			m_LodBand = PerformanceLodHudAdapter.ResolveBand(perfLod, m_IsSelected, perfLod.IsVisible);
+			return;
+		}
+
 		Camera cam = ResolveCamera();
 		float distance = cam != null
 			? Vector3.Distance(cam.transform.position, transform.position)
 			: 999f;
 		bool visible = IsVisibleToCamera(cam, transform.position);
-		bool combatRelevant = ResolveCombatRelevant();
-		UnitPerformanceLOD perfLod = UnitPerformanceLOD.Ensure(gameObject);
-		if (perfLod != null)
-		{
-			perfLod.SetCombatRelevant(m_CombatRelevantOverride || combatRelevant);
-			m_LodBand = PerformanceLodHudAdapter.ResolveBand(perfLod, m_IsSelected, visible);
-			return;
-		}
+		bool combatRelevantFallback = ResolveCombatRelevant();
 
-		m_LodBand = HudLodPolicy.Resolve(m_IsSelected, combatRelevant, distance, visible);
+		m_LodBand = HudLodPolicy.Resolve(m_IsSelected, combatRelevantFallback, distance, visible);
 	}
 
 	private bool ResolveCombatRelevant()

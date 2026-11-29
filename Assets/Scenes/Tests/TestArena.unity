@@ -10166,7 +10166,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 13c895b4f2a4ce5489eb2edb2ed7ec55, type: 3}
   m_FootstepBaseVolume: 0.6
   m_RtsEconomyMode: 0
-  m_RtsMaxPlanarDistanceFromListener: 0
+  m_RtsMaxPlanarDistanceFromListener: 25
   m_ApplySpatialPreset: 1
   m_SpatialMinDistance: 2.5
   m_SpatialMaxDistance: 18

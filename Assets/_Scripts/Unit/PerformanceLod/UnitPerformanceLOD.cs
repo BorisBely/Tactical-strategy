@@ -23,6 +23,10 @@ public sealed class UnitPerformanceLOD : MonoBehaviour
 	#endregion
 
 	#region Public Properties
+	/// <summary>Phase 5: shared LOD frame — distance/visibility measured here (5 Hz)
+	/// and reused by Presentation/HUD/VisualLod instead of three own measurements.</summary>
+	public float DistanceMeters => m_DistanceMeters;
+	public bool IsVisible => m_Visible;
 	public UnitPerformanceImportance Importance => m_Importance;
 	public UnitPerformanceImportance EffectiveImportance =>
 		m_ImmediateThreatOverride ? UnitPerformanceImportance.Critical : m_Importance;
@@ -211,15 +215,15 @@ public sealed class UnitPerformanceLOD : MonoBehaviour
 
 	private static Camera ResolveCamera()
 	{
+		if (s_CachedCamera != null && s_CachedCamera.isActiveAndEnabled)
+			return s_CachedCamera;
+
 		Camera main = Camera.main;
 		if (main != null && main.isActiveAndEnabled)
 		{
 			s_CachedCamera = main;
 			return main;
 		}
-
-		if (s_CachedCamera != null && s_CachedCamera.isActiveAndEnabled)
-			return s_CachedCamera;
 
 		Camera[] cameras = Camera.allCameras;
 		for (int i = 0; i < cameras.Length; i++)

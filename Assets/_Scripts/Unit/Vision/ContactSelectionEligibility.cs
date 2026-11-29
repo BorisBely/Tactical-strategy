@@ -11,7 +11,8 @@ public enum ContactSelectionRejectReason
 	Friendly = 5,
 	NeutralIdentity = 6,
 	UnknownDisallowed = 7,
-	StaleDisallowed = 8
+	StaleDisallowed = 8,
+	NotDetected = 9
 }
 
 /// <summary>
@@ -68,7 +69,8 @@ public static class ContactSelectionEligibility
 		PerceivedContact _contact,
 		bool _isWorldEngageable,
 		ContactSelectionPolicy _policy,
-		out ContactSelectionRejectReason _reason)
+		out ContactSelectionRejectReason _reason,
+		bool _canTarget = true)
 	{
 		_reason = ContactSelectionRejectReason.None;
 		if (_contact == null)
@@ -86,6 +88,12 @@ public static class ContactSelectionEligibility
 		if (!_contact.HasKnowledge)
 		{
 			_reason = ContactSelectionRejectReason.Forgotten;
+			return false;
+		}
+
+		if (!_canTarget)
+		{
+			_reason = ContactSelectionRejectReason.NotDetected;
 			return false;
 		}
 

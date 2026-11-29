@@ -13,6 +13,8 @@ public sealed class VisionLosCache
 		public bool HasLos;
 		public Vector3 AimPoint;
 		public float Exposure01;
+		public VisionVisiblePart VisiblePart;
+		public VisionCoverState CoverState;
 		public float Time;
 		public Vector3 ObserverOrigin;
 		public Vector3 ObserverForwardXZ;
@@ -63,7 +65,9 @@ public sealed class VisionLosCache
 		float _now,
 		Vector3 _origin,
 		Vector3 _forwardXZ,
-		Vector3 _targetPosition)
+		Vector3 _targetPosition,
+		VisionVisiblePart _visiblePart = VisionVisiblePart.None,
+		VisionCoverState _coverState = VisionCoverState.Hidden)
 	{
 		if (_target == null)
 			return;
@@ -73,6 +77,8 @@ public sealed class VisionLosCache
 			HasLos = _hasLos,
 			AimPoint = _aimPoint,
 			Exposure01 = _exposure01,
+			VisiblePart = _visiblePart,
+			CoverState = _coverState,
 			Time = _now,
 			ObserverOrigin = _origin,
 			ObserverForwardXZ = _forwardXZ,

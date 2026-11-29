@@ -73,6 +73,7 @@ namespace VehicleNavigation
 			m_SmoothedCurvature = Mathf.Lerp(m_SmoothedCurvature, curvature, 0.3f);
 			result.DesiredCurvature = m_SmoothedCurvature;
 
+			#if UNITY_EDITOR
 			if (Time.frameCount % 30 == 0)
 			{
 				int closestSeg = _path.FindClosestSegment(rearAxle);
@@ -88,6 +89,7 @@ namespace VehicleNavigation
 					$"steerFrac={steerFraction:F2}/{limitedFraction:F2} closestSeg={closestSeg} remaining={result.DistanceToEnd:F1}m " +
 					$"speed={_ctx.SpeedKmh:F1}km/h eqR={expectedR:F1}m actR={actualR:F1}m yawRate={_ctx.YawRate:F1}°/s");
 			}
+			#endif
 
 			return result;
 		}

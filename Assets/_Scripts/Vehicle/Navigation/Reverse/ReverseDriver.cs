@@ -46,27 +46,33 @@ namespace VehicleNavigation
 			m_Pursuit?.Reset();
 			m_SteeringSaturatedTime = 0f;
 
-			Debug.Log($"[RevDriver] TryStart path.valid={m_Path?.IsValid} points={m_Path?.Points?.Count} length={m_Path?.TotalLength:F1}m ctx={m_Ctx!=null}");
-			return new ReverseDecisionResult(true, "started");
+		#if UNITY_EDITOR
+		Debug.Log($"[RevDriver] TryStart path.valid={m_Path?.IsValid} points={m_Path?.Points?.Count} length={m_Path?.TotalLength:F1}m ctx={m_Ctx!=null}");
+		#endif
+		return new ReverseDecisionResult(true, "started");
 		}
 
 		public VehicleCommand Tick(float _dt)
 		{
-			if (m_Ctx == null || m_Path == null || !m_Path.IsValid)
-			{
-				Debug.Log($"[RevDriver] TICK ABORT ctx={m_Ctx!=null} path={m_Path!=null} valid={m_Path?.IsValid}");
-				return VehicleCommandIdle();
-			}
+		if (m_Ctx == null || m_Path == null || !m_Path.IsValid)
+		{
+			#if UNITY_EDITOR
+			Debug.Log($"[RevDriver] TICK ABORT ctx={m_Ctx!=null} path={m_Path!=null} valid={m_Path?.IsValid}");
+			#endif
+			return VehicleCommandIdle();
+		}
 
 			m_Path.Advance(m_Ctx.GetControlPoint(DriverIntent.Reverse));
 
 			var state = m_State.Tick(_dt, m_Ctx, m_Path);
 
-			if (state == ReverseState.Failed || state == ReverseState.Finished)
-			{
-				Debug.Log($"[RevDriver] TICK state={state} -> FinalCommand");
-				return FinalCommand(state);
-			}
+		if (state == ReverseState.Failed || state == ReverseState.Finished)
+		{
+			#if UNITY_EDITOR
+			Debug.Log($"[RevDriver] TICK state={state} -> FinalCommand");
+			#endif
+			return FinalCommand(state);
+		}
 
 			var (reason, action) = m_Recovery.Evaluate(m_Ctx, DriverIntent.Reverse, _dt, m_Path);
 			if (reason != RecoveryReason.None && action != RecoveryAction.None)
@@ -87,12 +93,14 @@ namespace VehicleNavigation
 					m_SteeringSaturatedTime = 0f;
 				}
 
-				if (!suppress)
-				{
-					Debug.Log($"[RevDriver] RECOVERY reason={reason} action={action} -> FAIL");
-					m_State.ForceFail();
-					return VehicleCommandIdle();
-				}
+			if (!suppress)
+			{
+				#if UNITY_EDITOR
+				Debug.Log($"[RevDriver] RECOVERY reason={reason} action={action} -> FAIL");
+				#endif
+				m_State.ForceFail();
+				return VehicleCommandIdle();
+			}
 			}
 			else
 			{
@@ -107,11 +115,12 @@ namespace VehicleNavigation
 			else
 				cmd = DrivingCommand(_dt);
 
-			if (Time.frameCount % 30 == 0)
-			{
-				Vector3 dest = m_Path.IsValid && m_Path.Points.Count > 0
-					? m_Path.Points[m_Path.Points.Count - 1].Position
-					: m_Ctx.Position;
+		#if UNITY_EDITOR
+		if (Time.frameCount % 30 == 0)
+		{
+			Vector3 dest = m_Path.IsValid && m_Path.Points.Count > 0
+				? m_Path.Points[m_Path.Points.Count - 1].Position
+				: m_Ctx.Position;
 				Vector3 rearAxle = m_Ctx.GetControlPoint(DriverIntent.Reverse);
 				Vector3 toDest = dest - rearAxle;
 				toDest.y = 0f;
@@ -124,6 +133,7 @@ namespace VehicleNavigation
 					$"latErr={latErr:F2}m thr={cmd.Throttle:F2} steer={cmd.Steer:F2} brk={cmd.BrakeMode} speed={m_Ctx.SpeedKmh:F1}km/h " +
 					$"steerSatDur={m_SteeringSaturatedTime:F2}s");
 			}
+		#endif
 
 			return cmd;
 		}
@@ -183,13 +193,15 @@ namespace VehicleNavigation
 				brake = Mathf.Abs(speedError) < 0.3f ? VehicleBrakeMode.None : VehicleBrakeMode.Soft;
 			}
 
-			// Kinematic chain log every 30 frames
-			if (Time.frameCount % 30 == 0)
-			{
-				float steerTargetDeg = steerTarget * m_Ctx.MaxSteeringAngleDeg;
-				float steerLimitedDeg = clampedSteer * m_Ctx.MaxSteeringAngleDeg;
-				Debug.Log($"[RevChain] desiredCurv={output.DesiredCurvature:F4} -> steerTarget={steerTargetDeg:F1}deg -> steerLimited={steerLimitedDeg:F1}deg -> actualSteer={m_Ctx.CurrentSteerAngle:F1}deg   desiredSpeed={desiredSpeed:F1}km/h");
-			}
+		// Kinematic chain log every 30 frames (editor only).
+		#if UNITY_EDITOR
+		if (Time.frameCount % 30 == 0)
+		{
+			float steerTargetDeg = steerTarget * m_Ctx.MaxSteeringAngleDeg;
+			float steerLimitedDeg = clampedSteer * m_Ctx.MaxSteeringAngleDeg;
+			Debug.Log($"[RevChain] desiredCurv={output.DesiredCurvature:F4} -> steerTarget={steerTargetDeg:F1}deg -> steerLimited={steerLimitedDeg:F1}deg -> actualSteer={m_Ctx.CurrentSteerAngle:F1}deg   desiredSpeed={desiredSpeed:F1}km/h");
+		}
+		#endif
 
 			return new VehicleCommand
 			{

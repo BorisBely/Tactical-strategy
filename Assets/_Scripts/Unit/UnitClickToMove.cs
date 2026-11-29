@@ -117,9 +117,6 @@ public sealed class UnitClickToMove : MonoBehaviour
 	#region Public Methods
 	public void ForceWalkMoveMode() => m_LocomotionDriver.ForceWalkMoveMode();
 
-	public void BeginNotReadyMovementFacingRealign() =>
-		m_LocomotionDriver.BeginNotReadyMovementFacingRealign();
-
 	public bool TrySetDestination(Vector3 _worldPosition) =>
 		m_LocomotionDriver.TrySetDestination(_worldPosition);
 

@@ -75,6 +75,13 @@ public sealed class VisionSteppedLadderPhysicsTests
 			out _aim, out _exposure, out _step, out _exhausted);
 	}
 
+	private bool ResolveEx(out VisibilityChecker.VisionProbeResult _result)
+	{
+		Physics.SyncTransforms();
+		return m_Checker.TryResolveSteppedAimPointEx(
+			s_Eye, m_Target.transform, m_Chest, m_Head, out _result);
+	}
+
 	[Test]
 	public void OpenField_ResolvesChest_WithFullExposure()
 	{
@@ -86,6 +93,12 @@ public sealed class VisionSteppedLadderPhysicsTests
 		Assert.That(step, Is.EqualTo(VisionSteppedStep.Chest));
 		Assert.That(exposure, Is.EqualTo(1f));
 		Assert.That(aim.x, Is.EqualTo(10f).Within(0.01f));
+
+		bool exOk = ResolveEx(out VisibilityChecker.VisionProbeResult probe);
+		Assert.That(exOk, Is.True);
+		Assert.That(probe.VisiblePart, Is.EqualTo(VisionVisiblePart.Chest));
+		Assert.That(probe.CoverState, Is.EqualTo(VisionCoverState.Open));
+		Assert.That(probe.RaysUsed, Is.EqualTo(1));
 	}
 
 	[Test]
@@ -99,6 +112,12 @@ public sealed class VisionSteppedLadderPhysicsTests
 		Assert.That(ok, Is.True);
 		Assert.That(step, Is.EqualTo(VisionSteppedStep.Crown));
 		Assert.That(exposure, Is.EqualTo(0.5f));
+
+		bool exOk = ResolveEx(out VisibilityChecker.VisionProbeResult probe);
+		Assert.That(exOk, Is.True);
+		Assert.That(probe.VisiblePart, Is.EqualTo(VisionVisiblePart.Head));
+		Assert.That(probe.CoverState, Is.EqualTo(VisionCoverState.Partial));
+		Assert.That(probe.RaysUsed, Is.EqualTo(2));
 	}
 
 	[Test]
@@ -132,6 +151,16 @@ public sealed class VisionSteppedLadderPhysicsTests
 		Assert.That(ok, Is.True);
 		Assert.That(step, Is.EqualTo(VisionSteppedStep.Flank));
 		Assert.That(exposure, Is.EqualTo(0.3f));
+
+		VisionRayBudget.BeginFrameForTests(9002);
+		bool exOk = ResolveEx(out VisibilityChecker.VisionProbeResult probe);
+		Assert.That(exOk, Is.True);
+		Assert.That(
+			probe.VisiblePart == VisionVisiblePart.LeftFlank ||
+			probe.VisiblePart == VisionVisiblePart.RightFlank,
+			Is.True);
+		Assert.That(probe.CoverState, Is.EqualTo(VisionCoverState.Partial));
+		Assert.That(probe.RaysUsed, Is.InRange(3, 4));
 	}
 
 	[Test]

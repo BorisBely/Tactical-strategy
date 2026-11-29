@@ -118,6 +118,9 @@ public sealed class UnitVision : MonoBehaviour
 	private readonly List<UnitVision> m_OpponentBuffer = new List<UnitVision>(128);
 	private readonly List<VisionCandidateProvider.Candidate> m_CandidateScratch =
 		new List<VisionCandidateProvider.Candidate>(128);
+	private readonly List<float> m_SortAngleScratch = new List<float>(128);
+	private readonly List<bool> m_SortSelectedScratch = new List<bool>(128);
+	private readonly List<bool> m_SortLostScratch = new List<bool>(128);
 	private readonly List<VisionObservation> m_ObservationScratch = new List<VisionObservation>(32);
 	private readonly List<VisionObservation> m_LastEyeObservations = new List<VisionObservation>(32);
 	private readonly HashSet<Transform> m_EyeObservedScratch = new HashSet<Transform>();
@@ -1276,8 +1279,12 @@ public sealed class UnitVision : MonoBehaviour
 		if (m_ThreatSource == null)
 			TryGetComponent(out m_ThreatSource);
 
-		float nearestSq;
-		bool hasOpponent = TryComputeNearestOpponentDistanceSq(out nearestSq);
+		// Phase 3: nearest opponent comes from the last candidate pass
+		// (stale by at most one scan — harmless for band decisions).
+		bool hasOpponent = m_CandidateProvider != null && m_CandidateProvider.LastHasOpponent;
+		float nearestSq = m_CandidateProvider != null
+			? m_CandidateProvider.LastNearestOpponentSq
+			: float.MaxValue;
 		float relevanceSq = VisionFrequencyPolicy.CombatRelevanceRangeSq(
 			Mathf.Min(ResolvedMaxRange, VisionFrequencyPolicy.DefaultCombatRelevanceMeters));
 		float farSq = VisionFrequencyPolicy.FarThreatRangeSq(
@@ -1298,37 +1305,6 @@ public sealed class UnitVision : MonoBehaviour
 			FarThreatRangeSq = farSq
 		};
 		return ctx;
-	}
-
-	private bool TryComputeNearestOpponentDistanceSq(out float _nearestSq)
-	{
-		_nearestSq = float.MaxValue;
-		EnsureScanHelpers();
-		if (m_CandidateProvider == null || m_Registry == null || m_Team == null)
-			return false;
-
-		m_CandidateProvider.CollectOpponentsRaw(m_OpponentBuffer);
-		Vector3 origin = GetVisionConeOriginWorld();
-		bool found = false;
-		for (int i = 0; i < m_OpponentBuffer.Count; i++)
-		{
-			UnitVision other = m_OpponentBuffer[i];
-			if (other == null || other == this || !other.isActiveAndEnabled)
-				continue;
-			if (!UnitConsciousness.IsTargetableTarget(other.transform))
-				continue;
-			if (other.TryGetComponent(out DamageableTarget damageable) && !damageable.IsAlive)
-				continue;
-
-			float distSq = VisionGeometry.HorizontalDistanceSq(origin, other.transform.position);
-			if (distSq < _nearestSq)
-			{
-				_nearestSq = distSq;
-				found = true;
-			}
-		}
-
-		return found;
 	}
 
 	private bool HasObservedHostileContact()
@@ -1462,7 +1438,7 @@ public sealed class UnitVision : MonoBehaviour
 			Transform root = m_CandidateScratch[i].Root;
 			if (root == null)
 				continue;
-			m_ScanStats.AddCandidateDistance(Mathf.Sqrt(VisionGeometry.HorizontalDistanceSq(origin, root.position)));
+			m_ScanStats.AddCandidateDistanceSq(VisionGeometry.HorizontalDistanceSq(origin, root.position));
 		}
 
 		m_LastMembershipScanTime = Time.time;
@@ -1502,8 +1478,8 @@ public sealed class UnitVision : MonoBehaviour
 			if (candidate.Root == null)
 				continue;
 
-			m_ScanStats.AddCandidateDistance(
-				Mathf.Sqrt(VisionGeometry.HorizontalDistanceSq(origin, candidate.Root.position)));
+			m_ScanStats.AddCandidateDistanceSq(
+				VisionGeometry.HorizontalDistanceSq(origin, candidate.Root.position));
 			TryGetCandidateBounds(candidate, out bool hasBounds, out Bounds bounds);
 			bool insideEye = VisionGeometry.IsWithinCoarseRangeAndFov(
 				origin,
@@ -1589,8 +1565,8 @@ public sealed class UnitVision : MonoBehaviour
 			VisionCandidateProvider.Candidate candidate = m_CandidateScratch[i];
 			if (candidate.Root != null)
 			{
-				m_ScanStats.AddCandidateDistance(
-					Mathf.Sqrt(VisionGeometry.HorizontalDistanceSq(origin, candidate.Root.position)));
+				m_ScanStats.AddCandidateDistanceSq(
+					VisionGeometry.HorizontalDistanceSq(origin, candidate.Root.position));
 				m_DetailDue.Remove(candidate.Root);
 			}
 
@@ -1796,27 +1772,53 @@ public sealed class UnitVision : MonoBehaviour
 		}
 	}
 
+	/// <summary>
+	/// Phase 3: sort keys (angle/selected/lost) are computed once per candidate,
+	/// then insertion-sorted with the same comparator — identical order, no delegate
+	/// allocation, no repeated Angle/dictionary lookups per comparison.
+	/// </summary>
 	private void SortEyeCandidates(Vector3 _origin, Vector3 _eyeForward)
 	{
+		int count = m_CandidateScratch.Count;
+		m_SortAngleScratch.Clear();
+		m_SortSelectedScratch.Clear();
+		m_SortLostScratch.Clear();
 		Transform selected = SelectedCombatTarget;
-		m_CandidateScratch.Sort((a, b) =>
-			CompareEyeCandidates(a, b, _origin, _eyeForward, selected));
-	}
+		for (int i = 0; i < count; i++)
+		{
+			VisionCandidateProvider.Candidate candidate = m_CandidateScratch[i];
+			m_SortAngleScratch.Add(CandidateAngleDegrees(candidate, _origin, _eyeForward));
+			m_SortSelectedScratch.Add(selected != null && candidate.Root == selected);
+			m_SortLostScratch.Add(IsRecentlyLost(candidate.Root));
+		}
 
-	private int CompareEyeCandidates(
-		VisionCandidateProvider.Candidate _a,
-		VisionCandidateProvider.Candidate _b,
-		Vector3 _origin,
-		Vector3 _eyeForward,
-		Transform _selected)
-	{
-		return VisionDetailPriorityMath.CompareIntraObserver(
-			CandidateAngleDegrees(_a, _origin, _eyeForward),
-			_selected != null && _a.Root == _selected,
-			IsRecentlyLost(_a.Root),
-			CandidateAngleDegrees(_b, _origin, _eyeForward),
-			_selected != null && _b.Root == _selected,
-			IsRecentlyLost(_b.Root));
+		for (int i = 1; i < count; i++)
+		{
+			VisionCandidateProvider.Candidate item = m_CandidateScratch[i];
+			float itemAngle = m_SortAngleScratch[i];
+			bool itemSelected = m_SortSelectedScratch[i];
+			bool itemLost = m_SortLostScratch[i];
+			int j = i - 1;
+			while (j >= 0 && VisionDetailPriorityMath.CompareIntraObserver(
+				       m_SortAngleScratch[j],
+				       m_SortSelectedScratch[j],
+				       m_SortLostScratch[j],
+				       itemAngle,
+				       itemSelected,
+				       itemLost) > 0)
+			{
+				m_CandidateScratch[j + 1] = m_CandidateScratch[j];
+				m_SortAngleScratch[j + 1] = m_SortAngleScratch[j];
+				m_SortSelectedScratch[j + 1] = m_SortSelectedScratch[j];
+				m_SortLostScratch[j + 1] = m_SortLostScratch[j];
+				j--;
+			}
+
+			m_CandidateScratch[j + 1] = item;
+			m_SortAngleScratch[j + 1] = itemAngle;
+			m_SortSelectedScratch[j + 1] = itemSelected;
+			m_SortLostScratch[j + 1] = itemLost;
+		}
 	}
 
 	private static float CandidateAngleDegrees(
@@ -2026,7 +2028,8 @@ public sealed class UnitVision : MonoBehaviour
 				return false;
 
 			_observation = BuildVisibleObservation(
-				_candidate.Root, cached.AimPoint, cachedDistSq, _forwardXZ, _origin, cached.Exposure01, _source);
+				_candidate.Root, cached.AimPoint, cachedDistSq, _forwardXZ, _origin,
+				cached.Exposure01, _source, cached.VisiblePart, cached.CoverState);
 			m_LosCache.Store(
 				_candidate.Root,
 				true,
@@ -2035,7 +2038,9 @@ public sealed class UnitVision : MonoBehaviour
 				now,
 				_origin,
 				_forwardXZ,
-				targetPos);
+				targetPos,
+				cached.VisiblePart,
+				cached.CoverState);
 			m_ScanStats.AddCachedLos();
 			return true;
 		}
@@ -2051,32 +2056,40 @@ public sealed class UnitVision : MonoBehaviour
 		if (chest == null && head == null)
 			return false;
 
-		if (!m_VisibilityChecker.TryResolveSteppedAimPoint(
+		if (!m_VisibilityChecker.TryResolveSteppedAimPointEx(
 			    _origin,
 			    _candidate.Root,
 			    chest,
 			    head,
-			    out Vector3 aimPoint,
-			    out float exposure01,
-			    out _,
-			    out bool steppedExhausted))
+			    out VisibilityChecker.VisionProbeResult probe))
 		{
 			// Budget exhaustion is NOT a visibility verdict: leave the cache
 			// alone so the next scan retries the pair instead of reading a
 			// false 0.3s negative.
-			if (!steppedExhausted)
+			if (!probe.BudgetExhausted)
 				m_LosCache.Store(_candidate.Root, false, Vector3.zero, 0f, now, _origin, _forwardXZ, targetPos);
 			return false;
 		}
 
 		float distSq;
 
-		if (!VisionGeometry.IsWithinRangeAndFov(_origin, _forwardXZ, aimPoint, _rangeSq, _halfFov, out distSq))
+		if (!VisionGeometry.IsWithinRangeAndFov(_origin, _forwardXZ, probe.AimPoint, _rangeSq, _halfFov, out distSq))
 			return false;
 
-		m_LosCache.Store(_candidate.Root, true, aimPoint, exposure01, now, _origin, _forwardXZ, targetPos);
+		m_LosCache.Store(
+			_candidate.Root,
+			true,
+			probe.AimPoint,
+			probe.Exposure01,
+			now,
+			_origin,
+			_forwardXZ,
+			targetPos,
+			probe.VisiblePart,
+			probe.CoverState);
 		_observation = BuildVisibleObservation(
-			_candidate.Root, aimPoint, distSq, _forwardXZ, _origin, exposure01, _source);
+			_candidate.Root, probe.AimPoint, distSq, _forwardXZ, _origin,
+			probe.Exposure01, _source, probe.VisiblePart, probe.CoverState);
 		return true;
 	}
 
@@ -2087,7 +2100,9 @@ public sealed class UnitVision : MonoBehaviour
 		Vector3 _forwardXZ,
 		Vector3 _origin,
 		float _exposure01,
-		VisionObservationSource _source)
+		VisionObservationSource _source,
+		VisionVisiblePart _visiblePart,
+		VisionCoverState _coverState)
 	{
 		return new VisionObservation
 		{
@@ -2097,6 +2112,8 @@ public sealed class UnitVision : MonoBehaviour
 			HasAimPoint = true,
 			DistanceSq = _distanceSq,
 			IsVisible = true,
+			VisiblePart = _visiblePart,
+			CoverState = _coverState,
 			FovOffsetDegrees = VisionGeometry.HorizontalAngleDegrees(_forwardXZ, _aimPoint - _origin),
 			Exposure01 = _exposure01,
 			Source = _source

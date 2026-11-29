@@ -50,7 +50,7 @@ namespace VehicleNavigation
 
 	public sealed class DriverFSM
 	{
-		public static bool DebugLog = true;
+		public static bool DebugLog = false;
 		public enum State
 		{
 			Idle,

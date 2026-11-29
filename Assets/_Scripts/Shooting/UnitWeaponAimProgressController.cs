@@ -67,6 +67,24 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour, IUnitWeapon
 	#region Private Fields
 	private Transform m_LastVisibleTarget;
 	private Vector3 m_LastValidAimPointWorld;
+
+	#region Aim Time Cache (Phase 3: recompute only when inputs change)
+	private static readonly ArmFatigueEffects s_NeutralFatigueEffects =
+		ArmFatigueMath.Evaluate(0f, ArmFatigueProfile.PlayPrototype());
+
+	private ReadinessController m_CachedReadiness;
+	private bool m_CachedAimValid;
+	private WeaponDefinition m_CachedAimWeapon;
+	private WeaponAttachmentDefinition[] m_CachedAimAttachments;
+	private bool m_CachedAimIncludeOptics;
+	private WeaponPoseState m_CachedAimPose;
+	private int m_CachedAimDistanceBand;
+	private float m_CachedAimUnitMultiplier;
+	private float m_CachedAimIndividualMultiplier;
+	private float m_CachedAimConditionMultiplier;
+	private float m_CachedAimPostureMultiplier;
+	private float m_CachedAimBaseSeconds;
+	#endregion
 	#endregion
 
 	#region Unity Lifecycle
@@ -104,6 +122,16 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour, IUnitWeapon
 			m_FallenDragController = GetComponent<UnitFallenDragController>();
 		if (m_EngagementDecision == null)
 			m_EngagementDecision = GetComponent<EngagementDecisionController>();
+		ResolveCachedReadiness();
+	}
+
+	private void ResolveCachedReadiness()
+	{
+		if (m_CachedReadiness != null)
+			return;
+		UnitAIController ai;
+		if (TryGetComponent(out ai) && ai != null)
+			m_CachedReadiness = ai.Readiness;
 	}
 
 	private void OnEnable()
@@ -228,6 +256,17 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour, IUnitWeapon
 
 	private float CalculateCurrentAimTimeSeconds()
 	{
+		float baseSeconds = CalculateAimBaseSecondsCached();
+		return Mathf.Max(0.01f, ApplyFatigueAimTime(baseSeconds));
+	}
+
+	/// <summary>
+	/// Phase 3: aim time w/o fatigue. Recomputed only when an input changes
+	/// (weapon, attachments, optics flag, pose, 10m distance band, stat multipliers).
+	/// Fatigue stays per-tick (it evolves continuously) but reads a cached controller.
+	/// </summary>
+	private float CalculateAimBaseSecondsCached()
+	{
 		WeaponDefinition weaponDefinition = m_WeaponRuntime != null ? m_WeaponRuntime.CurrentWeaponDefinition : null;
 		WeaponRuntimeState weaponState = m_WeaponRuntime != null ? m_WeaponRuntime.RuntimeState : null;
 		float distance = EstimateTargetDistanceMeters();
@@ -237,6 +276,31 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour, IUnitWeapon
 			: WeaponPoseState.Aiming;
 		bool includeOptics = pose == WeaponPoseState.Aiming;
 		WeaponAttachmentDefinition[] attachments = weaponState != null ? weaponState.EquippedAttachments : null;
+		int distanceBand = distance > 0f ? (int)(distance * 0.1f) : 0;
+
+		float unitMultiplier = m_CombatStats != null ? m_CombatStats.GetAimTimeMultiplier() : 1f;
+		float individualMultiplier = m_IndividualTraits != null ? m_IndividualTraits.GetAimTimeMultiplier() : 1f;
+		float conditionMultiplier = m_CombatCondition != null
+			? m_CombatCondition.GetAimTimeMultiplier(IsMoving())
+			: 1f;
+		float postureMult = m_StanceCombatModifiers != null
+			? m_StanceCombatModifiers.GetAimTimeMultiplier()
+			: 1f;
+
+		if (m_CachedAimValid &&
+		    weaponDefinition == m_CachedAimWeapon &&
+		    attachments == m_CachedAimAttachments &&
+		    includeOptics == m_CachedAimIncludeOptics &&
+		    pose == m_CachedAimPose &&
+		    distanceBand == m_CachedAimDistanceBand &&
+		    unitMultiplier == m_CachedAimUnitMultiplier &&
+		    individualMultiplier == m_CachedAimIndividualMultiplier &&
+		    conditionMultiplier == m_CachedAimConditionMultiplier &&
+		    postureMult == m_CachedAimPostureMultiplier)
+		{
+			return m_CachedAimBaseSeconds;
+		}
+
 		WeaponAttachmentDefinition[] filtered = WeaponPoseAutoCapabilityBaker.FilterAttachments(attachments, includeOptics);
 
 		float weaponAimTimeSeconds = WeaponDistanceAimEvaluator.GetRequiredAimTimeSeconds(
@@ -245,6 +309,7 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour, IUnitWeapon
 			distance);
 		float poseDistanceAimMult = WeaponPoseDistanceCurves.GetAimTimeMultiplier(pose, distance);
 
+		float seconds;
 		// Prefer baked pose aim mult (includes unit+flat attach+pose factor) — avoid double-counting skills.
 		if (m_ReadyHands != null && m_ReadyHands.PoseCapabilityCache.IsValid)
 		{
@@ -256,31 +321,40 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour, IUnitWeapon
 			float postureMultiplier = m_StanceCombatModifiers != null
 				? m_StanceCombatModifiers.GetAimTimeMultiplier()
 				: 1f;
-			float seconds = baseAim * weaponDistOnly * bakedPoseAim * poseDistanceAimMult * postureMultiplier;
-			return Mathf.Max(0.01f, ApplyFatigueAimTime(
-				ApplyLaserAimTime(seconds, pose, attachments, distance, _cacheIncludesAimingLaser: true)));
+			seconds = baseAim * weaponDistOnly * bakedPoseAim * poseDistanceAimMult * postureMultiplier;
+			seconds = ApplyLaserAimTime(seconds, pose, attachments, distance, _cacheIncludesAimingLaser: true);
+		}
+		else
+		{
+			float poseScale = pose.IsHipFireHold() ? 0.55f
+				: pose == WeaponPoseState.PointAim ? 0.85f
+				: pose == WeaponPoseState.PreAim ? PreAimPoseUtility.AimTimeMult
+				: 1f;
+			seconds = weaponAimTimeSeconds * unitMultiplier * individualMultiplier * conditionMultiplier * postureMult * poseScale * poseDistanceAimMult;
+			seconds = ApplyLaserAimTime(seconds, pose, attachments, distance, _cacheIncludesAimingLaser: false);
 		}
 
-		float unitMultiplier = m_CombatStats != null ? m_CombatStats.GetAimTimeMultiplier() : 1f;
-		float individualMultiplier = m_IndividualTraits != null ? m_IndividualTraits.GetAimTimeMultiplier() : 1f;
-		float conditionMultiplier = m_CombatCondition != null
-			? m_CombatCondition.GetAimTimeMultiplier(IsMoving())
-			: 1f;
-		float postureMult = m_StanceCombatModifiers != null
-			? m_StanceCombatModifiers.GetAimTimeMultiplier()
-			: 1f;
-		float poseScale = pose.IsHipFireHold() ? 0.55f
-			: pose == WeaponPoseState.PointAim ? 0.85f
-			: pose == WeaponPoseState.PreAim ? PreAimPoseUtility.AimTimeMult
-			: 1f;
-		float fallbackSeconds = weaponAimTimeSeconds * unitMultiplier * individualMultiplier * conditionMultiplier * postureMult * poseScale * poseDistanceAimMult;
-		return Mathf.Max(0.01f, ApplyFatigueAimTime(
-			ApplyLaserAimTime(fallbackSeconds, pose, attachments, distance, _cacheIncludesAimingLaser: false)));
+		m_CachedAimWeapon = weaponDefinition;
+		m_CachedAimAttachments = attachments;
+		m_CachedAimIncludeOptics = includeOptics;
+		m_CachedAimPose = pose;
+		m_CachedAimDistanceBand = distanceBand;
+		m_CachedAimUnitMultiplier = unitMultiplier;
+		m_CachedAimIndividualMultiplier = individualMultiplier;
+		m_CachedAimConditionMultiplier = conditionMultiplier;
+		m_CachedAimPostureMultiplier = postureMult;
+		m_CachedAimBaseSeconds = Mathf.Max(0.01f, seconds);
+		m_CachedAimValid = true;
+		return m_CachedAimBaseSeconds;
 	}
 
 	private float ApplyFatigueAimTime(float _seconds)
 	{
-		ArmFatigueEffects effects = ArmFatigueBinding.EffectsOrNeutral(this);
+		if (m_CachedReadiness == null)
+			ResolveCachedReadiness();
+		ArmFatigueEffects effects = m_CachedReadiness != null
+			? m_CachedReadiness.FatigueEffects
+			: s_NeutralFatigueEffects;
 		return _seconds * effects.AimTimeMultiplier;
 	}
 

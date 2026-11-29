@@ -88,3 +88,11 @@ __pycache__/
 /[Aa]ssets/_DebugLogs.meta
 /ProfilerCaptures/
 /[Aa]ssets/Screenshots/
+/[Aa]ssets/Screenshots.meta
+
+# Local archives / working copies / tool configs (not project content).
+/Assets.zip
+/WorkingFiles/
+/opencode.json
+/[Aa]ssets/Animations_Used_Sorted/
+/[Aa]ssets/Animations_Used_Sorted.meta

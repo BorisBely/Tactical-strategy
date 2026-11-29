@@ -10,6 +10,7 @@ public sealed class UnitWeaponFireAudio : MonoBehaviour
 {
 	#region Constants
 	private const float c_SubsonicSuppressedVolumeMultiplier = 0.5f;
+	private const float c_WorldSoundPublishMinIntervalSeconds = 0.25f;
 	#endregion
 
 	#region Serialized Fields
@@ -24,6 +25,7 @@ public sealed class UnitWeaponFireAudio : MonoBehaviour
 
 	#region Private Fields
 	private Coroutine m_TailCoroutine;
+	private float m_LastWorldSoundPublishTime = -999f;
 	#endregion
 
 	#region Unity Lifecycle
@@ -53,7 +55,12 @@ public sealed class UnitWeaponFireAudio : MonoBehaviour
 	#region Private Methods
 	private void HandleShotFired(AmmoDefinition _ammo)
 	{
-		WorldSoundHub.PublishGunshot(transform, ResolveBarrelPosition());
+		float now = Time.time;
+		if (now - m_LastWorldSoundPublishTime >= c_WorldSoundPublishMinIntervalSeconds)
+		{
+			m_LastWorldSoundPublishTime = now;
+			WorldSoundHub.PublishGunshot(transform, ResolveBarrelPosition());
+		}
 
 		if (m_WeaponRuntime == null)
 			return;
@@ -191,3 +198,4 @@ public sealed class UnitWeaponFireAudio : MonoBehaviour
 	}
 	#endregion
 }
+

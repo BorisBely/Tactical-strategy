@@ -26,6 +26,7 @@ MonoBehaviour:
   m_HandPropHideMeters: 22
   m_WeaponModuleHideMeters: 32
   m_HolsterHideMeters: 45
+  m_ShadowCasterHideMeters: 50
   m_MuzzleFlashMaxMeters: 50
   m_ImpactFxMaxMeters: 30
   m_BulletFlightMaxMeters: 40

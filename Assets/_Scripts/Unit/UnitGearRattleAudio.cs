@@ -43,6 +43,7 @@ public sealed class UnitGearRattleAudio : MonoBehaviour
 	[Header("3D sound")]
 	[SerializeField] private bool m_ApplySpatialPreset = true;
 	[SerializeField, Min(0.1f)] private float m_SpatialMaxDistance = 14f;
+	[SerializeField, Min(0f)] private float m_MaxPlanarDistanceFromListener = 25f;
 	[SerializeField] private bool m_SyncAudioSourceWorldPositionToEmitPoint = true;
 
 	[Header("Variation")]
@@ -51,9 +52,12 @@ public sealed class UnitGearRattleAudio : MonoBehaviour
 	#endregion
 
 	#region Private Fields
+	private const float c_TickIntervalSeconds = 0.1f;
 	private LocomotionStance m_LastStance = LocomotionStance.Standing;
 	private float m_NextLoopTime = -1f;
 	private bool m_WasLooping;
+	private float m_TickAccumulator;
+	private Transform m_ListenerTransform;
 	#endregion
 
 	#region Unity Lifecycle
@@ -71,6 +75,7 @@ public sealed class UnitGearRattleAudio : MonoBehaviour
 
 		if (m_StanceSource != null)
 			m_LastStance = m_StanceSource.CurrentStance;
+		CacheListenerTransform();
 	}
 
 #if UNITY_EDITOR
@@ -99,6 +104,11 @@ public sealed class UnitGearRattleAudio : MonoBehaviour
 
 	private void Update()
 	{
+		m_TickAccumulator += Time.deltaTime;
+		if (m_TickAccumulator < c_TickIntervalSeconds)
+			return;
+
+		m_TickAccumulator = 0f;
 		TickStanceTransitions();
 		TickLocomotionLoop();
 	}
@@ -193,6 +203,8 @@ public sealed class UnitGearRattleAudio : MonoBehaviour
 
 		if (m_LoopClips == null || m_LoopClips.Length == 0)
 			return false;
+		if (IsBeyondHearingRange())
+			return false;
 
 		if (m_StanceSource == null || m_StanceSource.CurrentStance != LocomotionStance.Standing)
 			return false;
@@ -228,6 +240,32 @@ public sealed class UnitGearRattleAudio : MonoBehaviour
 			return m_LocomotionDriver.IsRunMoveMode || m_LocomotionDriver.IsSprintMoveMode;
 
 		return false;
+	}
+
+	private void CacheListenerTransform()
+	{
+		if (m_MaxPlanarDistanceFromListener <= 0f)
+			return;
+
+#if UNITY_2023_1_OR_NEWER
+		AudioListener listener = Object.FindAnyObjectByType<AudioListener>(FindObjectsInactive.Exclude);
+#else
+		AudioListener listener = Object.FindObjectOfType<AudioListener>();
+#endif
+		m_ListenerTransform = listener != null ? listener.transform : null;
+	}
+
+	private bool IsBeyondHearingRange()
+	{
+		if (m_MaxPlanarDistanceFromListener <= 0f || m_ListenerTransform == null)
+			return false;
+
+		Vector3 e = m_EmitFrom != null ? m_EmitFrom.position : transform.position;
+		Vector3 l = m_ListenerTransform.position;
+		float dx = e.x - l.x;
+		float dz = e.z - l.z;
+		float r = m_MaxPlanarDistanceFromListener;
+		return dx * dx + dz * dz > r * r;
 	}
 
 	private bool IsNavAgentMoving()
@@ -283,6 +321,8 @@ public sealed class UnitGearRattleAudio : MonoBehaviour
 	private void PlayClip(AudioClip _clip, float _baseVolume)
 	{
 		if (_clip == null || m_AudioSource == null || _baseVolume <= 0f)
+			return;
+		if (IsBeyondHearingRange())
 			return;
 
 		PrepareAudioSourceWorldPositionFor3D();

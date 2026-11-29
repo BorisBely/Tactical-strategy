@@ -7,17 +7,12 @@ public struct CoverScoreFactors
 {
 	public float Protection;
 	public float Visibility;
-	public float FireLane;
-	public float MissionRelevance;
-	public float WeaponSuitability;
-	public float EscapeOptions;
-	public float Exposure;
 	public float TravelCost;
 	public float Danger;
 
 	public float Total =>
-		Protection + Visibility + FireLane + MissionRelevance + WeaponSuitability + EscapeOptions
-		- Exposure - TravelCost - Danger;
+		Protection + Visibility
+		- TravelCost - Danger;
 }
 
 /// <summary>

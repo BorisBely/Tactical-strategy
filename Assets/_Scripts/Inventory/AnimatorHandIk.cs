@@ -110,6 +110,7 @@ public class AnimatorHandIk : MonoBehaviour
 	private bool m_VehiclePassengerLookupDone;
 	private bool m_TurretReloadLookupDone;
 	private UnitPresentationHub m_PresentationHub;
+	private int m_LastPipelineFrame = int.MinValue;
 	#endregion
 
 	#region Unity Lifecycle
@@ -296,6 +297,10 @@ public class AnimatorHandIk : MonoBehaviour
 			return;
 		if (m_Animator == null)
 			return;
+		if (m_PresentationHub == null)
+			m_PresentationHub = UnitPresentationHub.Ensure(gameObject);
+		if (m_PresentationHub != null && !m_PresentationHub.AllowIkThisFrame)
+			return;
 
 		EnsureTurretReloadEvents();
 		TickHandIkPipeline();
@@ -423,6 +428,10 @@ public class AnimatorHandIk : MonoBehaviour
 
 	private void TickHandIkPipeline()
 	{
+		if (m_LastPipelineFrame == Time.frameCount)
+			return;
+		m_LastPipelineFrame = Time.frameCount;
+
 		EnsureGripResolver();
 		bool poseBlending = m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsPoseBlendAnimating
 		                    && m_EquippedWeaponPose.PoseBlend01 < 0.999f;

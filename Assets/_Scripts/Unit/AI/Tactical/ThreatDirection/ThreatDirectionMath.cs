@@ -31,6 +31,16 @@ public static class ThreatDirectionMath
 	#endregion
 
 	#region Public Methods
+	/// <summary>World yaw of a flat direction. Moved here from the removed facing controller.</summary>
+	public static float YawFrom(Vector3 _direction)
+	{
+		Vector3 flat = _direction;
+		flat.y = 0f;
+		if (flat.sqrMagnitude < DirectionEpsilonSqr)
+			return 0f;
+		return Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
+	}
+
 	public static int SourceRank(ThreatDirectionState _state, ThreatDirectionSource _source)
 	{
 		if (_state == ThreatDirectionState.None)

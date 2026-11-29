@@ -13,7 +13,7 @@ namespace VehicleNavigation
 		private readonly DecisionEvaluator m_DecisionEvaluator;
 		private ManeuverFeasibilityChecker m_Feasibility;
 		private ArrivalPlanner m_ArrivalPlanner;
-		public static bool DebugLog = true;
+		public static bool DebugLog = false;
 
 		public DrivingPlanner(DecisionEvaluator _decisionEvaluator)
 		{

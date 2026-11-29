@@ -11,7 +11,7 @@ public static class AISchedulerHandlerPolicy
 {
 	#region Constants
 	public const float SearchIntervalSeconds = AISchedulerPolicy.NormalIntervalSeconds;
-	public const float CombatNavIntervalSeconds = AISchedulerPolicy.HighIntervalSeconds;
+	public const float CombatNavIntervalSeconds = 0.2f;
 	#endregion
 
 	#region Public Methods
@@ -73,7 +73,6 @@ public static class AISchedulerHandlerPolicy
 	public static bool HandlerDirtyWake(AIDirtyFlag _dirty)
 	{
 		const AIDirtyFlag handlerFlags =
-			AIDirtyFlag.Perception |
 			AIDirtyFlag.Command |
 			AIDirtyFlag.Movement |
 			AIDirtyFlag.Target |

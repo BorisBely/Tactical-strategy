@@ -12,11 +12,6 @@ using UnityEngine.AI;
 [DisallowMultipleComponent]
 public sealed class RtsUnitMember : MonoBehaviour
 {
-	#region Temporary
-	/// <summary>TEMP: отключает подворот/возврат корня при переходе готов ↔ не готов.</summary>
-	private static readonly bool s_ReadyFacingTransitionEnabled = false;
-	#endregion
-
 	#region Constants
 	#endregion
 
@@ -97,7 +92,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private float m_FacingRotateVelocity;
 	private bool m_FacingSuppressedReady;
 	private bool m_FacingAutoRestoreReady;
-	private bool m_LastTrackedWantsReady;
 	private bool m_IsInFacingTurn;
 	private FacingArrowMode m_FacingTurnMode;
 	private Vector3 m_FacingTurnStartPos;
@@ -758,7 +752,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 		ApplyAnimatorSpeedVariation();
 		SubscribeFallenStateListeners();
 		ApplyFallenRtsIsolationIfNeeded();
-		m_LastTrackedWantsReady = WantsReady;
 		RefreshRouteMaintenanceRegistration();
 	}
 
@@ -828,7 +821,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 			try
 			{
 				PerfDiagWork.RtsRouteEvaluations++;
-				TrackReadyWantedTransition();
 				UpdateContinuousRouteLocomotionFlags();
 				UpdateRouteMarchEngaged();
 				UpdateActiveRouteOrders();
@@ -4199,12 +4191,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 			if (m_ReadyHands != null)
 				m_ReadyHands.SetReadyWanted(_ready);
 
-			if (!_ready)
-			{
-				if (s_ReadyFacingTransitionEnabled)
-					HandleReadyBecameFalse();
-			}
-			else
+			if (_ready)
 				DowngradeActiveMovementTierForReady();
 		}, _groupStaggerDelaySeconds);
 	}
@@ -5515,20 +5502,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (m_YellowDeferredActive)
 			return;
 
-		if (s_ReadyFacingTransitionEnabled &&
-		    !WantsReady &&
-		    (IsPhysicallyMoving() || HasActiveLocomotionMovement()))
-		{
-			if (m_FacingAutoRestoreReady ||
-			    (m_ReadyHands != null && m_ReadyHands.HasPendingReadyRestore))
-				return;
-
-			ClearFacingTurn();
-			ClearFacingOverride("UpdateFacingTurn.notReady");
-			BeginLocomotionNotReadyFacingRealign();
-			return;
-		}
-
 		if (!m_HasActiveDestination && !IsExecutingMoveOrder())
 		{
 			ClearFacingTurn(ShouldPreserveHeadingOnLegArrival());
@@ -6001,54 +5974,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 			return false;
 
 		return m_CommandQueue.Count == 0;
-	}
-
-	private void TrackReadyWantedTransition()
-	{
-		bool wantsReady = WantsReady;
-		if (s_ReadyFacingTransitionEnabled && m_LastTrackedWantsReady && !wantsReady)
-			HandleReadyBecameFalse();
-
-		m_LastTrackedWantsReady = wantsReady;
-	}
-
-	private void HandleReadyBecameFalse()
-	{
-		if (!s_ReadyFacingTransitionEnabled)
-			return;
-
-		if (m_FacingAutoRestoreReady)
-		{
-			m_FacingAutoRestoreReady = false;
-			return;
-		}
-
-		if (m_ReadyHands != null && m_ReadyHands.HasPendingReadyRestore)
-			return;
-
-		m_FacingSuppressedReady = false;
-
-		if (!HasActiveLocomotionMovement() && !IsPhysicallyMoving())
-			return;
-
-		if (m_IsInFacingTurn)
-			m_IsInFacingTurn = false;
-
-		ClearFacingOverride("HandleReadyBecameFalse");
-		m_HasWantedFacing = false;
-		m_FacingRotateVelocity = 0f;
-		BeginLocomotionNotReadyFacingRealign();
-	}
-
-	private void BeginLocomotionNotReadyFacingRealign()
-	{
-		if (!s_ReadyFacingTransitionEnabled)
-			return;
-
-		if (m_ClickToMove != null)
-			m_ClickToMove.BeginNotReadyMovementFacingRealign();
-		else if (m_LocomotionDriver != null)
-			m_LocomotionDriver.BeginNotReadyMovementFacingRealign();
 	}
 
 	private float GetEffectiveRotateSpeed()

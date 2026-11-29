@@ -9,6 +9,8 @@ public static class WorldSoundHub
 {
 	#region Private Fields
 	private static readonly List<DetectionProcessor> s_Listeners = new List<DetectionProcessor>(64);
+	private static readonly Dictionary<DetectionProcessor, UnitTeam> s_Teams =
+		new Dictionary<DetectionProcessor, UnitTeam>(64);
 	#endregion
 
 	#region Public Properties
@@ -22,6 +24,8 @@ public static class WorldSoundHub
 		if (_processor == null || s_Listeners.Contains(_processor))
 			return;
 		s_Listeners.Add(_processor);
+		_processor.TryGetComponent(out UnitTeam team);
+		s_Teams[_processor] = team;
 	}
 
 	public static void Unregister(DetectionProcessor _processor)
@@ -29,11 +33,13 @@ public static class WorldSoundHub
 		if (_processor == null)
 			return;
 		s_Listeners.Remove(_processor);
+		s_Teams.Remove(_processor);
 	}
 
 	public static void ResetForTests()
 	{
 		s_Listeners.Clear();
+		s_Teams.Clear();
 		LastPublishDeliveryCount = 0;
 	}
 
@@ -78,6 +84,9 @@ public static class WorldSoundHub
 				continue;
 			}
 
+			if (IsSameTeamContactSound(in _evt, listener))
+				continue;
+
 			Vector3 origin = listener.transform.position;
 			float dx = origin.x - pos.x;
 			float dy = origin.y - pos.y;
@@ -97,5 +106,25 @@ public static class WorldSoundHub
 			listener.ReceiveWorldSound(in _evt, confidence);
 		}
 	}
+
+	/// <summary>
+	/// Same-team sounds never create contacts for allies. Enemy sounds keep their
+	/// semantics until the separate sound-reaction rework.
+	/// </summary>
+	private static bool IsSameTeamContactSound(in WorldSoundEvent _evt, DetectionProcessor _listener)
+	{
+		if (_evt.SourceTeam == UnitTeamId.Neutral)
+			return false;
+		if (!s_Teams.TryGetValue(_listener, out UnitTeam team) || team == null)
+		{
+			_listener.TryGetComponent(out team);
+			s_Teams[_listener] = team;
+			if (team == null)
+				return false;
+		}
+
+		return team.Team == _evt.SourceTeam;
+	}
 	#endregion
 }
+

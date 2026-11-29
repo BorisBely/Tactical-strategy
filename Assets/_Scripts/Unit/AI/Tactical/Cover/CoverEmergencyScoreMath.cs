@@ -2,7 +2,7 @@
 
 /// <summary>
 /// #13.4 emergency score. Not <see cref="CoverScoreMath.PositionScore"/>. Prototype weights, not freeze.
-/// Primary: Protection, TravelCost, Danger, NavMeshValid. Secondary: Visibility, FireLane, Mission, Weapon.
+/// Primary: Protection, TravelCost, Danger, NavMeshValid. Secondary: Visibility.
 /// </summary>
 public static class CoverEmergencyScoreMath
 {
@@ -14,9 +14,6 @@ public static class CoverEmergencyScoreMath
 	private const float c_TravelWeight = 0.45f;
 	private const float c_DangerWeight = 1.15f;
 	private const float c_VisibilityWeight = 0.15f;
-	private const float c_FireLaneWeight = 0.1f;
-	private const float c_MissionWeight = 0.1f;
-	private const float c_WeaponWeight = 0.1f;
 	#endregion
 
 	#region Public Methods
@@ -38,10 +35,7 @@ public static class CoverEmergencyScoreMath
 			factors.Protection * c_ProtectionWeight
 			- factors.TravelCost * c_TravelWeight
 			- factors.Danger * c_DangerWeight
-			+ factors.Visibility * c_VisibilityWeight
-			+ factors.FireLane * c_FireLaneWeight
-			+ factors.MissionRelevance * c_MissionWeight
-			+ factors.WeaponSuitability * c_WeaponWeight;
+			+ factors.Visibility * c_VisibilityWeight;
 		bool valid = CoverScoreMath.IsSelectable(_candidate);
 		float travelMeters = 0f;
 		if (_candidate != null)

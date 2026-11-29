@@ -9,6 +9,27 @@ public static class WorldAllyReportHub
 {
 	#region Private Fields
 	private static readonly List<DetectionProcessor> s_Listeners = new List<DetectionProcessor>(64);
+
+	/// <summary>
+	/// Phase 2: per-listener UnitTeam/UnitHealth resolved once at Register,
+	/// so Publish doesn't GetComponent per listener per report. Component refs stay
+	/// live (values read fresh), only the lookups are cached — no staleness.
+	/// </summary>
+	private sealed class ListenerEntry
+	{
+		public UnitTeam Team;
+		public UnitHealth Health;
+	}
+
+	private static readonly Dictionary<DetectionProcessor, ListenerEntry> s_Entries =
+		new Dictionary<DetectionProcessor, ListenerEntry>();
+
+	private const float c_MinReportIntervalSeconds = 0.5f;
+	private const int c_MaxDeliveriesPerFrame = 64;
+	private static readonly Dictionary<(Transform reporter, Transform subject), float> s_LastReportTime =
+		new Dictionary<(Transform reporter, Transform subject), float>(64);
+	private static int s_BudgetFrame = -1;
+	private static int s_DeliveriesThisFrame;
 	#endregion
 
 	#region Public Properties
@@ -22,6 +43,10 @@ public static class WorldAllyReportHub
 		if (_processor == null || s_Listeners.Contains(_processor))
 			return;
 		s_Listeners.Add(_processor);
+		ListenerEntry entry = new ListenerEntry();
+		_processor.TryGetComponent(out entry.Team);
+		_processor.TryGetComponent(out entry.Health);
+		s_Entries[_processor] = entry;
 	}
 
 	public static void Unregister(DetectionProcessor _processor)
@@ -29,12 +54,17 @@ public static class WorldAllyReportHub
 		if (_processor == null)
 			return;
 		s_Listeners.Remove(_processor);
+		s_Entries.Remove(_processor);
 	}
 
 	public static void ResetForTests()
 	{
 		s_Listeners.Clear();
+		s_Entries.Clear();
+		s_LastReportTime.Clear();
 		LastPublishDeliveryCount = 0;
+		s_BudgetFrame = -1;
+		s_DeliveriesThisFrame = 0;
 	}
 
 	public static bool AreAllies(DetectionProcessor _a, DetectionProcessor _b)
@@ -53,6 +83,16 @@ public static class WorldAllyReportHub
 		LastPublishDeliveryCount = 0;
 		if (_evt.Reporter == null || _evt.Subject == null)
 			return;
+
+		if (s_LastReportTime.Count > 512)
+			s_LastReportTime.Clear();
+
+		var reportKey = (_evt.Reporter, _evt.Subject);
+		float now = Time.time;
+		if (s_LastReportTime.TryGetValue(reportKey, out float lastReport) &&
+		    now - lastReport < c_MinReportIntervalSeconds)
+			return;
+		s_LastReportTime[reportKey] = now;
 
 		float range = _evt.RangeMeters > 0f ? _evt.RangeMeters : AllyReportEvidenceMath.DefaultRangeMeters;
 		float rangeSq = range * range;
@@ -80,11 +120,19 @@ public static class WorldAllyReportHub
 				continue;
 			}
 
-			if (IsSelf(_evt.Reporter, listener.transform))
-				continue;
-			if (!reporterHasTeam || !IsAllyTeam(reporterTeam, listener))
-				continue;
-			if (IsDead(listener))
+			// Cheap cached checks first: team (no GetComponent), then range (no sqrt),
+			// then dead flag; the hierarchy walk (IsSelf) runs last, only for in-range allies.
+			ListenerEntry entry;
+			if (!s_Entries.TryGetValue(listener, out entry) || entry == null)
+			{
+				entry = new ListenerEntry();
+				listener.TryGetComponent(out entry.Team);
+				listener.TryGetComponent(out entry.Health);
+				s_Entries[listener] = entry;
+			}
+
+			if (!reporterHasTeam || entry.Team == null ||
+			    entry.Team.Team == UnitTeamId.Neutral || entry.Team.Team != reporterTeam)
 				continue;
 
 			Vector3 listenerPos = listener.transform.position;
@@ -94,6 +142,15 @@ public static class WorldAllyReportHub
 			if (!AllyReportEvidenceMath.IsInRange(dx * dx + dy * dy + dz * dz, rangeSq))
 				continue;
 
+			if (entry.Health != null && entry.Health.IsDead)
+				continue;
+			if (IsSelf(_evt.Reporter, listener.transform))
+				continue;
+			if (!listener.WouldDeliverWorldAllyReport(in _evt))
+				continue;
+			if (!TryConsumeDeliveryBudget())
+				return;
+
 			LastPublishDeliveryCount++;
 			listener.ReceiveWorldAllyReport(in _evt, confidence);
 		}
@@ -101,15 +158,23 @@ public static class WorldAllyReportHub
 	#endregion
 
 	#region Private Methods
-	private static bool IsAllyTeam(UnitTeamId _reporterTeam, DetectionProcessor _listener)
+	private static bool TryConsumeDeliveryBudget()
 	{
-		if (_listener == null)
+		int frame = Time.frameCount;
+		if (frame != s_BudgetFrame)
+		{
+			s_BudgetFrame = frame;
+			s_DeliveriesThisFrame = 0;
+		}
+
+		if (s_DeliveriesThisFrame >= c_MaxDeliveriesPerFrame)
+		{
+			PerfDiagWork.AllyReportBudgetSkipped++;
 			return false;
-		if (!_listener.TryGetComponent(out UnitTeam teamB))
-			return false;
-		if (teamB.Team == UnitTeamId.Neutral)
-			return false;
-		return teamB.Team == _reporterTeam;
+		}
+
+		s_DeliveriesThisFrame++;
+		return true;
 	}
 
 	private static bool IsSelf(Transform _reporter, Transform _listener)
@@ -119,13 +184,6 @@ public static class WorldAllyReportHub
 		if (_reporter == _listener)
 			return true;
 		return _reporter.IsChildOf(_listener) || _listener.IsChildOf(_reporter);
-	}
-
-	private static bool IsDead(DetectionProcessor _listener)
-	{
-		if (_listener == null)
-			return true;
-		return _listener.TryGetComponent(out UnitHealth health) && health.IsDead;
 	}
 
 	private static DetectionProcessor ResolveReporterProcessor(Transform _reporter)

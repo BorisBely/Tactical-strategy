@@ -137,7 +137,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	private float m_FormationPickerKeyDownTime;
 	private bool m_FormationDigitSelectedWhileHeld;
 	private const float c_FormationTapMaxSeconds = 0.22f;
-	private const float c_FormationForwardRebuildAngleDegrees = 0.25f;
+	// Phase 6: was 0.25° — rebuilt bindings on every mouse pixel during drags.
+	private const float c_FormationForwardRebuildAngleDegrees = 5f;
 	private bool m_IsHoveringPathSegment;
 	private float m_PathHoverStartTime;
 	private int m_HoveredUnitIndex = -1;

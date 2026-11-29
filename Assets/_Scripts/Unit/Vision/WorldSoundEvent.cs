@@ -6,9 +6,11 @@ using UnityEngine;
 public struct WorldSoundEvent
 {
 	public Transform Source;
+	public UnitTeamId SourceTeam;
 	public Vector3 Position;
 	public SoundEventType Type;
 	public float Strength;
 	public float AudibleRangeMeters;
 	public float Time;
 }
+

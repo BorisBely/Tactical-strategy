@@ -141,6 +141,12 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		set => m_RequireReady = value;
 	}
 
+	public bool RequireVisibleTarget
+	{
+		get => m_RequireVisibleTarget;
+		set => m_RequireVisibleTarget = value;
+	}
+
 	public bool TryReloadWhenOutOfAmmo
 	{
 		get => m_TryReloadWhenOutOfAmmo;
@@ -268,10 +274,14 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 	{
 		if (PerformanceIsolation.DisableCombatStack)
 			return;
+		// Target changes while idle are handled by SelectedTargetChanged.
+		if (!m_IsFiringCommandActive)
+			return;
+
 		TrySyncEngagementTarget();
 		TryReleaseSemiTriggerForReAim();
 
-		if (!m_IsFiringCommandActive || !m_EnableAutomaticFireLoop)
+		if (!m_EnableAutomaticFireLoop)
 			return;
 
 		if (IsFireBlockedByBusyState())

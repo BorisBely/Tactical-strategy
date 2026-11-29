@@ -104,8 +104,8 @@ public static class ThreatDirectionPositionMath
 		float threatHalf = Mathf.Max(0f, _threatHalfDegrees);
 		float threatWidth = Mathf.Max(threatHalf * 2f, 0.01f);
 		float delta = Mathf.Abs(Mathf.DeltaAngle(
-			ThreatDirectionFacingController.YawFrom(normal),
-			ThreatDirectionFacingController.YawFrom(threat)));
+			ThreatDirectionMath.YawFrom(normal),
+			ThreatDirectionMath.YawFrom(threat)));
 		float intersection = Mathf.Max(
 			0f,
 			Mathf.Min(coverHalf, delta + threatHalf) - Mathf.Max(-coverHalf, delta - threatHalf));

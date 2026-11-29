@@ -267,7 +267,8 @@ public sealed class UnitPresentationHub : MonoBehaviour
 			return;
 		m_LastLodResolveTime = now;
 
-		Camera cam = Camera.main;
+		// Phase 5: shared camera cache (correct order) instead of raw Camera.main.
+		Camera cam = VisualLod.ResolveActiveCamera();
 		if (cam == null)
 		{
 			m_LodBand = PresentationLodBand.Near;

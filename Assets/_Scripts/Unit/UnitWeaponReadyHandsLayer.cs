@@ -539,8 +539,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 		if (GetComponent<UnitProximityReadyController>() == null)
 			gameObject.AddComponent<UnitProximityReadyController>();
-		if (GetComponent<UnitEquippedWeaponPoseRuntimeTuner>() == null)
-			gameObject.AddComponent<UnitEquippedWeaponPoseRuntimeTuner>();
 		if (m_RuntimeTuner == null)
 			m_RuntimeTuner = GetComponent<UnitEquippedWeaponPoseRuntimeTuner>();
 	}

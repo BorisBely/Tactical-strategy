@@ -458,7 +458,25 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			return;
 		if (IsOwnSoundSource(_evt.Source))
 			return;
+		if (_evt.SourceTeam != UnitTeamId.Neutral &&
+		    m_ObserverTeam != null &&
+		    m_ObserverTeam.Team == _evt.SourceTeam)
+			return;
 		ApplySyntheticSound(_evt.Source, _evt.Position, _confidence, _evt.Type);
+	}
+
+	public bool WouldDeliverWorldAllyReport(in WorldAllyReportEvent _evt)
+	{
+		if (!isActiveAndEnabled)
+			return false;
+		if (_evt.Subject == null || _evt.Reporter == null)
+			return false;
+		if (IsOwnAllyReporter(_evt.Reporter))
+			return false;
+		bool hasContact = m_Contacts.TryGetValue(_evt.Subject, out PerceivedContact existing) && existing != null;
+		bool observed = hasContact && existing.ObservationState == ObservationState.Observed;
+		PerceivedIdentity committed = hasContact ? existing.Identity : PerceivedIdentity.Unknown;
+		return AllyReportDelivery.ShouldDeliver(hasContact, observed, committed, _evt.ReportedIdentity);
 	}
 
 	public void ReceiveWorldAllyReport(in WorldAllyReportEvent _evt, float _confidence)
@@ -469,7 +487,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			return;
 		if (IsOwnAllyReporter(_evt.Reporter))
 			return;
-		// Perf §7 #3: skip reports that add no knowledge (listener already
+		// Perf 7 #3: skip reports that add no knowledge (listener already
 		// observes the subject with committed matching identity). First
 		// sightings, unobserved contacts and identity conflicts always flow.
 		bool hasContact = m_Contacts.TryGetValue(_evt.Subject, out PerceivedContact existing) && existing != null;
@@ -695,6 +713,8 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			contact.Target = key;
 			contact.DetectionProgress = pending.Progress;
 			contact.State = DetectionQualityMath.ResolveState(pending.Progress);
+			if (contact.State == DetectionState.Detected)
+				contact.HasDetectionHistory = true;
 			contact.CurrentEvaluation = pending.HasEvidenceThisFrame
 				? pending.Evaluation
 				: DetectionEvaluation.ClearedIdleMovement();
@@ -765,6 +785,8 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 				m_AcquisitionExponent,
 				attention);
 			contact.State = DetectionQualityMath.ResolveState(contact.DetectionProgress);
+			if (contact.State == DetectionState.Detected)
+				contact.HasDetectionHistory = true;
 
 			if (contact.ObservationState == ObservationState.RecentlyLost)
 			{
@@ -962,8 +984,9 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			return;
 
 		RefreshRecentlyLostCache();
-		m_ContactsDirty = false;
-		RaiseContactsChanged();
+		// Sound-only changes are awareness, not a visual aim point. Coalesce them
+		// into the 4 Hz maintenance raise instead of waking TargetSelector per event.
+		MarkContactsChanged();
 	}
 
 	private void OnSharedEventsApplied()
@@ -1431,10 +1454,15 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			_obs.FovOffsetDegrees, fovHalf, m_FovEdgeFactor);
 		// Stepped sensor E × target stance: crouch/prone behind the same
 		// cover is detected slower (cover tactics survive the 1-sensor cut).
-		float exposureFactor = Mathf.Clamp01(_obs.Exposure01 * ResolveTargetStanceFactor(_obs.Target));
+		// Any visible vital part starts detection at the same base rate; stance
+		// stays the only silhouette penalty so an unknown flank target is still
+		// detectable. Part exposure is cover/aim metadata, not a detection gate.
+		float stanceFactor = Mathf.Clamp01(ResolveTargetStanceFactor(_obs.Target));
+		float exposureFactor = Mathf.Clamp01(_obs.Exposure01 * stanceFactor);
+		float detectionExposure = stanceFactor;
 		float movementFactor = EvaluateMovementFactor(_obs.Target, _obs.Position);
 		float q = DetectionQualityMath.VisibilityQuality(
-			distanceFactor, fovFactor, exposureFactor, movementFactor);
+			distanceFactor, fovFactor, detectionExposure, movementFactor);
 
 		ResolveScanStats()?.AddQualityEval();
 

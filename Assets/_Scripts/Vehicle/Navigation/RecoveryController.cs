@@ -7,7 +7,7 @@ namespace VehicleNavigation
 	/// </summary>
 	public sealed class RecoveryController
 	{
-		public static bool DebugLog = true;
+		public static bool DebugLog = false;
 		private readonly float m_MaxRecoveryDuration;
 		private readonly float m_Cooldown;
 

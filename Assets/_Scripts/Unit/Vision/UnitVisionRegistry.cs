@@ -15,6 +15,22 @@ public sealed class UnitVisionRegistry : MonoBehaviour
 	[SerializeField] private List<UnitVision> m_PlayerUnits = new List<UnitVision>(24);
 	[SerializeField] private List<UnitVision> m_EnemyUnits = new List<UnitVision>(64);
 	[SerializeField] private List<UnitVision> m_NeutralUnits = new List<UnitVision>(64);
+
+	/// <summary>
+	/// Phase 3: per-unit component refs resolved once at Register, so the vision
+	/// candidate pass doesn't GetComponent per candidate per scan. Refs are stable
+	/// for a unit's lifetime; state (alive/targetable) is read live. No staleness.
+	/// </summary>
+	private readonly Dictionary<UnitVision, VisionUnitRefs> m_Refs =
+		new Dictionary<UnitVision, VisionUnitRefs>();
+	#endregion
+
+	#region Nested Types
+	public sealed class VisionUnitRefs
+	{
+		public DamageableTarget Damageable;
+		public UnitConsciousness Consciousness;
+	}
 	#endregion
 
 	#region Public Methods
@@ -40,6 +56,10 @@ public sealed class UnitVisionRegistry : MonoBehaviour
 			return;
 
 		list.Add(_unit);
+		VisionUnitRefs refs = new VisionUnitRefs();
+		_unit.TryGetComponent(out refs.Damageable);
+		_unit.TryGetComponent(out refs.Consciousness);
+		m_Refs[_unit] = refs;
 		UnitActionLogSession.EnsureBinder(_unit.gameObject);
 	}
 
@@ -51,6 +71,16 @@ public sealed class UnitVisionRegistry : MonoBehaviour
 		m_PlayerUnits.Remove(_unit);
 		m_EnemyUnits.Remove(_unit);
 		m_NeutralUnits.Remove(_unit);
+		m_Refs.Remove(_unit);
+	}
+
+	/// <summary>Cached refs for the candidate pass. False when the unit was never registered.</summary>
+	public bool TryGetRefs(UnitVision _unit, out VisionUnitRefs _refs)
+	{
+		_refs = null;
+		if (_unit == null)
+			return false;
+		return m_Refs.TryGetValue(_unit, out _refs) && _refs != null;
 	}
 
 	/// <summary>Кого этот юнит проверяет как потенциальные цели (без рейкастов).</summary>

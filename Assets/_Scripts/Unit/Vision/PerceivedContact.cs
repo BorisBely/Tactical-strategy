@@ -11,6 +11,13 @@ public sealed class PerceivedContact
 	public float DetectionProgress;
 
 	/// <summary>
+	/// True once this contact has reached DetectionState.Detected at least once.
+	/// Keeps "known target" targetable after progress cools down, without treating
+	/// the first partially visible sample as instant knowledge.
+	/// </summary>
+	public bool HasDetectionHistory;
+
+	/// <summary>
 	/// Last real VisionObservation. Never overwritten by empty frames.
 	/// </summary>
 	public VisionObservation LastObservation;
@@ -71,6 +78,13 @@ public sealed class PerceivedContact
 
 	public bool HasKnowledge =>
 		LastSeenConfidence > 0f || HasSoundEvidence || HasSharedEvidence;
+
+	/// <summary>
+	/// Combat target gate: detected now, detected before, or known from a non-visual
+	/// channel. A first partial silhouette alone is not enough until detection completes.
+	/// </summary>
+	public bool CanTarget =>
+		State == DetectionState.Detected || HasDetectionHistory || HasNonVisualKnowledge;
 
 	public bool HasMemory => LastSeenConfidence > 0f;
 

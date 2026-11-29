@@ -155,7 +155,8 @@ public static class TacticalUnderFireContract
 
 	public static bool Handle(in CombatEvent _evt, float _now, float _windowSeconds)
 	{
-		Expire(_now, _windowSeconds);
+		// No Expire here: TacticalUnderFireTicker expires every LateUpdate while active,
+		// and there is nothing stale to reap when it is released (registry empty).
 		IncomingFireShot shot = FromCombatEvent(in _evt);
 		if (!shot.Valid)
 		{
@@ -215,7 +216,7 @@ public static class TacticalUnderFireContract
 
 	public static TacticalUnderFireSnapshot Peek(Component _actor, float _now, float _windowSeconds)
 	{
-		Expire(_now, _windowSeconds);
+		// No Expire here, see Handle(): expiry is owned by TacticalUnderFireTicker.
 		if (_actor == null)
 			return TacticalUnderFireSnapshot.None;
 		EntityId id = RootId(_actor);
@@ -277,6 +278,8 @@ public static class TacticalUnderFireContract
 	private static void LogShot(in IncomingFireShot _shot)
 	{
 		UnitDiagnosticCounters.AddPosition("UnderFireShot");
+		if (!UnitActionLog.Enabled)
+			return;
 		UnitDiagnosticLog.Write(
 			_shot.Target,
 			UnitActionLog.UnderFireShot,
@@ -297,6 +300,8 @@ public static class TacticalUnderFireContract
 		else
 			UnitDiagnosticCounters.AddPosition("UnderFireExit");
 
+		if (!UnitActionLog.Enabled)
+			return;
 		UnitDiagnosticLog.Write(
 			_actor,
 			UnitActionLog.UnderFire,

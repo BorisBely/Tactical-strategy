@@ -21,7 +21,7 @@ public static class NavAnimatorPushPolicy
 
 		public static Config Default => new Config
 		{
-			QuantizeStep = 0.002f
+			QuantizeStep = 0.01f
 		};
 	}
 	#endregion

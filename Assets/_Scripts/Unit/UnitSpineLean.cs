@@ -230,22 +230,16 @@ public sealed class UnitSpineLean : MonoBehaviour
 		m_LoggedSettledForTarget = false;
 	}
 
-	private void Update()
+	public void EvaluateLeanNow()
 	{
 		if (PerformanceIsolation.DisableAnimationIk)
-			return;
-		UnitPresentationHub hub = UnitPresentationHub.Ensure(gameObject);
-		if (hub != null && !hub.TryBeginAim())
 			return;
 		EvaluateLean();
 	}
 
-	private void LateUpdate()
+	public void ApplyLatePose()
 	{
 		if (PerformanceIsolation.DisableAnimationIk)
-			return;
-		UnitPresentationHub hub = UnitPresentationHub.Ensure(gameObject);
-		if (hub != null && !hub.TryBeginAim())
 			return;
 		if (!m_BonesResolved)
 			ResolveBones();

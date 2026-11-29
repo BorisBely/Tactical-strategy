@@ -67,7 +67,6 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 	[SerializeField] private Animator m_Animator;
 	[SerializeField] private Transform m_LeftHandAnchor;
 	[SerializeField] private UnitEquipment m_Equipment;
-	[SerializeField] private UnitWeaponMalfunctionController m_MalfunctionController;
 	[SerializeField] private UnitClickToMove m_ClickToMove;
 	[SerializeField] private UnitNavLocomotionDriver m_LocomotionDriver;
 	[Tooltip("Для звуков перезарядки; если пусто — создаётся дочерний ReloadAudioSource_Auto.")]
@@ -118,7 +117,6 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 	private bool m_MagazineInsertCompletedThisReload;
 	/// <summary>После <see cref="AnimationEvent_FinishWeaponReload"/> логика и патронник уже готовы, но анимация затвора может ещё идти — стрельбу держим до <see cref="AnimationEvent_BoltMotionPresentationFinished"/>.</summary>
 	private bool m_BoltPresentationSuppressesFire;
-	private bool m_MalfunctionStripReinsertReloadActive;
 	private bool m_UiMagazineModificationActive;
 	private bool m_UiMagazineEjectOnly;
 	/// <summary>UI-вставка в пустое оружие: только фаза insert (+ затвор при пустом патроннике), без извлечения.</summary>
@@ -142,7 +140,6 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 		m_IsCyclingBolt ||
 		m_IsLoadingLmgBelt ||
 		m_BoltPresentationSuppressesFire;
-	public bool IsMalfunctionStripReinsertReloadActive => m_MalfunctionStripReinsertReloadActive;
 	public bool MagazineInsertCompletedThisReload => m_MagazineInsertCompletedThisReload;
 	public bool IsUiMagazineModificationActive => m_UiMagazineModificationActive;
 
@@ -189,8 +186,6 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 			m_LeftHandAnchor = m_Animator.GetBoneTransform(HumanBodyBones.LeftHand);
 		if (m_Equipment == null)
 			m_Equipment = GetComponent<UnitEquipment>();
-		if (m_MalfunctionController == null)
-			m_MalfunctionController = GetComponent<UnitWeaponMalfunctionController>();
 		if (m_ClickToMove == null)
 			m_ClickToMove = GetComponent<UnitClickToMove>();
 		if (m_LocomotionDriver == null)
@@ -274,143 +269,9 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 		return TryStartReloadInternal(-1);
 	}
 
-	/// <summary>Только передёргивание затвора: магазин с патронами уже вставлен, патронник пуст.</summary>
-	/// <summary>Передёргивание затвора в сценарии отказа (патронник может быть занят).</summary>
-	public bool TryStartMalfunctionBoltRack()
-	{
-		m_DebugLastFailureReason = null;
-
-		if (m_IsReloadingWeapon || m_IsCyclingBolt || m_IsLoadingLmgBelt)
-		{
-			m_DebugLastFailureReason = "Already reloading or bolting";
-			return false;
-		}
-
-		if (IsRunOrSprintBlockingReload())
-		{
-			m_DebugLastFailureReason = "Cannot reload while running";
-			return false;
-		}
-
-		if (m_MalfunctionController == null || !m_MalfunctionController.IsMalfunctionBoltRecoveryContext)
-		{
-			m_DebugLastFailureReason = "No malfunction recovery";
-			return false;
-		}
-
-		if (m_CharacterInventory == null || m_WeaponRuntime == null || m_WeaponRuntime.RuntimeState == null)
-		{
-			m_DebugLastFailureReason = "Missing runtime references";
-			return false;
-		}
-
-		if (m_BusyState != null && m_BusyState.IsBusy &&
-		    (m_BusyState.Reasons & ~UnitBusyState.BusyReason.Reload) != 0)
-		{
-			m_DebugLastFailureReason = $"Unit is busy: {m_BusyState.Reasons}";
-			return false;
-		}
-
-		CancelInvoke(nameof(ClearBoltPresentationSuppressFireOnly));
-		m_IsCyclingBolt = true;
-		m_BoltPresentationSuppressesFire = true;
-		m_FireController?.StopFiring();
-		m_BusyState?.SetReasonActive(UnitBusyState.BusyReason.Reload, true);
-		m_MalfunctionController?.NotifyBoltAnimStarting();
-		SyncAnimatorState();
-		RefreshInventoryUiIfActive();
-		return true;
-	}
-
-	/// <summary>Тяжёлый клин: полный граф перезарядки без предварительного магазина в левой руке; тот же магазин уходит в pending на ивенте снятия.</summary>
-	public bool TryStartMalfunctionStripReinsertReload()
-	{
-		m_DebugLastFailureReason = null;
-
-		if (m_IsReloadingWeapon || m_IsCyclingBolt || m_IsLoadingLmgBelt)
-		{
-			m_DebugLastFailureReason = "Already reloading or bolting";
-			return false;
-		}
-
-		if (IsRunOrSprintBlockingReload())
-		{
-			m_DebugLastFailureReason = "Cannot reload while running";
-			return false;
-		}
-
-		if (m_CharacterInventory == null || m_WeaponRuntime == null || m_WeaponRuntime.RuntimeState == null)
-		{
-			m_DebugLastFailureReason = "Missing runtime references";
-			return false;
-		}
-
-		if (m_BusyState != null && m_BusyState.IsBusy &&
-		    (m_BusyState.Reasons & ~UnitBusyState.BusyReason.Reload) != 0)
-		{
-			m_DebugLastFailureReason = $"Unit is busy: {m_BusyState.Reasons}";
-			return false;
-		}
-
-		CancelInvoke(nameof(ClearBoltPresentationSuppressFireOnly));
-		m_MalfunctionStripReinsertReloadActive = true;
-		m_IsReloadingWeapon = true;
-		m_IsCyclingBolt = false;
-		m_BoltPresentationSuppressesFire = false;
-		m_HasEjectedCurrentMagazine = false;
-		m_MagazineInsertCompletedThisReload = false;
-		m_PendingReplacementMagazine = default;
-		m_ShouldStartManualMagazineLoadingAfterReload = false;
-		m_DebugSourceBagIndex = -1;
-		m_DebugFallbackMagazineBagIndex = -1;
-		m_FireController?.StopFiring();
-		m_BusyState?.SetReasonActive(UnitBusyState.BusyReason.Reload, true);
-		TryAttachPendingMagazineVisualToLeftHand();
-		SyncAnimatorState();
-		RefreshInventoryUiIfActive();
-		return true;
-	}
-
 	public void TryPlayBoltCycleSoundPublic()
 	{
 		TryPlayBoltCycleSound();
-	}
-
-	/// <summary>Завершить только цикл затвора отказа, не трогая полную перезарядку.</summary>
-	public void NotifyMalfunctionBoltHandledEnd()
-	{
-		if (m_IsReloadingWeapon)
-		{
-			m_IsCyclingBolt = false;
-			m_BoltPresentationSuppressesFire = false;
-			SyncAnimatorState();
-			return;
-		}
-
-		CancelInvoke(nameof(ClearBoltPresentationSuppressFireOnly));
-		m_BoltPresentationSuppressesFire = false;
-		m_IsCyclingBolt = false;
-		m_BusyState?.SetReasonActive(UnitBusyState.BusyReason.Reload, false);
-		SyncAnimatorState();
-	}
-
-	/// <summary>Повторный затвор между снятием и вставкой магазина (тяжёлый клин, фаза B).</summary>
-	public void RestartMalfunctionBoltCycleDuringStripReload()
-	{
-		if (!m_IsReloadingWeapon || !m_MalfunctionStripReinsertReloadActive)
-			return;
-
-		if (UsesShellByShellReloadWeapon())
-		{
-			TryChamberShellReloadWeaponSilently();
-			return;
-		}
-
-		CancelInvoke(nameof(ClearBoltPresentationSuppressFireOnly));
-		m_IsCyclingBolt = true;
-		m_BoltPresentationSuppressesFire = true;
-		m_MalfunctionController?.NotifyBoltAnimStarting();
-		SyncAnimatorState();
 	}
 
 	public bool TryStartBoltCycleOnly()
@@ -1016,27 +877,9 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 		if (m_UiMagazineInstallOnly)
 			return;
 
-		ReloadDbg($"EjectEvent: slotIndex={m_PendingMagazineSlotIndex}, hasEjected={m_HasEjectedCurrentMagazine}, malfunctionStrip={m_MalfunctionStripReinsertReloadActive}");
+		ReloadDbg($"EjectEvent: slotIndex={m_PendingMagazineSlotIndex}, hasEjected={m_HasEjectedCurrentMagazine}");
 
 		TryPlayReloadSoundFromWeaponDefinition(static wd => wd.TryPickReloadMagOutSound(out AudioClip clip) ? clip : null);
-
-		if (m_MalfunctionStripReinsertReloadActive)
-		{
-			GameObject detachedMagazineVisual = TryDetachWeaponMagazineVisual();
-			if (m_WeaponRuntime.TryEjectMagazine(m_PendingMagazineSlotIndex, out InventorySlotRuntimeData ejectedMagazine, _syncVisual: false))
-			{
-			m_PendingReplacementMagazine = ejectedMagazine;
-			m_HasEjectedCurrentMagazine = true;
-			HideLmgBeltIfNeeded();
-			PresentEjectedMagazineVisual(detachedMagazineVisual, ejectedMagazine);
-			}
-			else if (detachedMagazineVisual != null)
-				Destroy(detachedMagazineVisual);
-
-			EnsurePendingReplacementMagazineInLeftHand();
-			RefreshInventoryUiIfActive();
-			return;
-		}
 
 		GameObject detachedWeaponMagazineVisual = TryDetachWeaponMagazineVisual();
 		if (m_WeaponRuntime.TryEjectMagazine(m_PendingMagazineSlotIndex, out InventorySlotRuntimeData ejectedMagazineNormal, _syncVisual: false))
@@ -1154,9 +997,6 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 		ReloadDbg($"InsertEvent: SUCCESS, inserted into slotIndex={m_PendingMagazineSlotIndex}, handVisual={handMagazineVisual != null}");
 		TryPlayReloadSoundFromWeaponDefinition(static wd => wd.TryPickReloadMagInSound(out AudioClip clip) ? clip : null);
 
-		if (m_MalfunctionStripReinsertReloadActive && m_MalfunctionController != null)
-			m_MalfunctionController.OnMalfunctionStripReloadInsertComplete();
-
 		m_PendingReplacementMagazine = default;
 
 		if (handMagazineVisual != null)
@@ -1177,8 +1017,6 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 		{
 			ReloadDbg($"InsertEvent: starting LMG belt phase (slotIndex={m_PendingMagazineSlotIndex})");
 			BeginLmgBeltPhase();
-			if (m_MalfunctionStripReinsertReloadActive && m_MalfunctionController != null)
-				m_MalfunctionController.NotifyLmgBeltRecoveryStarting();
 			return;
 		}
 
@@ -1239,8 +1077,6 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 		{
 			ReloadDbg($"BoltHoldOpenDelay: starting LMG belt phase (slotIndex={m_PendingMagazineSlotIndex})");
 			BeginLmgBeltPhase();
-			if (m_MalfunctionStripReinsertReloadActive && m_MalfunctionController != null)
-				m_MalfunctionController.NotifyLmgBeltRecoveryStarting();
 			return;
 		}
 
@@ -1326,9 +1162,6 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 			return;
 
 		ReloadDbg($"FinishEvent: isReloading={m_IsReloadingWeapon}, isCyclingBolt={m_IsCyclingBolt}, isLoadingLmgBelt={m_IsLoadingLmgBelt}, chain={m_PendingChainedReloadAfterEject}");
-
-		if (m_MalfunctionController != null && m_MalfunctionController.TryConsumeBoltFinishEvent())
-			return;
 
 		if (m_IsReloadingWeapon && m_ShouldStartManualMagazineLoadingAfterReload &&
 			m_PendingReplacementMagazine.IsEmpty && !m_MagazineInsertCompletedThisReload)
@@ -1817,7 +1650,6 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 		if (m_IsLoadingLmgBelt)
 			CleanupLmgBeltPhase();
 		m_BoltPresentationSuppressesFire = false;
-		m_MalfunctionStripReinsertReloadActive = false;
 
 		if (_restorePendingMagazineToBag && !m_PendingReplacementMagazine.IsEmpty && m_CharacterInventory != null)
 			m_CharacterInventory.TryAdd(m_PendingReplacementMagazine);

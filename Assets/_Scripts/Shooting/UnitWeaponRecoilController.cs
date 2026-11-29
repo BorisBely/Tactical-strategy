@@ -38,6 +38,15 @@ public sealed class UnitWeaponRecoilController : MonoBehaviour, IUnitWeaponComba
 	[SerializeField, Min(0.01f)] private float m_DebugSkillRecoveryMultiplier = 1f;
 	[SerializeField, Min(0.01f)] private float m_DebugConditionRecoveryMultiplier = 1f;
 
+	#region Recovery Cache (Phase 3: skip mode resolution + attachment loops on the recovery tick)
+	private static readonly ArmFatigueEffects s_NeutralFatigueEffects =
+		ArmFatigueMath.Evaluate(0f, ArmFatigueProfile.PlayPrototype());
+
+	private ReadinessController m_CachedRecoveryReadiness;
+	private WeaponAttachmentDefinition[] m_CachedRecoveryAttachments;
+	private float m_CachedAttachmentRecoveryProduct = 1f;
+	#endregion
+
 	public float MaxRecoilOffsetDegrees => m_MaxRecoilOffsetDegrees;
 	public int RecoilShotIndex =>
 		m_WeaponRuntime != null && m_WeaponRuntime.TransientState != null
@@ -74,6 +83,16 @@ public sealed class UnitWeaponRecoilController : MonoBehaviour, IUnitWeaponComba
 			m_StanceCombatModifiers = GetComponent<UnitStanceCombatModifiers>();
 		if (m_Equipment == null)
 			m_Equipment = GetComponent<UnitEquipment>();
+		ResolveCachedRecoveryReadiness();
+	}
+
+	private void ResolveCachedRecoveryReadiness()
+	{
+		if (m_CachedRecoveryReadiness != null)
+			return;
+		UnitAIController ai;
+		if (TryGetComponent(out ai) && ai != null)
+			m_CachedRecoveryReadiness = ai.Readiness;
 	}
 
 	private void OnEnable()
@@ -209,13 +228,70 @@ public sealed class UnitWeaponRecoilController : MonoBehaviour, IUnitWeaponComba
 
 	private float CalculateCurrentRecoveryPerSecond()
 	{
-		WeaponRecoilContext context = BuildContext(null);
-		if (context.WeaponDefinition == null)
+		WeaponDefinition weaponDefinition = m_WeaponRuntime != null
+			? m_WeaponRuntime.CurrentWeaponDefinition
+			: null;
+		if (weaponDefinition == null)
 			return 0f;
+
+		// Recovery needs no fire-mode resolution, kick products, entity hash or ammo:
+		// compose a light context from cached + cheap live scalars.
+		WeaponRuntimeState runtimeState = m_WeaponRuntime != null ? m_WeaponRuntime.RuntimeState : null;
+		WeaponAttachmentDefinition[] attachments = runtimeState != null ? runtimeState.EquippedAttachments : null;
+		if (attachments != m_CachedRecoveryAttachments)
+		{
+			m_CachedRecoveryAttachments = attachments;
+			m_CachedAttachmentRecoveryProduct = runtimeState != null
+				? runtimeState.GetAttachmentRecoilRecoveryProduct()
+				: 1f;
+		}
+
+		float skillRecovery = ResolveSkillRecoveryMultiplierCached();
+		float traitsRecovery = m_IndividualTraits != null ? m_IndividualTraits.GetRecoilRecoveryMultiplier() : 1f;
+		float conditionRecovery = m_CombatCondition != null ? m_CombatCondition.GetRecoilRecoveryMultiplier() : 1f;
+		float stanceRecovery = 1f;
+		float poseRecovery = 1f;
+		bool turret = m_Equipment != null && m_Equipment.IsOperatingVehicleTurret;
+		if (!turret)
+		{
+			if (m_StanceCombatModifiers != null)
+				stanceRecovery = m_StanceCombatModifiers.GetRecoilRecoveryMultiplier();
+			WeaponPoseState pose = m_ReadyHands != null
+				? m_ReadyHands.EffectivePoseState
+				: WeaponPoseState.Aiming;
+			poseRecovery = WeaponPoseCombatModifiers.GetRecoveryMultiplier(pose);
+		}
+
+		m_DebugSkillRecoveryMultiplier = skillRecovery;
+		m_DebugConditionRecoveryMultiplier = conditionRecovery;
+
+		WeaponRecoilContext context = WeaponRecoilContext.CreateBaseline(weaponDefinition, WeaponFireMode.SemiAuto);
+		context.RecoveryWhileFiringMultiplier = m_RecoveryWhileFiringMultiplier;
+		context.RecoveryWhenNotReadyMultiplier = m_RecoveryWhenNotReadyMultiplier;
+		context.SkillRecoveryMultiplier = skillRecovery;
+		context.TraitsRecoveryMultiplier = traitsRecovery;
+		context.ConditionRecoveryMultiplier = conditionRecovery;
+		context.StanceRecoveryMultiplier = stanceRecovery;
+		context.PoseRecoveryMultiplier = poseRecovery;
+		context.AttachmentRecoveryProduct = m_CachedAttachmentRecoveryProduct;
 
 		bool isFiring = m_FireController != null && m_FireController.IsFiringCommandActive;
 		bool isReady = m_ReadyHands == null || m_ReadyHands.IsWeaponEquippedAndReady();
 		return WeaponRecoilMath.ComposeRecoveryPerSecond(in context, isFiring, isReady);
+	}
+
+	private float ResolveSkillRecoveryMultiplierCached()
+	{
+		UnitCombatStats stats = ResolveCombatStats();
+		float recoilControl = stats != null ? stats.RecoilControl : 1f;
+		if (m_CachedRecoveryReadiness == null)
+			ResolveCachedRecoveryReadiness();
+		ArmFatigueEffects effects = m_CachedRecoveryReadiness != null
+			? m_CachedRecoveryReadiness.FatigueEffects
+			: s_NeutralFatigueEffects;
+		return stats != null
+			? stats.GetRecoilRecoveryMultiplier(effects.EffectiveRecoilControl(recoilControl))
+			: 1f;
 	}
 
 	private WeaponRecoilContext BuildContext(AmmoDefinition _ammoDefinition)

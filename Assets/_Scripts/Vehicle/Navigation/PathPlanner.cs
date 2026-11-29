@@ -8,7 +8,7 @@ namespace VehicleNavigation
 	/// </summary>
 	public sealed class PathPlanner
 	{
-		public static bool DebugLog = true;
+		public static bool DebugLog = false;
 		private readonly NavMeshPath m_Path = new NavMeshPath();
 
 		public PathResult BuildPath(Vector3 _from, Vector3 _to)

@@ -62,73 +62,6 @@ public static class CoverScoreMath
 		return cost;
 	}
 
-	public static float FireLaneScore(
-		LegacyCoverCandidate _candidate,
-		in CoverSituation _situation,
-		ICoverLineOfSightProbe _los)
-	{
-		if (_candidate == null || _candidate.CoverType == CoverType.None)
-			return 0f;
-		if (!TryLookTarget(_candidate, in _situation, out Vector3 from, out Vector3 to))
-			return 0.4f;
-		if (_los != null && !_los.HasClearLook(from, to))
-			return 0f;
-		if (FacingBonus(_candidate, to - from) <= 0f)
-			return 0.35f;
-		return 1.2f;
-	}
-
-	public static float MissionScore(LegacyCoverCandidate _candidate, in CoverSituation _situation)
-	{
-		if (_candidate == null || !_situation.HasTarget || _situation.Mission == CoverMissionIntent.Hold)
-			return 0f;
-
-		float unitToTarget = Mathf.Sqrt(
-			CoverSpatialMath.PlanarDistanceSqr(_situation.UnitPosition, _situation.TargetPosition));
-		float candToTarget = Mathf.Sqrt(
-			CoverSpatialMath.PlanarDistanceSqr(_candidate.Position, _situation.TargetPosition));
-		float delta = (unitToTarget - candToTarget) / 10f;
-		if (_situation.Mission == CoverMissionIntent.Attack)
-			return Mathf.Clamp(delta, -0.6f, 0.8f);
-		return Mathf.Clamp(-delta, -0.6f, 0.8f);
-	}
-
-	public static float WeaponScore(LegacyCoverCandidate _candidate, in CoverSituation _situation)
-	{
-		if (_candidate == null)
-			return 0f;
-
-		float fromUnit = Mathf.Sqrt(
-			CoverSpatialMath.PlanarDistanceSqr(_situation.UnitPosition, _candidate.Position));
-		switch (_situation.Weapon)
-		{
-			case CoverWeaponClass.Sniper:
-				float sniper = 0f;
-				if (_candidate.StandingValid)
-					sniper += 0.3f;
-				if (fromUnit > 10f)
-					sniper += 1.2f;
-				else if (fromUnit < 6f)
-					sniper -= 0.35f;
-				return sniper;
-			case CoverWeaponClass.Lmg:
-				float lmg = _candidate.StandingValid ? 0.45f : 0f;
-				if (fromUnit < 10f)
-					lmg += 0.55f;
-				return lmg;
-			default:
-				float rifle = 0.15f;
-				if (fromUnit < 6f)
-					rifle += 0.65f;
-				return rifle;
-		}
-	}
-
-	public static float EscapeScore(LegacyCoverCandidate _candidate, in CoverSituation _situation)
-	{
-		return 0f;
-	}
-
 	public static float ExposureScore(LegacyCoverCandidate _candidate, in CoverSituation _situation)
 	{
 		float protection = ProtectionScore(_candidate, in _situation);
@@ -172,11 +105,6 @@ public static class CoverScoreMath
 		{
 			Protection = ProtectionScore(_candidate, in _situation),
 			Visibility = VisibilityScore(_candidate, in _situation, _los),
-			FireLane = FireLaneScore(_candidate, in _situation, _los),
-			MissionRelevance = MissionScore(_candidate, in _situation),
-			WeaponSuitability = WeaponScore(_candidate, in _situation),
-			EscapeOptions = EscapeScore(_candidate, in _situation),
-			Exposure = ExposureScore(_candidate, in _situation),
 			TravelCost = TravelCost(_candidate, in _situation),
 			Danger = DangerScore(_candidate, in _situation)
 		};

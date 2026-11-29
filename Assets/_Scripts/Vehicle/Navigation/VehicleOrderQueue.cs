@@ -6,7 +6,7 @@ namespace VehicleNavigation
 {
 	public sealed class VehicleOrderQueue
 	{
-		public static bool DebugLog = true;
+		public static bool DebugLog = false;
 		private readonly Queue<VehicleMoveOrder> m_Queue = new Queue<VehicleMoveOrder>();
 		private VehicleMoveOrder m_Current;
 		private VehicleMoveOrder m_PendingInterrupt;

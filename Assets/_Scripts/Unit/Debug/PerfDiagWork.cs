@@ -88,6 +88,7 @@ public static class PerfDiagWork
 	public static int AllyReports;
 	public static int AllyReportDeliveries;
 	public static int AllyReportSkippedRedundant;
+	public static int AllyReportBudgetSkipped;
 	public static int EngageDecideSkipped;
 	public static int VisionSmoothForwardCalls;
 	public static int VisionRefreshProfileCalls;
@@ -261,6 +262,7 @@ public static class PerfDiagWork
 		AllyReports = 0;
 		AllyReportDeliveries = 0;
 		AllyReportSkippedRedundant = 0;
+		AllyReportBudgetSkipped = 0;
 		EngageDecideSkipped = 0;
 		VisionSmoothForwardCalls = 0;
 		VisionRefreshProfileCalls = 0;
@@ -440,6 +442,10 @@ public static class PerfDiagWork
 		_sb.AppendLine("contactsChangedPerSec=" + (ContactsChanged / s).ToString("F1"));
 		_sb.AppendLine("allyReports=" + AllyReports);
 		_sb.AppendLine("allyReportsPerSec=" + (AllyReports / s).ToString("F1"));
+		_sb.AppendLine("allyReportDeliveries=" + AllyReportDeliveries);
+		_sb.AppendLine("allyReportDeliveriesPerSec=" + (AllyReportDeliveries / s).ToString("F1"));
+		_sb.AppendLine("allyReportSkippedRedundant=" + AllyReportSkippedRedundant);
+		_sb.AppendLine("allyReportBudgetSkipped=" + AllyReportBudgetSkipped);
 		_sb.AppendLine("visionSmoothForwardCalls=" + VisionSmoothForwardCalls);
 		_sb.AppendLine("visionSmoothForwardCallsPerSec=" + (VisionSmoothForwardCalls / s).ToString("F1"));
 		_sb.AppendLine("visionRefreshProfileCalls=" + VisionRefreshProfileCalls);

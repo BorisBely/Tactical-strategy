@@ -86,6 +86,7 @@ public sealed class TargetSelector : MonoBehaviour
 	private Transform m_SelectedTarget;
 	private bool m_HasSelectedAimPoint;
 	private Vector3 m_SelectedAimPointWorld;
+	private bool m_DiagnosticsTargetOverride;
 	private Transform m_ForcedPriorityTarget;
 
 	private Transform m_VelocityTrackedTarget;
@@ -253,6 +254,7 @@ public sealed class TargetSelector : MonoBehaviour
 	public void ClearSelectionAndNotifyIfHadTarget()
 	{
 		bool had = m_SelectedTarget != null;
+		m_DiagnosticsTargetOverride = false;
 		ClearSelection(false);
 		if (had)
 			SelectedTargetChanged?.Invoke(null);
@@ -264,6 +266,7 @@ public sealed class TargetSelector : MonoBehaviour
 	public void SetSelectedTargetForDiagnostics(Transform _target, Vector3 _aimPointWorld)
 	{
 		bool changed = m_SelectedTarget != _target;
+		m_DiagnosticsTargetOverride = _target != null;
 		m_SelectedTarget = _target;
 		m_HasSelectedAimPoint = _target != null;
 		m_SelectedAimPointWorld = _aimPointWorld;
@@ -375,6 +378,16 @@ public sealed class TargetSelector : MonoBehaviour
 
 	private void SelectFromContactsUnguardedAt(Vector3 _visionOrigin)
 	{
+		// Diagnostics seam owns the target until explicitly cleared.
+		if (m_DiagnosticsTargetOverride)
+			return;
+
+		// No contacts and nothing to clear: nothing can be selected.
+		if (m_SelectedTarget == null &&
+		    m_ContactRegistry != null &&
+		    m_ContactRegistry.Contacts.Count == 0)
+			return;
+
 		using (InfantryProfilerMarkers.TargetSelect.Auto())
 		{
 			PerfDiagWork.TargetSelects++;
@@ -462,7 +475,12 @@ public sealed class TargetSelector : MonoBehaviour
 					AppendReject(contact.Target, "WorldNonHostile");
 					continue;
 				}
-				if (!ContactSelectionEligibility.Evaluate(contact, worldOk, policy, out ContactSelectionRejectReason reject))
+				if (!ContactSelectionEligibility.Evaluate(
+					    contact,
+					    worldOk,
+					    policy,
+					    out ContactSelectionRejectReason reject,
+					    contact.CanTarget))
 				{
 					AppendReject(contact.Target, reject.ToString());
 					continue;
@@ -1437,7 +1455,8 @@ public sealed class TargetSelector : MonoBehaviour
 			contact,
 			TargetEngageability.IsEngageable(_target),
 			BuildPolicy(),
-			out _);
+			out _,
+			contact.CanTarget);
 	}
 
 	private void UpdateTargetVelocityEstimate(Transform _newTarget, Vector3 _newAimPoint, bool _hasValidAimPoint)

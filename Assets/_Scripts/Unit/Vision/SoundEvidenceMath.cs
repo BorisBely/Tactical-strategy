@@ -71,15 +71,35 @@ public static class SoundEvidenceMath
 		Vector3 _position,
 		SoundEventType _type)
 	{
+		return Create(_source, _position, _type, ResolveSourceTeam(_source));
+	}
+
+	public static WorldSoundEvent Create(
+		Transform _source,
+		Vector3 _position,
+		SoundEventType _type,
+		UnitTeamId _sourceTeam)
+	{
 		return new WorldSoundEvent
 		{
 			Source = _source,
+			SourceTeam = _sourceTeam,
 			Position = _position,
 			Type = _type,
 			Strength = DefaultStrength(_type),
 			AudibleRangeMeters = DefaultRangeMeters(_type),
 			Time = Time.time
 		};
+	}
+
+	public static UnitTeamId ResolveSourceTeam(Transform _source)
+	{
+		if (_source == null)
+			return UnitTeamId.Neutral;
+		if (_source.TryGetComponent(out UnitTeam team) && team != null)
+			return team.Team;
+		team = _source.GetComponentInParent<UnitTeam>();
+		return team != null ? team.Team : UnitTeamId.Neutral;
 	}
 	#endregion
 }

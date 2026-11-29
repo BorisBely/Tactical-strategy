@@ -292,7 +292,6 @@ public sealed class CoverPositionEvaluator
 			" score=" + UnitActionLog.F1(_result.Best.Score) +
 			" protection=" + UnitActionLog.F1(f.Protection) +
 			" visibility=" + UnitActionLog.F1(f.Visibility) +
-			" fireLane=" + UnitActionLog.F1(f.FireLane) +
 			" travel=-" + UnitActionLog.F1(f.TravelCost) +
 			" danger=-" + UnitActionLog.F1(f.Danger) +
 			" selected=1" +

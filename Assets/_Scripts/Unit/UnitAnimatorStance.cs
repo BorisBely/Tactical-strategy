@@ -54,6 +54,9 @@ public sealed class UnitAnimatorStance : MonoBehaviour
 	private bool m_PendingProne;
 	private bool m_PendingStandFromProne;
 	private bool m_PendingCrouchFromProne;
+	private int[] m_BlockStanceStateHashes;
+	private int m_LastPushedStance = int.MinValue;
+	private bool m_HasPushedStance;
 
 	#region Prone Ready Hack
 	[Header("Hack: Z from low ready → first Ready → then Prone")]
@@ -198,6 +201,22 @@ public sealed class UnitAnimatorStance : MonoBehaviour
 			m_BusyState = GetComponent<UnitBusyState>();
 		if (m_Team == null)
 			m_Team = GetComponent<UnitTeam>();
+		CacheBlockStanceStateHashes();
+	}
+
+	private void CacheBlockStanceStateHashes()
+	{
+		int count = m_BlockStanceInputUntilEndOfState != null
+			? m_BlockStanceInputUntilEndOfState.Length
+			: 0;
+		m_BlockStanceStateHashes = new int[count];
+		for (int i = 0; i < count; i++)
+		{
+			string stateName = m_BlockStanceInputUntilEndOfState[i];
+			m_BlockStanceStateHashes[i] = string.IsNullOrEmpty(stateName)
+				? 0
+				: Animator.StringToHash(stateName);
+		}
 	}
 
 	private void OnEnable()
@@ -211,6 +230,7 @@ public sealed class UnitAnimatorStance : MonoBehaviour
 			m_Stance = LocomotionStance.Standing;
 		}
 
+		m_HasPushedStance = false;
 		PushStance();
 		UpdateBusyFlag();
 	}
@@ -519,14 +539,12 @@ public sealed class UnitAnimatorStance : MonoBehaviour
 		if (_info.fullPathHash == 0)
 			return false;
 
-		if (m_BlockStanceInputUntilEndOfState != null)
+		if (m_BlockStanceStateHashes != null)
 		{
-			for (int i = 0; i < m_BlockStanceInputUntilEndOfState.Length; i++)
+			for (int i = 0; i < m_BlockStanceStateHashes.Length; i++)
 			{
-				string stateName = m_BlockStanceInputUntilEndOfState[i];
-				if (string.IsNullOrEmpty(stateName))
-					continue;
-				if (_info.shortNameHash != Animator.StringToHash(stateName))
+				int stateHash = m_BlockStanceStateHashes[i];
+				if (stateHash == 0 || _info.shortNameHash != stateHash)
 					continue;
 
 				float nt = _info.normalizedTime;
@@ -584,12 +602,22 @@ public sealed class UnitAnimatorStance : MonoBehaviour
 		if (m_Animator == null)
 			return;
 
-		UnitPresentationHub hub = UnitPresentationHub.Ensure(gameObject);
-		if (hub != null && hub.TryPushStanceAnimator(m_Animator, (int)m_Stance, (float)m_Stance))
+		int stance = (int)m_Stance;
+		if (m_HasPushedStance && m_LastPushedStance == stance)
 			return;
 
-		m_Animator.SetInteger(s_Stance, (int)m_Stance);
-		m_Animator.SetFloat(s_StanceBlend, (float)m_Stance);
+		m_HasPushedStance = true;
+		m_LastPushedStance = stance;
+
+		UnitPresentationHub hub = UnitPresentationHub.Ensure(gameObject);
+		if (hub != null)
+		{
+			hub.TryPushStanceAnimator(m_Animator, stance, stance);
+			return;
+		}
+
+		m_Animator.SetInteger(s_Stance, stance);
+		m_Animator.SetFloat(s_StanceBlend, stance);
 	}
 
 	private void UpdateBusyFlag()

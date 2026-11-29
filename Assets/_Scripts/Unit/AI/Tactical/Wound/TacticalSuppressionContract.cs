@@ -172,7 +172,8 @@ public static class TacticalSuppressionContract
 		UnitDiagnosticCounters.NoteSuppressionPeak(after);
 		UnitDiagnosticCounters.NoteSuppressionApplied();
 
-		UnitDiagnosticLog.Write(
+		if (UnitActionLog.Enabled)
+			UnitDiagnosticLog.Write(
 			_target,
 			UnitActionLog.SuppressionStimulus,
 			"unit=" + UnitActionLog.Slot(_target) +

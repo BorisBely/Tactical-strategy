@@ -149,6 +149,8 @@ public sealed class SquadCombatTests
 		readyHands.ApplyDefaultEquippedPose();
 		pair.Shooter.Selector.SetSelectedTargetForDiagnostics(
 			pair.Enemy.transform, enemyPos + Vector3.up * 1.2f);
+		// This harness tests ammo/reload, not visual barrel convergence.
+		pair.Shooter.Fire.RequireBarrelAlignedToFire = false;
 		return pair;
 	}
 

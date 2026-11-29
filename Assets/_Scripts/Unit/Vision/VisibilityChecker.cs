@@ -49,6 +49,26 @@ public sealed class VisibilityChecker
 				$"Exposure01={Exposure01:0.00}";
 		}
 	}
+
+	/// <summary>
+	/// One resolved ladder result. AimPoint is physically on the visible body sample.
+	/// RaysUsed is the actual number of probes (1 chest / 2 head / 3 near flank / 4 fallback).
+	/// </summary>
+	public struct VisionProbeResult
+	{
+		public bool IsVisible;
+		public Vector3 AimPoint;
+		public float Exposure01;
+		public VisionSteppedStep Step;
+		public VisionVisiblePart VisiblePart;
+		public VisionCoverState CoverState;
+		public int RaysUsed;
+		public bool BudgetExhausted;
+	}
+	#endregion
+
+	#region Constants
+	private const float c_CloseFlankFallbackMeters = 12f;
 	#endregion
 
 	#region Construction
@@ -91,12 +111,7 @@ public sealed class VisibilityChecker
 	}
 
 	/// <summary>
-	/// Stepped single-sensor ladder: chest center → crown → chest flanks
-	/// (shoulder width, one ray each side), early exit on first visible step.
-	/// Max 4 rays per pair, average ~1 (open field resolves on the chest ray).
-	/// Hit zones are damage-only; the sensor reads only these probe points.
-	/// <paramref name="_budgetExhausted"/> = the pair was NOT tested (budget
-	/// spent): the caller must defer without writing a negative LOS cache entry.
+	/// Backward-compatible view of the adaptive ladder.
 	/// </summary>
 	public bool TryResolveSteppedAimPoint(
 		Vector3 _eye,
@@ -108,34 +123,61 @@ public sealed class VisibilityChecker
 		out VisionSteppedStep _step,
 		out bool _budgetExhausted)
 	{
-		_aimPoint = Vector3.zero;
-		_exposure01 = VisionSteppedExposure.HiddenExposure;
-		_step = VisionSteppedStep.Hidden;
-		_budgetExhausted = false;
+		bool visible = TryResolveSteppedAimPointEx(
+			_eye,
+			_opponentRoot,
+			_chestCollider,
+			_headCollider,
+			out VisionProbeResult result);
+		_aimPoint = result.AimPoint;
+		_exposure01 = result.Exposure01;
+		_step = result.Step;
+		_budgetExhausted = result.BudgetExhausted;
+		return visible;
+	}
+
+	/// <summary>
+	/// Adaptive silhouette ladder: chest → head/crown → nearest flank →
+	/// far flank only as a rare close-range fallback. Early exit on the first
+	/// visible sample. Open field = 1 ray, window = 2, corner = 3.
+	/// <paramref name="result"/>.BudgetExhausted = the pair was NOT tested;
+	/// the caller must defer without writing a negative LOS cache entry.
+	/// </summary>
+	public bool TryResolveSteppedAimPointEx(
+		Vector3 _eye,
+		Transform _opponentRoot,
+		Collider _chestCollider,
+		Collider _headCollider,
+		out VisionProbeResult result)
+	{
+		result = default;
+		result.Exposure01 = VisionSteppedExposure.HiddenExposure;
+		result.Step = VisionSteppedStep.Hidden;
+		result.VisiblePart = VisionVisiblePart.None;
+		result.CoverState = VisionCoverState.Hidden;
 
 		if (_opponentRoot == null)
 			return false;
+
+		int raysUsed = 0;
 
 		// Step 1: chest center — full exposure.
 		if (_chestCollider != null)
 		{
 			Vector3 chestPoint = _chestCollider.bounds.center;
-			if (ProbeSteppedPoint(_eye, chestPoint, _opponentRoot, _chestCollider, out bool chestBudgetOut))
+			if (ProbeSteppedPoint(
+				    _eye, chestPoint, _opponentRoot, _chestCollider,
+				    out bool chestBudgetOut, ref raysUsed))
 			{
-				_aimPoint = chestPoint;
-				_exposure01 = VisionSteppedExposure.ChestExposure;
-				_step = VisionSteppedStep.Chest;
-				return true;
+				return Visible(ref result, chestPoint, VisionSteppedExposure.ChestExposure,
+					VisionSteppedStep.Chest, VisionVisiblePart.Chest, VisionCoverState.Open, raysUsed);
 			}
 
 			if (chestBudgetOut)
-			{
-				_budgetExhausted = true;
-				return false;
-			}
+				return Exhausted(ref result, raysUsed);
 		}
 
-		// Step 2: crown — head-only cover (parapet / trench / window).
+		// Step 2: crown — head-only cover (parapet / window).
 		Vector3 crownPoint;
 		Collider crownPrimary = _headCollider != null ? _headCollider : _chestCollider;
 		if (crownPrimary != null)
@@ -147,27 +189,24 @@ public sealed class VisibilityChecker
 			}
 			else
 			{
-				crownPoint = _chestCollider.bounds.center + Vector3.up * VisionSteppedExposure.CrownFallbackHeightMeters;
+				crownPoint = _chestCollider.bounds.center +
+				             Vector3.up * VisionSteppedExposure.CrownFallbackHeightMeters;
 			}
 
-			if (ProbeSteppedPoint(_eye, crownPoint, _opponentRoot, crownPrimary, out bool crownBudgetOut))
+			if (ProbeSteppedPoint(
+				    _eye, crownPoint, _opponentRoot, crownPrimary,
+				    out bool crownBudgetOut, ref raysUsed))
 			{
-				_aimPoint = crownPoint;
-				_exposure01 = VisionSteppedExposure.CrownExposure;
-				_step = VisionSteppedStep.Crown;
-				return true;
+				return Visible(ref result, crownPoint, VisionSteppedExposure.CrownExposure,
+					VisionSteppedStep.Crown, VisionVisiblePart.Head, VisionCoverState.Partial, raysUsed);
 			}
 
 			if (crownBudgetOut)
-			{
-				_budgetExhausted = true;
-				return false;
-			}
+				return Exhausted(ref result, raysUsed);
 		}
 
-		// Steps 3-4: flanks on the chest surface (narrow cover: pillar / tree).
-		// Probe points sit ON the body (inset from the side surface), never in
-		// the air beside it — a ray into empty air can never hit the target.
+		// Steps 3-4: flanks on the chest surface. Probe the observer-facing
+		// flank first; the opposite flank is only a close-range fallback.
 		if (_chestCollider != null)
 		{
 			Bounds cb = _chestCollider.bounds;
@@ -176,34 +215,91 @@ public sealed class VisibilityChecker
 			if (axis.sqrMagnitude < 1e-6f)
 				axis = Vector3.right;
 			axis.Normalize();
-			// Shoulder half-width = chest AABB support along the shoulder axis
-			// (NOT extents.x: a rotated unit's local axes don't match world).
+
 			float shoulderHalfWidth =
 				Mathf.Abs(axis.x) * cb.extents.x +
 				Mathf.Abs(axis.y) * cb.extents.y +
 				Mathf.Abs(axis.z) * cb.extents.z;
 			float half = VisionSteppedExposure.FlankHalfOffset(shoulderHalfWidth);
 
-			for (int side = -1; side <= 1; side += 2)
+			float nearSide = ResolveNearFlankSign(_opponentRoot, axis);
+			VisionVisiblePart nearPart = nearSide > 0f
+				? VisionVisiblePart.RightFlank
+				: VisionVisiblePart.LeftFlank;
+			VisionVisiblePart farPart = nearSide > 0f
+				? VisionVisiblePart.LeftFlank
+				: VisionVisiblePart.RightFlank;
+
+			Vector3 nearPoint = cb.center + axis * (half * nearSide);
+			if (ProbeSteppedPoint(
+				    _eye, nearPoint, _opponentRoot, _chestCollider,
+				    out bool nearBudgetOut, ref raysUsed))
 			{
-				Vector3 flankPoint = cb.center + axis * (half * side);
-				if (ProbeSteppedPoint(_eye, flankPoint, _opponentRoot, _chestCollider, out bool flankBudgetOut))
+				return Visible(ref result, nearPoint, VisionSteppedExposure.FlankExposure,
+					VisionSteppedStep.Flank, nearPart, VisionCoverState.Partial, raysUsed);
+			}
+
+			if (nearBudgetOut)
+				return Exhausted(ref result, raysUsed);
+
+			float distance = Vector3.Distance(_eye, cb.center);
+			if (distance <= c_CloseFlankFallbackMeters)
+			{
+				Vector3 farPoint = cb.center - axis * (half * nearSide);
+				if (ProbeSteppedPoint(
+					    _eye, farPoint, _opponentRoot, _chestCollider,
+					    out bool farBudgetOut, ref raysUsed))
 				{
-					_aimPoint = flankPoint;
-					_exposure01 = VisionSteppedExposure.FlankExposure;
-					_step = VisionSteppedStep.Flank;
-					return true;
+					return Visible(ref result, farPoint, VisionSteppedExposure.FlankExposure,
+						VisionSteppedStep.Flank, farPart, VisionCoverState.Partial, raysUsed);
 				}
 
-				if (flankBudgetOut)
-				{
-					_budgetExhausted = true;
-					return false;
-				}
+				if (farBudgetOut)
+					return Exhausted(ref result, raysUsed);
 			}
 		}
 
+		result.RaysUsed = raysUsed;
 		return false;
+	}
+
+	private static bool Visible(
+		ref VisionProbeResult _result,
+		Vector3 _aimPoint,
+		float _exposure01,
+		VisionSteppedStep _step,
+		VisionVisiblePart _part,
+		VisionCoverState _coverState,
+		int _raysUsed)
+	{
+		_result.IsVisible = true;
+		_result.AimPoint = _aimPoint;
+		_result.Exposure01 = _exposure01;
+		_result.Step = _step;
+		_result.VisiblePart = _part;
+		_result.CoverState = _coverState;
+		_result.RaysUsed = _raysUsed;
+		_result.BudgetExhausted = false;
+		return true;
+	}
+
+	private static bool Exhausted(ref VisionProbeResult _result, int _raysUsed)
+	{
+		_result.IsVisible = false;
+		_result.RaysUsed = _raysUsed;
+		_result.BudgetExhausted = true;
+		return false;
+	}
+
+	private float ResolveNearFlankSign(Transform _opponentRoot, Vector3 _shoulderAxis)
+	{
+		if (m_SelfRoot == null)
+			return 1f;
+
+		Vector3 toObserver = m_SelfRoot.position - _opponentRoot.position;
+		toObserver.y = 0f;
+		float dot = Vector3.Dot(toObserver, _shoulderAxis);
+		return dot < 0f ? -1f : 1f;
 	}
 
 	private bool ProbeSteppedPoint(
@@ -211,9 +307,11 @@ public sealed class VisibilityChecker
 		Vector3 _point,
 		Transform _opponentRoot,
 		Collider _primaryTargetCollider,
-		out bool _budgetExhausted)
+		out bool _budgetExhausted,
+		ref int _raysUsed)
 	{
 		_budgetExhausted = false;
+		_raysUsed++;
 		bool visible = HasLineOfSightToPointEx(
 			_eye,
 			_point,
@@ -320,6 +418,9 @@ public sealed class VisibilityChecker
 				continue;
 			if (hc.transform.IsChildOf(m_SelfRoot))
 				continue;
+			// Future glass hook: marked panes are not cover walls for vision.
+			if (TacticalTransparency.IsMarked(hc))
+				continue;
 			if (hc.isTrigger && !hc.transform.IsChildOf(_opponentRoot) && hc != _primaryTargetCollider)
 				continue;
 
@@ -403,6 +504,8 @@ public sealed class VisibilityChecker
 			if (hc == null)
 				continue;
 			if (hc.transform.IsChildOf(m_SelfRoot))
+				continue;
+			if (TacticalTransparency.IsMarked(hc))
 				continue;
 			if (hc.transform == _visibleTarget || hc.transform.IsChildOf(_visibleTarget))
 				return false;

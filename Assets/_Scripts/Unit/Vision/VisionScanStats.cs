@@ -158,6 +158,20 @@ public sealed class VisionScanStats
 		CandidatesByBucket[idx]++;
 	}
 
+	/// <summary>Phase 3: same histogram without the Sqrt (thresholds squared).</summary>
+	public void AddCandidateDistanceSq(float _distanceSq)
+	{
+		float d = Mathf.Max(0f, _distanceSq);
+		VisionDistanceBucket bucket = d < 400f
+			? VisionDistanceBucket.Near20
+			: d < 10000f
+				? VisionDistanceBucket.Mid100
+				: d < 250000f
+					? VisionDistanceBucket.Far500
+					: VisionDistanceBucket.Beyond500;
+		CandidatesByBucket[(int)bucket]++;
+	}
+
 	public void NotifyContactCreated()
 	{
 		ContactsCreated++;

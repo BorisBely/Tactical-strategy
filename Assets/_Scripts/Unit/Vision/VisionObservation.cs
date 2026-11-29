@@ -13,6 +13,12 @@ public struct VisionObservation
 	public float DistanceSq;
 	public bool IsVisible;
 
+	/// <summary>Body sample that produced the aim point. Legs/pelvis never appear here.</summary>
+	public VisionVisiblePart VisiblePart;
+
+	/// <summary>Silhouette exposure: Open chest, Partial head/flank, Hidden.</summary>
+	public VisionCoverState CoverState;
+
 	/// <summary>Horizontal angle (degrees) from observer forward XZ to aim/target point. 0 = center of gaze.</summary>
 	public float FovOffsetDegrees;
 

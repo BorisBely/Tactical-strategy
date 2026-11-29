@@ -73,6 +73,8 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 	private bool m_BonesResolved;
 	private float m_LastRootYaw;
 	private bool m_HasLastRootYaw;
+	private UnitSpineLean m_SpineLean;
+	private bool m_AimAllowedThisFrame;
 	#endregion
 
 	#region Public Properties
@@ -108,6 +110,7 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 	{
 		ResolveReferences();
 		ResolveBones();
+		m_SpineLean = GetComponent<UnitSpineLean>();
 	}
 
 	private void OnDisable()
@@ -127,10 +130,21 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 	{
 		// ClickToMove читает WantsRootRecenter в Update — флаг считаем до поворота корня.
 		EvaluateRecenterFlag();
+
+		UnitPresentationHub hub = UnitPresentationHub.Ensure(gameObject);
+		m_AimAllowedThisFrame = hub == null || hub.TryBeginAim();
+		if (!m_AimAllowedThisFrame)
+			return;
+
+		if (m_SpineLean == null)
+			m_SpineLean = GetComponent<UnitSpineLean>();
+		m_SpineLean?.EvaluateLeanNow();
 	}
 
 	private void LateUpdate()
 	{
+		if (!m_AimAllowedThisFrame)
+			return;
 		if (!m_BonesResolved)
 			ResolveBones();
 		if (!m_BonesResolved)
@@ -142,6 +156,10 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 		ApplySpineYaw(m_SmoothedSpineYaw);
 		EvaluateSpinePitchForCombatWalk();
 		ApplySpinePitch(m_SmoothedSpinePitch);
+
+		if (m_SpineLean == null)
+			m_SpineLean = GetComponent<UnitSpineLean>();
+		m_SpineLean?.ApplyLatePose();
 	}
 	#endregion
 
