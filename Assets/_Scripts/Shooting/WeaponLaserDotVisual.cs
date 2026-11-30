@@ -96,14 +96,14 @@ public sealed class WeaponLaserDotVisual : MonoBehaviour
 			return;
 		}
 
-		Vector3 origin = barrel.position + barrel.forward * c_BarrelRayStartOffset;
+		Vector3 direction = m_Weapon.AimForward;
+		Vector3 origin = barrel.position + direction * c_BarrelRayStartOffset;
 		if (!WeaponVfxUtility.IsWithinEffectDistance(origin, c_HideIfCameraFartherThan))
 		{
 			SetDotVisible(false);
 			return;
 		}
 
-		Vector3 direction = barrel.forward;
 		int hitCount = Physics.RaycastNonAlloc(
 			origin,
 			direction,

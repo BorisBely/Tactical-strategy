@@ -62,8 +62,12 @@ public sealed class UnitClickToMove : MonoBehaviour
 	#region Public Properties
 	public float RotateSpeed
 	{
-		get => m_LocomotionDriver.RotateSpeed;
-		set => m_LocomotionDriver.RotateSpeed = value;
+		get => m_LocomotionDriver != null ? m_LocomotionDriver.RotateSpeed : 6f;
+		set
+		{
+			if (m_LocomotionDriver != null)
+				m_LocomotionDriver.RotateSpeed = value;
+		}
 	}
 
 	public float FormationSpeedMultiplier
@@ -106,12 +110,13 @@ public sealed class UnitClickToMove : MonoBehaviour
 		}
 	}
 
-	public bool IsSprintMoveMode => m_LocomotionDriver.IsSprintMoveMode;
-	public bool IsRunMoveMode => m_LocomotionDriver.IsRunMoveMode;
-	public float AnimatorPlaybackSpeedMultiplier => m_LocomotionDriver.AnimatorPlaybackSpeedMultiplier;
-	public bool IsWalkOrRunMoveMode => m_LocomotionDriver.IsWalkOrRunMoveMode;
+	public bool IsSprintMoveMode => m_LocomotionDriver != null && m_LocomotionDriver.IsSprintMoveMode;
+	public bool IsRunMoveMode => m_LocomotionDriver != null && m_LocomotionDriver.IsRunMoveMode;
+	public float AnimatorPlaybackSpeedMultiplier =>
+		m_LocomotionDriver != null ? m_LocomotionDriver.AnimatorPlaybackSpeedMultiplier : 1f;
+	public bool IsWalkOrRunMoveMode => m_LocomotionDriver != null && m_LocomotionDriver.IsWalkOrRunMoveMode;
 	public bool DirectInputEnabled => m_EnableDirectInput;
-	public bool HasMoveIntent => m_LocomotionDriver.HasMoveIntent;
+	public bool HasMoveIntent => m_LocomotionDriver != null && m_LocomotionDriver.HasMoveIntent;
 	#endregion
 
 	#region Public Methods

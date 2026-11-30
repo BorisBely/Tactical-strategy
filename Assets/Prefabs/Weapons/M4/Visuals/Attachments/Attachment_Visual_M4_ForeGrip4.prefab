@@ -1,36 +1,5 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &352458737829273731
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 8799644183691554371}
-  m_Layer: 0
-  m_Name: LeftHandIkTarget_NotReady
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &8799644183691554371
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 352458737829273731}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0.2044103, y: 0.027718715, z: -0.8283215, w: -0.5208951}
-  m_LocalPosition: {x: -0.0181, y: -0.0471, z: -0.0937}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1432176539841908606}
-  m_LocalEulerAnglesHint: {x: 15.003, y: 18.705, z: 118.157}
 --- !u!1 &466521516129702550
 GameObject:
   m_ObjectHideFlags: 0
@@ -93,8 +62,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 3231270725436205633}
-  - {fileID: 8123456789012345708}
-  - {fileID: 8799644183691554371}
   - {fileID: 657791036997787289}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: -0.265, y: 18.636, z: 102.025}
@@ -201,34 +168,3 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &8123456789012345700
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 8123456789012345708}
-  m_Layer: 0
-  m_Name: LeftHandIkTarget
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &8123456789012345708
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8123456789012345700}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0.071061224, y: 0.05707858, z: 0.80601096, w: 0.5848408}
-  m_LocalPosition: {x: -0.0852, y: -0.0352, z: -0.0961}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1432176539841908606}
-  m_LocalEulerAnglesHint: {x: -0.51, y: 10.447, z: 108.024}

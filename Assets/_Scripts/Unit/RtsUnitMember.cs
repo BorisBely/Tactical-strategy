@@ -6526,10 +6526,10 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	private bool IsExecutingMoveOrder()
 	{
-		if (m_ClickToMove != null)
-			return m_ClickToMove.HasMoveIntent;
 		if (m_LocomotionDriver != null)
 			return m_LocomotionDriver.HasMoveIntent;
+		if (m_ClickToMove != null)
+			return m_ClickToMove.HasMoveIntent;
 
 		return false;
 	}

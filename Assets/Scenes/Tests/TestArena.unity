@@ -8784,7 +8784,6 @@ GameObject:
   - component: {fileID: 2089553784}
   - component: {fileID: 2089553783}
   - component: {fileID: 2089553782}
-  - component: {fileID: 2089553781}
   - component: {fileID: 2089553780}
   - component: {fileID: 2089553779}
   - component: {fileID: 2089553778}
@@ -8795,19 +8794,16 @@ GameObject:
   - component: {fileID: 2089553773}
   - component: {fileID: 2089553772}
   - component: {fileID: 2089553771}
-  - component: {fileID: 2089553770}
   - component: {fileID: 2089553769}
   - component: {fileID: 2089553768}
   - component: {fileID: 2089553767}
   - component: {fileID: 2089553766}
-  - component: {fileID: 2089553765}
   - component: {fileID: 2089553764}
   - component: {fileID: 2089553763}
   - component: {fileID: 2089553762}
   - component: {fileID: 2089553761}
   - component: {fileID: 2089553760}
   - component: {fileID: 2089553759}
-  - component: {fileID: 2089553758}
   - component: {fileID: 2089553757}
   - component: {fileID: 2089553756}
   - component: {fileID: 2089553755}
@@ -9028,6 +9024,7 @@ MonoBehaviour:
   m_ContactRegistry: {fileID: 2089553725}
   m_FireController: {fileID: 2089553773}
   m_DebugDecision: 0
+  m_MinDecisionIntervalSeconds: 0.1
 --- !u!114 &2089553723
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9062,6 +9059,7 @@ MonoBehaviour:
   m_SwitchThreshold: 0.45
   m_WeaponSuitabilityWeight: 0.35
   m_MissionBonus: 0.6
+  m_MinSelectionIntervalSeconds: 0.1
   m_LayerMask:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -10038,6 +10036,7 @@ MonoBehaviour:
   m_RequireNavAgentMoving: 1
   m_ApplySpatialPreset: 1
   m_SpatialMaxDistance: 14
+  m_MaxPlanarDistanceFromListener: 25
   m_SyncAudioSourceWorldPositionToEmitPoint: 1
   m_VolumeJitter: 0.05
   m_PitchJitter: 0.035
@@ -10196,11 +10195,7 @@ MonoBehaviour:
   m_Stance: {fileID: 2089553790}
   m_VehiclePassengerState: {fileID: 0}
   m_RuntimeTuner: {fileID: 0}
-  m_DefaultRightWeight: 0.35
   m_DefaultLeftWeight: 0.9
-  m_StanceIkBlendSeconds: 0.2
-  m_RightTargetMaxMetersPerSecond: 2.5
-  m_RightTargetMaxDegreesPerSecond: 540
 --- !u!114 &2089553757
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10217,6 +10212,7 @@ MonoBehaviour:
   m_GripResolver: {fileID: 2089553756}
   m_RuntimeTuner: {fileID: 0}
   m_EquippedWeaponPose: {fileID: 2089553787}
+  m_WeaponAiming: {fileID: 0}
   m_MagazineLoading: {fileID: 0}
   m_WeaponReload: {fileID: 0}
   m_SelfStabilization: {fileID: 0}
@@ -10273,27 +10269,6 @@ MonoBehaviour:
   m_LeftElbowHintWeight: 1
   m_DrawIkTargetGizmo: 0
   m_LogProximityIk: 0
---- !u!114 &2089553758
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2089553713}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f24f718f8cf628a4dbf54f93c5ba19cc, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::UnitWeaponMalfunctionController
-  m_WeaponRuntime: {fileID: 2089553778}
-  m_ReloadController: {fileID: 2089553775}
-  m_FireController: {fileID: 2089553773}
-  m_ShellEjection: {fileID: 2089553764}
-  m_CharacterInventory: {fileID: 2089553789}
-  m_Equipment: {fileID: 2089553788}
-  m_LightShareInMixedTier: 0.5
-  m_MalfunctionBoltRearmDelaySeconds: 0.08
-  m_DebugLastJamRoll: 
 --- !u!114 &2089553759
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10398,47 +10373,6 @@ MonoBehaviour:
   m_ImpactAudio: {fileID: 0}
   m_DefaultPoolCapacity: 12
   m_MaxPoolSize: 48
---- !u!114 &2089553765
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2089553713}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e8f2a1b9c6d47e0b3a5d8c1f0e29476, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::UnitWeaponArmRecoil
-  m_Animator: {fileID: 2089553797}
-  m_Equipment: {fileID: 2089553788}
-  m_WeaponRecoil: {fileID: 2089553767}
-  m_FireController: {fileID: 2089553773}
-  m_WeaponRuntime: {fileID: 2089553778}
-  m_MaxArmImpulse: 2.5
-  m_ArmResponseTau: 0.13
-  m_ShoulderResponseTau: 0.18
-  m_RecoveryTau: 0.13
-  m_ArmShotCatchup: 0.9
-  m_ShoulderShotCatchup: 0.5
-  m_ShoulderStrength: 1.5
-  m_ShoulderPitch: 2.5
-  m_ShoulderYaw: 0.8
-  m_ShoulderRoll: 0.45
-  m_MaxShoulderPitch: 3
-  m_MaxShoulderYaw: 2
-  m_MaxShoulderRoll: 2
-  m_ShoulderCarry: 0.22
-  m_ElbowCarry: 0.5
-  m_ElbowStrength: 1.5
-  m_ElbowBackward: 0
-  m_ElbowDown: 0
-  m_MaxPoleRotation: 18
-  m_FullQualityDistanceMeters: 12
-  m_LightQualityDistanceMeters: 25
-  m_QualityCheckIntervalSeconds: 0.25
-  m_DebugDraw: 0
-  m_LogOnShot: 0
 --- !u!114 &2089553766
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10587,20 +10521,6 @@ MonoBehaviour:
   m_DebugSeriesPauseSeconds: 0
   m_DebugPauseRemainingSeconds: 0
   m_DebugPhase: Idle
---- !u!114 &2089553770
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2089553713}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c4e8a1f92d6b4c0e9b3d7e2f5a8c1d4e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::UnitWeaponAutoFireWhenAimed
-  m_FireController: {fileID: 2089553773}
-  m_FireDisciplineController: {fileID: 2089553769}
 --- !u!114 &2089553771
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10756,7 +10676,6 @@ MonoBehaviour:
   m_MaxDistance: 650
   m_BarrelRayStartOffset: 0.08
   m_TriggerInteraction: 1
-  m_TargetLeadFactor: 1
   m_BaseSpreadToDegrees: 0.35
   m_MinHalfAngleDegrees: 0.04
   m_MaxHalfAngleDegrees: 12
@@ -10805,7 +10724,6 @@ MonoBehaviour:
   m_Animator: {fileID: 2089553797}
   m_LeftHandAnchor: {fileID: 568185690}
   m_Equipment: {fileID: 2089553788}
-  m_MalfunctionController: {fileID: 2089553758}
   m_ClickToMove: {fileID: 0}
   m_LocomotionDriver: {fileID: 0}
   m_ReloadAudioSource: {fileID: 0}
@@ -10981,24 +10899,13 @@ MonoBehaviour:
   m_HipFireWalkBarrelLiftStand: 4
   m_MaxHipFireWalkYawDegrees: 14
   m_PitchSmoothTime: 0.13
+  m_MaxCombatAimPitchDegrees: 45
+  m_MaxCombatAimYawTrimDegrees: 6
   m_DebugIsActive: 0
   m_DebugWantsRootRecenter: 0
   m_DebugBodyToTargetYaw: 0
   m_DebugSmoothedSpineYaw: 0
   m_DebugSmoothedSpinePitch: 0
---- !u!114 &2089553781
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2089553713}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e7f3a1c94b2d4e608c5a7d91f0b36e48, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WeaponAimVisualBarrelSpinFlush
-  m_Aiming: {fileID: 2089553782}
 --- !u!114 &2089553782
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11046,17 +10953,22 @@ MonoBehaviour:
   m_AimYawSmoothTime: 0.04
   m_MaxArmAimYawDegrees: 5
   m_MaxArmAimPitchDegrees: 5
-  m_EnableWeaponModelAimCorrection: 1
+  m_UseSplitTorsoAim: 1
+  m_AimTorsoLayerName: AimPitchTorso
+  m_SpineAimMaxDegrees: 45
+  m_TorsoTreeFullAimDegrees: 90
+  m_AimTrimGain: 0.6
+  m_AimTrimPitchMaxDegrees: 10
+  m_AimTrimYawMaxDegrees: 6
+  m_AimTrimSmoothTime: 0.12
+  m_ApplyWeaponVisualAim: 1
+  m_WeaponVisualChildName: Visual
+  m_WeaponVisualAimSmoothTime: 0.05
   m_WeaponModelYawLimitDegrees: 5
   m_WeaponModelPitchUpLimitDegrees: 18
   m_WeaponModelPitchDownLimitDegrees: 10
-  m_WeaponModelCorrectionSmoothTime: 0.04
   m_SofterWeaponModelCorrectionWhileFiring: 1
   m_WeaponModelCorrectionSmoothTimeWhileFiring: 0.12
-  m_LeanAimYawLimitDegrees: 36
-  m_AlignBarrelToBodyWhenReadyNoTarget: 1
-  m_BodyAlignYawLimitDegrees: 90
-  m_BodyAlignYawSmoothTime: 0.02
   m_FireRaiseAimCorrectionEaseSeconds: 0.22
   m_LogReadyBodyAlign: 0
   m_LogReadyBodyAlignIntervalSeconds: 0.25
@@ -11091,6 +11003,12 @@ MonoBehaviour:
   m_DebugSmoothedPitch01: 0
   m_DebugWalkPitchCompensationDegrees: 0
   m_DebugAimLayerWeight: 0
+  m_DebugWeaponAimPitchDegrees: 0
+  m_DebugSpineAimTargetDegrees: 0
+  m_DebugAimTrimPitchDegrees: 0
+  m_DebugAimTrimYawDegrees: 0
+  m_DebugAimTorsoPitch01: 0
+  m_DebugAimTorsoLayerWeight: 0
   m_DrawBarrelForwardRay: 0
   m_BarrelForwardRayLength: 120
   m_BarrelForwardRayColor: {r: 1, g: 0.85, b: 0, a: 0.95}
@@ -11239,15 +11157,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UnitEquippedWeaponPose
   m_UnitEquipment: {fileID: 2089553788}
   m_ReadyHands: {fileID: 2089553785}
-  m_MagazineLoading: {fileID: 2089553776}
-  m_WeaponReload: {fileID: 2089553775}
-  m_SelfStabilization: {fileID: 0}
-  m_StabilizeOther: {fileID: 0}
-  m_BusyState: {fileID: 2089553777}
   m_RagdollController: {fileID: 0}
-  m_RuntimeTuner: {fileID: 0}
   m_RocketLauncherOrder: {fileID: 0}
-  m_Stance: {fileID: 0}
   m_Animator: {fileID: 0}
   m_VehiclePassengerState: {fileID: 0}
   m_FallbackBlendDuration: 0.28
@@ -11275,9 +11186,7 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  m_LogHighReadyToPreAim: 0
-  m_LogStandingPoseSwitch: 0
-  m_LogPoseOwnership: 0
+  m_LogPoseTransitions: 0
 --- !u!114 &2089553788
 MonoBehaviour:
   m_ObjectHideFlags: 0

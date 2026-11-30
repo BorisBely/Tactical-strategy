@@ -531,6 +531,7 @@ public static class StandaloneWeaponsBuilder
 		{
 			instance.name = _config.EquippedPrefabFileName;
 			EquippedWeaponHierarchySetup.ApplyToRoot(instance);
+			EquippedWeaponHierarchySetup.NormalizeVisualMeshHierarchy(instance);
 			AlignMagazineSocketFromBuiltInMag(instance, _config.SourceMagChildName);
 			EnsureFolder(c_EquippedRoot);
 			return PrefabUtility.SaveAsPrefabAsset(instance, equippedPath);

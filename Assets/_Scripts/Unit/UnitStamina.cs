@@ -84,10 +84,10 @@ public class UnitStamina : MonoBehaviour
 		m_ReadyHands = GetComponent<UnitWeaponReadyHandsLayer>();
 		m_CombatCondition = GetComponent<UnitCombatCondition>();
 
-		if (m_ClickToMove != null)
-			m_BaseRotateSpeed = m_ClickToMove.RotateSpeed;
-		else if (m_NavDriver != null)
+		if (m_NavDriver != null)
 			m_BaseRotateSpeed = m_NavDriver.RotateSpeed;
+		else if (m_ClickToMove != null)
+			m_BaseRotateSpeed = m_ClickToMove.RotateSpeed;
 
 		UnitCombatRankDefinition rank = m_CombatStats != null ? m_CombatStats.RankPreset : null;
 		m_RankReduction = rank != null ? rank.WeightPenaltyReduction : 0f;

@@ -126,6 +126,55 @@ public static class EquippedWeaponHierarchySetup
 		Debug.Log($"Equipped rig applied to '{_root.name}' (template: {templateRoot.name}). Reposition sockets for AK geometry.", _root);
 	}
 
+	/// <summary>
+	/// Переносит корневой меш модели в дочернюю пустышку под Visual (как у M4/AK)
+	/// и убирает с корня MeshCollider, оставляя на корне только rig-компоненты.
+	/// </summary>
+	public static void NormalizeVisualMeshHierarchy(GameObject _root)
+	{
+		if (_root == null)
+			return;
+
+		var visual = _root.transform.Find("Visual");
+		if (visual == null)
+			return;
+
+		var rootFilter = _root.GetComponent<MeshFilter>();
+		var rootRenderer = _root.GetComponent<MeshRenderer>();
+		if (rootFilter != null || rootRenderer != null)
+		{
+			var partName = rootFilter != null && rootFilter.sharedMesh != null
+				? rootFilter.sharedMesh.name
+				: _root.name;
+
+			var part = new GameObject(partName);
+			Undo.RegisterCreatedObjectUndo(part, "Create " + partName);
+			part.layer = _root.layer;
+			part.transform.position = _root.transform.position;
+			part.transform.rotation = _root.transform.rotation;
+			part.transform.localScale = _root.transform.lossyScale;
+			part.transform.SetParent(visual, true);
+
+			if (rootFilter != null)
+			{
+				var filter = Undo.AddComponent<MeshFilter>(part);
+				EditorUtility.CopySerialized(rootFilter, filter);
+				Undo.DestroyObjectImmediate(rootFilter);
+			}
+
+			if (rootRenderer != null)
+			{
+				var renderer = Undo.AddComponent<MeshRenderer>(part);
+				EditorUtility.CopySerialized(rootRenderer, renderer);
+				Undo.DestroyObjectImmediate(rootRenderer);
+			}
+		}
+
+		var rootCollider = _root.GetComponent<MeshCollider>();
+		if (rootCollider != null)
+			Undo.DestroyObjectImmediate(rootCollider);
+	}
+
 	private static Transform EnsureChild(Transform _parent, string _name)
 	{
 		var existing = _parent.Find(_name);

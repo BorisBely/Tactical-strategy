@@ -50,6 +50,7 @@ public sealed class UnitFactionConfigurator : MonoBehaviour
 	public void ApplyConfiguration()
 	{
 		CacheComponents();
+		EnsureLifeGate();
 		EnsureHealthRuntimeControllers();
 
 		UnitTeamId team = m_RuntimeConfig.Team;
@@ -85,6 +86,13 @@ public sealed class UnitFactionConfigurator : MonoBehaviour
 		UnitActionLogBinder logBinder = UnitActionLogSession.EnsureBinder(gameObject);
 		if (logBinder != null)
 			logBinder.NotifyConfigured(m_RuntimeConfig);
+	}
+
+	private void Start()
+	{
+		CacheComponents();
+		EnsureLifeGate();
+		EnsureHealthRuntimeControllers();
 	}
 
 	/// <summary>Готовый конфиг для игрока (RTS, без прямого ввода).</summary>
@@ -153,6 +161,12 @@ public sealed class UnitFactionConfigurator : MonoBehaviour
 			m_BodyDecorations = GetComponentInChildren<UnitCharacterBodyDecorations>(true);
 		if (m_InventoryDecorations == null)
 			m_InventoryDecorations = GetComponentInChildren<UnitInventoryBodyDecorations>(true);
+	}
+
+	private void EnsureLifeGate()
+	{
+		if (!TryGetComponent(out UnitLifeGate _))
+			gameObject.AddComponent<UnitLifeGate>();
 	}
 
 	private void EnsureHealthRuntimeControllers()

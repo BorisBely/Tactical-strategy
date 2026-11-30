@@ -41,10 +41,6 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 	[Tooltip("QueryTriggerInteraction для Raycast.")]
 	[SerializeField] private QueryTriggerInteraction m_TriggerInteraction = QueryTriggerInteraction.Ignore;
 
-	[Header("Target Leading")]
-	[Tooltip("Доля упреждения по скорости цели (0 = без упреждения, 1 = полное физическое).")]
-	[SerializeField, Range(0f, 1.5f)] private float m_TargetLeadFactor = 1f;
-
 	[Header("Spread (множители к WeaponDefinition.BaseShotDispersion)")]
 	[Tooltip("Градусы половины конуса: BaseShotDispersion, патрон, модуль прицела, поза, умножить на этот коэффициент.")]
 	[SerializeField, Min(0.001f)] private float m_BaseSpreadToDegrees = 0.35f;
@@ -299,7 +295,7 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		m_ShotImpactEventPublishedThisShot = false;
 		Transform fireOrigin = weapon.FireOriginTransform;
 		Vector3 origin = fireOrigin.position + fireOrigin.forward * m_BarrelRayStartOffset;
-		Vector3 baseDirection = GetGameplayShotDirection(origin, fireOrigin, _ammo);
+		Vector3 baseDirection = GetGameplayShotDirection(origin, fireOrigin);
 		WeaponShotAccuracyContext accuracyContext = BuildAccuracyContext(_ammo);
 		Vector2 recoilOffset = m_RecoilController != null
 			? m_RecoilController.RecoilOffset
@@ -870,7 +866,7 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		return Vector3.Distance(fireOrigin.position, targetPoint);
 	}
 
-	private Vector3 GetGameplayShotDirection(Vector3 _origin, Transform _fireOrigin, AmmoDefinition _ammo)
+	private Vector3 GetGameplayShotDirection(Vector3 _origin, Transform _fireOrigin)
 	{
 		Transform target = m_TargetSelector != null ? m_TargetSelector.GetEngageableSelectedTarget() : null;
 		if (target == null)
@@ -879,23 +875,6 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		Vector3 targetPoint = m_TargetSelector.GetEngageableAimPointWorld();
 		if (targetPoint == Vector3.zero)
 			targetPoint = target.position;
-
-		// Упреждение по скорости цели
-		if (m_TargetLeadFactor > 0.0001f && m_TargetSelector != null)
-		{
-			Vector3 targetVelocity = m_TargetSelector.SelectedTargetVelocity;
-			if (targetVelocity.sqrMagnitude > 0.0001f)
-			{
-				float distance = Vector3.Distance(_origin, targetPoint);
-				float ammoVelocity = _ammo != null ? _ammo.Velocity : 400f;
-				if (ammoVelocity > 0.1f)
-				{
-					float timeOfFlight = distance / ammoVelocity;
-					Vector3 leadOffset = targetVelocity * (timeOfFlight * m_TargetLeadFactor);
-					targetPoint += leadOffset;
-				}
-			}
-		}
 
 		Vector3 toTarget = targetPoint - _origin;
 		return toTarget.sqrMagnitude > 1e-6f ? toTarget.normalized : (_fireOrigin != null ? _fireOrigin.forward : Vector3.forward);

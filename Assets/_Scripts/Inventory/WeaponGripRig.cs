@@ -2,8 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Read-only IK target references on equipped weapon prefab.
-/// Right: stance × pose under RightHandIK (or legacy Ready/NotReady names).
-/// Left: single LeftHandIK (ForeGrip overrides at resolve time).
+/// Left: single LeftHandIK (ForeGrip overrides at resolve time) — the only target infantry uses.
+/// Right: stance × pose under RightHandIK — consumed by rocket launchers only.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class WeaponGripRig : MonoBehaviour
@@ -80,7 +80,6 @@ public sealed class WeaponGripRig : MonoBehaviour
 
 	public bool HasRightHandIkTargets => CachedRightTargets.HasAny;
 	public bool HasLeftHandIk => LeftHandIk != null;
-	public bool HasValidGrips => HasRightHandIkTargets || m_RightHandGrip != null;
 
 	public void BuildCache()
 	{
@@ -133,11 +132,6 @@ public sealed class WeaponGripRig : MonoBehaviour
 		return CachedRightTargets.Pick(_stance, _pose);
 	}
 
-	public Transform GetRightHandTarget(WeaponStance _stance, bool _ready)
-	{
-		return GetRightHandTarget(_stance, _ready ? WeaponPoseState.Aiming : WeaponPoseState.LowReady);
-	}
-
 	public bool TryGetRightHandTargets(WeaponStance _stance, out Transform _lowReady, out Transform _pointAim)
 	{
 		if (!CachedRightTargets.HasAny)
@@ -168,115 +162,28 @@ public sealed class WeaponGripRig : MonoBehaviour
 		Transform _vehicleReady,
 		Transform _vehicleNotReady)
 	{
-		SetRightHandFullPoseTargets(
-			_standingNotReady, _standingNotReady, _standingReady, _standingReady,
-			_crouchNotReady, _crouchNotReady, _crouchReady, _crouchReady,
-			_vehicleNotReady, _vehicleNotReady, _vehicleReady, _vehicleReady);
-	}
+		m_StandingHoldNotReady = _standingNotReady;
+		m_StandingLowReady = _standingNotReady;
+		m_StandingHipFire = _standingReady;
+		m_StandingPointAim = _standingReady;
+		m_StandingAiming = _standingReady;
+		m_CrouchHoldNotReady = _crouchNotReady;
+		m_CrouchLowReady = _crouchNotReady;
+		m_CrouchHipFire = _crouchReady;
+		m_CrouchPointAim = _crouchReady;
+		m_CrouchAiming = _crouchReady;
+		m_VehicleHoldNotReady = _vehicleNotReady;
+		m_VehicleLowReady = _vehicleNotReady;
+		m_VehicleHipFire = _vehicleReady;
+		m_VehiclePointAim = _vehicleReady;
+		m_VehicleAiming = _vehicleReady;
 
-	public void SetRightHandFullPoseTargets(
-		Transform _standingLowReady,
-		Transform _standingHipFire,
-		Transform _standingPointAim,
-		Transform _standingAiming,
-		Transform _crouchLowReady,
-		Transform _crouchHipFire,
-		Transform _crouchPointAim,
-		Transform _crouchAiming,
-		Transform _vehicleLowReady,
-		Transform _vehicleHipFire,
-		Transform _vehiclePointAim,
-		Transform _vehicleAiming)
-	{
-		SetRightHandAllPoseTargets(
-			_standingLowReady, _standingLowReady, _standingHipFire, _standingPointAim, _standingAiming,
-			_crouchLowReady, _crouchLowReady, _crouchHipFire, _crouchPointAim, _crouchAiming,
-			_vehicleLowReady, _vehicleLowReady, _vehicleHipFire, _vehiclePointAim, _vehicleAiming);
-	}
-
-	public void SetRightHandAllPoseTargets(
-		Transform _standingHoldNotReady,
-		Transform _standingLowReady,
-		Transform _standingHipFire,
-		Transform _standingPointAim,
-		Transform _standingAiming,
-		Transform _crouchHoldNotReady,
-		Transform _crouchLowReady,
-		Transform _crouchHipFire,
-		Transform _crouchPointAim,
-		Transform _crouchAiming,
-		Transform _vehicleHoldNotReady,
-		Transform _vehicleLowReady,
-		Transform _vehicleHipFire,
-		Transform _vehiclePointAim,
-		Transform _vehicleAiming)
-	{
-		m_StandingHoldNotReady = _standingHoldNotReady;
-		m_StandingLowReady = _standingLowReady;
-		m_StandingHipFire = _standingHipFire;
-		m_StandingPointAim = _standingPointAim;
-		m_StandingAiming = _standingAiming;
-		m_CrouchHoldNotReady = _crouchHoldNotReady;
-		m_CrouchLowReady = _crouchLowReady;
-		m_CrouchHipFire = _crouchHipFire;
-		m_CrouchPointAim = _crouchPointAim;
-		m_CrouchAiming = _crouchAiming;
-		m_VehicleHoldNotReady = _vehicleHoldNotReady;
-		m_VehicleLowReady = _vehicleLowReady;
-		m_VehicleHipFire = _vehicleHipFire;
-		m_VehiclePointAim = _vehiclePointAim;
-		m_VehicleAiming = _vehicleAiming;
-
-		m_StandingReady = _standingPointAim;
-		m_StandingNotReady = _standingLowReady;
-		m_CrouchReady = _crouchPointAim;
-		m_CrouchNotReady = _crouchLowReady;
-		m_VehicleReady = _vehiclePointAim;
-		m_VehicleNotReady = _vehicleLowReady;
-		BuildCache();
-	}
-
-	public void SetHighReadyPoseTargets(
-		Transform _standingHighReady,
-		Transform _crouchHighReady,
-		Transform _vehicleHighReady)
-	{
-		m_StandingHighReady = _standingHighReady;
-		m_CrouchHighReady = _crouchHighReady;
-		m_VehicleHighReady = _vehicleHighReady;
-		BuildCache();
-	}
-
-	public void SetNotReadyPatrolPoseTargets(
-		Transform _standingHoldNotReadyPatrol,
-		Transform _crouchHoldNotReadyPatrol,
-		Transform _vehicleHoldNotReadyPatrol)
-	{
-		m_StandingHoldNotReadyPatrol = _standingHoldNotReadyPatrol;
-		m_CrouchHoldNotReadyPatrol = _crouchHoldNotReadyPatrol;
-		m_VehicleHoldNotReadyPatrol = _vehicleHoldNotReadyPatrol;
-		BuildCache();
-	}
-
-	public void SetHipFireWalkPoseTargets(
-		Transform _standingHipFireWalk,
-		Transform _crouchHipFireWalk,
-		Transform _vehicleHipFireWalk)
-	{
-		m_StandingHipFireWalk = _standingHipFireWalk;
-		m_CrouchHipFireWalk = _crouchHipFireWalk;
-		m_VehicleHipFireWalk = _vehicleHipFireWalk;
-		BuildCache();
-	}
-
-	public void SetHipFireCrouchWalkPoseTargets(
-		Transform _standingHipFireCrouchWalk,
-		Transform _crouchHipFireCrouchWalk,
-		Transform _vehicleHipFireCrouchWalk)
-	{
-		m_StandingHipFireCrouchWalk = _standingHipFireCrouchWalk;
-		m_CrouchHipFireCrouchWalk = _crouchHipFireCrouchWalk;
-		m_VehicleHipFireCrouchWalk = _vehicleHipFireCrouchWalk;
+		m_StandingReady = _standingReady;
+		m_StandingNotReady = _standingNotReady;
+		m_CrouchReady = _crouchReady;
+		m_CrouchNotReady = _crouchNotReady;
+		m_VehicleReady = _vehicleReady;
+		m_VehicleNotReady = _vehicleNotReady;
 		BuildCache();
 	}
 

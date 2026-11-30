@@ -337,7 +337,7 @@ public class UnitEquipment : MonoBehaviour
 
 	/// <summary>
 	/// Cache GripRig / ForeGrip hand targets. Call on equip and after attachment visual refresh.
-	/// Creates GripRig at runtime from ItemDefinition Ready IK if prefab was not migrated yet.
+	/// Targets are authored in prefabs; missing rigs are not generated at runtime.
 	/// </summary>
 	public void ResolveGripTargets()
 	{
@@ -351,9 +351,6 @@ public class UnitEquipment : MonoBehaviour
 			return;
 
 		WeaponGripRig gripRig = m_MainWeaponInstance.GetComponentInChildren<WeaponGripRig>(true);
-		if (gripRig == null || !gripRig.HasValidGrips)
-			gripRig = EnsureGripRigRuntime(m_MainWeaponInstance.transform, m_EquippedDefinition);
-
 		if (gripRig == null)
 			return;
 
@@ -363,7 +360,9 @@ public class UnitEquipment : MonoBehaviour
 		Transform foregripRoot = m_EquippedWeapon != null ? m_EquippedWeapon.UnderBarrelForegripVisualRoot : null;
 		if (foregripRoot != null)
 		{
-			WeaponForeGrip foreGrip = EnsureForeGripRuntime(foregripRoot, m_EquippedDefinition);
+			WeaponForeGrip foreGrip = foregripRoot.GetComponent<WeaponForeGrip>();
+			if (foreGrip == null)
+				foreGrip = foregripRoot.GetComponentInChildren<WeaponForeGrip>(true);
 			if (foreGrip != null && foreGrip.LeftHandGrip != null)
 			{
 				m_GripLeftHandTarget = foreGrip.LeftHandGrip;
@@ -372,95 +371,6 @@ public class UnitEquipment : MonoBehaviour
 		}
 
 		m_GripLeftHandTarget = gripRig.LeftHandIk;
-	}
-
-	private static WeaponGripRig EnsureGripRigRuntime(Transform _weaponRoot, ItemDefinition _)
-	{
-		if (_weaponRoot == null)
-			return null;
-
-		WeaponGripRig gripRig = _weaponRoot.GetComponent<WeaponGripRig>();
-		if (gripRig == null)
-			gripRig = _weaponRoot.gameObject.AddComponent<WeaponGripRig>();
-
-		Transform gripRoot = _weaponRoot.Find(WeaponGripRig.GripRigChildName);
-		if (gripRoot == null)
-		{
-			var go = new GameObject(WeaponGripRig.GripRigChildName);
-			gripRoot = go.transform;
-			gripRoot.SetParent(_weaponRoot, false);
-		}
-
-		Transform left = EnsureNamedChild(gripRoot, WeaponGripRig.LeftHandIkName);
-		if (left == null)
-			left = EnsureNamedChild(gripRoot, WeaponGripRig.LeftHandGripName);
-		gripRig.SetLeftHandIk(left);
-		EnsureRightHandIkTreeRuntime(gripRoot, gripRig);
-
-		return gripRig;
-	}
-
-	private static void EnsureRightHandIkTreeRuntime(Transform _gripRoot, WeaponGripRig _gripRig)
-	{
-		if (_gripRoot == null || _gripRig == null)
-			return;
-
-		Transform rightRoot = _gripRoot.Find(WeaponGripRig.RightHandIkRootName)
-		                    ?? _gripRoot.Find(WeaponGripRig.RightHandRootName);
-		if (rightRoot == null)
-		{
-			var go = new GameObject(WeaponGripRig.RightHandIkRootName);
-			rightRoot = go.transform;
-			rightRoot.SetParent(_gripRoot, false);
-		}
-
-		Transform standing = EnsureNamedChild(rightRoot, WeaponGripRig.StandingName);
-		Transform crouch = EnsureNamedChild(rightRoot, WeaponGripRig.CrouchName);
-		Transform vehicle = EnsureNamedChild(rightRoot, WeaponGripRig.VehicleName);
-
-		_gripRig.SetRightHandPoseTargets(
-			EnsureNamedChild(standing, WeaponGripRig.ReadyName),
-			EnsureNamedChild(standing, WeaponGripRig.NotReadyName),
-			EnsureNamedChild(crouch, WeaponGripRig.ReadyName),
-			EnsureNamedChild(crouch, WeaponGripRig.NotReadyName),
-			EnsureNamedChild(vehicle, WeaponGripRig.ReadyName),
-			EnsureNamedChild(vehicle, WeaponGripRig.NotReadyName));
-	}
-
-	private static WeaponForeGrip EnsureForeGripRuntime(Transform _foregripRoot, ItemDefinition _)
-	{
-		if (_foregripRoot == null)
-			return null;
-
-		WeaponForeGrip foreGrip = _foregripRoot.GetComponent<WeaponForeGrip>();
-		if (foreGrip == null)
-			foreGrip = _foregripRoot.GetComponentInChildren<WeaponForeGrip>(true);
-		if (foreGrip == null)
-			foreGrip = _foregripRoot.gameObject.AddComponent<WeaponForeGrip>();
-
-		Transform left = foreGrip.LeftHandGrip;
-		if (left == null)
-		{
-			left = EnsureNamedChild(_foregripRoot, WeaponForeGrip.LeftHandGripName);
-			foreGrip.SetLeftHandGrip(left);
-		}
-
-		return foreGrip;
-	}
-
-	private static Transform EnsureNamedChild(Transform _parent, string _name)
-	{
-		Transform existing = _parent.Find(_name);
-		if (existing != null)
-			return existing;
-
-		var go = new GameObject(_name);
-		Transform t = go.transform;
-		t.SetParent(_parent, false);
-		t.localPosition = Vector3.zero;
-		t.localRotation = Quaternion.identity;
-		t.localScale = Vector3.one;
-		return t;
 	}
 
 	/// <summary>

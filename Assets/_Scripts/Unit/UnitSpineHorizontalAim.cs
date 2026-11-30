@@ -58,6 +58,12 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 	[SerializeField, Range(5f, 25f)] private float m_MaxHipFireWalkYawDegrees = 14f;
 	[SerializeField, Min(0.01f)] private float m_PitchSmoothTime = 0.13f;
 
+	[Header("Combat aim pitch")]
+	[Tooltip("Максимальный pitch торса в боевом прицеле. Выше угла включаются U90/D90 деревья торса.")]
+	[SerializeField, Range(10f, 75f)] private float m_MaxCombatAimPitchDegrees = 45f;
+	[Tooltip("Максимальный yaw-trim торса по остаточной ошибке ствола.")]
+	[SerializeField, Range(0f, 15f)] private float m_MaxCombatAimYawTrimDegrees = 6f;
+
 	[Header("Debug")]
 	[SerializeField] private bool m_DebugIsActive;
 	[SerializeField] private bool m_DebugWantsRootRecenter;
@@ -75,6 +81,9 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 	private bool m_HasLastRootYaw;
 	private UnitSpineLean m_SpineLean;
 	private bool m_AimAllowedThisFrame;
+	private bool m_CombatAimPitchActive;
+	private float m_CombatAimPitchTargetDegrees;
+	private float m_CombatAimYawTrimDegrees;
 	#endregion
 
 	#region Public Properties
@@ -90,13 +99,30 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 	public float BodyToTargetYawDegrees => m_DebugBodyToTargetYaw;
 	public bool IsSaturated =>
 		m_DebugIsActive && Mathf.Abs(m_SmoothedSpineYaw) >= m_MaxAbsorbDegrees - 0.5f;
+	public bool CombatAimPitchActive => m_CombatAimPitchActive;
+	public float CombatAimPitchTargetDegrees => m_CombatAimPitchTargetDegrees;
+
+	/// <summary>Vertical aim target from the weapon solver. Spine is the small-angle writer and final trim.</summary>
+	public void SetCombatAimPitch(float _pitchDegrees, bool _active, float _yawTrimDegrees)
+	{
+		m_CombatAimPitchActive = _active;
+		float maxPitch = Mathf.Max(1f, m_MaxCombatAimPitchDegrees);
+		m_CombatAimPitchTargetDegrees = _active
+			? Mathf.Clamp(_pitchDegrees, -maxPitch, maxPitch)
+			: 0f;
+		float maxYawTrim = Mathf.Max(0f, m_MaxCombatAimYawTrimDegrees);
+		m_CombatAimYawTrimDegrees = _active
+			? Mathf.Clamp(_yawTrimDegrees, -maxYawTrim, maxYawTrim)
+			: 0f;
+	}
 
 	public string FormatFacingDebugLine()
 	{
 		if (m_DebugIsActive)
 		{
 			return $"spine=ON absorb={m_SmoothedSpineYaw:F1}/{m_MaxAbsorbDegrees:F0} " +
-			       $"pitch={m_SmoothedSpinePitch:F1}/{m_MaxHipFireWalkPitchDegrees:F0} " +
+			       $"pitch={m_SmoothedSpinePitch:F1}/{m_MaxCombatAimPitchDegrees:F0} " +
+			       $"aimPitch={(m_CombatAimPitchActive ? 1 : 0)} trimYaw={m_CombatAimYawTrimDegrees:F1} " +
 			       $"recenter={(m_IsRecentering ? 1 : 0)} body↔target={m_DebugBodyToTargetYaw:F1}°";
 		}
 
@@ -124,6 +150,9 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 		m_DebugBodyToTargetYaw = 0f;
 		m_DebugSmoothedSpineYaw = 0f;
 		m_DebugSmoothedSpinePitch = 0f;
+		m_CombatAimPitchActive = false;
+		m_CombatAimPitchTargetDegrees = 0f;
+		m_CombatAimYawTrimDegrees = 0f;
 	}
 
 	private void Update()
@@ -280,7 +309,8 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 
 		float maxAbsorb = Mathf.Max(1f, m_MaxAbsorbDegrees);
 		m_SmoothedSpineYaw = Mathf.Clamp(m_SmoothedSpineYaw, -maxAbsorb, maxAbsorb);
-		float spineTarget = Mathf.Clamp(bodyToTargetYaw, -maxAbsorb, maxAbsorb);
+		float yawTrim = m_CombatAimPitchActive ? m_CombatAimYawTrimDegrees : 0f;
+		float spineTarget = Mathf.Clamp(bodyToTargetYaw + yawTrim, -maxAbsorb, maxAbsorb);
 		SmoothSpineYawToward(spineTarget);
 		m_DebugSmoothedSpineYaw = m_SmoothedSpineYaw;
 	}
@@ -495,10 +525,14 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 	private void EvaluateSpinePitchForCombatWalk()
 	{
 		float targetPitch = 0f;
-		// PointAim/Aiming walk: spine pitch stays 0 (vertical is AimPitch). Pose blend skip
-		// keeps PreAim muzzle-down from fighting the Aiming raise.
-		if (!IsReloadBusyNow() && !IsPoseBlendAnimatingNow() &&
-		    IsHipFireWalkNow() && TryGetBarrelWorldPitchDegrees(out float barrelPitch))
+		if (m_CombatAimPitchActive)
+		{
+			targetPitch = m_CombatAimPitchTargetDegrees;
+		}
+		// Aiming walk no longer drives a separate pitch here: the combat target already
+		// includes the small-angle spine solve and the closed-loop trim.
+		else if (!IsReloadBusyNow() && !IsPoseBlendAnimatingNow() &&
+		         IsHipFireWalkNow() && TryGetBarrelWorldPitchDegrees(out float barrelPitch))
 		{
 			float maxPitch = Mathf.Max(1f, m_MaxHipFireWalkPitchDegrees);
 			float desiredPitch = GetHipFireWalkNeutralPitchDegrees();

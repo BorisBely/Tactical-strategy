@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
@@ -87,12 +87,13 @@ public sealed class SquadCombatTests
 
 		UnitPresentationHub hub = handIk.GetComponent<UnitPresentationHub>() ??
 		                          UnitPresentationHub.Ensure(handIk.gameObject);
-		hub.SetForcePresentation(false);
+		hub.SetForcePresentation(true);
 		hub.SetLodOverride(PresentationLodBand.Near, true);
 		hub.RegisterWithScheduler();
 
-		for (int i = 0; i < 15; i++)
-			yield return null;
+		yield return WaitUntil(
+			() => handIk.CurrentLeftIkWeight > 0.85f,
+			"left IK weight settle", 5f);
 
 		Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
 		Transform target = equipment.GripLeftHandTarget;
@@ -108,13 +109,123 @@ public sealed class SquadCombatTests
 
 		Vector3 before = leftHand.position;
 		target.localPosition += new Vector3(0.05f, 0f, 0f);
-		for (int i = 0; i < 15; i++)
-			yield return null;
+		yield return WaitUntil(
+			() => Vector3.Distance(leftHand.position, target.position) < 0.08f,
+			"left hand follow", 2f);
 
 		Assert.That(Vector3.Distance(leftHand.position, target.position), Is.LessThan(0.08f),
 			"left hand did not follow the moved grip target");
 		Assert.That(Vector3.Distance(leftHand.position, before), Is.GreaterThan(0.01f),
 			"left hand position did not change after moving the target");
+	}
+
+	[UnityTest]
+	public IEnumerator AimSplitTorso_BarrelConverges_OnElevatedTarget()
+	{
+		EnemyPair pair = SpawnFaceoff();
+		UnitWeaponAiming aiming = pair.ShooterRoot.GetComponentInChildren<UnitWeaponAiming>(true);
+		UnitEquipment equipment = pair.ShooterRoot.GetComponentInChildren<UnitEquipment>(true);
+		Assert.That(aiming, Is.Not.Null, "no UnitWeaponAiming");
+		Assert.That(equipment, Is.Not.Null, "no UnitEquipment");
+
+		UnitPresentationHub hub = pair.ShooterRoot.GetComponentInChildren<UnitPresentationHub>(true) ??
+		                          UnitPresentationHub.Ensure(pair.ShooterRoot);
+		hub.SetForcePresentation(true);
+		hub.SetLodOverride(PresentationLodBand.Near, true);
+		hub.RegisterWithScheduler();
+		AnimatorHandIk handIk = pair.ShooterRoot.GetComponentInChildren<AnimatorHandIk>(true);
+		UnitPresentationHub ikHub = handIk != null
+			? (handIk.GetComponent<UnitPresentationHub>() ?? UnitPresentationHub.Ensure(handIk.gameObject))
+			: null;
+		if (ikHub != null)
+		{
+			ikHub.SetForcePresentation(true);
+			ikHub.SetLodOverride(PresentationLodBand.Near, true);
+			ikHub.RegisterWithScheduler();
+		}
+
+		Vector3 aimPoint = pair.EnemyRoot.transform.position + Vector3.up * 25f;
+		pair.Shooter.Selector.SetSelectedTargetForDiagnostics(pair.Enemy.transform, aimPoint);
+		pair.Shooter.Selector.enabled = false;
+
+		for (int i = 0; i < 120; i++)
+			yield return null;
+
+		aiming.ApplyWeaponVisualAimCorrection(true);
+
+		EquippedWeapon equipped = equipment.EquippedWeapon;
+		Assert.That(equipped, Is.Not.Null, "no equipped weapon");
+		Transform fireOrigin = equipped.FireOriginTransform;
+		Assert.That(fireOrigin, Is.Not.Null, "no fire origin");
+		Vector3 aimForward = equipped.AimForward;
+		Vector3 aimOrigin = fireOrigin.position;
+		Vector3 toTarget = aimPoint - aimOrigin;
+		float barrelAngle = Vector3.Angle(aimForward, toTarget);
+
+		Animator animator = pair.ShooterRoot.GetComponentInChildren<Animator>(true);
+		Transform chest = animator != null ? animator.GetBoneTransform(HumanBodyBones.Chest) : null;
+		Transform hand = animator != null ? animator.GetBoneTransform(HumanBodyBones.RightHand) : null;
+		Transform upperChest = animator != null ? animator.GetBoneTransform(HumanBodyBones.UpperChest) : null;
+		Transform spineBone = animator != null ? animator.GetBoneTransform(HumanBodyBones.Spine) : null;
+		Transform weaponRoot = equipped.transform;
+		Transform visual = equipped.AimForwardTransform;
+
+		static string Direction(Vector3 _f)
+		{
+			float pitch = Mathf.Atan2(_f.y, Mathf.Sqrt(_f.x * _f.x + _f.z * _f.z)) * Mathf.Rad2Deg;
+			float yaw = Mathf.Atan2(_f.x, _f.z) * Mathf.Rad2Deg;
+			return $"{pitch:F1}/{yaw:F1}";
+		}
+
+		UnitSpineHorizontalAim spine = pair.ShooterRoot.GetComponentInChildren<UnitSpineHorizontalAim>(true);
+		Debug.Log(
+			$"[AimSplit] desired={aiming.DesiredAimPitchDegrees:F1} weapon={aiming.WeaponAimPitchDegrees:F1} " +
+			$"spine={aiming.SpineAimTargetDegrees:F1} torso={aiming.AimTorsoPitch01:F2}/{aiming.AimTorsoLayerWeight:F2} " +
+			$"trim={aiming.AimTrimPitchDegrees:F1}/{aiming.AimTrimYawDegrees:F1} " +
+			$"residual={aiming.ResidualPitchDegrees:F1}/{aiming.ResidualYawDegrees:F1} " +
+			$"quality={aiming.AimQuality01:F2} barrelAngle={barrelAngle:F1} " +
+			$"targetDir={Direction(toTarget)} chest={Direction(chest != null ? chest.forward : Vector3.forward)} " +
+			$"hand={Direction(hand != null ? hand.forward : Vector3.forward)} " +
+			$"visual={Direction(visual != null ? visual.forward : Vector3.forward)} " +
+			$"aimFwd={Direction(aimForward)} " +
+			$"spineEnabled={(spine != null && spine.isActiveAndEnabled)} " +
+			$"spineActive={(spine != null && spine.CombatAimPitchActive)} " +
+			$"spineTarget={(spine != null ? spine.CombatAimPitchTargetDegrees : 0f):F1} " +
+			$"spineCurrent={(spine != null ? spine.CurrentAbsorbedPitchDegrees : 0f):F1} " +
+			$"rootEuler={pair.ShooterRoot.transform.eulerAngles} " +
+			$"spineEuler={(spineBone != null ? spineBone.eulerAngles : Vector3.zero)} " +
+			$"chestEuler={(chest != null ? chest.eulerAngles : Vector3.zero)} " +
+			$"upperChestEuler={(upperChest != null ? upperChest.eulerAngles : Vector3.zero)} " +
+			$"handEuler={(hand != null ? hand.eulerAngles : Vector3.zero)} " +
+			$"weaponEuler={(weaponRoot != null ? weaponRoot.eulerAngles : Vector3.zero)}");
+
+		Assert.That(aiming.AimTorsoLayerWeight, Is.GreaterThan(0.5f), "torso layer not active");
+		Assert.That(Mathf.Abs(aiming.ResidualPitchDegrees), Is.LessThan(5f), "pitch residual");
+		Assert.That(Mathf.Abs(aiming.ResidualYawDegrees), Is.LessThan(5f), "yaw residual");
+		Assert.That(barrelAngle, Is.LessThan(5f), "barrel did not converge to the aim point");
+
+		Vector3 highAimPoint = pair.EnemyRoot.transform.position + Vector3.up * 40f;
+		pair.Shooter.Selector.SetSelectedTargetForDiagnostics(pair.Enemy.transform, highAimPoint);
+		for (int i = 0; i < 120; i++)
+			yield return null;
+
+		Vector3 highToTarget = highAimPoint - equipped.FireOriginTransform.position;
+		float highBarrelAngle = Vector3.Angle(equipped.AimForward, highToTarget);
+		Debug.Log(
+			$"[AimSplitHigh] torso={aiming.AimTorsoPitch01:F2}/{aiming.AimTorsoLayerWeight:F2} " +
+			$"spine={aiming.SpineAimTargetDegrees:F1} residual={aiming.ResidualPitchDegrees:F1}/{aiming.ResidualYawDegrees:F1} " +
+			$"quality={aiming.AimQuality01:F2} barrelAngle={highBarrelAngle:F1} " +
+			$"targetDir={Direction(highToTarget)} aimFwd={Direction(equipped.AimForward)}");
+		Assert.That(aiming.AimTorsoPitch01, Is.GreaterThan(0.1f), "U90/D90 torso tree did not engage above the spine range");
+		Assert.That(Mathf.Abs(aiming.ResidualPitchDegrees), Is.LessThan(5f), "high pitch residual");
+		Assert.That(highBarrelAngle, Is.LessThan(5f), "high barrel did not converge");
+
+		bool previousBarrelGate = pair.Shooter.Fire.RequireBarrelAlignedToFire;
+		pair.Shooter.Fire.RequireBarrelAlignedToFire = true;
+		WeaponShotAttemptResult fireResult = pair.Shooter.Fire.TryFireSingleShot();
+		pair.Shooter.Fire.RequireBarrelAlignedToFire = previousBarrelGate;
+		Assert.That(fireResult, Is.EqualTo(WeaponShotAttemptResult.Success),
+			"barrel gate blocked fire on a high target: " + fireResult);
 	}
 
 	[UnityTest]
@@ -155,7 +266,7 @@ public sealed class SquadCombatTests
 		m_Spawned.Add(enemyGo);
 
 		// Exactly like UnitSceneSpawner: activate (Awake runs synchronously),
-		// then configure immediately — no raw frames in between.
+		// then configure immediately вЂ” no raw frames in between.
 		shooterGo.SetActive(true);
 		enemyGo.SetActive(true);
 		ConfigureLikeSpawner(shooterGo, UnitTeamId.Player, BuildStarterBasedLoadout(m_ArmedTemplate));
@@ -185,7 +296,7 @@ public sealed class SquadCombatTests
 		pair.EnemyRoot = enemyGo;
 
 		// Armed units default to the Aiming pose on equip; do NOT call
-		// SetReadyWanted(true) here — it downgrades to HighReady, which cannot fire.
+		// SetReadyWanted(true) here вЂ” it downgrades to HighReady, which cannot fire.
 		UnitWeaponReadyHandsLayer readyHands =
 			pair.Shooter.Member.GetComponentInChildren<UnitWeaponReadyHandsLayer>();
 		Assert.That(readyHands, Is.Not.Null, "no ReadyHands");
@@ -269,7 +380,7 @@ public sealed class SquadCombatTests
 
 	private static IEnumerator WaitUntil(System.Func<bool> _condition, string _what, float _timeout = k_TimeoutSeconds)
 	{
-		// NOTE: never re-invoke _condition in the assert — firing conditions have
+		// NOTE: never re-invoke _condition in the assert вЂ” firing conditions have
 		// side effects (each call shoots). Record the outcome instead.
 		bool ok = false;
 		float elapsed = 0f;

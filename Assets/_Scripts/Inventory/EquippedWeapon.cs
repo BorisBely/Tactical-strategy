@@ -20,6 +20,7 @@ public sealed class EquippedWeapon : MonoBehaviour
 	[Header("Геймплей: ствол и линия выстрела")]
 	[Tooltip("Пустышка на конце дула: позиция и forward — линия выстрела. На M4 обычно тот же Transform, что MuzzleModuleVisualSocket. Если пусто — используется MuzzleModuleVisualSocket.")]
 	[SerializeField] private Transform m_Barrel;
+	private Transform m_AimForwardTransform;
 
 	[Header("Геймплей: гильза")]
 	[Tooltip("Точка выброса гильзы: position и forward — направление выброса. Если пусто — позиция от Barrel, направление −Barrel.right.")]
@@ -120,6 +121,19 @@ public sealed class EquippedWeapon : MonoBehaviour
 	#region Public Properties
 	/// <summary>Точка выстрела: позиция и <c>forward</c> — направление ствола.</summary>
 	public Transform BarrelTransform => m_Barrel != null ? m_Barrel : (m_MuzzleModuleVisualSocket != null ? m_MuzzleModuleVisualSocket : transform);
+
+	/// <summary>Visual model root: its +Z is the rendered bore used for aim/gate/LЦУ.</summary>
+	public Transform AimForwardTransform
+	{
+		get
+		{
+			if (m_AimForwardTransform == null)
+				m_AimForwardTransform = FindChildRecursive(transform, "Visual") ?? BarrelTransform;
+			return m_AimForwardTransform;
+		}
+	}
+
+	public Vector3 AimForward => AimForwardTransform != null ? AimForwardTransform.forward : Vector3.forward;
 
 	/// <summary>
 	/// Точка вылета пули/звука/VFX: <see cref="MuzzleExitTransformName"/> на визуале дульного модуля, иначе <see cref="BarrelTransform"/>.

@@ -7942,6 +7942,7 @@ GameObject:
   - component: {fileID: 6642000100000005}
   - component: {fileID: 8932489725921848611}
   - component: {fileID: 1730537781041943614}
+  - component: {fileID: 288863674849753714}
   m_Layer: 7
   m_Name: Unit
   m_TagString: Untagged
@@ -8652,6 +8653,17 @@ MonoBehaviour:
   m_AimYawSmoothTime: 0.04
   m_MaxArmAimYawDegrees: 5
   m_MaxArmAimPitchDegrees: 5
+  m_UseSplitTorsoAim: 1
+  m_AimTorsoLayerName: AimPitchTorso
+  m_SpineAimMaxDegrees: 45
+  m_TorsoTreeFullAimDegrees: 90
+  m_AimTrimGain: 0.6
+  m_AimTrimPitchMaxDegrees: 10
+  m_AimTrimYawMaxDegrees: 6
+  m_AimTrimSmoothTime: 0.12
+  m_ApplyWeaponVisualAim: 1
+  m_WeaponVisualChildName: Visual
+  m_WeaponVisualAimSmoothTime: 0.05
   m_WeaponModelYawLimitDegrees: 5
   m_WeaponModelPitchUpLimitDegrees: 18
   m_WeaponModelPitchDownLimitDegrees: 10
@@ -8691,6 +8703,12 @@ MonoBehaviour:
   m_DebugSmoothedPitch01: 0
   m_DebugWalkPitchCompensationDegrees: 0
   m_DebugAimLayerWeight: 0
+  m_DebugWeaponAimPitchDegrees: 0
+  m_DebugSpineAimTargetDegrees: 0
+  m_DebugAimTrimPitchDegrees: 0
+  m_DebugAimTrimYawDegrees: 0
+  m_DebugAimTorsoPitch01: 0
+  m_DebugAimTorsoLayerWeight: 0
   m_DrawBarrelForwardRay: 0
   m_BarrelForwardRayLength: 120
   m_BarrelForwardRayColor: {r: 1, g: 0.85, b: 0, a: 0.95}
@@ -8734,6 +8752,8 @@ MonoBehaviour:
   m_HipFireWalkBarrelLiftStand: 4
   m_MaxHipFireWalkYawDegrees: 14
   m_PitchSmoothTime: 0.13
+  m_MaxCombatAimPitchDegrees: 45
+  m_MaxCombatAimYawTrimDegrees: 6
   m_DebugIsActive: 0
   m_DebugWantsRootRecenter: 0
   m_DebugBodyToTargetYaw: 0
@@ -8929,7 +8949,6 @@ MonoBehaviour:
   m_MaxDistance: 650
   m_BarrelRayStartOffset: 0.08
   m_TriggerInteraction: 1
-  m_TargetLeadFactor: 1
   m_BaseSpreadToDegrees: 0.35
   m_MinHalfAngleDegrees: 0.04
   m_MaxHalfAngleDegrees: 12
@@ -9346,6 +9365,7 @@ MonoBehaviour:
   m_GripResolver: {fileID: 731500000000000301}
   m_RuntimeTuner: {fileID: 0}
   m_EquippedWeaponPose: {fileID: 731500000000000200}
+  m_WeaponAiming: {fileID: 0}
   m_MagazineLoading: {fileID: 0}
   m_WeaponReload: {fileID: 0}
   m_SelfStabilization: {fileID: 0}
@@ -10716,6 +10736,18 @@ MonoBehaviour:
   m_StabilizeOther: {fileID: 0}
   m_SelfStabilization: {fileID: 0}
   m_RocketLauncherOrder: {fileID: 647898583761294424}
+--- !u!114 &288863674849753714
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9176879924895076622}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 630421a64ff2afb4ab962dff18c9984c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: _Scripts::UnitLifeGate
 --- !u!1 &9207668543881882153
 GameObject:
   m_ObjectHideFlags: 0

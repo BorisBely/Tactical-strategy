@@ -988,7 +988,7 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		Vector3 expectedAim = WeaponRecoilMath.ApplyOffsetToDirection(
 			toTargetDir,
 			recoilOffset * barrelAlignmentOffsetWeight);
-		m_DebugLastBarrelAimErrorDegrees = Vector3.Angle(fireOrigin.forward, expectedAim);
+		m_DebugLastBarrelAimErrorDegrees = Vector3.Angle(weapon.AimForward, expectedAim);
 		m_DebugLastMaxBarrelAimErrorDegrees = ResolveMaxBarrelAimErrorDegrees();
 		return m_DebugLastBarrelAimErrorDegrees <= m_DebugLastMaxBarrelAimErrorDegrees;
 	}

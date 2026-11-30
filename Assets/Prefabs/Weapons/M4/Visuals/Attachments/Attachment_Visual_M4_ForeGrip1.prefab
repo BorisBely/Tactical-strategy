@@ -31,37 +31,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5403355848219728296}
   m_LocalEulerAnglesHint: {x: 0.56165683, y: 359.5119, z: 76.30908}
---- !u!1 &4891219102636520216
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 4922443269108798647}
-  m_Layer: 0
-  m_Name: LeftHandIkTarget_NotReady
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &4922443269108798647
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4891219102636520216}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0.2275935, y: -0.09070646, z: -0.78505343, w: -0.5689154}
-  m_LocalPosition: {x: -0.0366, y: -0.0576, z: -0.083}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 5403355848219728296}
-  m_LocalEulerAnglesHint: {x: 6.693, y: 27.627, z: 109.787}
 --- !u!1 &5183422543041234539
 GameObject:
   m_ObjectHideFlags: 0
@@ -183,8 +152,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2915893343341543156}
-  - {fileID: 8123456789012345678}
-  - {fileID: 4922443269108798647}
   - {fileID: 362561736148112283}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -201,34 +168,3 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WeaponForeGrip
   m_LeftHandGrip: {fileID: 362561736148112283}
---- !u!1 &8123456789012345670
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 8123456789012345678}
-  m_Layer: 0
-  m_Name: LeftHandIkTarget
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &8123456789012345678
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8123456789012345670}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0.002671241, y: -0.006642698, z: 0.78845924, w: 0.6150454}
-  m_LocalPosition: {x: -0.07, y: -0.049, z: -0.101}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 5403355848219728296}
-  m_LocalEulerAnglesHint: {x: 0.788, y: -0.227, z: 104.086}

@@ -566,7 +566,13 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 				ObserveContinuousPresentationDirty();
 				if (!PerformanceIsolation.DisableNavFacing)
 				{
-					if (m_PresentationDirty.FacingDirty || m_ForceFacingApply)
+					bool manualRouteFacing =
+						OverrideFacingAngle.HasValue &&
+						m_CachedRtsMember != null &&
+						m_CachedRtsMember.IsRotatingToRouteFacing;
+					if (manualRouteFacing)
+						m_ForceFacingApply = true;
+					if (m_PresentationDirty.FacingDirty || m_ForceFacingApply || manualRouteFacing)
 						RunFacingSampled();
 					else
 						PerfDiagWork.NoteNavFacingEarlySkip();
@@ -1190,15 +1196,6 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 				return;
 			}
 
-			if (m_CachedRtsMember != null &&
-			    m_CachedRtsMember.IsRotatingToRouteFacing &&
-			    !m_CachedRtsMember.ShouldYieldRouteFacingToCombatTarget)
-			{
-				mode = "blocked";
-				detail = "routeFacing";
-				return;
-			}
-
 			if (ShouldApplyManualFacingOverride())
 			{
 				m_EngageYawVelocity = 0f;
@@ -1207,6 +1204,15 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 				float bodyYaw = ResolveHorizontalFacingBodyYaw(OverrideFacingAngle.Value);
 				Vector3 overrideDir = UnitHorizontalFacingUtility.YawDegreesToForwardXZ(bodyYaw);
 				ApplyFacingDirection(overrideDir);
+				return;
+			}
+
+			if (m_CachedRtsMember != null &&
+			    m_CachedRtsMember.IsRotatingToRouteFacing &&
+			    !m_CachedRtsMember.ShouldYieldRouteFacingToCombatTarget)
+			{
+				mode = "blocked";
+				detail = "routeFacing";
 				return;
 			}
 
@@ -1549,7 +1555,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		bool hasIntent = m_CachedRtsMember != null && m_CachedRtsMember.HasActiveMovementIntent;
 		if (m_CachedRtsMember != null && !m_CachedRtsMember.WantsReady &&
 		    (moving || hasIntent) &&
-		    !m_CachedRtsMember.AllowsInMovementManualFacingOverride)
+		    !m_CachedRtsMember.AllowsInMovementManualFacingOverride &&
+		    !m_CachedRtsMember.IsRotatingToRouteFacing)
 		{
 			return false;
 		}
@@ -2229,17 +2236,17 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		    (m_GrenadeThrowController.IsAiming || m_GrenadeThrowController.IsThrowAnimPlaying))
 			return 0f;
 
-		if (m_CachedRtsMember != null &&
-		    m_CachedRtsMember.IsRotatingToRouteFacing &&
-		    !m_CachedRtsMember.ShouldYieldRouteFacingToCombatTarget)
-			return 0f;
-
 		if (ShouldApplyManualFacingOverride())
 		{
 			float bodyYaw = ResolveHorizontalFacingBodyYaw(OverrideFacingAngle.Value);
 			Vector3 overrideDir = UnitHorizontalFacingUtility.YawDegreesToForwardXZ(bodyYaw);
 			return PlanarAngleToDirection(overrideDir);
 		}
+
+		if (m_CachedRtsMember != null &&
+		    m_CachedRtsMember.IsRotatingToRouteFacing &&
+		    !m_CachedRtsMember.ShouldYieldRouteFacingToCombatTarget)
+			return 0f;
 
 		if (IsRunActive() || IsSprintActive())
 		{
