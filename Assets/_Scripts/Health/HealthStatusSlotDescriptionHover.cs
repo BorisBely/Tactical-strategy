@@ -129,8 +129,8 @@ public sealed class HealthStatusSlotDescriptionHover : MonoBehaviour, IPointerEn
 			return true;
 		}
 
-		_screenPosition = Input.mousePosition;
-		return true;
+		_screenPosition = default;
+		return false;
 	}
 	#endregion
 }

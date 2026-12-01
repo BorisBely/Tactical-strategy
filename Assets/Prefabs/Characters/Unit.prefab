@@ -10235,8 +10235,8 @@ MonoBehaviour:
   m_SeriousSortPriorityThreshold: 25
   m_SeriousInjuryCountForKnockout: 2
   m_TotalInjuryCountForKnockout: 3
-  m_DelayedKnockoutMinSeconds: 1
-  m_DelayedKnockoutMaxSeconds: 3
+  m_DelayedKnockoutMinSeconds: 8
+  m_DelayedKnockoutMaxSeconds: 20
   m_HitImpulse: 1.2
   m_HitUpImpulse: 0
   m_LogConsciousness: 0

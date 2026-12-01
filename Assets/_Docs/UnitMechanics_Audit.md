@@ -197,3 +197,33 @@
 - «Тир»: 3.1–3.5 ВКЛ + 4.1–4.4 ВКЛ, остальное ВЫКЛ — проверка видят/стреляют/попадают без лишнего.
 - «Медицина»: 7.1–7.10 ВКЛ, стрельба ВЫКЛ — проверка ран/лечения/переноски.
 - «Тактика»: 1.4+1.5+9.1–9.6 ВКЛ, игрок ВЫКЛ (`SelectionManager.enabled=false`) — чистый AI.
+
+---
+
+## Итог аудита Unit (2026-12-01)
+
+| Этап | Статус | Итог |
+|---|---|---|
+| Э0 preflight/baseline | PASS | batchmode, baseline |
+| Э1 роли/scene/life gates | PASS | player/AI/neutral, life gates |
+| Э2 движение | PASS | move/formation/wait/facing/HardStop |
+| Э3 стойки/анимации/IK | PASS | stances, aim split, grip IK |
+| Э4 обнаружение/цели/ROE | PASS | LOS/FOV, acquire/loss, own-side |
+| Э5 стрельба | PASS | 15/15 probe, body zones |
+| Э6 урон/броня/раны/сознание | PASS | damage source, delayed KO 8–20 s, 93 EditMode |
+| Э7 медицина/стабилизация/перевязка | PASS | IFAK, unconscious after stabilize |
+| Э8 гранаты/РПГ | KNOWN GAP P0 | нет урона взрыва/радиуса/falloff |
+| Э9 инвентарь/снаряжение | AUDIT ONLY | UI/exchange/24-unit prep не проверены |
+| Э10 тактический AI | AUDIT ONLY | без команды AI остаётся Idle; команды Attack/Defense/Search/Flee работают |
+| Э11 управление/UI/HUD/аудио | PASS | selection/action panel/mission prep/pause/HUD/audio; hover fallback исправлен |
+| Э12 анимации/звук/LOD/perf | PASS | 25 AI units, LOD registered; visual/audio transitions не снимались |
+| Э13 итоговая регрессия | PASS | 11/11 PlayMode, 93/93 EditMode; 1v1/4v4/10v10/20 neutral |
+
+### Оставшиеся P0/P1
+- P0: explosion damage для гранат/РПГ (Э8).
+- P1: E9 UI/exchange/24-unit mission prep; E10 автономный AI без команды; 3 отсутствующих body-zone collider из Э6.
+- P2: визуальные smoke-проверки, LOD jumps, фактический attach/detach модов.
+
+### Артефакты
+- `Assets/_Docs/UnitMechanics_Audit_Results_2026-11-29.md` - детальные результаты и логи.
+- `Logs/Audit/*` - probe и финальные regression-логи.

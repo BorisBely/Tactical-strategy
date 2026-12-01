@@ -12,11 +12,19 @@ public sealed class UnitConsciousness : MonoBehaviour
 	#region Serialized Fields
 	[SerializeField] private UnitRagdollController m_RagdollController;
 	[SerializeField] private bool m_IsConscious = true;
+	private UnitHealth m_Health;
 	#endregion
 
 	#region Public Properties
 	public bool IsConscious => m_IsConscious;
-	public bool IsTargetable => m_IsConscious;
+	public bool IsTargetable
+	{
+		get
+		{
+			ResolveReferences();
+			return m_IsConscious && (m_Health == null || !m_Health.IsDead);
+		}
+	}
 	#endregion
 
 	#region Unity Lifecycle
@@ -46,6 +54,9 @@ public sealed class UnitConsciousness : MonoBehaviour
 
 	public void WakeUp()
 	{
+		ResolveReferences();
+		if (m_Health != null && m_Health.IsDead)
+			return;
 		SetConscious(true, Vector3.zero);
 	}
 
@@ -92,6 +103,8 @@ public sealed class UnitConsciousness : MonoBehaviour
 	{
 		if (m_RagdollController == null)
 			m_RagdollController = GetComponent<UnitRagdollController>();
+		if (m_Health == null)
+			m_Health = GetComponent<UnitHealth>() ?? GetComponentInParent<UnitHealth>();
 	}
 	#endregion
 

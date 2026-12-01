@@ -162,8 +162,8 @@ public sealed class InventorySlotDescriptionHover : MonoBehaviour, IPointerEnter
 			return true;
 		}
 
-		_screenPosition = Input.mousePosition;
-		return true;
+		_screenPosition = default;
+		return false;
 	}
 
 	private string ResolveItemLabel()

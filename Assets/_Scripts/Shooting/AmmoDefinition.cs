@@ -19,6 +19,8 @@ public sealed class AmmoDefinition : ScriptableObject
 	[SerializeField, Min(0f)] private float m_Penetration = 10f;
 	[Tooltip("Насколько сильно патрон повреждает броню как объект.")]
 	[SerializeField, Min(0f)] private float m_ArmorDamage = 5f;
+	[Tooltip("Тип источника повреждения для InjuryResolver.")]
+	[SerializeField] private DamageSourceType m_DamageSource = DamageSourceType.Bullet;
 
 	[Header("Ballistics")]
 	[Tooltip("Количество поражающих элементов за один выстрел. Для обычной пули 1, для дроби больше 1.")]
@@ -120,6 +122,7 @@ public sealed class AmmoDefinition : ScriptableObject
 	public float BeltLinkEjectSpeed => m_BeltLinkEjectSpeed;
 	public float BeltLinkAngularVelocity => m_BeltLinkAngularVelocity;
 	public float BaseDamage => m_BaseDamage;
+	public DamageSourceType DamageSource => m_DamageSource;
 	public float Penetration => m_Penetration;
 	public float ArmorDamage => m_ArmorDamage;
 	public int ProjectileCount => m_ProjectileCount;

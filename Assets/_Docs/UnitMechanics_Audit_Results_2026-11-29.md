@@ -390,3 +390,271 @@ Route/in-place facing не проворачивал юнита из-за трё�
 - `Logs/Audit/playmode_after_e5_with_probe.xml/.log` (26/26)
 - `Logs/Audit/playmode_after_e5.xml/.log` (11/11)
 - `Logs/Audit/editmode_after_e5.xml/.log` (91/91)
+
+## Э6. Урон / броня / ранения / сознание — PASS (7/7 probe; 18/18 PlayMode с probe; 93/93 EditMode)
+
+> Выполнено 2026-12-01. Временный `AuditHealthProbeTests` удалён после аудита.
+
+### Исправления
+- `AmmoDefinition` получил `DamageSourceType`; `InjuryResolver.ResolveDamageSource` теперь берёт источник из патрона, fallback — `m_DefaultDamageSource`. `InjuryRollTable` пока различает Bullet/Blunt; таблицы Fragment/Explosive — Э8.
+- `UnitConsciousness.WakeUp` не будит мёртвого юнита; `IsTargetable` возвращает false при `UnitHealth.IsDead`.
+- В `Unit.prefab` задержка отложенного KO приведена к спецификации: **8–20 с** (было 1–3 с).
+- Постоянные regression-тесты: `HealthContractTests.AmmoDamageSource_IsRoutedByInjuryResolver`, `WakeUp_DoesNotReviveDeadUnit`.
+
+### Результаты probe
+| Проверка | Результат | Статус |
+|---|---|---|
+| Body zones | 16 компонентов; 13 с collider; все 8 частей покрыты | PASS / known gap |
+| Armor Light Chest | 0.548 при 1000 попытках (цель 55%) | PASS |
+| Armor Heavy Chest | 0.686 (цель 70%) | PASS |
+| Armor Heavy Abdomen | 0.611 (цель 60%) | PASS |
+| Armor durability | 36; destroyed armor не защищает; sniper armor damage 12.5 | PASS |
+| Helmets 18/45/50/55% | все значения совпали; sniper ×0.3 | PASS |
+| Helmet full block | `FullyBlocked=true`, раны не появились | PASS |
+| HP target | 100→80 после 20; смерть после 200, `Died` event | PASS |
+| UnitHealth target | injury-only, HP остаётся 100; рана добавлена | PASS |
+| Instant KO | neck_bleeding → unconscious; targetability false; LifeGate gates off | PASS |
+| Delayed KO | реальная задержка **13.5 с**; 2 serious injuries | PASS |
+| WakeUp alive | сознание и LifeGate gates восстановлены | PASS |
+| WakeUp dead | остаётся Dead/non-targetable | PASS |
+| NRE/missing/compile | 0 / 0 / 0 | PASS |
+
+### Известные ограничения
+- 3 из 16 `UnitBodyHitZone` не имеют collider (`Spine_03` Chest, `Hand_L` LeftArm, `Hand_R` RightArm); это дублирующие/визуальные зоны, все 8 частей имеют хотя бы один рабочий collider. Прямой damage по этим трём зонам не идёт.
+- `InjuryRollTable` для Fragment/Explosive пока использует Bullet-таблицу; таблицы и бронеблок фрагментов/взрывов — Э8.
+- Prefab `m_CriticalSortPriorityThreshold=10` (в коде default 15); не менялся, зафиксировано как текущая настройка.
+- Полный IFAK/self-stabilization/deterioration — Э7.
+
+### Артефакты Э6
+- `Logs/Audit/health_probe.xml/.log` (7/7)
+- `Logs/Audit/health_metrics.jsonl`
+- `Logs/Audit/playmode_after_e6_with_probe.xml/.log` (18/18)
+- `Logs/Audit/editmode_after_e6.xml/.log` (93/93)
+
+### Финальная регрессия Э6
+- `Logs/Audit/playmode_after_e6.xml/.log` — **11/11 Passed** после удаления временного probe.
+- `Logs/Audit/editmode_after_e6_final.xml/.log` — **93/93 Passed**.
+
+## Э7. Медицина/кровотечение/помощь/переноска — PASS (4/4 probe; 15/15 PlayMode с probe; 93/93 EditMode)
+
+> Выполнено 2026-12-01. Временный `AuditMedicalStand` и `AuditMedicalProbeTests` удалены.
+
+### Результаты
+| Проверка | Результат | Статус |
+|---|---|---|
+| Bleeding tick | conscious pressure `0.36`, unconscious `0.486`, ratio `1.35` | PASS |
+| Lethal threshold | pressure 99 + tick → `UnitHealth.IsDead`, LifeGate `Dead` | PASS |
+| Self-stabilization IFAK | реальный `Item_IFAK`; resource `300→265`; рана стабилизирована; Busy cleared | PASS |
+| Stabilize other | helper IFAK `300→265`; victim injury stabilized; victim остаётся **unconscious** | PASS |
+| Busy reasons | `SelfStabilization` / `StabilizeOther` / `DraggingFallen` / `CarryingFallen` | PASS |
+| Drag | `IsDragging=true`; release; Busy cleared | PASS |
+| Fireman carry | `IsCarryingFallen=true`; carry presentation active; victim parent shoulder; release | PASS |
+| Visual smoke | carry presentation active + victim parent shoulder (`state` visual smoke) | PASS |
+| NRE/missing/compile | 0 / 0 / 0 | PASS |
+
+### Ограничения
+- Сессии проверены на одной ране (`left_arm_bleeding`), без полного набора травм и без исчерпания IFAK.
+- Подход 45 с проверен не полностью; helper ставился в зону взаимодействия. Отказ по дальней дистанции не покрыт.
+- Отмена сессии, под огнём/в движении, multi-injury расход и длительное follower-движение — follow-up.
+- Скриншот не сохранялся: визуальный smoke выполнен по presentation state (`IsCarryPresentationActive`, shoulder parent).
+
+### Артефакты Э7
+- `Logs/Audit/medical_probe.xml/.log` (4/4)
+- `Logs/Audit/medical_metrics.jsonl`
+- `Logs/Audit/playmode_after_e7_with_probe.xml/.log` (15/15)
+- `Logs/Audit/editmode_after_e7.xml/.log` (93/93)
+
+### Финальная регрессия Э7
+- `Logs/Audit/playmode_after_e7.xml/.log` — **11/11 Passed** после удаления medical stand/probe.
+- `Logs/Audit/editmode_after_e7.xml/.log` — **93/93 Passed**.
+
+## Э8. Гранаты/РПГ — AUDIT ONLY (5/5 probe; 16/16 PlayMode с probe)
+
+> Выполнено 2026-12-01. По решению пользователя урон от взрывов **не дописывался**; зафиксировано текущее состояние и gaps.
+
+### Текущее состояние
+| Проверка | Результат | Статус |
+|---|---|---|
+| Grenade data | min `5`, max `35`, fuse `3.5`, smoke `32+10` | PASS |
+| Grenade prefabs | Frag/Smoke/Flash префабы найдены; маркерные цвета есть | PASS |
+| Frag fuse | через 3.5 с projectile уничтожается | PASS |
+| Smoke fuse | после 3.5 с объект остаётся (smoke body) | PASS |
+| Frag/Smoke damage | у цели `InjuryCount=0` | GAP: урона нет |
+| RPG data | RPG `115 м/с`, disposable `130`, gravity `9.81`, lifetime `12`, aim `2.3/2.0` | PASS |
+| RPG trajectory | projectile запускается, скорость соответствует | PASS |
+| RPG damage | у цели `InjuryCount=0` | GAP: урона нет |
+| UnitArmor fragment/explosive | `TryMitigateFragmentExplosive` не вызывается | GAP |
+| InjuryRollTable | Fragment/Explosive не имеют отдельной ветки | GAP |
+
+### Зафиксированные gaps (P0)
+1. `GrenadeProjectile.Detonate()` и `RocketProjectile.Detonate()` делают только VFX/audio/WorldSound, не наносят урон.
+2. Нет damage/radius/falloff данных в `GrenadeThrowData`/`RocketLauncherData`.
+3. `UnitArmor.TryMitigateFragmentExplosive` не подключён.
+4. `InjuryRollTable` для Fragment/Explosive использует Bullet-путь.
+5. Нет OverlapSphereNonAlloc и explosion damage pipeline; нет self-damage-проверки, потому что урона нет.
+6. Реальный бросок через `UnitGrenadeThrowController`/маркер и RPG-пуск через controller не проверялись анимационным путём; данные и projectile проверены напрямую.
+
+### Артефакты Э8
+- `Logs/Audit/explosive_probe.xml/.log` (5/5)
+- `Logs/Audit/explosive_metrics.jsonl`
+- `Logs/Audit/explosive_stand_build.log`
+- `Logs/Audit/playmode_after_e8_with_probe.xml/.log` (16/16)
+
+### Финальная регрессия Э8
+- `Logs/Audit/playmode_after_e8.xml/.log` — **11/11 Passed** после удаления explosive stand/probe.
+- `Logs/Audit/editmode_after_e8.xml/.log` — **93/93 Passed**.
+
+## Э9. Инвентарь/снаряжение/моды/лут/mission prep — AUDIT ONLY (4/4 probe; 15/15 PlayMode с probe)
+
+> Выполнено 2026-12-01. Полный объём проверки ограничен данными/API и state; UI/exchange/24-unit mission prep не автоматизировались.
+
+### Проверено
+| Проверка | Результат | Статус |
+|---|---|---|
+| Base bag limit | 12 кг | PASS |
+| Backpack limits | Backpack1 45, Backpack2 30 | PASS |
+| Armor weights | Light 8, Heavy 15 | PASS |
+| Overweight/drop excess | 42 кг на Backpack1 → переход на Backpack2 → overweight false | PASS |
+| Equipment swap | main/head/back; total items 18→18, без потерь/дублей | PASS |
+| Pickup data | WorldPickupItem transfer, destroyed, duplicates false | PASS |
+| Mods data | 8 slots; muzzle/optic; suppressor volume 0.35; optic range 220 | PASS |
+| Mission prep snapshot | существующие EditMode-тесты сумки/roundtrip проходят | PARTIAL |
+| UI/exchange/24 units | не автоматизировалось | GAP |
+
+### Зафиксированные gaps
+1. Фактический UI-подбор через `InventoryPickupZone`/ground panel не проверен; проверен только `WorldPickupItem` data/transfer.
+2. Обмен с союзником/трупом и UI-смена предметов не проверены.
+3. Реальное attach/detach модов и влияние на звук/зрение/aim/spread/recoil не проверены; проверены slot descriptors и данные attachment-ов.
+4. Mission prep: проверен только inventory snapshot на данных; 24 юнита, UI и полный loadout snapshot не проверялись.
+5. Визуальный smoke (UI/экипировка) не выполнялся.
+6. `Item_Weapon_M4_ModA_1` имеет только muzzle slot; для optic/slot-теста использован `M4_ModA_2`.
+7. Vehicles/mission prep vehicles не проверялись по условию плана.
+
+### Артефакты Э9
+- `Logs/Audit/inventory_probe.xml/.log` (4/4)
+- `Logs/Audit/inventory_metrics.jsonl`
+- `Logs/Audit/inventory_stand_build.log`
+- `Logs/Audit/playmode_after_e9_with_probe.xml/.log` (15/15)
+
+### Финальная регрессия Э9
+- `Logs/Audit/playmode_after_e9.xml/.log` — **11/11 Passed** после удаления inventory stand/probe.
+- `Logs/Audit/editmode_after_e9.xml/.log` — **93/93 Passed**.
+
+## Э10. Тактический AI — AUDIT ONLY (3/5 probe; 93/93 EditMode)
+
+> Выполнено 2026-12-01. Production-код AI не менялся; ниже зафиксированы наблюдаемые проблемы.
+
+### Наблюдения
+| Проверка | Результат | Статус |
+|---|---|---|
+| 1v1 autonomous contact | `HasHostileVisible=true`, readiness `Aim`, threat `Known`, но `CurrentState=Idle`, `CurrentAction=None`, `CurrentEngageTarget=null` | GAP |
+| 4v4 group combat | 0/4 player и 0/4 enemy не вышли из `Idle` после 6 с контакта | GAP |
+| GameCommandService | Defense/Search/Flee/Attack accepted; Retreat получил `InvalidStateTransition` | PARTIAL |
+| Neutral | AI отсутствует/не принял команду | PASS |
+| Search after contact loss | `Search`, session active, navigation issued | PASS |
+| Cover/readiness telemetry | readiness `Aim`, threat `Known`, tactical cover `Stay`, peek `None`, emergency cover `false` | PARTIAL |
+| Target authority / friendly fire | не проверены в этом probe | GAP |
+| Cover occupancy / reservation | не проверены без арены укрытий | GAP |
+
+### Проблемы
+1. При видимом противнике AI остаётся в `Idle`, не выбирает engage target и не переходит в Attack/Fire.
+2. В 4v4 ни один AI-юнит не начал бой автоматически.
+3. `Retreat` из текущего состояния может отклоняться `InvalidStateTransition`; нужен сценарий/команда, из которой переход разрешён.
+4. Проверка cover occupancy/reservation, tactical reposition и peek не выполнена; данные telemetry показывают `Stay`/`None`.
+5. Target authority и friendly fire на AI-уровне не проверены.
+6. Under-fire/readiness/retreat behavior требует отдельного сценария; readiness/threat обновляются, но autonomous combat не стартует.
+7. Нейтралы корректно без AI.
+
+### Артефакты Э10
+- `Logs/Audit/ai_probe.xml/.log` (3/5)
+- `Logs/Audit/ai_metrics.jsonl`
+
+### Финальная регрессия Э10
+- `Logs/Audit/playmode_after_e10.xml/.log` — **11/11 Passed** после удаления AI probe.
+- `Logs/Audit/editmode_after_e10.xml/.log` — **93/93 Passed**.
+
+## Э11. Управление игроком/UI/HUD/аудио - PASS (3/3 probe)
+
+> Выполнен 2026-12-01. Проверка в SampleScene + runtime API; визуальный screenshot не использовался.
+
+### Проверки
+| Проверка | Результат | Статус |
+|---|---|---|
+| Selection API | 12 player units выбраны и очищены; count совпадает | PASS |
+| Action panel | instance создан; **30 entries** | PASS |
+| Route menu | instance создан; изначально скрыт | PASS |
+| Mission prep | open/close через `MissionPrepScreenBindings` | PASS |
+| Tactical pause | set/clear; `Time.timeScale` 0 → 1 | PASS |
+| HUD/aiming | `UnitWorldCombatHud` 36; `UnitWeaponAiming` 36 | PASS |
+| Tooltip host | `UiDescriptionTooltip` присутствует; generic hover в SampleScene неактивен | PARTIAL |
+| UI audio | `UiInteractionAudioSettings` найден; hover/click wired **40/40** selectables | PASS |
+| NRE/Exceptions | 0 после исправления hover fallback | PASS |
+
+### Исправление
+- `UiDescriptionHover`, `InventorySlotDescriptionHover`, `HealthStatusSlotDescriptionHover` больше не падают в `Input.mousePosition` при Input System-only и отсутствии `Mouse.current`: fallback возвращает `false`.
+- Это устранило `InvalidOperationException` в SampleScene при batchmode.
+
+### Ограничения
+- Ctrl-toggle, box selection, фактические нажатия hotkeys и hover/click не эмулировались; проверены API, компоненты и wiring.
+- Визуальные tooltip/selection рамки не снимались.
+- Mission prep проверен открытием/закрытием, не полным drag/equip UI-потоком (это E9 gap).
+
+### Артефакты Э11
+- `Logs/Audit/ui_probe.xml/.log` (3/3)
+- `Logs/Audit/ui_metrics.jsonl`
+
+## Э12. Анимации/звук/LOD/производительность - PASS (2/2 probe)
+
+> Выполнен 2026-12-01. Runtime-проверка на ArmedUnitTemplate + 25 AI-юнитов в TestArena.
+
+### Проверки
+| Проверка | Результат | Статус |
+|---|---|---|
+| Presentation components | Animator, WeaponMode, Footsteps, GearRattle, Holster, VisualLOD, PerformanceLOD, HUD | PASS |
+| Visual LOD | `LastDistanceMeters ~21 м`; `ApplyNow` без ошибок | PASS |
+| Performance LOD | зарегистрирован; `EvaluateNow` без ошибок | PASS |
+| 25 AI units | 25 AI; 25 `UnitPerformanceLOD` registered; 25 `UnitVisualLod` | PASS |
+| Ошибки | 0 NRE/exception | PASS |
+| Holster / steps / rattle | компоненты вызваны; фактическое аудио/визуальные переходы не проверялись | PARTIAL |
+| LOD visual jumps | state-level только; визуальные скачки не снимались | PARTIAL |
+
+### Ограничения
+- Не проверены реальные animation transitions, holster attach/detach, громкость/пространственность шагов и gear rattle.
+- Проверка 25 AI выполнена в TestArena, не в CombatArena; AI без боевых команд.
+- Debug draw не проверялся в визуальном режиме.
+
+### Артефакты Э12
+- `Logs/Audit/presentation_probe.xml/.log` (2/2)
+- `Logs/Audit/presentation_metrics.jsonl`
+
+## Э13. Итоговая регрессия - PASS (3/3 probe)
+
+> Выполнен 2026-12-01. Probe + существующие PlayMode/EditMode тесты.
+
+### Проверки
+| Сценарий | Результат | Статус |
+|---|---|---|
+| 1v1 commanded attack | Attack accepted; AI state `Attack`; death loop; dead target non-targetable | PASS |
+| 4v4 | 4/4 Attack commands accepted; 4/4 AI `Attack`; squad wipe 4/4 | PASS |
+| 10v10 + 20 neutral | CombatArena: 10 player / 10 enemy / 20 neutral; 60 frames без ошибок | PASS |
+| Reload | `SquadCombatTests.TacticalReload_RefillsMagazine` | PASS |
+| Death loop | `UnitHealth.EnterDead`; targetability false | PASS |
+| Grenades/RPG | данные/траектории E8; урон взрыва не реализован | KNOWN GAP |
+| CombatArena build settings | сцена отсутствует в `EditorBuildSettings`; в probe загружена через `EditorSceneManager.LoadSceneInPlayMode` | GAP |
+| NRE/Exceptions | 0 | PASS |
+
+### Итоговые замечания
+- Полный набор сейчас: **93 EditMode + 11 PlayMode permanent**; с временными audit-probe **19 PlayMode** (11 + 8).
+- В плане указано 96 тестов; фактическая база выросла до 104 permanent.
+- Основной незакрытый P0-функционал остаётся из E8: `GrenadeProjectile.Detonate` / `RocketProjectile.Detonate` не наносят урон, нет fragment/explosive ветки и explosion-radius falloff.
+- E9 UI/exchange/24-unit mission prep и E10 autonomous AI без команды остаются known gaps, не блокируют текущую регрессию.
+
+### Артефакты Э13
+- `Logs/Audit/final_probe.xml/.log` (3/3)
+- `Logs/Audit/final_metrics.jsonl`
+- `Logs/Audit/playmode_after_e13_full.xml/.log` - полный PlayMode с audit-probes
+- `Logs/Audit/editmode_after_e13.xml/.log` - EditMode 93/93
+### Финальная регрессия Э11–Э13 (после удаления временных probe)
+- `Logs/Audit/playmode_after_e13.xml/.log` - **11/11 Passed**.
+- `Logs/Audit/editmode_after_e13.xml/.log` - **93/93 Passed**.
+- Временные `AuditE11*`, `AuditE12*`, `AuditE13*` удалены; production-исправление hover fallback сохранено.

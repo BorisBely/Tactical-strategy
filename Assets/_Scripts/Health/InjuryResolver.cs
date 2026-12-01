@@ -150,7 +150,7 @@ public sealed class InjuryResolver : MonoBehaviour
 
 	private DamageSourceType ResolveDamageSource(AmmoDefinition _ammo)
 	{
-		return m_DefaultDamageSource;
+		return _ammo != null ? _ammo.DamageSource : m_DefaultDamageSource;
 	}
 
 	private void LogInjury(string _message)

@@ -1,3 +1,4 @@
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -26,6 +27,57 @@ public sealed class HealthContractTests
 	private static AmmoDefinition MakeAmmo()
 	{
 		return ScriptableObject.CreateInstance<AmmoDefinition>();
+	}
+
+	[Test]
+	public void AmmoDamageSource_IsRoutedByInjuryResolver()
+	{
+		AmmoDefinition ammo = MakeAmmo();
+		Assert.That(ammo.DamageSource, Is.EqualTo(DamageSourceType.Bullet));
+
+		FieldInfo sourceField = typeof(AmmoDefinition).GetField(
+			"m_DamageSource", BindingFlags.NonPublic | BindingFlags.Instance);
+		Assert.That(sourceField, Is.Not.Null);
+		sourceField.SetValue(ammo, DamageSourceType.Fragment);
+		Assert.That(ammo.DamageSource, Is.EqualTo(DamageSourceType.Fragment));
+
+		GameObject root = new GameObject("InjuryResolverSourceRoot");
+		try
+		{
+			root.AddComponent<DamageableTarget>();
+			InjuryResolver resolver = root.AddComponent<InjuryResolver>();
+			MethodInfo resolve = typeof(InjuryResolver).GetMethod(
+				"ResolveDamageSource", BindingFlags.NonPublic | BindingFlags.Instance);
+			Assert.That(resolve, Is.Not.Null);
+			Assert.That(resolve.Invoke(resolver, new object[] { ammo }),
+				Is.EqualTo(DamageSourceType.Fragment));
+		}
+		finally
+		{
+			Object.DestroyImmediate(root);
+		}
+	}
+
+	[Test]
+	public void WakeUp_DoesNotReviveDeadUnit()
+	{
+		GameObject root = new GameObject("ConsciousnessDeadRoot");
+		try
+		{
+			UnitHealth health = root.AddComponent<UnitHealth>();
+			UnitConsciousness consciousness = root.AddComponent<UnitConsciousness>();
+			consciousness.EnterUnconscious();
+			health.EnterDead();
+
+			Assert.That(consciousness.IsTargetable, Is.False);
+			consciousness.WakeUp();
+			Assert.That(consciousness.IsConscious, Is.False);
+			Assert.That(consciousness.IsTargetable, Is.False);
+		}
+		finally
+		{
+			Object.DestroyImmediate(root);
+		}
 	}
 
 	[Test]
