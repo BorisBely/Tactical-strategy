@@ -293,3 +293,100 @@ Route/in-place facing не проворачивал юнита из-за трё�
 - `Logs/Audit/editmode_after_e3.xml/.log`
 - `Logs/Audit/playmode_after_e3.xml/.log`
 - `Assets/Screenshots/Audit/pose_*.png` (16 снимков)
+
+## Э4. Восприятие/цель/решение об огне/ROE — PASS (9/9; R2 остаётся Э5)
+
+> Выполнено 2026-12-01. Временный `AuditPerceptionStand` и зонд удалены; прогон 63 с реального времени.
+
+### Проверка
+
+| Проверка | Факт | Статус |
+|---|---|---|
+| Зрение: 50/100/140 м | Observed | PASS |
+| Зрение: 300/500 м без оптики | нет контакта | PASS |
+| FOV: 90° в сторону | не видит; после поворота в FOV — видит | PASS |
+| Стена: цель за стеной / перед стеной | за стеной не видит; перед стеной видит | PASS |
+| Оптика: 290 м / 500 м | 290 видит (`ResolvedMaxRange=300`), 500 — нет | PASS |
+| Acquire | `0.38 с` | PASS |
+| RecentlyLost при потере LOS | `0.48 с` | PASS |
+| Lost | `5.09 с` | PASS |
+| Reacquire | тем же контактом, `Observed` | PASS |
+| Звук: 290/490/24/39 м | delivered, SoundConfidence `0.01–0.03` | PASS |
+| Звук: 350/550/30/45 м | не доставлен | PASS |
+| Доклад союзника | delivery 1, shared confidence `0.96`, reporter верный | PASS |
+| Выбор цели | initial nearest, hysteresis без свапа, lost current → свап, forced priority | PASS |
+| Engagement: видимая цель | `Fire`, ForceGate allowed, intent `Engage` | PASS |
+| Engagement: нет LOS | не `Fire`; цель/выбор сбрасываются (`None`) | PASS (safe) |
+| ROE SelfDefense | без immediate — deny; immediate — allow; после TTL — deny | PASS |
+| ROE MissionCombat | hostile allow; neutral/friendly deny | PASS |
+| Огонь через своего | `LineOfFireBlocked`, патроны `28→28`, союзник/враг без травм | PASS |
+| Экспозиция за низкой стеной | standing `exposure=1.00`; crouch `0.60`; prone `0.35` (всё ещё виден) | PARTIAL/known gap |
+| Регрессия | EditMode 91/91; PlayMode 10/11 | PASS для Э4 |
+| R2 `AimSplit` | снова `NoVisibleTarget` (до этого `NotAimedProgress`) — нестабильный гейт, Э5 | P1 |
+| NRE / missing / compile | 0 / 0 / 0 | PASS |
+
+### Замечания
+
+- Пороговые дистанции проверены чуть внутри диапазона: 140 вместо 150, 290 вместо 300, 490 вместо 500; сами константы подтверждены по коду.
+- Crouch/prone снижают exposure, но остаются Observed за низкой стеной; prone-визуал всё ещё не применяется (`LocomotionProneFeature=false`) — известный gap Э3.
+- При потере LOS решение не становится `Track` в этом синтетическом стенде: aim-progress сбрасывает выбор в `None`. Огонь не разрешается — safety PASS; `Track` отдельно покрыт EditMode-математикой.
+- R2 нестабилен между `NoVisibleTarget` и `NotAimedProgress` — Э5.
+
+### Артефакты Э4
+
+- `Logs/Audit/perception_stand_build.log`
+- `Logs/Audit/perception_probe.xml/.log` (9/9 Passed)
+- `Logs/Audit/perception_metrics.jsonl`
+- `Logs/Audit/editmode_after_e4.xml/.log`
+- `Logs/Audit/playmode_after_e4.xml/.log`
+
+## Э5. Стрельба — PASS (15/15 probe; 26/26 PlayMode с probe)
+
+> Выполнено 2026-12-01. Временные `AuditShootingStand` и `AuditShootingProbeTests` удалены.
+
+### Полигон и матрица
+- Временный стенд: 600 м, мишени 25/100/300/500 м, каталог loadout-ов из реальных `Item_Weapon_*`, `Item_Mag_*`, `Ammo_*`.
+- M4/AK: Semi/Burst/FullAuto; M249/PKM: FullAuto + belt reload; Mosin: manual bolt; SVD: semi + tactical reload; Benelli: shell-by-shell + ammo box.
+- Функциональные проверки используют aim-progress seam (прогресс выставляется тестом), чтобы отделить стрельбу от уже проверенного в Э3/Э4 наведения; это отмечено как тестовый seam, не production-обход.
+
+### Результаты
+| Проверка | Результат | Статус |
+|---|---|---|
+| M4 Semi | 1 выстрел, 29→28 в магазине, damage 32 | PASS |
+| M4 Burst | 3 выстрела в волне | PASS |
+| M4 FullAuto | 8 выстрелов за 0.8 с, ~600 RPM, stop останавливает | PASS |
+| AK FullAuto | 6 выстрелов, 6 патронов | PASS |
+| M249/PKM | FullAuto; belt reload; fire -> Busy; ammo + | PASS |
+| Mosin | после выстрела нужен bolt; `TryStartBoltCycleOnly`; затем выстрел | PASS |
+| SVD | semi; tactical reload; магазин 9 | PASS |
+| Benelli | 6→7 после shell reload; 11 pellet-трейсов, damage 43.7 | PASS |
+| Empty magazine | auto reload; повторный выстрел Busy/перезарядка | PASS |
+| No fire while reload | `Busy`, ammo не меняется; после reload огонь | PASS |
+| Body zones | Head/Chest/LeftLeg, damage 32 каждый (close range 5 м) | PASS |
+| Falloff SVD | 25/100: 58; 300: 16.9; 500: 0 (hit, falloff zero) | PASS/known gap |
+| Recoil/VFX | recoil kick + reset; impact Flesh | PASS |
+| Impact audio | `HasImpactAudio=false` в batchmode на этом impact | KNOWN GAP |
+| NRE/missing/compile | 0 / 0 / 0 | PASS |
+
+### R2 AimSplit — исправлено тестом
+- Диагностика: высокий aim point 40 м является синтетическим и не является реальным контактом; при подъёме torso цель может корректно уходить из видимости → `NoVisibleTarget`/`NotAimedProgress`.
+- Barrel на high aim сходится (`barrelAngle=0.0`). Production-гейт не ослаблялся.
+- Тест теперь изолирует синтетический high-pitch путь: visibility и aim-progress seam только внутри теста; 3/3 прогона + полный PlayMode.
+
+### Production fix
+- В `Assets/Prefabs/Characters/Unit.prefab` отключён legacy root `CapsuleCollider` (он перехватывал выстрелы раньше body zones: impact VFX `Environment`, зоны/броня не участвовали). После отключения выстрелы попадают в `UnitBodyHitZone` (Chest/Head/LeftLeg), броня и falloff обрабатываются штатно.
+
+### Известные ограничения
+- 500 м live-fire: попадание в цель нестабильно при текущем разбросе/aim; в финальном прогоне hit был, damage 0 из-за falloff. 300 м стабильно. Записано как accuracy/known gap.
+- `HasImpactAudio` в batchmode для проверенного impact был `false`; наличие audio-профиля нужно проверять отдельно.
+- Empty-mag тест фиксирует `Busy` после авто-перезарядки, а не отдельный `EmptyMagazine` (auto reload включается раньше). Функционально reload проверен.
+- Mosin первый заблокированный выстрел вернул `FireRateLimited` (cooldown), а не `NeedsBoltCycle`; bolt-цикл затем проверен.
+- Armor может полностью блокировать выстрел; для детерминированных стрелковых проверок броня цели снята. Полная броня/урон — Э6.
+
+### Артефакты Э5
+- `Logs/Audit/shooting_probe.xml/.log` (15/15)
+- `Logs/Audit/shooting_metrics.jsonl`
+- `Logs/Audit/shooting_stand_build.log`, `shooting_stand_cleanup.log`
+- `Logs/Audit/playmode_after_e5_with_probe.xml/.log` (26/26)
+- `Logs/Audit/playmode_after_e5.xml/.log` (11/11)
+- `Logs/Audit/editmode_after_e5.xml/.log` (91/91)

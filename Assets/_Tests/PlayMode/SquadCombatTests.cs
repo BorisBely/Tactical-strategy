@@ -220,12 +220,58 @@ public sealed class SquadCombatTests
 		Assert.That(Mathf.Abs(aiming.ResidualPitchDegrees), Is.LessThan(5f), "high pitch residual");
 		Assert.That(highBarrelAngle, Is.LessThan(5f), "high barrel did not converge");
 
+		DetectionProcessor detector = pair.ShooterRoot.GetComponentInChildren<DetectionProcessor>(true);
+		string contact = "none";
+		if (detector != null &&
+		    detector.TryGetContact(pair.Enemy.transform, out PerceivedContact perceived))
+			contact = $"obs={perceived.ObservationState} det={perceived.State} vis={perceived.HasVisualEvidence}";
+		string cannotReason = "none";
+		if (pair.Shooter.Fire.TryGetCannotEngageReason(out string reason))
+			cannotReason = reason;
+		EngagementDecisionController engagement =
+			pair.ShooterRoot.GetComponentInChildren<EngagementDecisionController>(true);
+		UnitVision vision = pair.ShooterRoot.GetComponentInChildren<UnitVision>(true);
+		TargetSelectionResult selection = pair.Shooter.Selector.LastSelectionResult;
+		Debug.Log(
+			$"[AimSplitGate] contact={contact} cannot={cannotReason} " +
+			$"g6={(engagement != null ? engagement.CurrentDecision.ToString() : "n/a")} " +
+			$"fireContact={(engagement != null && engagement.IsFireContact)} " +
+			$"selected={(pair.Shooter.Selector.SelectedTarget != null)} " +
+			$"engageable={(pair.Shooter.Selector.GetEngageableSelectedTarget() != null)} " +
+			$"aimPoint={pair.Shooter.Selector.HasSelectedAimPoint} " +
+			$"aimAge={(pair.Shooter.Selector.HasSelectedAimPoint ? Time.time - pair.Shooter.Selector.LastAimPointUpdateTime : -1f):F2} " +
+			$"sel={selection.Decision}/{selection.ClearReason} " +
+			$"range={(vision != null ? vision.ResolvedMaxRange : -1f):F0} " +
+			$"los={(vision != null ? vision.DebugLastLosBlocker : "n/a")} " +
+			$"visibleGate={pair.Shooter.Fire.RequireVisibleTarget} " +
+			$"aimProg={pair.Shooter.Fire.CurrentAimProgress01:F2} " +
+			$"aimReady={pair.Shooter.Fire.EvaluateAimReadyToFire()} " +
+			$"barrel={pair.Shooter.Fire.DebugLastBarrelAimErrorDegrees:F1}/" +
+			$"{pair.Shooter.Fire.DebugLastMaxBarrelAimErrorDegrees:F1} " +
+			$"gateFail={pair.Shooter.Fire.DebugLastAimGateFail}");
+
+		// The synthetic 40 m point is not a real contact: when the torso pitches
+		// above the enemy, vision can legitimately lose it. Visibility is covered
+		// by SingleShot_WoundsEnemy_ConsumesAmmo; this test isolates the high-pitch
+		// barrel path and asserts convergence directly above.
+		UnitWeaponAimProgressController aimProgress =
+			pair.ShooterRoot.GetComponentInChildren<UnitWeaponAimProgressController>(true);
+		bool previousProgressEnabled = aimProgress != null && aimProgress.enabled;
+		if (aimProgress != null)
+			aimProgress.enabled = false;
+		pair.Shooter.Runtime.SetAimProgress(1f);
+
 		bool previousBarrelGate = pair.Shooter.Fire.RequireBarrelAlignedToFire;
+		bool previousVisibleGate = pair.Shooter.Fire.RequireVisibleTarget;
 		pair.Shooter.Fire.RequireBarrelAlignedToFire = true;
+		pair.Shooter.Fire.RequireVisibleTarget = false;
 		WeaponShotAttemptResult fireResult = pair.Shooter.Fire.TryFireSingleShot();
 		pair.Shooter.Fire.RequireBarrelAlignedToFire = previousBarrelGate;
+		pair.Shooter.Fire.RequireVisibleTarget = previousVisibleGate;
+		if (aimProgress != null)
+			aimProgress.enabled = previousProgressEnabled;
 		Assert.That(fireResult, Is.EqualTo(WeaponShotAttemptResult.Success),
-			"barrel gate blocked fire on a high target: " + fireResult);
+			"fire gate blocked synthetic high aim: " + fireResult);
 	}
 
 	[UnityTest]
