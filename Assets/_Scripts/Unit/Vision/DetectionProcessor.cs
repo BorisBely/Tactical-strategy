@@ -158,7 +158,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 #pragma warning restore CS0414
 
 	[Header("FOV factor")]
-	[SerializeField, Min(1f)] private float m_FovHalfReferenceDegrees = 60f;
+	[SerializeField, Min(1f)] private float m_FovHalfReferenceDegrees = UnitVisionProfile.BaseHalfFovDegrees;
 	[SerializeField, Range(0f, 1f)] private float m_FovEdgeFactor = 0.15f;
 
 	[Header("Movement factor (>=1 bonus only)")]
@@ -1447,7 +1447,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			ResolvedVisionProfile profile = m_Vision.CurrentVisionProfile;
 			fovHalf = _obs.Source == VisionObservationSource.Optic
 				? profile.ScopeHalfFovDegrees
-				: profile.EyeHalfFovDegrees;
+				: m_Vision.ResolveHalfFovDegreesForScan();
 		}
 
 		float fovFactor = DetectionQualityMath.FovFactor(

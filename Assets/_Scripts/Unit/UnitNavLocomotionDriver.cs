@@ -109,6 +109,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	[SerializeField, Min(0.1f)] private float m_RotateSpeed = 6f;
 	public float RotateSpeed { get => m_RotateSpeed; set => m_RotateSpeed = value; }
 	[SerializeField, Min(0.02f)] private float m_FacingTargetYawSmoothTime = 0.18f;
+	[SerializeField, Range(0f, 15f)] private float m_EngageFacingDeadZoneDegrees = 2.5f;
 	[Tooltip("Legacy: раньше ограничивал engage внутри конуса стрелки. Сейчас цель всегда приоритетнее стрелки; поле не используется.")]
 	[SerializeField, Range(5f, 90f)] private float m_ManualFacingTargetConeHalfAngle = 30f;
 	[Tooltip("Legacy: раньше handoff стрелка→engage. Сейчас цель всегда приоритетнее стрелки; поле не используется.")]
@@ -1292,6 +1293,13 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 				Vector3 engageDir = toTarget.normalized;
 				float yawError = Vector3.SignedAngle(facingForwardXZ, engageDir, Vector3.up);
 				HandleTurnReady(Mathf.Abs(yawError));
+				if (Mathf.Abs(yawError) <= m_EngageFacingDeadZoneDegrees)
+				{
+					m_EngageYawVelocity = 0f;
+					mode = "engageRoot";
+					detail = "deadzone";
+					return;
+				}
 				mode = "engageRoot";
 				detail = $"yawErr={yawError:F1}°";
 				float fallbackCurrentYaw = transform.eulerAngles.y;
@@ -1456,6 +1464,13 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		float currentYaw = transform.eulerAngles.y;
 		float yawError = Mathf.DeltaAngle(currentYaw, bodyYaw);
 		HandleTurnReady(Mathf.Abs(yawError));
+		if (Mathf.Abs(yawError) <= m_EngageFacingDeadZoneDegrees)
+		{
+			m_EngageYawVelocity = 0f;
+			_mode = "engageAimWalk";
+			_detail = "deadzone";
+			return true;
+		}
 		_mode = "engageAimWalk";
 		_detail = $"barrelYaw={desiredBarrelYaw:F1}° bodyYaw={bodyYaw:F1}° err={yawError:F1}°";
 		float newYaw = Mathf.SmoothDampAngle(
@@ -1595,6 +1610,10 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		    rocketOrder.IsBusy &&
 		    (rocketOrder.CurrentPhase == RocketLauncherOrderPhase.Aiming ||
 		     rocketOrder.CurrentPhase == RocketLauncherOrderPhase.Firing))
+			return true;
+
+		ResolveTargetSelector();
+		if (m_TargetSelector != null && m_TargetSelector.GetEngageableSelectedTarget() != null)
 			return true;
 
 		if (m_ReadyHands == null)

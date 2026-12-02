@@ -58,6 +58,7 @@ public static class UnitVisionProfile
 	#region Constants
 	public const float BaseRangeMeters = 150f;
 	public const float BaseFovDegrees = 120f;
+	public const float BaseHalfFovDegrees = BaseFovDegrees * 0.5f;
 	public const float ScopeFovDegrees = 8f;
 	public const float MinScopeRangeMeters = 150f;
 	public const float MaxScopeRangeMeters = 300f;

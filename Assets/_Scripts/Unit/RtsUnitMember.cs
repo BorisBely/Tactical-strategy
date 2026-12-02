@@ -331,6 +331,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 			if (selector == null || selector.SelectedTarget == null)
 				return false;
 
+			if (selector.GetEngageableSelectedTarget() != null)
+				return true;
+
 			if (m_RocketLauncherOrderController != null &&
 			    m_RocketLauncherOrderController.IsBusy &&
 			    (m_RocketLauncherOrderController.CurrentPhase == RocketLauncherOrderPhase.Aiming ||

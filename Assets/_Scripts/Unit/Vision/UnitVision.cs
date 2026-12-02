@@ -20,7 +20,7 @@ using UnityEngine.AI;
 /// - Perception update → UnitPerception.ApplyVisionFrame
 /// - Target selection → TargetSelector (not called from here)
 /// - Engageable checks → TargetEngageability
-/// - Facing / bore / ready FOV widen / gizmos → temporary UnitVision (not Combat AI)
+/// - Facing / bore / gizmos → temporary UnitVision (not Combat AI)
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(UnitTeam))]
@@ -50,9 +50,7 @@ public sealed class UnitVision : MonoBehaviour
 
 	[Header("Зрение")]
 	[SerializeField, Min(0.5f)] private float m_VisionRange = 150f;
-	[SerializeField, Range(1f, 179f)] private float m_FieldOfViewDegrees = 120f;
-	[Tooltip("Пока в прошлом кадре уже была цель, к половине FOV добавляется этот угол — реже теряем цель на краю конуса.")]
-	[SerializeField, Range(0f, 30f)] private float m_TrackingHalfFovExtraDegrees = 15f;
+	[SerializeField, Range(1f, 179f)] private float m_FieldOfViewDegrees = UnitVisionProfile.BaseFovDegrees;
 	[SerializeField, Min(0f)] private float m_EyeHeight = 1.6f;
 
 	[Header("Опрос")]
@@ -87,8 +85,6 @@ public sealed class UnitVision : MonoBehaviour
 	[SerializeField, Range(0.05f, 2f)] private float m_SmoothForwardMaxStaleSeconds = 0.35f;
 	[Tooltip("PERF-FIX.0: пересчитать при повороте корня юнита сильнее этого угла (град.).")]
 	[SerializeField, Range(0.05f, 5f)] private float m_SmoothForwardRootYawThresholdDegrees = 0.25f;
-	[Tooltip("When weapon is equipped and in low ready, the root often doesn't match the gaze axis — don't let half‑FOV become narrower than this threshold (degrees from axis).")]
-	[SerializeField, Range(1f, 89f)] private float m_MinHalfFovDegreesWhenWeaponNotReady = 70f;
 
 	[Header("Sight (weapon in high ready)")]
 	[Tooltip("Редкий оверрайд на юните. Обычно прицел задаётся на префабе в EquippedWeapon → Sight Pivot.")]
@@ -470,12 +466,7 @@ public sealed class UnitVision : MonoBehaviour
 
 	public float ResolveHalfFovDegreesForScan()
 	{
-		return VisionGeometry.ResolveHalfFovDegrees(
-			m_FieldOfViewDegrees,
-			ShouldWidenFovForWeaponNotReady(),
-			m_MinHalfFovDegreesWhenWeaponNotReady,
-			SelectedCombatTarget != null,
-			m_TrackingHalfFovExtraDegrees);
+		return Mathf.Clamp(m_FieldOfViewDegrees, 1f, 179f) * 0.5f;
 	}
 	#endregion
 
@@ -2507,18 +2498,6 @@ public sealed class UnitVision : MonoBehaviour
 		if (m_SmoothedVisionForwardXZ.sqrMagnitude < 1e-6f)
 			return GetVisionForwardXZRaw();
 		return m_SmoothedVisionForwardXZ;
-	}
-
-	private bool ShouldWidenFovForWeaponNotReady()
-	{
-		if (m_Equipment == null || m_ReadyHands == null)
-			return false;
-
-		ItemDefinition def = m_Equipment.EquippedDefinition;
-		if (def == null || !def.IsEquipment || def.EquipmentKind != EquipmentKind.Weapon)
-			return false;
-
-		return m_ReadyHands.IsEquippedWeaponUserNotReady();
 	}
 
 	private IEnumerator DeferredReadyTransitionRoutine(Vector3 _preReadyForwardXZ)
