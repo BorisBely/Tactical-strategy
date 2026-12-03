@@ -113,6 +113,8 @@ public static class PerfDiagWork
 	public static int VisionSchedulerRegistered;
 	public static int VisionSchedulerExecuted;
 	public static int VisionSchedulerSkipped;
+	public static int VisionSchedulerSkippedNormal;
+	public static int VisionSchedulerSkippedCombat;
 	public static int VisionSchedulerEmergency;
 	public static int NavClickToMoveUpdates;
 	public static int NavClickToMoveEarlyReturns;
@@ -287,6 +289,8 @@ public static class PerfDiagWork
 		VisionSchedulerRegistered = 0;
 		VisionSchedulerExecuted = 0;
 		VisionSchedulerSkipped = 0;
+		VisionSchedulerSkippedNormal = 0;
+		VisionSchedulerSkippedCombat = 0;
 		VisionSchedulerEmergency = 0;
 		NavClickToMoveUpdates = 0;
 		NavClickToMoveEarlyReturns = 0;
@@ -474,6 +478,8 @@ public static class PerfDiagWork
 		_sb.AppendLine("visionSchedulerRegistered=" + VisionSchedulerRegistered);
 		_sb.AppendLine("visionSchedulerExecuted=" + VisionSchedulerExecuted);
 		_sb.AppendLine("visionSchedulerSkipped=" + VisionSchedulerSkipped);
+		_sb.AppendLine("visionSchedulerSkippedNormal=" + VisionSchedulerSkippedNormal);
+		_sb.AppendLine("visionSchedulerSkippedCombat=" + VisionSchedulerSkippedCombat);
 		_sb.AppendLine("visionSchedulerEmergency=" + VisionSchedulerEmergency);
 		_sb.AppendLine("navClickToMoveUpdates=" + NavClickToMoveUpdates);
 		_sb.AppendLine("navClickToMoveUpdatesPerSec=" + (NavClickToMoveUpdates / s).ToString("F1"));

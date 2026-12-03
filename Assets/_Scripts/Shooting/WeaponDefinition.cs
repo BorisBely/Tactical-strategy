@@ -61,6 +61,8 @@ public sealed class WeaponDefinition : ScriptableObject
 	[SerializeField, Min(0.1f)] private float m_ReloadTimeSeconds = 2.2f;
 	[Tooltip("Дистанция, до которой дальность сама по себе не даёт дополнительный штраф к стрельбе.")]
 	[SerializeField, Min(0.1f)] private float m_EffectiveRangeMeters = 100f;
+	[Tooltip("AI-слышимость выстрела этого оружия в метрах. 0 = взять значение из класса оружия. Не влияет на громкость для игрока.")]
+	[SerializeField, Min(0f)] private float m_AiGunshotAudibleRangeMeters;
 	[Tooltip("Турельная оптика в метрах. 0 = нет (обзор 150). Если > 150 — clamp 150…300, независимо от Aiming. Не путать с Effective Range.")]
 	[SerializeField, Min(0f)] private float m_OpticVisionRangeMeters;
 	[Tooltip("Базовый разброс оружейной платформы до модификаторов патрона, стойки, движения и отдачи.")]
@@ -169,6 +171,7 @@ public sealed class WeaponDefinition : ScriptableObject
 	public float AimTimeSeconds => m_AimTimeSeconds;
 	public float ReloadTimeSeconds => m_ReloadTimeSeconds;
 	public float EffectiveRangeMeters => m_EffectiveRangeMeters;
+	public float AiGunshotAudibleRangeMeters => m_AiGunshotAudibleRangeMeters;
 	public float OpticVisionRangeMeters => m_OpticVisionRangeMeters;
 	public float BaseShotDispersion => m_BaseShotDispersion;
 	public WeaponDistanceAimProfile DistanceAimProfile => m_DistanceAimProfile;

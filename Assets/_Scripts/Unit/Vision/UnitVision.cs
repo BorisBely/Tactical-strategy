@@ -51,6 +51,9 @@ public sealed class UnitVision : MonoBehaviour
 	[Header("Зрение")]
 	[SerializeField, Min(0.5f)] private float m_VisionRange = 150f;
 	[SerializeField, Range(1f, 179f)] private float m_FieldOfViewDegrees = UnitVisionProfile.BaseFovDegrees;
+	[Header("Peripheral vision")]
+	[SerializeField, Range(0f, 60f)] private float m_PeripheralExtraHalfFovDegrees = 30f;
+	[SerializeField, Min(0.5f)] private float m_PeripheralRangeMeters = 50f;
 	[SerializeField, Min(0f)] private float m_EyeHeight = 1.6f;
 
 	[Header("Опрос")]
@@ -150,6 +153,8 @@ public sealed class UnitVision : MonoBehaviour
 	private bool m_ForceDetailThisScan;
 	private bool m_AwaitingDetailGrant;
 	private int m_DetailStarveFrames;
+	private float m_PendingDetailRequestTime = -1f;
+	private VisionFrequencyBand m_PendingDetailBand = VisionFrequencyBand.Normal;
 	private bool m_BypassLosCacheThisScan;
 	private float m_LastDetailScanTime = -999f;
 	private float m_LastMembershipScanTime = -999f;
@@ -464,9 +469,18 @@ public sealed class UnitVision : MonoBehaviour
 		return transform.position;
 	}
 
+	public float FocusedHalfFovDegrees =>
+		Mathf.Clamp(m_FieldOfViewDegrees, 1f, 179f) * 0.5f;
+
+	public float PeripheralHalfFovDegrees =>
+		Mathf.Min(90f, FocusedHalfFovDegrees + m_PeripheralExtraHalfFovDegrees);
+
+	public float PeripheralRangeMeters =>
+		Mathf.Clamp(m_PeripheralRangeMeters, 0.5f, m_VisionRange);
+
 	public float ResolveHalfFovDegreesForScan()
 	{
-		return Mathf.Clamp(m_FieldOfViewDegrees, 1f, 179f) * 0.5f;
+		return FocusedHalfFovDegrees;
 	}
 	#endregion
 
@@ -512,6 +526,8 @@ public sealed class UnitVision : MonoBehaviour
 		m_SmoothedVisionForwardXZ = Vector3.zero;
 		m_ForceSmoothForwardUpdate = true;
 		m_ForceProfileRefresh = true;
+		m_PendingDetailRequestTime = -1f;
+		m_PendingDetailBand = VisionFrequencyBand.Normal;
 		if (m_ObservationSource != null)
 			m_ObservationSource.InvalidateSightCache();
 		ScheduleInitialScan();
@@ -967,6 +983,8 @@ public sealed class UnitVision : MonoBehaviour
 		float min = ResolveScanIntervalMinSeconds();
 		float max = ResolveScanIntervalMaxSeconds();
 		float scale = VisionLodMath.IntervalScale(_tier);
+		if (m_CurrentFrequencyBand == VisionFrequencyBand.Normal)
+			scale *= VisionFrequencyPolicy.DefaultNormalDetailIntervalScale;
 		int idHash = GetEntityId().GetHashCode();
 		m_NextScanTime = Time.time + _delayOffset
 			+ UnityEngine.Random.Range(min, max) * scale * PerformanceIsolation.PerceptionThrottleMul
@@ -1110,6 +1128,16 @@ public sealed class UnitVision : MonoBehaviour
 			return;
 		}
 
+		if (m_PendingDetailRequestTime < 0f)
+		{
+			m_PendingDetailRequestTime = Time.time;
+			m_PendingDetailBand = m_CurrentFrequencyBand;
+		}
+		else if (m_CurrentFrequencyBand > m_PendingDetailBand)
+		{
+			m_PendingDetailBand = m_CurrentFrequencyBand;
+		}
+
 		VisionScanScheduler.RequestDetailSlot(
 			GetEntityId().GetHashCode(),
 			ComputeDetailPriorityScore(),
@@ -1128,6 +1156,7 @@ public sealed class UnitVision : MonoBehaviour
 		if (!VisionScanScheduler.WasGranted(GetEntityId().GetHashCode()))
 		{
 			m_DetailStarveFrames++;
+			NoteDetailWait(false);
 			ScheduleDeniedDetailRetry();
 			RecordScanTelemetry(false, true);
 			if (UnitActionLog.Enabled)
@@ -1135,9 +1164,27 @@ public sealed class UnitVision : MonoBehaviour
 			return;
 		}
 
+		NoteDetailWait(true);
 		m_DetailStarveFrames = 0;
 		m_ScanStats.BeginFrame(Time.frameCount);
 		ExecuteDetailScan(Time.realtimeSinceStartup, false);
+	}
+
+	private void NoteDetailWait(bool _granted)
+	{
+		if (m_PendingDetailRequestTime < 0f)
+			return;
+
+		float wait = Mathf.Max(0f, Time.time - m_PendingDetailRequestTime);
+		if (m_PendingDetailBand == VisionFrequencyBand.Normal)
+		{
+			m_ScanStats.NormalDetailWaitSeconds = wait;
+			if (wait > m_ScanStats.NormalDetailMaxWaitSeconds)
+				m_ScanStats.NormalDetailMaxWaitSeconds = wait;
+		}
+
+		if (_granted)
+			m_PendingDetailRequestTime = -1f;
 	}
 
 	private void ExecuteDetailScan(float _started, bool _immediate)
@@ -1198,12 +1245,23 @@ public sealed class UnitVision : MonoBehaviour
 			}
 		}
 
-		return VisionDetailPriorityMath.Score(
+		float score = VisionDetailPriorityMath.Score(
 			bestMul,
 			selected != null,
 			recentlyLostForward,
 			false,
 			m_DetailStarveFrames);
+
+		if (m_CandidateProvider != null && m_CandidateProvider.LastHasOpponent)
+		{
+			float range = Mathf.Max(1f, ResolvedMaxRange);
+			float rangeSq = range * range;
+			float closeness01 = 1f - Mathf.Clamp01(
+				m_CandidateProvider.LastNearestOpponentSq / rangeSq);
+			score += 2f * closeness01;
+		}
+
+		return score;
 	}
 
 	private bool IsNeutralObserver()
@@ -1280,6 +1338,10 @@ public sealed class UnitVision : MonoBehaviour
 			Mathf.Min(ResolvedMaxRange, VisionFrequencyPolicy.DefaultCombatRelevanceMeters));
 		float farSq = VisionFrequencyPolicy.FarThreatRangeSq(
 			Mathf.Max(VisionFrequencyPolicy.DefaultFarThreatMeters, ResolvedMaxRange * 0.5f));
+		float perceptionRange = Mathf.Max(
+			0.5f,
+			ResolvedMaxRange + UnitVisionProfile.ObservationEpsilonMeters);
+		float perceptionRangeSq = perceptionRange * perceptionRange;
 
 		var ctx = new VisionFrequencyContext
 		{
@@ -1293,7 +1355,8 @@ public sealed class UnitVision : MonoBehaviour
 			HasAnyOpponent = hasOpponent,
 			NearestOpponentDistanceSq = hasOpponent ? nearestSq : float.MaxValue,
 			CombatRelevanceRangeSq = relevanceSq,
-			FarThreatRangeSq = farSq
+			FarThreatRangeSq = farSq,
+			PerceptionRangeSq = perceptionRangeSq
 		};
 		return ctx;
 	}
@@ -1453,9 +1516,12 @@ public sealed class UnitVision : MonoBehaviour
 		Vector3 scopeForward = m_ScopeScan != null
 			? m_ScopeScan.GetQueryForwardXZ(eyeForward, origin)
 			: eyeForward;
-		float eyeRangeSq = (m_CachedProfile.EyeRangeMeters + m_CoarseRangePadMeters) *
-			(m_CachedProfile.EyeRangeMeters + m_CoarseRangePadMeters);
-		float eyeHalf = m_CachedProfile.EyeHalfFovDegrees + m_CoarseFovPadDegrees;
+		float focusedRange = m_CachedProfile.EyeRangeMeters + m_CoarseRangePadMeters;
+		float focusedRangeSq = focusedRange * focusedRange;
+		float focusedHalf = FocusedHalfFovDegrees + m_CoarseFovPadDegrees;
+		float peripheralRange = PeripheralRangeMeters + m_CoarseRangePadMeters;
+		float peripheralRangeSq = peripheralRange * peripheralRange;
+		float peripheralHalf = PeripheralHalfFovDegrees + m_CoarseFovPadDegrees;
 		float scopeRangeSq = (m_CachedProfile.MaxRangeMeters + m_CoarseRangePadMeters) *
 			(m_CachedProfile.MaxRangeMeters + m_CoarseRangePadMeters);
 		float scopeHalf = m_CachedProfile.ScopeHalfFovDegrees + 1f;
@@ -1472,17 +1538,31 @@ public sealed class UnitVision : MonoBehaviour
 			m_ScanStats.AddCandidateDistanceSq(
 				VisionGeometry.HorizontalDistanceSq(origin, candidate.Root.position));
 			TryGetCandidateBounds(candidate, out bool hasBounds, out Bounds bounds);
-			bool insideEye = VisionGeometry.IsWithinCoarseRangeAndFov(
+			bool insideFocused = VisionGeometry.IsWithinCoarseRangeAndFov(
 				origin,
 				eyeForward,
 				candidate.Root.position,
 				hasBounds,
 				bounds,
-				eyeRangeSq,
-				eyeHalf,
+				focusedRangeSq,
+				focusedHalf,
 				out _,
-				out bool rangePass,
-				out bool fovPass);
+				out bool focusedRangePass,
+				out bool focusedFovPass);
+			bool insidePeripheral = VisionGeometry.IsWithinCoarseRangeAndFov(
+				origin,
+				eyeForward,
+				candidate.Root.position,
+				hasBounds,
+				bounds,
+				peripheralRangeSq,
+				peripheralHalf,
+				out _,
+				out bool peripheralRangePass,
+				out bool peripheralFovPass);
+			bool insideEye = insideFocused || insidePeripheral;
+			bool rangePass = focusedRangePass || peripheralRangePass;
+			bool fovPass = focusedFovPass || peripheralFovPass;
 			bool insideScope = false;
 			if (m_CachedProfile.IsScopeActive)
 			{
@@ -1840,11 +1920,32 @@ public sealed class UnitVision : MonoBehaviour
 		if (_root == null)
 			return false;
 		float dist = Mathf.Sqrt(VisionGeometry.HorizontalDistanceSq(_origin, _root.position));
-		if (dist > _eyeRange + 0.01f)
+		if (dist > PeripheralRangeMeters + 0.01f)
 			return false;
 		float ang = Mathf.Abs(VisionGeometry.HorizontalAngleDegrees(
 			_eyeForward, _root.position - _origin));
-		return ang <= m_CachedProfile.EyeHalfFovDegrees + 0.05f;
+		return ang <= PeripheralHalfFovDegrees + 0.05f;
+	}
+
+	private bool TryClassifyEyeAimPoint(
+		Vector3 _origin,
+		Vector3 _forwardXZ,
+		Vector3 _aimPoint,
+		out VisionObservationZone _zone,
+		out float _distanceSq)
+	{
+		_distanceSq = VisionGeometry.HorizontalDistanceSq(_origin, _aimPoint);
+		float angle = Mathf.Abs(VisionGeometry.HorizontalAngleDegrees(
+			_forwardXZ, _aimPoint - _origin));
+
+		return VisionZoneMath.TryClassify(
+			Mathf.Sqrt(_distanceSq),
+			angle,
+			m_CachedProfile.EyeRangeMeters,
+			FocusedHalfFovDegrees,
+			PeripheralRangeMeters,
+			PeripheralHalfFovDegrees,
+			out _zone);
 	}
 
 	private void SortScopeIndices(Vector3 _origin, Vector3 _scopeForward)
@@ -1972,22 +2073,61 @@ public sealed class UnitVision : MonoBehaviour
 		}
 
 		TryGetCandidateBounds(_candidate, out bool hasBounds, out Bounds bounds);
-		float coarseRange = Mathf.Sqrt(Mathf.Max(0.01f, _rangeSq)) + m_CoarseRangePadMeters;
-		float coarseRangeSq = coarseRange * coarseRange;
-		float coarseHalfFov = _source == VisionObservationSource.Optic
-			? _halfFov + 0.05f
-			: _halfFov + m_CoarseFovPadDegrees;
-		bool coarseInside = VisionGeometry.IsWithinCoarseRangeAndFov(
-			_origin,
-			_forwardXZ,
-			_candidate.Root.position,
-			hasBounds,
-			bounds,
-			coarseRangeSq,
-			coarseHalfFov,
-			out _,
-			out bool rangePass,
-			out bool fovPass);
+		bool coarseInside;
+		bool rangePass;
+		bool fovPass;
+
+		if (_source == VisionObservationSource.Eye)
+		{
+			float focusedRange = m_CachedProfile.EyeRangeMeters + m_CoarseRangePadMeters;
+			float focusedHalf = FocusedHalfFovDegrees + m_CoarseFovPadDegrees;
+			bool focusedInside = VisionGeometry.IsWithinCoarseRangeAndFov(
+				_origin,
+				_forwardXZ,
+				_candidate.Root.position,
+				hasBounds,
+				bounds,
+				focusedRange * focusedRange,
+				focusedHalf,
+				out _,
+				out bool focusedRangePass,
+				out bool focusedFovPass);
+
+			float peripheralRange = PeripheralRangeMeters + m_CoarseRangePadMeters;
+			float peripheralHalf = PeripheralHalfFovDegrees + m_CoarseFovPadDegrees;
+			bool peripheralInside = VisionGeometry.IsWithinCoarseRangeAndFov(
+				_origin,
+				_forwardXZ,
+				_candidate.Root.position,
+				hasBounds,
+				bounds,
+				peripheralRange * peripheralRange,
+				peripheralHalf,
+				out _,
+				out bool peripheralRangePass,
+				out bool peripheralFovPass);
+
+			coarseInside = focusedInside || peripheralInside;
+			rangePass = focusedRangePass || peripheralRangePass;
+			fovPass = focusedFovPass || peripheralFovPass;
+		}
+		else
+		{
+			float coarseRange = Mathf.Sqrt(Mathf.Max(0.01f, _rangeSq)) + m_CoarseRangePadMeters;
+			float coarseHalfFov = _halfFov + 0.05f;
+			coarseInside = VisionGeometry.IsWithinCoarseRangeAndFov(
+				_origin,
+				_forwardXZ,
+				_candidate.Root.position,
+				hasBounds,
+				bounds,
+				coarseRange * coarseRange,
+				coarseHalfFov,
+				out _,
+				out rangePass,
+				out fovPass);
+		}
+
 		if (rangePass)
 			m_ScanStats.AddRangePass();
 		if (fovPass)
@@ -2014,13 +2154,24 @@ public sealed class UnitVision : MonoBehaviour
 		{
 			if (!cached.HasLos)
 				return false;
-			if (!VisionGeometry.IsWithinRangeAndFov(
-				    _origin, _forwardXZ, cached.AimPoint, _rangeSq, _halfFov, out float cachedDistSq))
+
+			VisionObservationZone cachedZone = VisionObservationZone.Focused;
+			float cachedDistSq;
+			if (_source == VisionObservationSource.Eye)
+			{
+				if (!TryClassifyEyeAimPoint(
+					    _origin, _forwardXZ, cached.AimPoint, out cachedZone, out cachedDistSq))
+					return false;
+			}
+			else if (!VisionGeometry.IsWithinRangeAndFov(
+				         _origin, _forwardXZ, cached.AimPoint, _rangeSq, _halfFov, out cachedDistSq))
+			{
 				return false;
+			}
 
 			_observation = BuildVisibleObservation(
 				_candidate.Root, cached.AimPoint, cachedDistSq, _forwardXZ, _origin,
-				cached.Exposure01, _source, cached.VisiblePart, cached.CoverState);
+				cached.Exposure01, _source, cached.VisiblePart, cached.CoverState, cachedZone);
 			m_LosCache.Store(
 				_candidate.Root,
 				true,
@@ -2063,9 +2214,18 @@ public sealed class UnitVision : MonoBehaviour
 		}
 
 		float distSq;
-
-		if (!VisionGeometry.IsWithinRangeAndFov(_origin, _forwardXZ, probe.AimPoint, _rangeSq, _halfFov, out distSq))
+		VisionObservationZone zone = VisionObservationZone.Focused;
+		if (_source == VisionObservationSource.Eye)
+		{
+			if (!TryClassifyEyeAimPoint(
+				    _origin, _forwardXZ, probe.AimPoint, out zone, out distSq))
+				return false;
+		}
+		else if (!VisionGeometry.IsWithinRangeAndFov(
+			         _origin, _forwardXZ, probe.AimPoint, _rangeSq, _halfFov, out distSq))
+		{
 			return false;
+		}
 
 		m_LosCache.Store(
 			_candidate.Root,
@@ -2080,7 +2240,7 @@ public sealed class UnitVision : MonoBehaviour
 			probe.CoverState);
 		_observation = BuildVisibleObservation(
 			_candidate.Root, probe.AimPoint, distSq, _forwardXZ, _origin,
-			probe.Exposure01, _source, probe.VisiblePart, probe.CoverState);
+			probe.Exposure01, _source, probe.VisiblePart, probe.CoverState, zone);
 		return true;
 	}
 
@@ -2093,7 +2253,8 @@ public sealed class UnitVision : MonoBehaviour
 		float _exposure01,
 		VisionObservationSource _source,
 		VisionVisiblePart _visiblePart,
-		VisionCoverState _coverState)
+		VisionCoverState _coverState,
+		VisionObservationZone _zone)
 	{
 		return new VisionObservation
 		{
@@ -2107,7 +2268,8 @@ public sealed class UnitVision : MonoBehaviour
 			CoverState = _coverState,
 			FovOffsetDegrees = VisionGeometry.HorizontalAngleDegrees(_forwardXZ, _aimPoint - _origin),
 			Exposure01 = _exposure01,
-			Source = _source
+			Source = _source,
+			Zone = _zone
 		};
 	}
 
@@ -2630,6 +2792,26 @@ public sealed class UnitVision : MonoBehaviour
 		return rootForward.sqrMagnitude > 1e-8f ? rootForward.normalized : Vector3.forward;
 	}
 
+	private static void DrawVisionArc(
+		Vector3 _origin,
+		Vector3 _forwardFlat,
+		float _fromHalfDegrees,
+		float _toHalfDegrees,
+		float _range,
+		int _segments)
+	{
+		int segments = Mathf.Max(1, _segments);
+		Vector3 prev = _origin + Quaternion.Euler(0f, _fromHalfDegrees, 0f) * _forwardFlat * _range;
+		for (int i = 1; i <= segments; i++)
+		{
+			float t = (float)i / segments;
+			float angle = Mathf.Lerp(_fromHalfDegrees, _toHalfDegrees, t);
+			Vector3 point = _origin + Quaternion.Euler(0f, angle, 0f) * _forwardFlat * _range;
+			Gizmos.DrawLine(prev, point);
+			prev = point;
+		}
+	}
+
 	private void DrawVisionDebugGizmos()
 	{
 		Vector3 origin = Application.isPlaying
@@ -2640,33 +2822,34 @@ public sealed class UnitVision : MonoBehaviour
 		if (forward.sqrMagnitude < 1e-8f)
 			return;
 
-		float halfFov = ResolveHalfFovDegreesForScan();
-		float range = ResolvedMaxRange;
+		float focusedHalf = FocusedHalfFovDegrees;
+		float focusedRange = m_CachedProfile.EyeRangeMeters > 0.5f
+			? m_CachedProfile.EyeRangeMeters
+			: m_VisionRange;
+		float peripheralHalf = PeripheralHalfFovDegrees;
+		float peripheralRange = PeripheralRangeMeters;
 		Vector3 forwardFlat = forward.normalized;
 
-		Quaternion leftRot = Quaternion.Euler(0f, -halfFov, 0f);
-		Quaternion rightRot = Quaternion.Euler(0f, halfFov, 0f);
-		Vector3 leftDir = leftRot * forwardFlat;
-		Vector3 rightDir = rightRot * forwardFlat;
-
 		Gizmos.color = new Color(0.3f, 0.7f, 1f, 0.5f);
-		Gizmos.DrawLine(origin, origin + leftDir * range);
-		Gizmos.DrawLine(origin, origin + rightDir * range);
+		Gizmos.DrawLine(origin, origin + Quaternion.Euler(0f, -focusedHalf, 0f) * forwardFlat * focusedRange);
+		Gizmos.DrawLine(origin, origin + Quaternion.Euler(0f, focusedHalf, 0f) * forwardFlat * focusedRange);
 
-		Gizmos.color = new Color(1f, 0.4f, 0f, 0.6f);
-		Gizmos.DrawLine(origin, origin + forwardFlat * range);
+		Gizmos.color = new Color(1f, 0.5f, 0f, 0.65f);
+		Gizmos.DrawLine(origin, origin + Quaternion.Euler(0f, -peripheralHalf, 0f) * forwardFlat * peripheralRange);
+		Gizmos.DrawLine(origin, origin + Quaternion.Euler(0f, peripheralHalf, 0f) * forwardFlat * peripheralRange);
 
-		int arcSegments = 32;
-		Vector3 prevPoint = origin + leftDir * range;
-		for (int i = 1; i <= arcSegments; i++)
+		DrawVisionArc(origin, forwardFlat, -focusedHalf, focusedHalf, focusedRange, 32);
+		DrawVisionArc(origin, forwardFlat, -peripheralHalf, -focusedHalf, peripheralRange, 12);
+		DrawVisionArc(origin, forwardFlat, focusedHalf, peripheralHalf, peripheralRange, 12);
+
+		if (m_CachedProfile.IsScopeActive)
 		{
-			float t = (float)i / arcSegments;
-			float angle = Mathf.Lerp(-halfFov, halfFov, t);
-			Quaternion segRot = Quaternion.Euler(0f, angle, 0f);
-			Vector3 segDir = segRot * forwardFlat;
-			Vector3 segPoint = origin + segDir * range;
-			Gizmos.DrawLine(prevPoint, segPoint);
-			prevPoint = segPoint;
+			float scopeHalf = m_CachedProfile.ScopeHalfFovDegrees;
+			float scopeRange = m_CachedProfile.ScopeRangeMeters;
+			Gizmos.color = new Color(1f, 0.9f, 0.2f, 0.5f);
+			Gizmos.DrawLine(origin, origin + Quaternion.Euler(0f, -scopeHalf, 0f) * forwardFlat * scopeRange);
+			Gizmos.DrawLine(origin, origin + Quaternion.Euler(0f, scopeHalf, 0f) * forwardFlat * scopeRange);
+			DrawVisionArc(origin, forwardFlat, -scopeHalf, scopeHalf, 20f, 8);
 		}
 
 		if (!Application.isPlaying)

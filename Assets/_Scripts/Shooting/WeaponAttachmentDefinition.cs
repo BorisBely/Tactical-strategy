@@ -77,6 +77,8 @@ public sealed class WeaponAttachmentDefinition : ScriptableObject
 	[SerializeField, Range(0f, 1f)] private float m_SuppressedFireVolumeMultiplier = 0.35f;
 	[Tooltip("Опциональная макс. дистанция слышимости (м) с глушителем. 0 = как у профиля оружия.")]
 	[SerializeField] private WeaponFireSoundProfile m_SuppressedFireSoundProfile = new WeaponFireSoundProfile();
+	[Tooltip("Доля уменьшения AI-слышимости выстрела (0…1). Применяется только для Suppressor; компенсатор и другие дульные модули не влияют.")]
+	[SerializeField, Range(0f, 1f)] private float m_AiGunshotRangeReduction = 0.65f;
 
 	[Header("Визуал на оружии")]
 	[Tooltip("Меш модуля в руках: родитель — сокет на EquippedWeapon (дуло / прицел / планка и т.д.), не Barrel и не Sight Pivot.")]
@@ -121,6 +123,7 @@ public sealed class WeaponAttachmentDefinition : ScriptableObject
 	public float JamRiskModifier => m_JamRiskModifier;
 	public float SuppressedFireVolumeMultiplier => m_SuppressedFireVolumeMultiplier;
 	public WeaponFireSoundProfile SuppressedFireSoundProfile => m_SuppressedFireSoundProfile;
+	public float AiGunshotRangeReduction => m_AiGunshotRangeReduction;
 	public GameObject EquippedVisualPrefab => m_EquippedVisualPrefab;
 	#endregion
 

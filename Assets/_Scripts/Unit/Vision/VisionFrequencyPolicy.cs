@@ -12,6 +12,7 @@ public static class VisionFrequencyPolicy
 	public const float DefaultFarMembershipScale = 2f;
 	public const float DefaultCombatDiscoverScale = 0.75f;
 	public const float DefaultCombatMembershipScale = 0.85f;
+	public const float DefaultNormalDetailIntervalScale = 1.5f;
 
 	public static VisionFrequencyBand ResolveBand(in VisionFrequencyContext _context)
 	{
@@ -24,6 +25,10 @@ public static class VisionFrequencyPolicy
 		    _context.HasObservedHostileContact ||
 		    _context.CombatWakeActive)
 			return VisionFrequencyBand.Combat;
+
+		if (_context.HasAnyOpponent &&
+		    _context.NearestOpponentDistanceSq <= _context.PerceptionRangeSq)
+			return VisionFrequencyBand.Normal;
 
 		float relevanceSq = _context.CombatRelevanceRangeSq;
 		if (relevanceSq > 0f &&
@@ -85,4 +90,5 @@ public struct VisionFrequencyContext
 	public float NearestOpponentDistanceSq;
 	public float CombatRelevanceRangeSq;
 	public float FarThreatRangeSq;
+	public float PerceptionRangeSq;
 }

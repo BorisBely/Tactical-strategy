@@ -275,6 +275,106 @@ public sealed class SquadCombatTests
 	}
 
 	[UnityTest]
+	public IEnumerator HipFire_VisualAimAlignsBarrel_ToTarget()
+	{
+		EnemyPair pair = SpawnFaceoff();
+		yield return null;
+		yield return null;
+
+		UnitWeaponAiming aiming = pair.ShooterRoot.GetComponentInChildren<UnitWeaponAiming>(true);
+		UnitEquipment equipment = pair.ShooterRoot.GetComponentInChildren<UnitEquipment>(true);
+		UnitWeaponReadyHandsLayer readyHands =
+			pair.ShooterRoot.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		UnitEquippedWeaponPose equippedPose =
+			pair.ShooterRoot.GetComponentInChildren<UnitEquippedWeaponPose>(true);
+		Assert.That(aiming, Is.Not.Null, "no UnitWeaponAiming");
+		Assert.That(equipment, Is.Not.Null, "no UnitEquipment");
+		Assert.That(readyHands, Is.Not.Null, "no UnitWeaponReadyHandsLayer");
+		Assert.That(equippedPose, Is.Not.Null, "no UnitEquippedWeaponPose");
+
+		UnitPresentationHub hub = pair.ShooterRoot.GetComponentInChildren<UnitPresentationHub>(true) ??
+		                          UnitPresentationHub.Ensure(pair.ShooterRoot);
+		hub.SetForcePresentation(true);
+		hub.SetLodOverride(PresentationLodBand.Near, true);
+		hub.RegisterWithScheduler();
+		AnimatorHandIk handIk = pair.ShooterRoot.GetComponentInChildren<AnimatorHandIk>(true);
+		UnitPresentationHub ikHub = handIk != null
+			? (handIk.GetComponent<UnitPresentationHub>() ?? UnitPresentationHub.Ensure(handIk.gameObject))
+			: null;
+		if (ikHub != null)
+		{
+			ikHub.SetForcePresentation(true);
+			ikHub.SetLodOverride(PresentationLodBand.Near, true);
+			ikHub.RegisterWithScheduler();
+		}
+
+		readyHands.SetPoseModeWanted(WeaponPoseMode.HipFire);
+		yield return WaitUntil(
+			() => readyHands.EffectivePoseState == WeaponPoseState.HipFire &&
+			      equippedPose.TargetPose == WeaponPoseState.HipFire &&
+			      !equippedPose.IsPoseBlendAnimating,
+			"hip fire pose settle", 5f);
+
+		Vector3 aimPoint = pair.EnemyRoot.transform.position + Vector3.up * 25f;
+		pair.Shooter.Selector.SetSelectedTargetForDiagnostics(pair.Enemy.transform, aimPoint);
+		pair.Shooter.Selector.enabled = false;
+
+		for (int i = 0; i < 120; i++)
+			yield return null;
+
+		aiming.ApplyWeaponVisualAimCorrection(true);
+
+		EquippedWeapon equipped = equipment.EquippedWeapon;
+		Assert.That(equipped, Is.Not.Null, "no equipped weapon");
+		Transform fireOrigin = equipped.FireOriginTransform;
+		Assert.That(fireOrigin, Is.Not.Null, "no fire origin");
+		Vector3 toTarget = aimPoint - fireOrigin.position;
+		float barrelAngle = Vector3.Angle(equipped.AimForward, toTarget);
+		Debug.Log(
+			$"[HipFireVisualAim] active={aiming.DebugWeaponVisualAimActive} " +
+			$"correction={aiming.DebugWeaponVisualAimAngleDegrees:F2}° barrelAngle={barrelAngle:F2}° " +
+			$"aimFwd={equipped.AimForward} toTarget={toTarget.normalized}");
+
+		Assert.That(aiming.DebugWeaponVisualAimActive, Is.True, "HipFire visual aim is not active");
+		Assert.That(barrelAngle, Is.LessThan(3f), "HipFire barrel did not align to the aim point");
+
+		UnitWeaponAimProgressController aimProgress =
+			pair.ShooterRoot.GetComponentInChildren<UnitWeaponAimProgressController>(true);
+		bool previousProgressEnabled = aimProgress != null && aimProgress.enabled;
+		if (aimProgress != null)
+			aimProgress.enabled = false;
+		pair.Shooter.Runtime.SetAimProgress(1f);
+
+		bool previousBarrelGate = pair.Shooter.Fire.RequireBarrelAlignedToFire;
+		bool previousVisibleGate = pair.Shooter.Fire.RequireVisibleTarget;
+		pair.Shooter.Fire.RequireBarrelAlignedToFire = true;
+		pair.Shooter.Fire.RequireVisibleTarget = false;
+		WeaponShotAttemptResult fireResult = pair.Shooter.Fire.TryFireSingleShot();
+		pair.Shooter.Fire.RequireBarrelAlignedToFire = previousBarrelGate;
+		pair.Shooter.Fire.RequireVisibleTarget = previousVisibleGate;
+		if (aimProgress != null)
+			aimProgress.enabled = previousProgressEnabled;
+		Assert.That(fireResult, Is.EqualTo(WeaponShotAttemptResult.Success),
+			"HipFire barrel gate blocked the aligned shot: " + fireResult);
+
+		readyHands.SetPoseModeWanted(WeaponPoseMode.LowReady);
+		yield return WaitUntil(
+			() => equippedPose.TargetPose == WeaponPoseState.LowReady &&
+			      !equippedPose.IsPoseBlendAnimating,
+			"low ready pose settle", 5f);
+		aiming.ApplyWeaponVisualAimCorrection(true);
+		Assert.That(aiming.DebugWeaponVisualAimActive, Is.False, "LowReady must not apply visual aim");
+
+		readyHands.SetPeacefulCarryPose(WeaponPoseState.NotReady);
+		yield return WaitUntil(
+			() => equippedPose.TargetPose == WeaponPoseState.NotReady &&
+			      !equippedPose.IsPoseBlendAnimating,
+			"not ready pose settle", 5f);
+		aiming.ApplyWeaponVisualAimCorrection(true);
+		Assert.That(aiming.DebugWeaponVisualAimActive, Is.False, "NotReady must not apply visual aim");
+	}
+
+	[UnityTest]
 	public IEnumerator TacticalReload_RefillsMagazine()
 	{
 		EnemyPair pair = SpawnFaceoff();

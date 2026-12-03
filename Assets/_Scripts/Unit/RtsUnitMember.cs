@@ -36,8 +36,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 	[SerializeField] private bool m_DisableDirectInputForRts = true;
 	private UnitConsciousness m_Consciousness;
 	private UnitHealth m_Health;
-	private UnitEquippedWeaponPoseRuntimeTuner m_WeaponPoseTuner;
-	private bool m_TriedResolveWeaponPoseTuner;
 	[Header("Selection Name Label")]
 	[SerializeField] private GameObject m_SelectionNameLabelRoot;
 	[SerializeField] private TextMeshProUGUI m_SelectionNameText;
@@ -314,6 +312,36 @@ public sealed class RtsUnitMember : MonoBehaviour
 	/// <summary>Отложенная RTS-команда (reaction delay / group stagger) ещё не выполнена.</summary>
 	public bool HasPendingRtsCommand => m_PendingCommandCoroutine != null;
 	public bool IsRotatingToRouteFacing => m_IsRotatingToFacing;
+
+	/// <summary>Любая стрелка / ручной facing / маршрутный facing — звук не должен перебивать взгляд.</summary>
+	public bool HasExplicitLookDirection
+	{
+		get
+		{
+			if (m_HasWantedFacing || m_IsInFacingTurn)
+				return true;
+			if (m_ArrowPriorityPhase != ArrowPriorityPhase.None)
+				return true;
+			if (m_ActiveFacingArrows != null && m_ActiveFacingArrows.Count > 0)
+				return true;
+			for (int i = 0; i < m_CommandQueue.Count; i++)
+			{
+				List<FacingArrow> arrows = m_CommandQueue[i].FacingArrows;
+				if (arrows != null && arrows.Count > 0)
+					return true;
+			}
+			if (m_PersistentFacingIndicator.HasValue)
+				return true;
+			if (m_IsRotatingToFacing)
+				return true;
+			if (m_ClickToMove != null && m_ClickToMove.OverrideFacingAngle.HasValue)
+				return true;
+			if (m_LocomotionDriver != null && m_LocomotionDriver.OverrideFacingAngle.HasValue)
+				return true;
+
+			return false;
+		}
+	}
 
 	/// <summary>
 	/// Синяя/зелёная hold-стрелка явно держит взгляд по сегменту и не уступает цели.
@@ -6503,18 +6531,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 	{
 		if (m_Animator == null)
 			return;
-
-		if (!m_TriedResolveWeaponPoseTuner)
-		{
-			m_TriedResolveWeaponPoseTuner = true;
-			m_WeaponPoseTuner = GetComponent<UnitEquippedWeaponPoseRuntimeTuner>();
-		}
-
-		if (m_WeaponPoseTuner != null && m_WeaponPoseTuner.ShouldFreezeWalkAnimator)
-		{
-			m_Animator.speed = 0f;
-			return;
-		}
 
 		float playbackSync = 1f;
 		if (m_LocomotionDriver != null)

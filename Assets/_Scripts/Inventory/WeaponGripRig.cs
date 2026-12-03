@@ -19,7 +19,6 @@ public sealed class WeaponGripRig : MonoBehaviour
 	public const string VehicleName = "Vehicle";
 	public const string LowReadyName = "LowReady";
 	public const string HoldNotReadyName = "HoldNotReady";
-	public const string HoldNotReadyPatrolName = "HoldNotReadyPatrol";
 	public const string HipFireName = "HipFire";
 	public const string HipFireWalkName = "HipFireWalk";
 	public const string HipFireCrouchWalkName = "HipFireCrouchWalk";
@@ -33,7 +32,6 @@ public sealed class WeaponGripRig : MonoBehaviour
 	[SerializeField] private Transform m_RightHandIkRoot;
 
 	[SerializeField] private Transform m_StandingHoldNotReady;
-	[SerializeField] private Transform m_StandingHoldNotReadyPatrol;
 	[SerializeField] private Transform m_StandingLowReady;
 	[SerializeField] private Transform m_StandingHipFire;
 	[SerializeField] private Transform m_StandingHipFireWalk;
@@ -42,7 +40,6 @@ public sealed class WeaponGripRig : MonoBehaviour
 	[SerializeField] private Transform m_StandingAiming;
 	[SerializeField] private Transform m_StandingHighReady;
 	[SerializeField] private Transform m_CrouchHoldNotReady;
-	[SerializeField] private Transform m_CrouchHoldNotReadyPatrol;
 	[SerializeField] private Transform m_CrouchLowReady;
 	[SerializeField] private Transform m_CrouchHipFire;
 	[SerializeField] private Transform m_CrouchHipFireWalk;
@@ -51,7 +48,6 @@ public sealed class WeaponGripRig : MonoBehaviour
 	[SerializeField] private Transform m_CrouchAiming;
 	[SerializeField] private Transform m_CrouchHighReady;
 	[SerializeField] private Transform m_VehicleHoldNotReady;
-	[SerializeField] private Transform m_VehicleHoldNotReadyPatrol;
 	[SerializeField] private Transform m_VehicleLowReady;
 	[SerializeField] private Transform m_VehicleHipFire;
 	[SerializeField] private Transform m_VehicleHipFireWalk;
@@ -89,7 +85,6 @@ public sealed class WeaponGripRig : MonoBehaviour
 			Standing = new HandIkPoseSet
 			{
 				HoldNotReady = m_StandingHoldNotReady,
-				HoldNotReadyPatrol = m_StandingHoldNotReadyPatrol,
 				LowReady = m_StandingLowReady,
 				HipFire = m_StandingHipFire,
 				HipFireWalk = m_StandingHipFireWalk,
@@ -101,7 +96,6 @@ public sealed class WeaponGripRig : MonoBehaviour
 			Crouch = new HandIkPoseSet
 			{
 				HoldNotReady = m_CrouchHoldNotReady,
-				HoldNotReadyPatrol = m_CrouchHoldNotReadyPatrol,
 				LowReady = m_CrouchLowReady,
 				HipFire = m_CrouchHipFire,
 				HipFireWalk = m_CrouchHipFireWalk,
@@ -113,7 +107,6 @@ public sealed class WeaponGripRig : MonoBehaviour
 			Vehicle = new HandIkPoseSet
 			{
 				HoldNotReady = m_VehicleHoldNotReady,
-				HoldNotReadyPatrol = m_VehicleHoldNotReadyPatrol,
 				LowReady = m_VehicleLowReady,
 				HipFire = m_VehicleHipFire,
 				HipFireWalk = m_VehicleHipFireWalk,
@@ -193,8 +186,6 @@ public sealed class WeaponGripRig : MonoBehaviour
 			m_StandingLowReady = m_StandingNotReady;
 		if (m_StandingHoldNotReady == null)
 			m_StandingHoldNotReady = m_StandingLowReady;
-		if (m_StandingHoldNotReadyPatrol == null)
-			m_StandingHoldNotReadyPatrol = m_StandingHoldNotReady;
 		if (m_StandingPointAim == null)
 			m_StandingPointAim = m_StandingReady;
 		if (m_StandingAiming == null)
@@ -208,8 +199,6 @@ public sealed class WeaponGripRig : MonoBehaviour
 			m_CrouchLowReady = m_CrouchNotReady;
 		if (m_CrouchHoldNotReady == null)
 			m_CrouchHoldNotReady = m_CrouchLowReady;
-		if (m_CrouchHoldNotReadyPatrol == null)
-			m_CrouchHoldNotReadyPatrol = m_CrouchHoldNotReady;
 		if (m_CrouchPointAim == null)
 			m_CrouchPointAim = m_CrouchReady;
 		if (m_CrouchAiming == null)
@@ -223,8 +212,6 @@ public sealed class WeaponGripRig : MonoBehaviour
 			m_VehicleLowReady = m_VehicleNotReady;
 		if (m_VehicleHoldNotReady == null)
 			m_VehicleHoldNotReady = m_VehicleLowReady;
-		if (m_VehicleHoldNotReadyPatrol == null)
-			m_VehicleHoldNotReadyPatrol = m_VehicleHoldNotReady;
 		if (m_VehiclePointAim == null)
 			m_VehiclePointAim = m_VehicleReady;
 		if (m_VehicleAiming == null)
@@ -262,9 +249,6 @@ public sealed class WeaponGripRig : MonoBehaviour
 		WireStance(m_RightHandIkRoot, VehicleName,
 			ref m_VehicleHoldNotReady, ref m_VehicleLowReady, ref m_VehicleHipFire, ref m_VehiclePointAim,
 			ref m_VehicleAiming, ref m_VehicleHighReady, ref m_VehicleNotReady, ref m_VehicleReady);
-		WireNamedSlot(m_RightHandIkRoot, StandingName, HoldNotReadyPatrolName, ref m_StandingHoldNotReadyPatrol);
-		WireNamedSlot(m_RightHandIkRoot, CrouchName, HoldNotReadyPatrolName, ref m_CrouchHoldNotReadyPatrol);
-		WireNamedSlot(m_RightHandIkRoot, VehicleName, HoldNotReadyPatrolName, ref m_VehicleHoldNotReadyPatrol);
 		WireNamedSlot(m_RightHandIkRoot, StandingName, HipFireWalkName, ref m_StandingHipFireWalk);
 		WireNamedSlot(m_RightHandIkRoot, CrouchName, HipFireWalkName, ref m_CrouchHipFireWalk);
 		WireNamedSlot(m_RightHandIkRoot, VehicleName, HipFireWalkName, ref m_VehicleHipFireWalk);

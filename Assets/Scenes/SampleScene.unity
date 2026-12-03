@@ -17915,7 +17915,7 @@ MonoBehaviour:
   m_DistanceNearMeters: 20
   m_DistanceFarFactor: 0.3
   m_FovHalfReferenceDegrees: 60
-  m_FovEdgeFactor: 0.15
+  m_FovEdgeFactor: 0.3
   m_WalkSpeedThreshold: 0.6
   m_RunSpeedThreshold: 3.2
   m_WalkMovementMultiplier: 1.15
@@ -40095,7 +40095,7 @@ MonoBehaviour:
   m_DistanceNearMeters: 20
   m_DistanceFarFactor: 0.3
   m_FovHalfReferenceDegrees: 60
-  m_FovEdgeFactor: 0.15
+  m_FovEdgeFactor: 0.3
   m_WalkSpeedThreshold: 0.6
   m_RunSpeedThreshold: 3.2
   m_WalkMovementMultiplier: 1.15

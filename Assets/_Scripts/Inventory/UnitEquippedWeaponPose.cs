@@ -133,9 +133,6 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 
 	public event System.Action ReadyPoseBlendChanged;
 	public event System.Action PoseChanged;
-
-	public bool ShouldLogHighReadyToPreAim => false;
-	public bool ShouldLogStandingPoseSwitch => false;
 	#endregion
 
 	#region Unity Lifecycle

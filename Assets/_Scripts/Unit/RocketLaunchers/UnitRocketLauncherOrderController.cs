@@ -44,7 +44,6 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	[SerializeField] private UnitFallenDragController m_FallenDragController;
 	[SerializeField] private Transform m_RightHandAnchor;
 	[SerializeField] private Transform m_LeftHandAnchor;
-	[SerializeField] private UnitEquippedWeaponPoseRuntimeTuner m_RuntimeTuner;
 	[SerializeField] private UnitEquippedWeaponPose m_EquippedWeaponPose;
 	[SerializeField] private UnitAnimatorStance m_Stance;
 	[SerializeField] private UnitWeaponFireController m_FireController;
@@ -88,7 +87,6 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	private Coroutine m_OrderCoroutine;
 	private int m_AimLayerIndex = -1;
 	private bool m_EnteredRocketLauncherFireReady;
-	private bool m_HoldForTuning;
 	private readonly Vector3[] m_AimGizmoBuffer = new Vector3[64];
 	#endregion
 
@@ -118,12 +116,11 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	public WeaponGripRig LauncherGripRig => m_LauncherGripRig;
 
 	/// <summary>
-	/// Держать локальную позу трубы в правой руке: aim, fire до выброса, reload, тюнер.
+	/// Держать локальную позу трубы в правой руке: aim, fire до выброса, reload.
 	/// </summary>
 	public bool ShouldDriveWeaponPose =>
 		IsBusy && HandLauncherRoot != null &&
-		((m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive) ||
-		 m_Phase == RocketLauncherOrderPhase.Aiming ||
+		(m_Phase == RocketLauncherOrderPhase.Aiming ||
 		 (m_Phase == RocketLauncherOrderPhase.Firing && !m_FiredProjectile) ||
 		 m_Phase == RocketLauncherOrderPhase.Reloading);
 
@@ -133,8 +130,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	/// <summary>Левая рука: поза+IK на aim и fire до выброса; на reload — анимация вставки ракеты.</summary>
 	public bool ShouldUseLeftHandIk =>
 		IsBusy && HandLauncherRoot != null &&
-		((m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive) ||
-		 m_Phase == RocketLauncherOrderPhase.Aiming ||
+		(m_Phase == RocketLauncherOrderPhase.Aiming ||
 		 (m_Phase == RocketLauncherOrderPhase.Firing && !m_FiredProjectile));
 
 	/// <summary>Совместимость: общий контекст позы/корня оружия для IK resolve.</summary>
@@ -144,13 +140,6 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	/// Клипы aim/fire/reload гранатомёта на Aim_Point_U90-D90 — слой должен быть видимым на всём приказе.
 	/// </summary>
 	public bool ShouldHoldAimLayerVisible => IsBusy && HandLauncherRoot != null;
-
-	/// <summary>Тюнер IK: держать RocketLauncherAim и позу прицеливания для всех режимов настройки.</summary>
-	public bool ShouldMaintainTuningAimAnimation =>
-		IsBusy &&
-		HandLauncherRoot != null &&
-		m_RuntimeTuner != null &&
-		m_RuntimeTuner.IsTuningActive;
 
 	/// <summary>
 	/// True, если предмет сумки сейчас в руках как активный гранатомёт приказа (не показывать за спиной).
@@ -185,14 +174,6 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	{
 		if (m_Phase != RocketLauncherOrderPhase.None)
 			CancelOrder(true);
-	}
-
-	private void LateUpdate()
-	{
-		if (!ShouldMaintainTuningAimAnimation)
-			return;
-
-		MaintainTuningAimAnimation();
 	}
 
 	private void OnDrawGizmos()
@@ -318,41 +299,6 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 			return false;
 
 		return TryStartOrderInternal(slot, _bagIndex);
-	}
-
-	/// <summary>
-	/// Тюнер: взять гранатомёт в руки и держать aim, без выстрела и без reload-ролика.
-	/// RPG помечается заряженным, чтобы не уходить в ReloadOnly.
-	/// </summary>
-	public bool TryHoldForTuning(ItemDefinition _preferredLauncher = null)
-	{
-		ResolveReferences();
-
-		if (IsBusy && HandLauncherRoot != null &&
-		    (_preferredLauncher == null || m_ActiveDefinition == _preferredLauncher))
-		{
-			EnsureGripRigTargets();
-			m_HoldForTuning = true;
-			EnterRocketLauncherAimReady();
-			SetAimParameter(true);
-			OrderStateChanged?.Invoke();
-			return true;
-		}
-
-		if (IsBusy)
-			CancelOrder(true);
-
-		if (m_BusyState != null &&
-		    m_BusyState.IsBusy &&
-		    !m_BusyState.HasReason(UnitBusyState.BusyReason.RocketLauncher))
-			return false;
-
-		if (!TryFindLauncherForTuning(_preferredLauncher, out InventorySlotRuntimeData slot, out int bagIndex))
-			return false;
-
-		EnsureLauncherLoadedForTuning(ref slot, bagIndex);
-		m_HoldForTuning = true;
-		return TryStartOrderInternal(slot, bagIndex, _holdForTuning: true);
 	}
 
 	/// <summary>
@@ -598,7 +544,6 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		}
 
 		float blend = _pose == WeaponPoseState.NotReady ||
-		              _pose == WeaponPoseState.NotReady ||
 		              _pose == WeaponPoseState.LowReady
 			? 0f
 			: 1f;
@@ -718,8 +663,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	#region Private Methods - Order
 	private bool TryStartOrderInternal(
 		InventorySlotRuntimeData _slot,
-		int _bagIndex,
-		bool _holdForTuning = false)
+		int _bagIndex)
 	{
 		ResolveReferences();
 		m_ActiveSlot = _slot;
@@ -732,14 +676,12 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		m_UiRocketInstallActive = false;
 		m_UiRocketMirrorAnimationOnly = false;
 		m_PendingUiRocket = default;
-		m_HoldForTuning = _holdForTuning;
 
 		// Сразу гасим автоогонь экипированного оружия — до ready/aim, иначе возможен выстрел в том же кадре.
 		SuppressEquippedWeaponFire();
 		HideMainWeapon();
 
 		bool needsReload =
-			!_holdForTuning &&
 			m_ActiveDefinition != null &&
 			m_ActiveDefinition.RocketLauncherType == RocketLauncherType.Rpg7 &&
 			m_RpgHandler != null &&
@@ -748,7 +690,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		if (m_BusyState != null)
 			m_BusyState.SetReasonActive(UnitBusyState.BusyReason.RocketLauncher, true);
 
-		// Aiming до Instantiate — тюнер сразу видит HandLauncherRoot как активный контекст.
+		// Aiming до Instantiate — HandLauncherRoot появляется сразу как активный контекст.
 		m_Phase = needsReload ? RocketLauncherOrderPhase.Reloading : RocketLauncherOrderPhase.Aiming;
 
 		SpawnHandLauncherVisual();
@@ -768,7 +710,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		// Поворот к цели + подъём трубы — с начала aim, не в момент fire.
 		EnterRocketLauncherAimReady();
 
-		m_OrderCoroutine = StartCoroutine(_holdForTuning ? TuningHoldRoutine() : OrderRoutine());
+		m_OrderCoroutine = StartCoroutine(OrderRoutine());
 		OrderStateChanged?.Invoke();
 		return true;
 	}
@@ -782,24 +724,6 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	private IEnumerator ReloadOnlyRoutine()
 	{
 		yield return WaitForAnimatorStateEnd(ParamRocketLauncherReload, 3.5f);
-		while (m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive)
-			yield return null;
-		FinishOrder(true);
-	}
-
-	private IEnumerator TuningHoldRoutine()
-	{
-		bool sawTuner = m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive;
-		while (true)
-		{
-			yield return null;
-			bool tuning = m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive;
-			if (tuning)
-				sawTuner = true;
-			else if (sawTuner)
-				break;
-		}
-
 		FinishOrder(true);
 	}
 
@@ -807,19 +731,6 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	{
 		float aimSeconds = CalculateAimReadySeconds();
 		yield return new WaitForSeconds(aimSeconds);
-
-		bool heldForTuning = false;
-		while (m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive)
-		{
-			heldForTuning = true;
-			yield return null;
-		}
-
-		if (heldForTuning || m_HoldForTuning)
-		{
-			FinishOrder(true);
-			yield break;
-		}
 
 		bool isRpg = m_ActiveDefinition != null && m_ActiveDefinition.RocketLauncherType == RocketLauncherType.Rpg7;
 		bool canFire = true;
@@ -926,7 +837,6 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		m_UiRocketMirrorAnimationOnly = false;
 		m_PendingUiRocket = default;
 		m_EnteredRocketLauncherFireReady = false;
-		m_HoldForTuning = false;
 		OrderStateChanged?.Invoke();
 
 		if (wasUiRocketInstall && !wasUiMirrorOnly)
@@ -985,51 +895,6 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		}
 
 		return false;
-	}
-
-	private bool TryFindLauncherForTuning(
-		ItemDefinition _preferred,
-		out InventorySlotRuntimeData _slot,
-		out int _bagIndex)
-	{
-		_slot = default;
-		_bagIndex = -1;
-		if (m_Inventory == null)
-			return false;
-
-		if (_preferred != null)
-		{
-			for (int i = 0; i < m_Inventory.BagCount; i++)
-			{
-				InventorySlotRuntimeData slot = m_Inventory.BagItems[i];
-				if (slot.IsEmpty || slot.Definition != _preferred)
-					continue;
-				if (!IsUsableLauncher(slot))
-					continue;
-				_slot = slot;
-				_bagIndex = i;
-				return true;
-			}
-		}
-
-		return TryFindBestLauncher(out _slot, out _bagIndex);
-	}
-
-	private void EnsureLauncherLoadedForTuning(ref InventorySlotRuntimeData _slot, int _bagIndex)
-	{
-		if (_slot.Definition == null || _slot.Definition.RocketLauncherType != RocketLauncherType.Rpg7)
-			return;
-		if (m_RpgHandler == null)
-			return;
-		if (m_RpgHandler.IsLoaded(_slot))
-			return;
-
-		InventorySlotRuntimeData rocket = default;
-		if (_slot.Definition.RpgRocketItemDefinition != null)
-			rocket = InventorySlotRuntimeData.FromDefinition(_slot.Definition.RpgRocketItemDefinition);
-		m_RpgHandler.MarkLoaded(ref _slot, rocket);
-		if (_bagIndex >= 0 && m_Inventory != null)
-			m_Inventory.TrySetBagItemAt(_bagIndex, _slot);
 	}
 
 	private static bool IsUsableLauncher(InventorySlotRuntimeData _slot)
@@ -1203,12 +1068,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		SyncHandLauncherRocketVisual();
 		EnsureGripRigTargets();
 
-		UnitEquippedWeaponPoseRuntimeTuner poseTuner = GetComponent<UnitEquippedWeaponPoseRuntimeTuner>()
-			?? GetComponentInParent<UnitEquippedWeaponPoseRuntimeTuner>();
-		if (poseTuner != null && poseTuner.IsTuningActive)
-			poseTuner.ApplyActiveTargetPoseToWeapon();
-		else
-			m_EquippedWeaponPose?.ApplyImmediateFromEquipment();
+		m_EquippedWeaponPose?.ApplyImmediateFromEquipment();
 
 		m_HandLauncherLodVisible = false;
 		VisualLod.NotifyUnit(this);
@@ -1900,20 +1760,6 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		m_Animator.SetBool(s_Aim, _aiming);
 	}
 
-	private void MaintainTuningAimAnimation()
-	{
-		if (m_ActiveDefinition != null)
-			SetAnimatorKind(m_ActiveDefinition.RocketLauncherType);
-
-		SetAimParameter(true);
-
-		if (m_AimLayerIndex < 0)
-			ResolveAimLayerIndex();
-
-		if (m_AimLayerIndex >= 0)
-			m_Animator.SetLayerWeight(m_AimLayerIndex, 1f);
-	}
-
 	private void TriggerFire()
 	{
 		if (m_Animator == null)
@@ -1971,8 +1817,6 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 			m_LocomotionDriver = GetComponent<UnitNavLocomotionDriver>();
 		if (m_FallenDragController == null)
 			m_FallenDragController = GetComponent<UnitFallenDragController>();
-		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponent<UnitEquippedWeaponPoseRuntimeTuner>();
 		if (m_EquippedWeaponPose == null)
 			m_EquippedWeaponPose = GetComponent<UnitEquippedWeaponPose>();
 		if (m_Stance == null)

@@ -12,9 +12,9 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 	public const string ParamWeaponReady = "WeaponReady";
 	/// <summary>
 	/// Body idle style (independent of <see cref="ParamWeaponReady"/> fire/locomotion).
-	/// 0 = Aim: Stand_Aim_Idle / RifleCrouch_Idle_Ready (LowReady, HighReady, PreAim, PointAim, Aiming).
-	/// 1 = Relaxed: Stand_Relaxed_Idle / RifleCrouch_Idle (NotReady, NotReadyPatrol, HipFire).
-	/// Vehicle seat uses VehicleReady; tuner HipFire in a vehicle uses Seat_Aim.
+	/// 0 = Aim: Stand_Aim_Idle / RifleCrouch_Idle_Ready (LowReady, HighReady, Aiming, HipFire).
+	/// 1 = Relaxed: Stand_Relaxed_Idle / RifleCrouch_Idle (NotReady only).
+	/// Vehicle seat uses VehicleReady.
 	/// </summary>
 	public const string ParamWeaponStandIdle = "WeaponStandIdle";
 	/// <summary>Overlay-слой головы/шеи для LowReady / HighReady walk.</summary>
@@ -44,17 +44,14 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 
 	/// <summary>Согласовано с порогами переходов в контроллере (idle NavSpeed &lt; 0.05, движение &gt; 0.055).</summary>
 	private const float c_MoveNavSpeedAnimatorThreshold = 0.055f;
-	private const float c_HipFireWalkCrossFadeMinSeconds = 0.18f;
 
 	[SerializeField] private Animator m_Animator;
 	[SerializeField] private UnitEquipment m_Equipment;
 	[SerializeField] private UnitAnimatorStance m_StanceSource;
 	[SerializeField] private UnitWeaponReadyHandsLayer m_ReadyHands;
-	[SerializeField] private UnitEquippedWeaponPoseRuntimeTuner m_RuntimeTuner;
 
 	[Header("Плавность")]
 	[SerializeField, Min(0.02f)] private float m_WeaponModeCrossFadeSeconds = 0.22f;
-	[SerializeField, Min(0.02f)] private float m_RelaxedReadyWalkCrossFadeSeconds = 0.18f;
 
 	[Header("Debug")]
 	[SerializeField] private bool m_LogCrouchTransitions = false;
@@ -85,8 +82,6 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 			m_StanceSource = GetComponent<UnitAnimatorStance>();
 		if (m_ReadyHands == null)
 			m_ReadyHands = GetComponent<UnitWeaponReadyHandsLayer>();
-		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponent<UnitEquippedWeaponPoseRuntimeTuner>();
 		m_LogMember = GetComponent<RtsUnitMember>();
 	}
 
@@ -106,7 +101,6 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 	{
 		PushWeaponModeIfChanged();
 		TickStanceLocomotionSnap();
-		TickRelaxedReadyWalkSnap();
 		TickRelaxedReadyHeadLayer();
 	}
 
@@ -157,8 +151,6 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 	{
 		if (m_Animator == null || !m_Animator.isActiveAndEnabled)
 			return;
-		if (ShouldFreezeTunerWalkAnimator())
-			return;
 
 		int stance = ResolveLocomotionStance();
 		if (!LocomotionProneFeature.Enabled && stance == (int)LocomotionStance.Prone)
@@ -168,7 +160,7 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 		float navSpeed = m_Animator.GetFloat(s_NavSpeed);
 		bool weaponReady = m_Animator.GetBool(s_WeaponReady);
 		bool useAimStandIdle = m_Animator.GetInteger(s_WeaponStandIdle) == (int)WeaponStandIdleStyle.AimIdle;
-		bool useLocomotion = navSpeed >= c_MoveNavSpeedAnimatorThreshold || IsTunerHipFireWalkBody();
+		bool useLocomotion = navSpeed >= c_MoveNavSpeedAnimatorThreshold;
 		string qualifiedState = useLocomotion
 			? ResolveBaseLayerLocomotionQualified(m_LastWeaponModeValue, stance, useAimStandIdle)
 			: ResolveBaseLayerIdleQualified(m_LastWeaponModeValue, stance, weaponReady, useAimStandIdle);
@@ -208,8 +200,6 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 
 	private bool ShouldUseRelaxedReadyHeadOverlay()
 	{
-		if (ShouldFreezeTunerWalkAnimator())
-			return false;
 		if (m_ReadyHands == null)
 			return false;
 
@@ -224,69 +214,6 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 		if (m_Animator.GetFloat(s_NavSpeed) < c_MoveNavSpeedAnimatorThreshold)
 			return false;
 
-		return m_Animator.GetInteger(s_LocomotionTier) == (int)UnitClickToMove.MoveTier.Walk;
-	}
-
-	private void TickRelaxedReadyWalkSnap()
-	{
-		if (m_Animator == null || !m_Animator.isActiveAndEnabled)
-			return;
-		if (ShouldFreezeTunerWalkAnimator())
-			return;
-		if (!IsRifleFamilyMode())
-			return;
-		if (!ShouldSnapHipFireWalkClips())
-			return;
-
-		int stance = ResolveLocomotionStance();
-		string walk = ResolveBaseLayerLocomotionQualified(m_LastWeaponModeValue, stance, false);
-		float duration = Mathf.Max(c_HipFireWalkCrossFadeMinSeconds, m_RelaxedReadyWalkCrossFadeSeconds);
-		TryCrossFadeLayer0(walk, duration, "hip-walk-snap");
-	}
-
-	private bool IsRifleFamilyMode()
-	{
-		return m_LastWeaponModeValue == (int)LocomotionWeaponMode.Rifle ||
-		       m_LastWeaponModeValue == (int)LocomotionWeaponMode.Pistol;
-	}
-
-	private bool ShouldSnapHipFireWalkClips()
-	{
-		if (IsTunerHipFireWalkBody())
-			return true;
-		if (m_ReadyHands != null && m_ReadyHands.EffectivePoseState.IsHipFireHold()
-		    && m_ReadyHands.EffectivePoseState != WeaponPoseState.HipFire)
-			return true;
-		return IsHipFireWalkActive();
-	}
-
-	private bool IsTunerHipFireWalkBody()
-	{
-		return m_RuntimeTuner != null
-		       && m_RuntimeTuner.IsTuningActive
-		       && (m_RuntimeTuner.ActiveTarget == UnitEquippedWeaponPoseRuntimeTuner.TuningTarget.HipFireWalk
-		           || m_RuntimeTuner.ActiveTarget == UnitEquippedWeaponPoseRuntimeTuner.TuningTarget.HipFireCrouchWalk);
-	}
-
-	private bool ShouldFreezeTunerWalkAnimator() =>
-		m_RuntimeTuner != null && m_RuntimeTuner.ShouldFreezeWalkAnimator;
-
-	private bool IsHipFireWalkActive()
-	{
-		if (!IsRifleFamilyMode())
-			return false;
-		if (m_Animator.GetFloat(s_NavSpeed) < c_MoveNavSpeedAnimatorThreshold)
-			return false;
-		if (!m_Animator.GetBool(s_WeaponReady))
-			return false;
-		if (m_Animator.GetInteger(s_WeaponStandIdle) != (int)WeaponStandIdleStyle.RelaxedIdle)
-			return false;
-
-		int stance = ResolveLocomotionStance();
-		if (stance == (int)LocomotionStance.Prone)
-			return false;
-		if (stance == (int)LocomotionStance.Crouch)
-			return true;
 		return m_Animator.GetInteger(s_LocomotionTier) == (int)UnitClickToMove.MoveTier.Walk;
 	}
 
@@ -369,16 +296,9 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 			string kind = transition.anyState
 				? (codeSameFrame ? "anyState-or-CrossFade" : "graph-AnyState")
 				: "graph-local";
-			string transName = transition.IsName("HipFire_CrouchWalk")
-				? "HipFire_CrouchWalk"
-				: transition.IsName("HipFire_CrouchWalk_Pistol")
-					? "HipFire_CrouchWalk_Pistol"
-					: transition.IsName("HipFire_MoveToCrouchWalk")
-						? "HipFire_MoveToCrouchWalk"
-						: "-";
 			LogCrouchXfade(
 				"graph",
-				$"kind={kind} name={transName} anyState={(transition.anyState ? 1 : 0)} dur={transition.duration:F2} " +
+				$"kind={kind} anyState={(transition.anyState ? 1 : 0)} dur={transition.duration:F2} " +
 				$"{LeafLabel(current.shortNameHash)} → {LeafLabel(next.shortNameHash)} " +
 				$"codeSameFrame={(codeSameFrame ? 1 : 0)} pending={m_PendingXfadeReason ?? "-"}→{m_PendingXfadeTarget ?? "-"}");
 		}

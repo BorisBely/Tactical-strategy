@@ -18,8 +18,6 @@ public class AnimatorHandIk : MonoBehaviour
 	[SerializeField] private UnitEquipment m_UnitEquipment;
 	[Tooltip("Cached grip IK targets (equip-time).")]
 	[SerializeField] private WeaponGripResolver m_GripResolver;
-	[Tooltip("Play Mode pose/IK tuner on the unit.")]
-	[SerializeField] private UnitEquippedWeaponPoseRuntimeTuner m_RuntimeTuner;
 	[Tooltip("Поза оружия relaxed/ready; вес IK правой руки берётся отсюда.")]
 	[SerializeField] private UnitEquippedWeaponPose m_EquippedWeaponPose;
 	[SerializeField] private UnitWeaponAiming m_WeaponAiming;
@@ -375,11 +373,6 @@ public class AnimatorHandIk : MonoBehaviour
 		return m_UnitEquipment != null && m_UnitEquipment.IsWeaponHeldForBoltCycle;
 	}
 
-	private bool ShouldDisableAllHandIkForTuning()
-	{
-		return m_RuntimeTuner != null && m_RuntimeTuner.ShouldDisableAllHandIk;
-	}
-
 	private bool IsRunningNow()
 	{
 		if (m_ClickToMove != null && m_ClickToMove.IsRunMoveMode)
@@ -413,8 +406,6 @@ public class AnimatorHandIk : MonoBehaviour
 
 	private bool IsPeacefulCarryIkPose()
 	{
-		if (m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive)
-			return m_RuntimeTuner.ActiveWeaponPoseState.IsPeacefulCarryPose();
 		if (m_EquippedWeaponPose == null)
 			return false;
 		return m_EquippedWeaponPose.GetEffectivePoseForIk().IsPeacefulCarryPose();
@@ -446,7 +437,6 @@ public class AnimatorHandIk : MonoBehaviour
 
 		var query = new UnitHandIkModeResolver.Query
 		{
-			TunerHandsFrozen = ShouldDisableAllHandIkForTuning(),
 			MagazineLoading = m_MagazineLoading != null && m_MagazineLoading.IsLoadingMagazine,
 			Healing = (m_SelfStabilization != null && m_SelfStabilization.IsHealPresentationActive)
 			          || (m_StabilizeOther != null && m_StabilizeOther.IsHealPresentationActive),
@@ -643,8 +633,6 @@ public class AnimatorHandIk : MonoBehaviour
 			m_BusyState = ComponentLookup.SelfOrParent<UnitBusyState>(this);
 		if (m_Stance == null)
 			m_Stance = ComponentLookup.SelfOrParent<UnitAnimatorStance>(this);
-		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = ComponentLookup.SelfOrParent<UnitEquippedWeaponPoseRuntimeTuner>(this);
 		if (m_ClickToMove == null)
 			m_ClickToMove = ComponentLookup.SelfOrParent<UnitClickToMove>(this);
 		if (m_LocomotionDriver == null)
@@ -795,9 +783,6 @@ public class AnimatorHandIk : MonoBehaviour
 
 	private float GetEffectiveReadyBlend01()
 	{
-		if (m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive)
-			return m_RuntimeTuner.ForcedReadyBlend01;
-
 		// Rocket launcher gameplay defaults to Ready.
 		if (m_RocketLauncherOrder != null && m_RocketLauncherOrder.ShouldDriveWeaponPose)
 			return 1f;
@@ -995,21 +980,9 @@ public class AnimatorHandIk : MonoBehaviour
 		WeaponStance stance = ResolveWeaponStanceForIk();
 		Vector3 worldPos;
 		Quaternion worldRot;
-		if (m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive)
-		{
-			if (!m_RocketLauncherOrder.TryGetGripRightHandWorldPose(
-				    stance,
-				    m_RuntimeTuner.ActiveWeaponPoseState,
-				    out worldPos,
-				    out worldRot))
-				return false;
-		}
-		else
-		{
-			float blend = GetEffectiveReadyBlend01();
-			if (!m_RocketLauncherOrder.TryGetGripRightHandWorldPose(stance, blend, out worldPos, out worldRot))
-				return false;
-		}
+		float blend = GetEffectiveReadyBlend01();
+		if (!m_RocketLauncherOrder.TryGetGripRightHandWorldPose(stance, blend, out worldPos, out worldRot))
+			return false;
 
 		float ikBlend = m_CurrentRightWeight;
 		if (ikBlend <= 0.001f)
@@ -1029,12 +1002,6 @@ public class AnimatorHandIk : MonoBehaviour
 	{
 		if (m_VehiclePassengerState != null && m_VehiclePassengerState.IsFireCapable)
 			return WeaponStance.Vehicle;
-		if (m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive &&
-		    m_RuntimeTuner.ActivePosture == UnitEquippedWeaponPoseRuntimeTuner.TuningPosture.Vehicle)
-			return WeaponStance.Vehicle;
-		if (m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive &&
-		    m_RuntimeTuner.ActivePosture == UnitEquippedWeaponPoseRuntimeTuner.TuningPosture.Crouch)
-			return WeaponStance.Crouching;
 
 		LocomotionStance loco = GetCurrentStance();
 		return loco == LocomotionStance.Crouch ? WeaponStance.Crouching : WeaponStance.Standing;
@@ -1185,29 +1152,7 @@ public class AnimatorHandIk : MonoBehaviour
 		if (equipped == null)
 			return false;
 
-		EquippedWeapon equippedWeapon = !useRocketLauncher && m_UnitEquipment != null
-			? m_UnitEquipment.EquippedWeapon
-			: null;
-		Transform foregripRoot = equippedWeapon != null ? equippedWeapon.UnderBarrelForegripVisualRoot : null;
-
-		Transform readyChild = GetLeftHandIkTargetTransform();
-		Transform notReadyChild = GetLeftHandIkTargetNotReadyTransform();
-
 		float readyBlend = GetEffectiveReadyBlend01();
-
-		// When foregrip provides IK targets, snap directly to world-space transforms —
-		// no weapon-local roundtrip, no authored data interpolation.
-		bool tuning = m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive;
-		bool foregripHasTargets = foregripRoot != null
-		                         && notReadyChild != null && IsUnderOrSame(foregripRoot, notReadyChild)
-		                         && readyChild != null && IsUnderOrSame(foregripRoot, readyChild);
-
-		if (foregripHasTargets && tuning)
-		{
-			_position = Vector3.Lerp(notReadyChild.position, readyChild.position, readyBlend);
-			_rotation = Quaternion.Slerp(notReadyChild.rotation, readyChild.rotation, readyBlend);
-			return true;
-		}
 
 		if (!TryResolveLeftHandIkLocalPose(equipped, weaponRoot, readyBlend, GetCurrentStance(), out Vector3 localPosition, out Quaternion localRotation))
 			return false;
@@ -1489,13 +1434,7 @@ public class AnimatorHandIk : MonoBehaviour
 
 		// Match UnitEquippedWeaponPose: any fire-capable seat uses vehicle IK fields;
 		// NotReady↔Ready is handled by ReadyPoseBlend01 (VehiclePassengerState.WantsReadyPose).
-		if (m_VehiclePassengerState.IsFireCapable)
-			return true;
-
-		// Tuner can edit vehicle buffers while the unit is not mounted.
-		return m_RuntimeTuner != null
-		       && m_RuntimeTuner.IsTuningActive
-		       && m_RuntimeTuner.ActivePosture == UnitEquippedWeaponPoseRuntimeTuner.TuningPosture.Vehicle;
+		return m_VehiclePassengerState.IsFireCapable;
 	}
 
 	private VehiclePassengerState EnsureVehiclePassengerState()
@@ -1503,10 +1442,7 @@ public class AnimatorHandIk : MonoBehaviour
 		if (m_VehiclePassengerState != null)
 			return m_VehiclePassengerState;
 
-		bool tunerMayAdd = m_RuntimeTuner != null
-		                   && m_RuntimeTuner.IsTuningActive
-		                   && m_RuntimeTuner.ActivePosture == UnitEquippedWeaponPoseRuntimeTuner.TuningPosture.Vehicle;
-		if (m_VehiclePassengerLookupDone && !tunerMayAdd)
+		if (m_VehiclePassengerLookupDone)
 			return null;
 
 		m_VehiclePassengerLookupDone = true;

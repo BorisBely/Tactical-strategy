@@ -30,10 +30,19 @@ public struct VisionObservation
 
 	/// <summary>Which filter produced this observation. Knowledge does not branch on this.</summary>
 	public VisionObservationSource Source;
+
+	/// <summary>Focused / peripheral eye zone. Optic observations are focused.</summary>
+	public VisionObservationZone Zone;
 }
 
 public enum VisionObservationSource
 {
 	Eye = 0,
 	Optic = 1
+}
+
+public enum VisionObservationZone
+{
+	Focused = 0,
+	Peripheral = 1
 }

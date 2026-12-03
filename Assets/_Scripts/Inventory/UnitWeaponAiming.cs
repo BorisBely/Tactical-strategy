@@ -28,6 +28,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	private static readonly int s_NavSpeed = Animator.StringToHash(UnitClickToMove.ParamNavSpeed);
 	/// <summary>Порог движения аниматора (idle &lt; 0.05, шаг &gt; 0.055) — как в <see cref="UnitAnimatorWeaponMode"/>.</summary>
 	private const float c_MoveNavSpeedAnimatorThreshold = 0.055f;
+	private const float c_WeaponVisualAimWriteThresholdDegrees = 0.05f;
 	#endregion
 
 	#region Serialized Fields
@@ -46,7 +47,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	[SerializeField] private UnitRagdollController m_RagdollController;
 	[SerializeField] private UnitGrenadeThrowController m_GrenadeThrowController;
 	[SerializeField] private UnitRocketLauncherOrderController m_RocketLauncherOrder;
-	[SerializeField] private UnitEquippedWeaponPoseRuntimeTuner m_RuntimeTuner;
 	[SerializeField] private UnitClickToMove m_ClickToMove;
 	[SerializeField] private UnitNavLocomotionDriver m_LocomotionDriver;
 	[SerializeField] private RtsUnitMember m_RtsMember;
@@ -67,7 +67,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	[Tooltip("При активной команде огня увеличить сглаживание AimPitch (меньше дёрганья от коллизий/анимации цели).")]
 	[SerializeField] private bool m_SofterAimPitchWhileFiring = true;
 	[SerializeField, Min(0f)] private float m_PitchSmoothTimeWhileFiring = 0.2f;
-	[Tooltip("PointAim/Aiming walk: add to DesiredAimPitch before AimPitch = x/90. Negative lowers Aim_Point to cancel walk-clip barrel lift. Zero on idle, pose blend, reload, run/sprint, HipFire.")]
+	[Tooltip("Aiming walk: add to DesiredAimPitch before AimPitch = x/90. Negative lowers Aim_Point to cancel walk-clip barrel lift. Zero on idle, pose blend, reload, run/sprint, HipFire.")]
 	[SerializeField, Range(-20f, 20f)] private float m_WalkPitchCompensationStandDegrees = -4.5f;
 	[SerializeField, Range(-20f, 20f)] private float m_WalkPitchCompensationCrouchDegrees = -8.5f;
 	[SerializeField, Min(0f)] private float m_LayerWeightSmoothSeconds = 0.08f;
@@ -102,9 +102,11 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	[SerializeField, Min(0f)] private float m_AimTrimYawMaxDegrees = 6f;
 	[SerializeField, Min(0.01f)] private float m_AimTrimSmoothTime = 0.12f;
 
-	[Header("Weapon visual aim (Aiming)")]
-	[Tooltip("В Aiming доворачивать визуал оружия в точке прицела, если кисть/анимация не совпадает со стволом.")]
+	[Header("Weapon visual aim (Aiming / HipFire)")]
+	[Tooltip("В Aiming и HipFire доворачивать визуал оружия в точке прицела, если кисть/анимация не совпадает со стволом.")]
 	[SerializeField] private bool m_ApplyWeaponVisualAim = true;
+	[Tooltip("В HipFire доворачивать визуал оружия так же, как в Aiming. Выключено — только Aiming.")]
+	[SerializeField] private bool m_ApplyWeaponVisualAimInHipFire = true;
 	[SerializeField] private string m_WeaponVisualChildName = "Visual";
 	[SerializeField, Min(0f)] private float m_WeaponVisualAimSmoothTime = 0.05f;
 
@@ -118,7 +120,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	[Tooltip("При стрельбе — не ниже этого smooth time для сглаживания desired yaw (гасит мелкие колебания).")]
 	[SerializeField] private bool m_SofterWeaponModelCorrectionWhileFiring = true;
 	[SerializeField, Min(0f)] private float m_WeaponModelCorrectionSmoothTimeWhileFiring = 0.12f;
-	[Tooltip("После HighReady→PreAim и после остановки шага aim-решения включаются не сразу, а за это время.")]
+	[Tooltip("После остановки шага aim-решения включаются не сразу, а за это время.")]
 	[SerializeField, Min(0.05f)] private float m_FireRaiseAimCorrectionEaseSeconds = 0.22f;
 	[Tooltip("Логировать в Console состояние body-align (сила бленда, ошибка yaw до/после).")]
 	[SerializeField] private bool m_LogReadyBodyAlign;
@@ -134,7 +136,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	[SerializeField] private bool m_LogHipFireAimMix;
 	[SerializeField, Min(0.05f)] private float m_LogHipFireAimIntervalSeconds = 0.12f;
 	[SerializeField, Min(0.2f)] private float m_LogHipFireAimAfterSeconds = 2.5f;
-	[Tooltip("Консоль [WeaponSpin]: desired/residual/aimQuality/saturation. owner=base в PointAim+fire. SPIN-COMPOSE в settled PointAim/Aiming/HipFire — ошибка ownership. Фильтр: WeaponSpin. Отключено: нужен ещё глобальный master-выключатель (см. свойство LogWeaponSpinMasterEnabled).")]
+	[Tooltip("Консоль [WeaponSpin]: desired/residual/aimQuality/saturation. owner=base в Aiming+fire. SPIN-COMPOSE в settled Aiming/HipFire — ошибка ownership. Фильтр: WeaponSpin. Отключено: нужен ещё глобальный master-выключатель (см. свойство LogWeaponSpinMasterEnabled).")]
 	[SerializeField] private bool m_LogWeaponSpin = false;
 	[SerializeField, Min(0.05f)] private float m_LogWeaponSpinIntervalSeconds = 0.1f;
 	[SerializeField, Min(0.2f)] private float m_LogWeaponSpinAfterSeconds = 3f;
@@ -178,6 +180,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	[SerializeField] private float m_DebugWalkPitchCompensationDegrees;
 	[Tooltip("Текущий вес активного слоя прицела (стоя или присед).")]
 	[SerializeField, Range(0f, 1f)] private float m_DebugAimLayerWeight;
+	[Tooltip("Доводка визуала ствола реально применена в этом кадре (Aiming/HipFire).")]
+	[SerializeField] private bool m_DebugWeaponVisualAimActive;
+	[Tooltip("Угол доводки визуала ствола в этом кадре (градусы).")]
+	[SerializeField] private float m_DebugWeaponVisualAimAngleDegrees;
 
 	[Header("Инспектор раздельного торс-прицела")]
 	[Tooltip("Pitch от дула/плеча до точки прицела (градусы).")]
@@ -219,8 +225,12 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	private Transform m_WeaponVisualTransform;
 	private Transform m_WeaponAimRoot;
 	private Quaternion m_WeaponAimRootAuthoredLocal = Quaternion.identity;
+	private Quaternion m_WeaponVisualLocalToRoot = Quaternion.identity;
 	private bool m_WeaponVisualAimApplied;
 	private int m_LastWeaponVisualAimFrame = -1;
+	private int m_CachedWeaponVisualAimFrame = -1;
+	private Transform m_CachedWeaponVisualAimTarget;
+	private Vector3 m_CachedWeaponVisualAimPoint;
 	private float m_SmoothedPitch01;
 	private float m_SmoothedLayerWeight;
 	private float m_DesiredAimYawDegrees;
@@ -325,8 +335,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			m_GrenadeThrowController = GetComponent<UnitGrenadeThrowController>();
 		if (m_RocketLauncherOrder == null)
 			m_RocketLauncherOrder = GetComponent<UnitRocketLauncherOrderController>();
-		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponent<UnitEquippedWeaponPoseRuntimeTuner>();
 		if (m_ClickToMove == null)
 			m_ClickToMove = GetComponent<UnitClickToMove>();
 		if (m_LocomotionDriver == null)
@@ -370,6 +378,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		m_AimTorsoPitch01 = 0f;
 		m_AimTorsoLayerWeight = 0f;
 		m_LastWeaponVisualAimFrame = -1;
+		m_CachedWeaponVisualAimFrame = -1;
+		m_CachedWeaponVisualAimTarget = null;
+		m_DebugWeaponVisualAimActive = false;
+		m_DebugWeaponVisualAimAngleDegrees = 0f;
 		RestoreWeaponVisualAim();
 		m_WeaponVisualTransform = null;
 		m_BodyYawErrorDegrees = 0f;
@@ -461,9 +473,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		if (m_UnitEquipment == null || m_UnitForwardSource == null)
 			return;
 
-		if (IsRuntimePoseTuningActive())
-			return;
-
 		if (m_UnitEquipment.IsWeaponHeldForBoltCycle)
 			return;
 
@@ -536,6 +545,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	public float AimTrimPitchDegrees => m_AimTrimPitchDegrees;
 	public float AimTrimYawDegrees => m_AimTrimYawDegrees;
 	public float WeaponAimPitchDegrees => m_DebugWeaponAimPitchDegrees;
+	public bool DebugWeaponVisualAimActive => m_DebugWeaponVisualAimActive;
+	public float DebugWeaponVisualAimAngleDegrees => m_DebugWeaponVisualAimAngleDegrees;
 
 	/// <summary>#14B.7: yaw smooth after ArmFatigue. Not a new turn solver.</summary>
 	public float SampleAimYawSmoothTime()
@@ -624,16 +635,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		return m_RagdollController != null && m_RagdollController.ShouldBlockWeaponPoseScripts;
 	}
 
-	private bool IsRuntimePoseTuningActive()
-	{
-		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponent<UnitEquippedWeaponPoseRuntimeTuner>();
-		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponentInParent<UnitEquippedWeaponPoseRuntimeTuner>();
-		// Block aim overwrite for any tuner mode (incl. NotReady/Ready), not only Hands Frozen.
-		return m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive;
-	}
-
 	/// <summary>
 	/// Гранатомёт держит клипы aim/fire/reload на Aim_Point_U90-D90 — слой не должен гаситься боевым прицелом.
 	/// </summary>
@@ -642,17 +643,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		if (m_RocketLauncherOrder == null)
 			m_RocketLauncherOrder = GetComponent<UnitRocketLauncherOrderController>();
 		return m_RocketLauncherOrder != null && m_RocketLauncherOrder.ShouldHoldAimLayerVisible;
-	}
-
-	private bool IsRocketLauncherIkTuningActive()
-	{
-		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponent<UnitEquippedWeaponPoseRuntimeTuner>();
-		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponentInParent<UnitEquippedWeaponPoseRuntimeTuner>();
-		return m_RuntimeTuner != null &&
-		       m_RuntimeTuner.IsTuningActive &&
-		       m_RuntimeTuner.UsesRocketLauncherContext;
 	}
 
 	private bool TryResolveAimPitchOrigin(out Vector3 _origin)
@@ -875,7 +865,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Combat aim overlay follows FireCapableBlend01 (0 in HighReady/PreAim, 1 in HipFire/PointAim/Aiming).
+	/// Combat aim overlay follows FireCapableBlend01 (0 in HighReady/LowReady/NotReady, 1 in HipFire/Aiming).
 	/// </summary>
 	private float GetFireCapableAimBlend01()
 	{
@@ -928,7 +918,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Fixed Aim_Point offset for PointAim/Aiming walk clips. Not a closed loop on residual.
+	/// Fixed Aim_Point offset for Aiming walk clips. Not a closed loop on residual.
 	/// Pose weight lerps with overlay poses; stance offset lerps with grip StanceBlend01
 	/// so crouch xfade does not snap stand −4.5 → crouch −6.5 while arms are still blending.
 	/// </summary>
@@ -1015,7 +1005,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	}
 
 	/// <summary>
-	/// HipFire / PointAim / Aiming walk keeps bodyAim (root barrel facing). Run/sprint still zeroes the gate.
+	/// HipFire / Aiming walk keeps bodyAim (root barrel facing). Run/sprint still zeroes the gate.
 	/// Does not write weapon local.
 	/// </summary>
 	private bool ShouldKeepCombatWalkBodyAim()
@@ -1060,6 +1050,13 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 
 	private static bool PoseWantsAimPointOverlay(WeaponPoseState _pose) =>
 		_pose == WeaponPoseState.Aiming;
+
+	private bool PoseWantsWeaponVisualAim(WeaponPoseState _pose)
+	{
+		if (_pose == WeaponPoseState.Aiming)
+			return true;
+		return _pose == WeaponPoseState.HipFire && m_ApplyWeaponVisualAimInHipFire;
+	}
 
 	private WeaponPoseState ResolveAimPointPose()
 	{
@@ -1820,6 +1817,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		ResetWeaponModelCorrectionDebug();
 		m_DebugSmoothedPitch01 = 0f;
 		m_DebugAimLayerWeight = 0f;
+		m_DebugWeaponVisualAimActive = false;
+		m_DebugWeaponVisualAimAngleDegrees = 0f;
 		m_HasDesiredAim = false;
 		m_DesiredAimYawDegrees = 0f;
 		m_DesiredAimPitchDegrees = 0f;
@@ -1956,7 +1955,12 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		m_WeaponVisualTransform = visual;
 		m_WeaponAimRoot = _weaponRoot;
 		if (m_WeaponAimRoot != null)
+		{
 			m_WeaponAimRootAuthoredLocal = m_WeaponAimRoot.localRotation;
+			m_WeaponVisualLocalToRoot = Quaternion.Inverse(m_WeaponAimRoot.rotation) * m_WeaponVisualTransform.rotation;
+		}
+		m_CachedWeaponVisualAimFrame = -1;
+		m_CachedWeaponVisualAimTarget = null;
 	}
 
 	private void RestoreWeaponVisualAim()
@@ -1969,7 +1973,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	/// <summary>
 	/// Visual-only barrel aim inside the IK pass. The current hand/arm animation can hold the
 	/// weapon roll/yaw off the bore; this aligns the weapon model to the same aim point used by
-	/// the fire gate and shot. Restores the authored local rotation when not aiming.
+	/// the fire gate and shot. Applies in Aiming and (optionally) HipFire; restores the authored
+	/// local rotation in every other pose or when there is no visible target.
 	/// </summary>
 	public void ApplyWeaponVisualAimCorrection(bool _force = false)
 	{
@@ -1979,22 +1984,27 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			return;
 		m_LastWeaponVisualAimFrame = Time.frameCount;
 
-		Transform target = m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
-		bool active = m_DebugCombatAimActive &&
+		WeaponPoseState pose = ResolveAimPointPose();
+		bool active = PoseWantsWeaponVisualAim(pose) &&
+		              m_DebugCombatAimActive &&
 		              m_AimAtVisibleTarget &&
-		              target != null &&
-		              PoseWantsAimPointOverlay(ResolveAimPointPose()) &&
 		              !ShouldHoldAimLayerForRocketLauncher() &&
 		              (m_UnitEquipment == null || !m_UnitEquipment.IsOperatingVehicleTurret);
+		Transform target = active && m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
+		active = active && target != null;
+		m_DebugWeaponVisualAimActive = active;
 		if (!active)
 		{
+			m_DebugWeaponVisualAimAngleDegrees = 0f;
 			RestoreWeaponVisualAim();
 			return;
 		}
 
-		Vector3 aimPoint = GetTargetAimPointWorld(target);
+		Vector3 aimPoint = GetCachedTargetAimPointWorld(target);
 		if (aimPoint == Vector3.zero)
 		{
+			m_DebugWeaponVisualAimActive = false;
+			m_DebugWeaponVisualAimAngleDegrees = 0f;
 			RestoreWeaponVisualAim();
 			return;
 		}
@@ -2013,8 +2023,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			if (Mathf.Abs(Vector3.Dot(dir.normalized, up)) > 0.985f)
 				up = transform.forward;
 			Quaternion desiredVisualWorld = Quaternion.LookRotation(dir.normalized, up);
-			Quaternion visualLocalToRoot = Quaternion.Inverse(aimRoot.rotation) * m_WeaponVisualTransform.rotation;
-			Quaternion desiredRootWorld = desiredVisualWorld * Quaternion.Inverse(visualLocalToRoot);
+			Quaternion desiredRootWorld = desiredVisualWorld * Quaternion.Inverse(m_WeaponVisualLocalToRoot);
 			Quaternion desiredLocal = aimRoot.parent != null
 				? Quaternion.Inverse(aimRoot.parent.rotation) * desiredRootWorld
 				: desiredRootWorld;
@@ -2025,10 +2034,30 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		if (!_force && m_WeaponVisualAimSmoothTime > 0.0001f)
 		{
 			float t = 1f - Mathf.Exp(-Time.deltaTime / m_WeaponVisualAimSmoothTime);
-			aimRoot.localRotation = Quaternion.Slerp(startLocal, targetLocal, t);
+			targetLocal = Quaternion.Slerp(startLocal, targetLocal, t);
 		}
 
+		m_DebugWeaponVisualAimAngleDegrees = Quaternion.Angle(startLocal, targetLocal);
+		if (m_DebugWeaponVisualAimAngleDegrees < c_WeaponVisualAimWriteThresholdDegrees)
+		{
+			aimRoot.localRotation = startLocal;
+			return;
+		}
+
+		aimRoot.localRotation = targetLocal;
 		m_WeaponVisualAimApplied = true;
+	}
+
+	private Vector3 GetCachedTargetAimPointWorld(Transform _targetRoot)
+	{
+		if (m_CachedWeaponVisualAimFrame == Time.frameCount &&
+		    m_CachedWeaponVisualAimTarget == _targetRoot)
+			return m_CachedWeaponVisualAimPoint;
+
+		m_CachedWeaponVisualAimFrame = Time.frameCount;
+		m_CachedWeaponVisualAimTarget = _targetRoot;
+		m_CachedWeaponVisualAimPoint = GetTargetAimPointWorld(_targetRoot);
+		return m_CachedWeaponVisualAimPoint;
 	}
 
 	private Quaternion ResolveBaseWeaponLocalRotation(ItemDefinition _def)
@@ -2061,10 +2090,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		bool magazineLoadingBlocks = m_MagazineLoadingController != null && m_MagazineLoadingController.IsLoadingMagazine;
 
 		bool rocketLauncherNeedsAimLayer = ShouldHoldAimLayerForRocketLauncher();
-		bool rocketLauncherTuningAimPose = IsRocketLauncherIkTuningActive();
 		// Гранатомёт: подъём AimPitch к цели уже на фазе aim (не только fire).
 		bool rocketLauncherCombatAim = rocketLauncherNeedsAimLayer &&
-		                              !rocketLauncherTuningAimPose &&
 		                              hasTarget &&
 		                              m_AimAtVisibleTarget &&
 		                              !stanceBlocks &&
@@ -2116,10 +2143,9 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			m_SmoothedLayerWeight = 1f;
 			SetAimLayerWeights(1f);
 
-			// Not-ready reload / бросок / тюнер IK: нейтральный pitch.
+			// Not-ready reload / бросок: нейтральный pitch.
 			// Гранатомёт с целью — не обнулять: AimPitch поднимает трубу уже на aim.
 			bool forceNeutralPitch = throwNeedsAimLayerClips ||
-			                         rocketLauncherTuningAimPose ||
 			                         (!logicalReady && !rocketLauncherCombatAim);
 			if (forceNeutralPitch)
 			{
@@ -2229,30 +2255,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		m_DebugAimTrimYawDegrees = m_AimTrimYawDegrees;
 		m_DebugAimTorsoPitch01 = m_AimTorsoPitch01;
 		m_DebugAimTorsoLayerWeight = m_AimTorsoLayerWeight;
-
-		if (m_EquippedWeaponPose != null && m_EquippedWeaponPose.ShouldLogHighReadyToPreAim)
-		{
-			bool weaponReady = m_Animator != null && m_Animator.GetBool(UnitAnimatorWeaponMode.ParamWeaponReady);
-			float barrelPitch = 0f;
-			if (m_BarrelTransform != null)
-			{
-				Vector3 f = m_BarrelTransform.forward;
-				float horiz = Mathf.Sqrt(f.x * f.x + f.z * f.z);
-				barrelPitch = Mathf.Atan2(f.y, horiz) * Mathf.Rad2Deg;
-			}
-
-			Debug.Log(
-				$"[HR→PreAim AIM] unit={name} fireBlend={fireBlend:F3} combatAim={combatAim} " +
-				$"logicalReady={logicalReady} layerW={m_SmoothedLayerWeight:F3} targetLayer={targetLayer:F3} " +
-				$"poseDrivesLayer={poseBlendDrivesAimLayer} aimPitch01={m_SmoothedPitch01:F3} " +
-				$"rawPitchDeg={m_DebugRawPitchDegrees:F1} barrelPitch={barrelPitch:F1}° " +
-			$"WeaponReady={weaponReady} corrYaw={m_DebugWeaponYawAppliedDegrees:F1} " +
-			$"corrPitch={m_DebugWeaponPitchAppliedDegrees:F1} hasTarget={hasTarget} " +
-			$"aimGate={m_ModelAimGate01:F3} " +
-				$"pose={m_EquippedWeaponPose.CurrentPose}→{m_EquippedWeaponPose.TargetPose} " +
-				$"t={m_EquippedWeaponPose.PoseBlend01:F3}",
-				this);
-		}
 	}
 
 	private Vector3 GetAimBarrelForward()

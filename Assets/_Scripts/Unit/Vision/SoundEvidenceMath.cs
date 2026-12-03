@@ -15,6 +15,8 @@ public static class SoundEvidenceMath
 	public const float ExplosionStrength = 1f;
 	public const float FootstepStrength = 0.35f;
 	public const float ImpactStrength = 0.5f;
+
+	public const float FallbackSuppressorRangeReduction = 0.65f;
 	#endregion
 
 	#region Public Methods
@@ -30,6 +32,45 @@ public static class SoundEvidenceMath
 		if (_range <= 0f)
 			return 0f;
 		return Mathf.Clamp01(_strength * (1f - _distance / _range));
+	}
+
+	public static float DefaultGunshotRangeMeters(WeaponClassType _weaponClass)
+	{
+		switch (_weaponClass)
+		{
+			case WeaponClassType.Pistol:
+				return 140f;
+			case WeaponClassType.SubmachineGun:
+				return 180f;
+			case WeaponClassType.Shotgun:
+				return 260f;
+			case WeaponClassType.Rifle:
+				return 300f;
+			case WeaponClassType.LightMachineGun:
+				return 340f;
+			case WeaponClassType.SniperRifle:
+				return 420f;
+			case WeaponClassType.HeavyMachineGun:
+				return 500f;
+			case WeaponClassType.AutomaticGrenadeLauncher:
+				return 450f;
+			default:
+				return 300f;
+		}
+	}
+
+	public static float ResolveGunshotRangeMeters(
+		WeaponDefinition _weapon,
+		WeaponAttachmentDefinition _suppressor)
+	{
+		float baseRange = _weapon != null && _weapon.AiGunshotAudibleRangeMeters > 0f
+			? _weapon.AiGunshotAudibleRangeMeters
+			: DefaultGunshotRangeMeters(_weapon != null ? _weapon.WeaponClass : WeaponClassType.Unknown);
+
+		if (_suppressor != null && _suppressor.AttachmentType == WeaponAttachmentType.Suppressor)
+			baseRange *= 1f - Mathf.Clamp01(_suppressor.AiGunshotRangeReduction);
+
+		return Mathf.Max(0f, baseRange);
 	}
 
 	public static float DefaultRangeMeters(SoundEventType _type)

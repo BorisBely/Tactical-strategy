@@ -35,7 +35,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	[SerializeField] private UnitCombatStats m_CombatStats;
 	[SerializeField] private UnitIndividualTraits m_IndividualTraits;
 	[SerializeField] private UnitCombatCondition m_CombatCondition;
-	[SerializeField] private UnitEquippedWeaponPoseRuntimeTuner m_RuntimeTuner;
 
 	[Header("Ввод")]
 	[SerializeField] private bool m_EnableKeyboardInput = true;
@@ -43,7 +42,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	[Header("Звук перехода позы")]
 	[FormerlySerializedAs("m_EnterNotReadyClip")]
-	[Tooltip("Один клип на вход и выход из позы. PreAim ↔ Aiming без звука.")]
+	[Tooltip("Один клип на вход и выход из позы. Aiming ↔ HipFire без звука.")]
 	[SerializeField] private AudioClip m_EnterLowReadyClip;
 	[SerializeField, Range(0f, 1f)] private float m_ReadyTransitionVolume = 0.55f;
 	[SerializeField, Min(0.1f)] private float m_ReadyTransitionSpatialMaxDistance = 18f;
@@ -83,6 +82,13 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	private float m_CombatAlertUntilTime;
 	private int m_LastAttachmentFingerprint;
 	private RtsUnitMember m_RtsMember;
+	private UnitWeaponFireController m_FireController;
+	private DetectionProcessor m_DetectionProcessor;
+	private UnitFallenDragController m_FallenDragController;
+	private UnitFiremanCarryController m_FiremanCarryController;
+	private UnitVehicleMountState m_VehicleMountState;
+	private UnitHealth m_Health;
+	private UnitConsciousness m_Consciousness;
 	private string m_LastPoseLogKey;
 	private int m_PoseLogSilence;
 	private WeaponPoseState m_CachedAutoPose = WeaponPoseState.LowReady;
@@ -92,6 +98,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	private bool m_CachedAutoAlert;
 	private const float c_CombatAlertHoldSeconds = 4f;
 	private const float c_BarrelPitchLevelDeadzoneDeg = 2f;
+	private const float c_AlertFacingDurationSeconds = 2f;
 	#endregion
 
 	#region Public Properties
@@ -99,7 +106,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	public WeaponPoseState EffectivePoseState => ResolveEffectivePose();
 	public WeaponPoseAutoCapabilityCache PoseCapabilityCache => m_CapabilityCache;
 	/// <summary>
-	/// Fire-capable hold (PreAim / HipFire / PointAim / Aiming). Not the facing gate —
+	/// Fire-capable hold (HipFire / Aiming). Not the facing gate —
 	/// HighReady is raised combat but cannot shoot.
 	/// </summary>
 	public bool WantsReady => ResolveEffectivePose().CanFireFromPose();
@@ -142,7 +149,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	public bool ShouldUseUnarmedLocomotionBranch() => false;
 
 	/// <summary>
-	/// Fire/aim-progress ready: CanFireFromPose (PreAim+) or turret/rocket.
+	/// Fire/aim-progress ready: CanFireFromPose (HipFire/Aiming) or turret/rocket.
 	/// Body/spine facing uses <see cref="WantsCombatTargetFacing"/> — HighReady must still turn onto a target.
 	/// </summary>
 	public bool IsWeaponEquippedAndReady()
@@ -156,7 +163,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	/// <summary>
 	/// Raised combat hold for root yaw, spine aim, and barrel-centric facing:
-	/// HighReady, PreAim, HipFire, PointAim, Aiming. Not the trigger-pull gate.
+	/// HighReady, HipFire, Aiming. Not the trigger-pull gate.
 	/// </summary>
 	public bool WantsCombatTargetFacing()
 	{
@@ -179,8 +186,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Огонь только из Aiming / HipFire / PointAim.
-	/// PreAim, HighReady, LowReady, NotReady — выстрел запрещён.
+	/// Огонь только из Aiming / HipFire.
+	/// HighReady, LowReady, NotReady — выстрел запрещён.
 	/// Во время бленда оба конца перехода должны разрешать выстрел.
 	/// </summary>
 	public bool CanFireFromSettledCombatPose()
@@ -256,7 +263,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		ApplyPeacefulCarry(WeaponPoseState.NotReady);
 	}
 
-	/// <summary>E / combat menu: peaceful/HipFire/Auto → LowReady, then LowReady → HighReady → PreAim → Aiming → PointAim → LowReady.</summary>
+	/// <summary>E / combat menu: peaceful/HipFire/Auto → LowReady, then LowReady → HighReady → Aiming → HipFire → LowReady.</summary>
 	public void CycleCombatPose()
 	{
 		if (!IsWeaponEquipped() && !m_RocketLauncherFireReadyOverride)
@@ -286,6 +293,24 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	public void NotifyCombatAlert()
 	{
 		m_CombatAlertUntilTime = Time.time + c_CombatAlertHoldSeconds;
+	}
+
+	/// <summary>Peaceful NotReady → combat hold on a fire command or an accepted gunshot/explosion.</summary>
+	public bool TrySwitchNotReadyTo(WeaponPoseState _target)
+	{
+		if (_target != WeaponPoseState.HighReady && _target != WeaponPoseState.HipFire)
+			return false;
+		if (!CanReactFromNotReady(out string reason))
+		{
+			LogPoseTransition($"SKIP notReady→{_target} reason={reason}", debounce: true);
+			return false;
+		}
+
+		WeaponPoseMode mode = _target == WeaponPoseState.HipFire
+			? WeaponPoseMode.HipFire
+			: WeaponPoseMode.HighReady;
+		ApplyPoseModeWanted(mode, false, true);
+		return true;
 	}
 
 	public void CancelDeferredReadyRestores()
@@ -526,11 +551,23 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			m_EquippedWeaponPose = gameObject.AddComponent<UnitEquippedWeaponPose>();
 		if (m_RtsMember == null)
 			m_RtsMember = GetComponent<RtsUnitMember>();
+		if (m_FireController == null)
+			m_FireController = GetComponent<UnitWeaponFireController>();
+		if (m_DetectionProcessor == null)
+			m_DetectionProcessor = GetComponent<DetectionProcessor>();
+		if (m_FallenDragController == null)
+			m_FallenDragController = GetComponent<UnitFallenDragController>();
+		if (m_FiremanCarryController == null)
+			m_FiremanCarryController = GetComponent<UnitFiremanCarryController>();
+		if (m_VehicleMountState == null)
+			m_VehicleMountState = GetComponent<UnitVehicleMountState>();
+		if (m_Health == null)
+			m_Health = GetComponent<UnitHealth>();
+		if (m_Consciousness == null)
+			m_Consciousness = GetComponent<UnitConsciousness>();
 
 		if (GetComponent<UnitProximityReadyController>() == null)
 			gameObject.AddComponent<UnitProximityReadyController>();
-		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponent<UnitEquippedWeaponPoseRuntimeTuner>();
 	}
 
 	private void OnEnable()
@@ -541,6 +578,13 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		m_ReadyTransitionAudioArmed = false;
 		if (m_Equipment != null)
 			m_Equipment.EquipmentChanged += HandleEquipmentChanged;
+		if (m_FireController != null)
+		{
+			m_FireController.FiringCommandStarted += HandleFiringCommandStarted;
+			m_FireController.FiringCommandStopped += HandleFiringCommandStopped;
+		}
+		if (m_DetectionProcessor != null)
+			m_DetectionProcessor.CombatAlertHeard += HandleCombatAlertHeard;
 		RebuildPoseCapabilityCache();
 		ApplyDefaultEquippedPose();
 		if (m_HasStarted)
@@ -551,6 +595,13 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	{
 		if (m_Equipment != null)
 			m_Equipment.EquipmentChanged -= HandleEquipmentChanged;
+		if (m_FireController != null)
+		{
+			m_FireController.FiringCommandStarted -= HandleFiringCommandStarted;
+			m_FireController.FiringCommandStopped -= HandleFiringCommandStopped;
+		}
+		if (m_DetectionProcessor != null)
+			m_DetectionProcessor.CombatAlertHeard -= HandleCombatAlertHeard;
 	}
 
 	private void Start()
@@ -762,6 +813,132 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	}
 
 	private void HandleCtrlEToggle() => TogglePeacefulNotReady();
+
+	private void HandleFiringCommandStarted()
+	{
+		TrySwitchNotReadyTo(WeaponPoseState.HipFire);
+	}
+
+	private void HandleFiringCommandStopped()
+	{
+		m_LastPoseLogKey = null;
+	}
+
+	private void HandleCombatAlertHeard(SoundEventType _type, Vector3 _position)
+	{
+		if (!TrySwitchNotReadyTo(WeaponPoseState.HighReady))
+			return;
+		if (HasExplicitLookDirection())
+			return;
+		if (m_LocomotionDriver == null)
+			return;
+
+		Vector3 toSound = _position - transform.position;
+		toSound.y = 0f;
+		if (toSound.sqrMagnitude < 0.0001f)
+			return;
+
+		float yaw = Mathf.Atan2(toSound.x, toSound.z) * Mathf.Rad2Deg;
+		m_LocomotionDriver.SetAlertFacing(yaw, c_AlertFacingDurationSeconds);
+	}
+
+	private bool HasExplicitLookDirection()
+	{
+		if (m_RtsMember == null)
+			m_RtsMember = GetComponent<RtsUnitMember>();
+		return m_RtsMember != null && m_RtsMember.HasExplicitLookDirection;
+	}
+
+	private bool CanReactFromNotReady(out string _reason)
+	{
+		if (PerformanceIsolation.DisableCombatStack)
+		{
+			_reason = "perf";
+			return false;
+		}
+
+		if (UnitLifeStateMath.Resolve(m_Health, m_Consciousness) != UnitLifeState.Alive)
+		{
+			_reason = "incapacitated";
+			return false;
+		}
+
+		if (!IsWeaponEquipped())
+		{
+			_reason = "unarmed";
+			return false;
+		}
+
+		if (m_Equipment != null && m_Equipment.IsOperatingVehicleTurret)
+		{
+			_reason = "turret";
+			return false;
+		}
+
+		if (m_VehicleMountState != null && m_VehicleMountState.IsMounted)
+		{
+			_reason = "vehicle";
+			return false;
+		}
+
+		if (m_RocketLauncherFireReadyOverride)
+		{
+			_reason = "rocket";
+			return false;
+		}
+
+		if (m_FallenDragController != null && m_FallenDragController.IsDragging)
+		{
+			_reason = "dragging";
+			return false;
+		}
+
+		if (m_FiremanCarryController != null && m_FiremanCarryController.IsCarryingFallen)
+		{
+			_reason = "carrying";
+			return false;
+		}
+
+		if (IsWeaponActionBusy())
+		{
+			_reason = "weaponAction";
+			return false;
+		}
+
+		if (m_BusyState != null)
+		{
+			UnitBusyState.BusyReason blocked =
+				UnitBusyState.BusyReason.StanceTransition |
+				UnitBusyState.BusyReason.Reload |
+				UnitBusyState.BusyReason.Throw |
+				UnitBusyState.BusyReason.RocketLauncher |
+				UnitBusyState.BusyReason.SelfStabilization |
+				UnitBusyState.BusyReason.StabilizeOther |
+				UnitBusyState.BusyReason.CarryingFallen |
+				UnitBusyState.BusyReason.DraggingFallen |
+				UnitBusyState.BusyReason.ProximityRelax;
+			if ((m_BusyState.Reasons & blocked) != 0)
+			{
+				_reason = "busy=" + (m_BusyState.Reasons & blocked);
+				return false;
+			}
+		}
+
+		if (IsSprintingNow())
+		{
+			_reason = "sprint";
+			return false;
+		}
+
+		if (ResolveEffectivePose() != WeaponPoseState.NotReady)
+		{
+			_reason = "pose=" + ResolveEffectivePose();
+			return false;
+		}
+
+		_reason = "ok";
+		return true;
+	}
 
 	private void EnterPeacefulCarry(WeaponPoseState _pose)
 	{
@@ -1118,17 +1295,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		m_Animator.SetBool(s_WeaponReady, nextReady);
 		m_Animator.SetInteger(s_WeaponStandIdle, nextStandIdle);
 
-		if (m_EquippedWeaponPose != null && m_EquippedWeaponPose.ShouldLogHighReadyToPreAim)
-		{
-			Debug.Log(
-				$"[HR→PreAim ANIM] unit={name} push WeaponReady={nextReady} StandIdle={nextStandIdle} " +
-				$"(wasReady={wasReady} idleChanged={standIdleChanged}) " +
-				$"effective={ResolveEffectivePose()} ikSide={ResolveStandIdlePoseSource()} " +
-				$"canFire={ResolveEffectivePose().CanFireFromPose()} blending={m_EquippedWeaponPose.IsPoseBlendAnimating} " +
-				$"{m_EquippedWeaponPose.CurrentPose}→{m_EquippedWeaponPose.TargetPose}",
-				this);
-		}
-
 		if ((standIdleChanged || wasReady != nextReady) && ShouldReplayBaseLayerForPoseChange())
 			m_AnimatorWeaponMode?.ReplayLocomotionIdleCrossfade();
 	}
@@ -1136,8 +1302,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	private bool ShouldReplayBaseLayerForPoseChange()
 	{
 		if (m_Animator == null)
-			return false;
-		if (m_RuntimeTuner != null && m_RuntimeTuner.ShouldFreezeWalkAnimator)
 			return false;
 		if (m_MagazineLoadingController != null && m_MagazineLoadingController.IsLoadingMagazine)
 			return false;
@@ -1148,13 +1312,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private WeaponPoseState ResolveStandIdlePoseSource()
 	{
-		if (m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive)
-		{
-			if (m_RuntimeTuner.ActiveTarget == UnitEquippedWeaponPoseRuntimeTuner.TuningTarget.HandsFrozen)
-				return WeaponPoseState.NotReady;
-			return m_RuntimeTuner.ActiveWeaponPoseState;
-		}
-
 		if (m_EquippedWeaponPose != null)
 			return m_EquippedWeaponPose.GetEffectivePoseForIk();
 
@@ -1209,7 +1366,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		if (!m_ReadyTransitionAudioArmed || _from == _to)
 			return;
 		m_LastAudioPose = _to;
-		if (IsSilentPreAimAimingBlend(_from, _to))
+		if (IsSilentCombatPoseBlend(_from, _to))
 			return;
 		AudioClip clip = m_EnterLowReadyClip;
 		if (clip == null || m_ReadyTransitionVolume <= 0f)
@@ -1221,7 +1378,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			m_ReadyTransitionSpatialMaxDistance);
 	}
 
-	private static bool IsSilentPreAimAimingBlend(WeaponPoseState _from, WeaponPoseState _to)
+	private static bool IsSilentCombatPoseBlend(WeaponPoseState _from, WeaponPoseState _to)
 	{
 		if (_from == _to)
 			return true;

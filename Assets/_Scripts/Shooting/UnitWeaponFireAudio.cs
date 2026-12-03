@@ -55,20 +55,22 @@ public sealed class UnitWeaponFireAudio : MonoBehaviour
 	#region Private Methods
 	private void HandleShotFired(AmmoDefinition _ammo)
 	{
+		WeaponDefinition weapon = m_WeaponRuntime != null ? m_WeaponRuntime.CurrentWeaponDefinition : null;
+		WeaponRuntimeState runtimeState = m_WeaponRuntime != null ? m_WeaponRuntime.RuntimeState : null;
+		WeaponAttachmentDefinition suppressor = TryGetEquippedSuppressor(runtimeState);
+
 		float now = Time.time;
 		if (now - m_LastWorldSoundPublishTime >= c_WorldSoundPublishMinIntervalSeconds)
 		{
 			m_LastWorldSoundPublishTime = now;
-			WorldSoundHub.PublishGunshot(transform, ResolveBarrelPosition());
+			float aiRange = SoundEvidenceMath.ResolveGunshotRangeMeters(weapon, suppressor);
+			WorldSoundHub.PublishGunshot(transform, ResolveBarrelPosition(), aiRange);
 		}
 
 		if (m_WeaponRuntime == null)
 			return;
 
-		WeaponDefinition weapon = m_WeaponRuntime.CurrentWeaponDefinition;
-		WeaponRuntimeState runtimeState = m_WeaponRuntime.RuntimeState;
 		float volumeMultiplier = 1f;
-		WeaponAttachmentDefinition suppressor = TryGetEquippedSuppressor(runtimeState);
 		WeaponFireSoundProfile profile = ResolveFireSoundProfile(_ammo, weapon, suppressor, ref volumeMultiplier);
 
 		Vector3 pos = ResolveBarrelPosition();

@@ -9,7 +9,7 @@ using UnityEngine;
 public static class LightArmoredCarPhysicsDriveSetup
 {
 	private const string c_PrefabPath = "Assets/Prefabs/Vehicles/Light_Armored_Car.prefab";
-	private const string c_TuningPath = "Assets/CombatVehicleSystem/Data/Tunings/Tuning_LightUtility_Humvee.asset";
+	private const string c_TuningPath = "Assets/Resources/VehicleTunings/Tuning_LightUtility_Humvee.asset";
 
 	[MenuItem("Polygone/Vehicles/Setup Light Armored Car Physics Drive")]
 	public static void SetupPrefab()

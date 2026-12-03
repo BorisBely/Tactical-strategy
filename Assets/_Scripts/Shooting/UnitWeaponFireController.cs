@@ -12,6 +12,8 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 {
 	#region Events
 	public event Action<AmmoDefinition> ShotFired;
+	public event Action FiringCommandStarted;
+	public event Action FiringCommandStopped;
 	#endregion
 
 	#region Serialized Fields
@@ -76,12 +78,6 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 	[SerializeField, Range(0f, 30f)] private float m_MaxBarrelAimErrorDegreesCrouchMoving = 9f;
 	[Tooltip("Допуск угла ствола (градусы) Aiming walk.")]
 	[SerializeField, Range(0f, 30f)] private float m_MaxBarrelAimErrorDegreesMoving = 8f;
-
-	[Header("Aiming Gate — PointAim")]
-	[SerializeField, Range(0f, 30f)] private float m_MaxBarrelAimErrorDegreesPointAim = 5f;
-	[SerializeField, Range(0f, 30f)] private float m_MaxBarrelAimErrorDegreesPointAimMoving = 10f;
-	[SerializeField, Range(0f, 30f)] private float m_MaxBarrelAimErrorDegreesPointAimCrouch = 7f;
-	[SerializeField, Range(0f, 30f)] private float m_MaxBarrelAimErrorDegreesPointAimCrouchMoving = 11f;
 
 	[Header("Aiming Gate — HipFire")]
 	[SerializeField, Range(0f, 30f)] private float m_MaxBarrelAimErrorDegreesHipFire = 12f;
@@ -317,7 +313,10 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 			return;
 		}
 
+		bool wasActive = m_IsFiringCommandActive;
 		m_IsFiringCommandActive = true;
+		if (!wasActive)
+			FiringCommandStarted?.Invoke();
 		m_LoggedRpmWaitThisTrigger = false;
 
 		WeaponFireMode fireMode = ResolveEffectiveFireMode();
@@ -879,7 +878,10 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 
 	public void StopFiring()
 	{
+		bool wasActive = m_IsFiringCommandActive;
 		m_IsFiringCommandActive = false;
+		if (wasActive)
+			FiringCommandStopped?.Invoke();
 		m_BurstShotsRemainingInWave = 0;
 		m_NextBurstWaveTime = 0f;
 		m_SemiShotConsumedForCurrentTrigger = false;

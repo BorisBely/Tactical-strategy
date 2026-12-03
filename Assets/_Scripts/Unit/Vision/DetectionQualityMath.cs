@@ -82,6 +82,33 @@ public static class DetectionQualityMath
 		return Mathf.Lerp(1f, _edgeFactor, shaped);
 	}
 
+	public static float FocusedFovFactorQuadratic(
+		float _angleDegrees,
+		float _focusedHalfDegrees,
+		float _edgeFactor)
+	{
+		float half = Mathf.Max(1f, _focusedHalfDegrees);
+		float t = Mathf.Clamp01(Mathf.Abs(_angleDegrees) / half);
+		return Mathf.Lerp(1f, Mathf.Clamp01(_edgeFactor), t * t);
+	}
+
+	public static float PeripheralFovFactorQuadratic(
+		float _angleDegrees,
+		float _innerHalfDegrees,
+		float _outerHalfDegrees,
+		float _innerFactor,
+		float _edgeFactor)
+	{
+		float inner = Mathf.Max(0f, _innerHalfDegrees);
+		float outer = Mathf.Max(inner + 0.01f, _outerHalfDegrees);
+		float t = Mathf.Clamp01(
+			Mathf.InverseLerp(inner, outer, Mathf.Abs(_angleDegrees)));
+		return Mathf.Lerp(
+			Mathf.Clamp01(_innerFactor),
+			Mathf.Clamp01(_edgeFactor),
+			t * t);
+	}
+
 	/// <summary>Always >= 1. Idle = 1; walk/run are bonuses capped by _cap.</summary>
 	public static float MovementFactor(
 		float _speedMetersPerSecond,

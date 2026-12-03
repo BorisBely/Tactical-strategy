@@ -80,6 +80,59 @@ public sealed class WeaponHoldStateMappingTests
 	}
 
 	[Test]
+	public void BaseLayer_HasNoLegacyHipWalkStatesOrAnyStateOverrides()
+	{
+		AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(c_ControllerPath);
+		Assert.That(controller, Is.Not.Null, $"Missing {c_ControllerPath}");
+
+		Object[] assets = AssetDatabase.LoadAllAssetsAtPath(c_ControllerPath);
+		for (int i = 0; i < assets.Length; i++)
+		{
+			if (assets[i] is AnimatorState state)
+			{
+				Assert.That(state.name, Is.Not.EqualTo("CrouchWalk_Hip"), "Legacy Hip state still in controller");
+				Assert.That(state.name, Is.Not.EqualTo("Walk_F_Hip_Loop"), "Legacy Hip state still in controller");
+			}
+
+			if (assets[i] is AnimatorStateTransition transition)
+				Assert.That(transition.name, Does.Not.StartWith("HipFire_"), "Legacy HipFire transition still in controller");
+		}
+
+		AnimatorStateMachine baseLayer = controller.layers[0].stateMachine;
+		Assert.That(baseLayer, Is.Not.Null, "Base Layer has no state machine");
+
+		AnimatorStateTransition[] anyState = baseLayer.anyStateTransitions;
+		for (int i = 0; i < anyState.Length; i++)
+		{
+			AnimatorStateTransition transition = anyState[i];
+			if (transition == null)
+				continue;
+
+			bool weaponReady = false;
+			bool relaxedIdle = false;
+			AnimatorCondition[] conditions = transition.conditions;
+			for (int j = 0; j < conditions.Length; j++)
+			{
+				AnimatorCondition condition = conditions[j];
+				if (condition.parameter == UnitAnimatorWeaponMode.ParamWeaponReady &&
+				    condition.mode == AnimatorConditionMode.If)
+					weaponReady = true;
+				if (condition.parameter == UnitAnimatorWeaponMode.ParamWeaponStandIdle &&
+				    condition.mode == AnimatorConditionMode.Equals &&
+				    Mathf.Approximately(
+					    condition.threshold,
+					    (float)UnitAnimatorWeaponMode.WeaponStandIdleStyle.RelaxedIdle))
+					relaxedIdle = true;
+			}
+
+			Assert.That(
+				weaponReady && relaxedIdle,
+				Is.False,
+				$"AnyState transition '{transition.name}' still routes relaxed WeaponReady walk");
+		}
+	}
+
+	[Test]
 	public void TransitionTable_CoversAllActivePoses()
 	{
 		WeaponPoseState[] poses =

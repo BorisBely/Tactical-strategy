@@ -134,7 +134,7 @@ public static class VisionScanScheduler
 					continue;
 				if (s_Used >= s_SlotLimit)
 				{
-					PerfDiagWork.VisionSchedulerSkipped++;
+					NoteSkipped(request.Band);
 					continue;
 				}
 
@@ -142,7 +142,7 @@ public static class VisionScanScheduler
 				int bandUsed = BandUsed(request.Band, combatUsed, normalUsed, farUsed);
 				if (bandUsed >= bandCap)
 				{
-					PerfDiagWork.VisionSchedulerSkipped++;
+					NoteSkipped(request.Band);
 					continue;
 				}
 
@@ -231,6 +231,15 @@ public static class VisionScanScheduler
 		s_Granted.Clear();
 		s_GrantedBands.Clear();
 		s_Flushed = false;
+	}
+
+	private static void NoteSkipped(VisionFrequencyBand _band)
+	{
+		PerfDiagWork.VisionSchedulerSkipped++;
+		if (_band == VisionFrequencyBand.Normal)
+			PerfDiagWork.VisionSchedulerSkippedNormal++;
+		else if (_band == VisionFrequencyBand.Combat || _band == VisionFrequencyBand.Critical)
+			PerfDiagWork.VisionSchedulerSkippedCombat++;
 	}
 
 	private static int BandCap(VisionFrequencyBand _band)

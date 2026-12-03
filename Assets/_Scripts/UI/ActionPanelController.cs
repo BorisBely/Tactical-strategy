@@ -67,8 +67,8 @@ public sealed class ActionPanelController : MonoBehaviour
 	private const int c_SpeedButtonIndex = 18;
 	private const int c_LastUnitButtonIndex = 11;
 	private const int c_FirstDebugPoseButtonIndex = 19;
-	private const int c_LeanLeftButtonIndex = 28;
-	private const int c_LeanRightButtonIndex = 29;
+	private const int c_LeanLeftButtonIndex = 25;
+	private const int c_LeanRightButtonIndex = 26;
 	#endregion
 
 	#region Entries
@@ -435,11 +435,8 @@ public sealed class ActionPanelController : MonoBehaviour
 			new Entry { Label = "Скорость", KeyDisplay = "", OnClick = OnClickVehicleSpeed },
 			new Entry { Label = "Low ready", KeyDisplay = "dbg", OnClick = OnClickDebugLowReady },
 			new Entry { Label = "Not ready", KeyDisplay = "dbg", OnClick = OnClickDebugNotReady },
-			new Entry { Label = "Patrol", KeyDisplay = "dbg", OnClick = OnClickDebugNotReadyPatrol },
 			new Entry { Label = "High ready", KeyDisplay = "dbg", OnClick = OnClickDebugHighReady },
-			new Entry { Label = "Pre-aim", KeyDisplay = "dbg", OnClick = OnClickDebugPreAim },
 			new Entry { Label = "Hip fire", KeyDisplay = "dbg", OnClick = OnClickDebugHipFire },
-			new Entry { Label = "Point aim", KeyDisplay = "dbg", OnClick = OnClickDebugPointAim },
 			new Entry { Label = "Прицел", KeyDisplay = "dbg", OnClick = OnClickDebugAiming },
 			new Entry { Label = "Auto", KeyDisplay = "dbg", OnClick = OnClickDebugAuto },
 			new Entry { Label = "Накл.Л", KeyDisplay = "dbg", OnClick = OnClickDebugLeanLeft },
@@ -691,7 +688,7 @@ public sealed class ActionPanelController : MonoBehaviour
 			TextMeshProUGUI nonCombat = m_ButtonLabels[c_NonCombatReadyButtonIndex];
 			if (nonCombat != null)
 			{
-				nonCombat.text = FormatNonCombatButtonLabel(hands);
+				nonCombat.text = FormatNonCombatButtonLabel();
 				nonCombat.fontSize = 12f;
 			}
 		}
@@ -728,14 +725,7 @@ public sealed class ActionPanelController : MonoBehaviour
 		label.fontSize = 12f;
 	}
 
-	private static string FormatNonCombatButtonLabel(UnitWeaponReadyHandsLayer _hands)
-	{
-		if (_hands != null &&
-		    _hands.IsPeacefulNotReady &&
-		    false)
-			return "Патруль";
-		return "Не готов";
-	}
+	private static string FormatNonCombatButtonLabel() => "Не готов";
 
 	private static string FormatCombatButtonLabel(UnitWeaponReadyHandsLayer _hands)
 	{
@@ -912,18 +902,11 @@ public sealed class ActionPanelController : MonoBehaviour
 	private static void OnClickDebugNotReady() =>
 		SetSelectedPeacefulCarry(WeaponPoseState.NotReady);
 
-	private static void OnClickDebugNotReadyPatrol() =>
-		SetSelectedPeacefulCarry(WeaponPoseState.NotReady);
-
 	private static void OnClickDebugHipFire() => SetSelectedDebugPose(WeaponPoseMode.HipFire);
-
-	private static void OnClickDebugPointAim() => SetSelectedDebugPose(WeaponPoseMode.Aiming);
 
 	private static void OnClickDebugAiming() => SetSelectedDebugPose(WeaponPoseMode.Aiming);
 
 	private static void OnClickDebugHighReady() => SetSelectedDebugPose(WeaponPoseMode.HighReady);
-
-	private static void OnClickDebugPreAim() => SetSelectedDebugPose(WeaponPoseMode.Aiming);
 
 	private static void OnClickDebugAuto() => SetSelectedDebugPose(WeaponPoseMode.Auto);
 

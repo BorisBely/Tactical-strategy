@@ -5,7 +5,6 @@ using UnityEngine;
 public struct HandIkPoseSet
 {
 	public Transform HoldNotReady;
-	public Transform HoldNotReadyPatrol;
 	public Transform LowReady;
 	public Transform HipFire;
 	public Transform HipFireWalk;

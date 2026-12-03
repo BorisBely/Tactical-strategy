@@ -159,7 +159,8 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 
 	[Header("FOV factor")]
 	[SerializeField, Min(1f)] private float m_FovHalfReferenceDegrees = UnitVisionProfile.BaseHalfFovDegrees;
-	[SerializeField, Range(0f, 1f)] private float m_FovEdgeFactor = 0.15f;
+	[SerializeField, Range(0f, 1f)] private float m_FovEdgeFactor = 0.30f;
+	[SerializeField, Range(0f, 1f)] private float m_PeripheralEdgeFactor = 0.20f;
 
 	[Header("Movement factor (>=1 bonus only)")]
 	[SerializeField, Min(0f)] private float m_WalkSpeedThreshold = 0.6f;
@@ -200,6 +201,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 		new Dictionary<Transform, AllyReportThrottle>(8);
 	// Perf §7 #2: last quiet-gate fingerprint per contact (never a gameplay field).
 	private readonly Dictionary<Transform, int> m_QuietTickFingerprint = new Dictionary<Transform, int>(16);
+	private readonly SoundReceptionGate m_SoundReceptionGate = new SoundReceptionGate();
 	// Perf: single-item synthetic frames without per-call array allocs.
 	private readonly VisionObservation[] m_SingleVisionScratch = new VisionObservation[1];
 	private readonly SoundObservation[] m_SingleSoundScratch = new SoundObservation[1];
@@ -218,6 +220,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 	#region Public Properties
 	public IReadOnlyDictionary<Transform, PerceivedContact> Contacts => m_Contacts;
 	public event Action ContactsChanged;
+	public event Action<SoundEventType, Vector3> CombatAlertHeard;
 	public float AcquireTimeSeconds => m_AcquireTimeSeconds;
 	public float LossTimeSeconds => m_LossTimeSeconds;
 	public float AcquireThreshold => m_AcquireThreshold;
@@ -285,6 +288,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			$"Knowledge={c.HasKnowledge} mixed={c.EvidenceIsMixed}\n" +
 			$"LastKnown={c.LastKnownPosition}\n" +
 			$"Q={e.VisibilityQuality:F3}  D={e.DistanceFactor:F2} F={e.FovFactor:F2} E={e.ExposureFactor:F2} M={e.MovementFactor:F2}\n" +
+			$"Zone={c.LastObservation.Zone} angle={c.LastObservation.FovOffsetDegrees:F1} dist={Mathf.Sqrt(Mathf.Max(0f, c.LastObservation.DistanceSq)):F1}\n" +
 			$"LastSeen: {age:F2}s ago  pos={c.LastSeenPosition}\n" +
 			$"Contact: alive");
 	}
@@ -310,6 +314,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 		m_ObservedThisScan.Clear();
 		m_LoggedContacts.Clear();
 		m_LoggedSounds.Clear();
+		m_SoundReceptionGate.Reset();
 		m_IdentityEvidenceAt.Clear();
 		m_LoggedIdentity.Clear();
 		m_DebugFocus = null;
@@ -363,6 +368,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 		int throttle = PerformanceIsolation.PerceptionThrottleMul;
 		if (throttle > 1 && (Time.frameCount + GetEntityId().GetHashCode()) % throttle != 0)
 			return;
+		m_SoundReceptionGate.Prune(_nowTime);
 		m_LastIntegrationTime = _nowTime;
 		Tick(_dt * throttle, _nowTime);
 	}
@@ -456,12 +462,28 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			return;
 		if (_evt.Source == null)
 			return;
+		if (_evt.Type != SoundEventType.Gunshot && _evt.Type != SoundEventType.Explosion)
+			return;
 		if (IsOwnSoundSource(_evt.Source))
 			return;
 		if (_evt.SourceTeam != UnitTeamId.Neutral &&
 		    m_ObserverTeam != null &&
 		    m_ObserverTeam.Team == _evt.SourceTeam)
 			return;
+		if (_evt.Type == SoundEventType.Gunshot && IsSourceVisuallyObserved(_evt.Source))
+			return;
+
+		float now = NowTime;
+		if (!m_SoundReceptionGate.Accept(
+			    _evt.Source,
+			    _evt.Type,
+			    _evt.Position,
+			    _confidence,
+			    IsInCombatNow(),
+			    now))
+			return;
+
+		CombatAlertHeard?.Invoke(_evt.Type, _evt.Position);
 		ApplySyntheticSound(_evt.Source, _evt.Position, _confidence, _evt.Type);
 	}
 
@@ -1226,6 +1248,27 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 		return _source.IsChildOf(transform);
 	}
 
+	private bool IsSourceVisuallyObserved(Transform _source)
+	{
+		return m_Contacts.TryGetValue(_source, out PerceivedContact contact) &&
+		       contact != null &&
+		       contact.ObservationState == ObservationState.Observed;
+	}
+
+	private bool IsInCombatNow()
+	{
+		foreach (KeyValuePair<Transform, PerceivedContact> pair in m_Contacts)
+		{
+			PerceivedContact contact = pair.Value;
+			if (contact != null &&
+			    contact.ObservationState == ObservationState.Observed &&
+			    contact.Relationship == PerceivedRelationship.Hostile)
+				return true;
+		}
+
+		return false;
+	}
+
 	private void LogSoundIfChanged(PerceivedContact _contact, bool _hadSound, bool _expired)
 	{
 		if (!UnitActionLog.Enabled || _contact == null || _contact.Target == null)
@@ -1436,22 +1479,41 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			TryGetComponent(out m_Vision);
 
 		float resolvedMax = m_DistanceFarMeters;
-		if (m_Vision != null)
-			resolvedMax = m_Vision.ResolvedMaxRange;
-
-		float distanceFactor = DetectionQualityMath.DistanceFactor(distance, resolvedMax);
-
-		float fovHalf = m_FovHalfReferenceDegrees;
+		float fovFactor = DetectionQualityMath.FovFactor(
+			_obs.FovOffsetDegrees, m_FovHalfReferenceDegrees, m_FovEdgeFactor);
 		if (m_Vision != null)
 		{
 			ResolvedVisionProfile profile = m_Vision.CurrentVisionProfile;
-			fovHalf = _obs.Source == VisionObservationSource.Optic
-				? profile.ScopeHalfFovDegrees
-				: m_Vision.ResolveHalfFovDegreesForScan();
+			resolvedMax = _obs.Source == VisionObservationSource.Optic
+				? profile.ScopeRangeMeters
+				: profile.EyeRangeMeters;
+
+			if (_obs.Source == VisionObservationSource.Optic)
+			{
+				fovFactor = DetectionQualityMath.FovFactor(
+					_obs.FovOffsetDegrees, profile.ScopeHalfFovDegrees, 0.15f);
+			}
+			else if (_obs.Zone == VisionObservationZone.Peripheral)
+			{
+				fovFactor = DetectionQualityMath.PeripheralFovFactorQuadratic(
+					_obs.FovOffsetDegrees,
+					m_Vision.FocusedHalfFovDegrees,
+					m_Vision.PeripheralHalfFovDegrees,
+					m_FovEdgeFactor,
+					m_PeripheralEdgeFactor);
+			}
+			else
+			{
+				fovFactor = DetectionQualityMath.FocusedFovFactorQuadratic(
+					_obs.FovOffsetDegrees,
+					m_Vision.FocusedHalfFovDegrees,
+					m_FovEdgeFactor);
+			}
 		}
 
-		float fovFactor = DetectionQualityMath.FovFactor(
-			_obs.FovOffsetDegrees, fovHalf, m_FovEdgeFactor);
+		if (resolvedMax <= 0.01f)
+			resolvedMax = m_DistanceFarMeters;
+		float distanceFactor = DetectionQualityMath.DistanceFactor(distance, resolvedMax);
 		// Stepped sensor E × target stance: crouch/prone behind the same
 		// cover is detected slower (cover tactics survive the 1-sensor cut).
 		// Any visible vital part starts detection at the same base rate; stance

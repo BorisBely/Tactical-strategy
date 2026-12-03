@@ -7,7 +7,6 @@ public static class UnitHandIkModeResolver
 {
 	public struct Query
 	{
-		public bool TunerHandsFrozen;
 		public bool MagazineLoading;
 		public bool Healing;
 		public bool DraggingFallen;
@@ -50,9 +49,6 @@ public static class UnitHandIkModeResolver
 		float holdLeft = _weights.GripLeftDefault;
 		float holdRight = _weights.GripRightDefault *
 		                  UnityEngine.Mathf.Lerp(_weights.RightNotReadyWeight, 1f, _weights.ReadyBlend01);
-
-		if (_query.TunerHandsFrozen)
-			return Zero(HandIkMode.Frozen, HandIkIntent.FullAnimation);
 
 		if (_query.MagazineLoading || _query.Healing || _query.DraggingFallen ||
 		    _query.CarryingFallen || _query.GrenadeThrow)

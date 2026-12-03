@@ -3,7 +3,6 @@
     "rootNamespace": "",
     "references": [
         "_Scripts",
-        "CombatVehicleSystem",
         "Unity.InputSystem",
         "Unity.AI.Navigation",
         "Unity.TextMeshPro",

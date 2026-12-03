@@ -181,6 +181,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	public float FormationSpeedMultiplier = 1f;
 	public float StaminaSpeedMultiplier = 1f;
 	[System.NonSerialized] public float? OverrideFacingAngle;
+	private float m_AlertFacingAngle;
+	private float m_AlertFacingUntilTime;
+	private const float c_AlertFacingMinDurationSeconds = 0.05f;
 	/// <summary>В high ready — world yaw линии огня (ствол); иначе yaw корня.</summary>
 	public bool SuppressEarlyArrivalStop { get; set; }
 	private bool m_StanceMovementWasBlocked;
@@ -246,6 +249,16 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	}
 
 	#region Public Methods
+	public bool HasActiveAlertFacing => m_AlertFacingUntilTime > 0f && Time.time < m_AlertFacingUntilTime;
+
+	public void SetAlertFacing(float _yawDegrees, float _durationSeconds)
+	{
+		m_AlertFacingAngle = Mathf.Repeat(_yawDegrees, 360f);
+		m_AlertFacingUntilTime = Time.time + Mathf.Max(c_AlertFacingMinDurationSeconds, _durationSeconds);
+		m_ForceFacingApply = true;
+		m_PresentationDirty.MarkFacing();
+	}
+
 	public void ForceWalkMoveMode()
 	{
 		if (m_Mode == MoveTier.Walk)
@@ -564,6 +577,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 				UpdateMoveTierForStanceChanges();
 				UpdateAgentSpeedToTarget();
+				UpdateAlertFacingLifetime();
 				ObserveContinuousPresentationDirty();
 				if (!PerformanceIsolation.DisableNavFacing)
 				{
@@ -573,7 +587,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 						m_CachedRtsMember.IsRotatingToRouteFacing;
 					if (manualRouteFacing)
 						m_ForceFacingApply = true;
-					if (m_PresentationDirty.FacingDirty || m_ForceFacingApply || manualRouteFacing)
+					if (m_PresentationDirty.FacingDirty || m_ForceFacingApply || manualRouteFacing ||
+					    HasActiveAlertFacing)
 						RunFacingSampled();
 					else
 						PerfDiagWork.NoteNavFacingEarlySkip();
@@ -594,6 +609,15 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 				PerfDiagCpu.End();
 			}
 		}
+	}
+
+	private void UpdateAlertFacingLifetime()
+	{
+		if (m_AlertFacingUntilTime <= 0f || Time.time < m_AlertFacingUntilTime)
+			return;
+		m_AlertFacingUntilTime = 0f;
+		m_ForceFacingApply = true;
+		m_PresentationDirty.MarkFacing();
 	}
 
 	private void RunFacingSampled()
@@ -1313,6 +1337,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 				return;
 			}
 
+			if (TryApplyAlertFacing(ref mode, ref detail))
+				return;
+
 			string engageGate = UnitFacingDebugLog.DiagnoseEngageGate(
 				IsRunActive(),
 				IsSprintActive(),
@@ -1435,6 +1462,19 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			m_Equipment,
 			m_WeaponAiming,
 			m_TargetSelector);
+	}
+
+	private bool TryApplyAlertFacing(ref string _mode, ref string _detail)
+	{
+		if (!HasActiveAlertFacing)
+			return false;
+
+		m_EngageYawVelocity = 0f;
+		_mode = "alert";
+		_detail = $"soundYaw={m_AlertFacingAngle:F1}°";
+		Vector3 alertDirection = UnitHorizontalFacingUtility.YawDegreesToForwardXZ(m_AlertFacingAngle);
+		ApplyFacingDirection(alertDirection);
+		return true;
 	}
 
 	private bool TryApplyCombatWalkBarrelFacing(ref string _mode, ref string _detail)
@@ -2041,12 +2081,6 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (m_Animator == null || m_CachedRtsMember != null)
 			return;
 
-		if (TryGetComponent(out UnitEquippedWeaponPoseRuntimeTuner tuner) && tuner.ShouldFreezeWalkAnimator)
-		{
-			m_Animator.speed = 0f;
-			return;
-		}
-
 		m_Animator.speed = _multiplier;
 	}
 
@@ -2209,6 +2243,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			if (OverrideFacingAngle.HasValue)
 				hash = hash * 31 + Mathf.RoundToInt(OverrideFacingAngle.Value);
 
+			if (HasActiveAlertFacing)
+				hash = hash * 31 + Mathf.RoundToInt(m_AlertFacingAngle);
+
 			if (m_GrenadeThrowController != null &&
 			    (m_GrenadeThrowController.IsAiming || m_GrenadeThrowController.IsThrowAnimPlaying))
 				hash = hash * 31 + 1001;
@@ -2303,6 +2340,12 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 			Vector3 engageDir = toTarget.normalized;
 			return Mathf.Abs(Vector3.SignedAngle(facingForwardXZ, engageDir, Vector3.up));
+		}
+
+		if (HasActiveAlertFacing)
+		{
+			Vector3 alertDirection = UnitHorizontalFacingUtility.YawDegreesToForwardXZ(m_AlertFacingAngle);
+			return PlanarAngleToDirection(alertDirection);
 		}
 
 		Vector3 velocity = new Vector3(m_Agent.velocity.x, 0f, m_Agent.velocity.z);

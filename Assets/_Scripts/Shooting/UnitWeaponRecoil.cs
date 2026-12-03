@@ -29,7 +29,6 @@ public sealed class UnitWeaponRecoil : MonoBehaviour
 	[Tooltip("Runtime оружия — чтение VisualRecoilKickScale.")]
 	[SerializeField] private UnitWeaponRuntime m_WeaponRuntime;
 	[SerializeField] private UnitRagdollController m_RagdollController;
-	[SerializeField] private UnitEquippedWeaponPoseRuntimeTuner m_RuntimeTuner;
 	[Tooltip("Редко: явная точка выборки дистанции до камеры.")]
 	[SerializeField] private Transform m_KickTransformOverride;
 	[Tooltip("Базовая поза оружия (relaxed↔ready).")]
@@ -167,8 +166,6 @@ public sealed class UnitWeaponRecoil : MonoBehaviour
 	{
 		if (m_RagdollController != null && m_RagdollController.ShouldBlockWeaponPoseScripts)
 			return false;
-		if (IsRuntimePoseTuningActive())
-			return false;
 		if (m_Equipment != null && m_Equipment.IsWeaponHeldForBoltCycle)
 			return false;
 		if (m_Equipment != null && m_Equipment.IsOperatingVehicleTurret)
@@ -196,8 +193,6 @@ public sealed class UnitWeaponRecoil : MonoBehaviour
 			m_WeaponRuntime = GetComponent<UnitWeaponRuntime>();
 		if (m_RagdollController == null)
 			m_RagdollController = GetComponent<UnitRagdollController>();
-		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponent<UnitEquippedWeaponPoseRuntimeTuner>();
 		if (m_EquippedWeaponPose == null)
 			m_EquippedWeaponPose = GetComponent<UnitEquippedWeaponPose>();
 		if (m_EquippedWeaponPose == null)
@@ -226,9 +221,6 @@ public sealed class UnitWeaponRecoil : MonoBehaviour
 	private void Update()
 	{
 		if (m_RagdollController != null && m_RagdollController.ShouldBlockWeaponPoseScripts)
-			return;
-
-		if (IsRuntimePoseTuningActive())
 			return;
 
 		if (m_Equipment != null && m_Equipment.IsWeaponHeldForBoltCycle)
@@ -331,13 +323,6 @@ public sealed class UnitWeaponRecoil : MonoBehaviour
 	private bool HasEquippedWeaponForVisualKick()
 	{
 		return m_Equipment != null && m_Equipment.MainWeaponRoot != null;
-	}
-
-	private bool IsRuntimePoseTuningActive()
-	{
-		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponent<UnitEquippedWeaponPoseRuntimeTuner>();
-		return m_RuntimeTuner != null && m_RuntimeTuner.IsTuningActive;
 	}
 
 	private float ResolveVisualRecoilKickScale()

@@ -43,6 +43,8 @@ public sealed class VisionScanStats
 	public float FrameElapsedMs;
 	public float AverageFrameMs;
 	public float MaxFrameMs;
+	public float NormalDetailWaitSeconds;
+	public float NormalDetailMaxWaitSeconds;
 
 	private int m_FrameSamples;
 	private float m_FrameMsAccum;
@@ -230,6 +232,8 @@ public sealed class VisionScanStats
 		FrameElapsedMs = 0f;
 		AverageFrameMs = 0f;
 		MaxFrameMs = 0f;
+		NormalDetailWaitSeconds = 0f;
+		NormalDetailMaxWaitSeconds = 0f;
 		m_FrameSamples = 0;
 		m_FrameMsAccum = 0f;
 		m_TrackedFrame = -1;

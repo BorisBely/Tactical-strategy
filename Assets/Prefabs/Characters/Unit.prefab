@@ -8206,6 +8206,7 @@ MonoBehaviour:
   m_StandUpNavSpeedAnimatorCeiling: 0.042
   m_RotateSpeed: 6
   m_FacingTargetYawSmoothTime: 0.18
+  m_EngageFacingDeadZoneDegrees: 2.5
   m_ManualFacingTargetConeHalfAngle: 30
   m_ManualFacingEngageHandoffDegrees: 3
   m_SteadyAnimatorLocomotionWhileEngagingAndFiring: 1
@@ -8449,6 +8450,12 @@ MonoBehaviour:
   m_RocketLauncherOrder: {fileID: 0}
   m_Animator: {fileID: 0}
   m_VehiclePassengerState: {fileID: 0}
+  m_GrenadeThrow: {fileID: 0}
+  m_WeaponReload: {fileID: 0}
+  m_MagazineLoading: {fileID: 0}
+  m_SelfStabilization: {fileID: 0}
+  m_StabilizeOther: {fileID: 0}
+  m_BusyState: {fileID: 0}
   m_FallbackBlendDuration: 0.28
   m_PoseBlendCurve:
     serializedVersion: 2
@@ -8570,7 +8577,8 @@ MonoBehaviour:
   m_TargetSelector: {fileID: 7085333448395688802}
   m_VisionRange: 150
   m_FieldOfViewDegrees: 120
-  m_TrackingHalfFovExtraDegrees: 15
+  m_PeripheralExtraHalfFovDegrees: 30
+  m_PeripheralRangeMeters: 50
   m_EyeHeight: 1.6
   m_ScanIntervalMin: 0.25
   m_ScanIntervalMax: 0.45
@@ -8592,7 +8600,6 @@ MonoBehaviour:
   m_SmoothForwardMinAngleDegrees: 0.25
   m_SmoothForwardMaxStaleSeconds: 0.35
   m_SmoothForwardRootYawThresholdDegrees: 0.25
-  m_MinHalfFovDegreesWhenWeaponNotReady: 70
   m_SightPivotOverride: {fileID: 0}
   m_SightPivotChildName: 
   m_PreserveBoreForwardDuringReadyTransition: 0
@@ -10344,6 +10351,7 @@ MonoBehaviour:
   m_Inventory: {fileID: 0}
   m_BusyState: {fileID: 0}
   m_Animator: {fileID: 0}
+  m_EquippedWeaponPose: {fileID: 0}
   m_Data: {fileID: 11400000, guid: 38a5d38522c3e4543a4af33d01d4e616, type: 2}
   m_RightHandAnchor: {fileID: 0}
   m_LeftHandAnchor: {fileID: 0}
@@ -10525,7 +10533,8 @@ MonoBehaviour:
   m_DistanceNearMeters: 20
   m_DistanceFarFactor: 0.3
   m_FovHalfReferenceDegrees: 60
-  m_FovEdgeFactor: 0.15
+  m_FovEdgeFactor: 0.3
+  m_PeripheralEdgeFactor: 0.2
   m_WalkSpeedThreshold: 0.6
   m_RunSpeedThreshold: 3.2
   m_WalkMovementMultiplier: 1.15

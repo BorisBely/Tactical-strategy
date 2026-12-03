@@ -1,0 +1,695 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="103" result="Passed" total="103" passed="103" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:50Z" duration="1,7468941">
+  <test-suite type="TestSuite" id="1000" name="My project 001" fullname="My project 001" runstate="Runnable" testcasecount="103" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:50Z" duration="1.746894" total="103" passed="103" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1122" name="_Scripts.Tests.EditMode.dll" fullname="D:/Unity project/My project 001/Library/ScriptAssemblies/_Scripts.Tests.EditMode.dll" runstate="Runnable" testcasecount="103" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:50Z" duration="1.738707" total="103" passed="103" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="12984" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestFixture" id="1001" name="AllyReportDeliveryTests" fullname="AllyReportDeliveryTests" classname="AllyReportDeliveryTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:48Z" duration="0.020743" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1002" name="FirstSighting_AlwaysDelivers" fullname="AllyReportDeliveryTests.FirstSighting_AlwaysDelivers" methodname="FirstSighting_AlwaysDelivers" classname="AllyReportDeliveryTests" runstate="Runnable" seed="1935796413" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:48Z" duration="0.006686" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1007" name="ObservedConflictingClaim_Delivers" fullname="AllyReportDeliveryTests.ObservedConflictingClaim_Delivers" methodname="ObservedConflictingClaim_Delivers" classname="AllyReportDeliveryTests" runstate="Runnable" seed="404948362" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:48Z" duration="0.000172" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1005" name="ObservedMatchingKnowledge_IsSkipped" fullname="AllyReportDeliveryTests.ObservedMatchingKnowledge_IsSkipped" methodname="ObservedMatchingKnowledge_IsSkipped" classname="AllyReportDeliveryTests" runstate="Runnable" seed="477156297" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:48Z" duration="0.000285" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1006" name="ObservedUnknownReport_IsSkipped" fullname="AllyReportDeliveryTests.ObservedUnknownReport_IsSkipped" methodname="ObservedUnknownReport_IsSkipped" classname="AllyReportDeliveryTests" runstate="Runnable" seed="1318749996" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:48Z" duration="0.000123" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1004" name="UncommittedIdentity_AlwaysDelivers" fullname="AllyReportDeliveryTests.UncommittedIdentity_AlwaysDelivers" methodname="UncommittedIdentity_AlwaysDelivers" classname="AllyReportDeliveryTests" runstate="Runnable" seed="1494384435" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:48Z" duration="0.000100" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1003" name="UnobservedContact_AlwaysDelivers" fullname="AllyReportDeliveryTests.UnobservedContact_AlwaysDelivers" methodname="UnobservedContact_AlwaysDelivers" classname="AllyReportDeliveryTests" runstate="Runnable" seed="1958094096" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:48Z" duration="0.000155" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1008" name="CandidateTeamCacheTests" fullname="CandidateTeamCacheTests" classname="CandidateTeamCacheTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:48Z" duration="0.013126" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1014" name="DestroyedTarget_PurgesWithoutThrow" fullname="CandidateTeamCacheTests.DestroyedTarget_PurgesWithoutThrow" methodname="DestroyedTarget_PurgesWithoutThrow" classname="CandidateTeamCacheTests" runstate="Runnable" seed="586078594" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:48Z" duration="0.005875" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1010" name="HostilePair_ResolvesBothSides" fullname="CandidateTeamCacheTests.HostilePair_ResolvesBothSides" methodname="HostilePair_ResolvesBothSides" classname="CandidateTeamCacheTests" runstate="Runnable" seed="587033045" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:48Z" duration="0.004017" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1009" name="MissingTeam_ReturnsFalse" fullname="CandidateTeamCacheTests.MissingTeam_ReturnsFalse" methodname="MissingTeam_ReturnsFalse" classname="CandidateTeamCacheTests" runstate="Runnable" seed="303649461" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:48Z" duration="0.000572" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1012" name="Neutral_IsNeverHostile" fullname="CandidateTeamCacheTests.Neutral_IsNeverHostile" methodname="Neutral_IsNeverHostile" classname="CandidateTeamCacheTests" runstate="Runnable" seed="1948279641" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:48Z" duration="0.000289" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1011" name="SameTeam_IsNotHostile" fullname="CandidateTeamCacheTests.SameTeam_IsNotHostile" methodname="SameTeam_IsNotHostile" classname="CandidateTeamCacheTests" runstate="Runnable" seed="1690780010" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:48Z" duration="0.000295" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1013" name="TeamSwitch_InvalidatesCache_NoStaleness" fullname="CandidateTeamCacheTests.TeamSwitch_InvalidatesCache_NoStaleness" methodname="TeamSwitch_InvalidatesCache_NoStaleness" classname="CandidateTeamCacheTests" runstate="Runnable" seed="518770254" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:48Z" duration="0.000328" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1015" name="CharacterInventoryTests" fullname="CharacterInventoryTests" classname="CharacterInventoryTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:49Z" duration="0.018251" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1020" name="Batch_CoalescesEvents" fullname="CharacterInventoryTests.Batch_CoalescesEvents" methodname="Batch_CoalescesEvents" classname="CharacterInventoryTests" runstate="Runnable" seed="693399987" result="Passed" start-time="2026-12-03 21:26:48Z" end-time="2026-12-03 21:26:49Z" duration="0.005572" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1023" name="Clear_ResetsBag_AndNotifies" fullname="CharacterInventoryTests.Clear_ResetsBag_AndNotifies" methodname="Clear_ResetsBag_AndNotifies" classname="CharacterInventoryTests" runstate="Runnable" seed="1253789772" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000750" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1019" name="ForceAddBeyondLimit_SetsOverweightFlag" fullname="CharacterInventoryTests.ForceAddBeyondLimit_SetsOverweightFlag" methodname="ForceAddBeyondLimit_SetsOverweightFlag" classname="CharacterInventoryTests" runstate="Runnable" seed="1959467823" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000350" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1022" name="GetDropWorldPose_IsHalfMeterAhead_WithLift" fullname="CharacterInventoryTests.GetDropWorldPose_IsHalfMeterAhead_WithLift" methodname="GetDropWorldPose_IsHalfMeterAhead_WithLift" classname="CharacterInventoryTests" runstate="Runnable" seed="348773422" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.004226" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1016" name="TryAddEmpty_ReturnsFalse_WithoutEvent" fullname="CharacterInventoryTests.TryAddEmpty_ReturnsFalse_WithoutEvent" methodname="TryAddEmpty_ReturnsFalse_WithoutEvent" classname="CharacterInventoryTests" runstate="Runnable" seed="247760133" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000287" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1018" name="TryAddOverweight_Rejected_CountUnchanged" fullname="CharacterInventoryTests.TryAddOverweight_Rejected_CountUnchanged" methodname="TryAddOverweight_Rejected_CountUnchanged" classname="CharacterInventoryTests" runstate="Runnable" seed="791520305" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.002412" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[Инвентарь] InventoryRoot | превышен лимит веса (груз 12,0 + 0,5 > 12,0 кг), предмет не добавлен.
+]]></output>
+        </test-case>
+        <test-case id="1017" name="TryAddWithinLimit_AddsOnce_WithSingleEvent" fullname="CharacterInventoryTests.TryAddWithinLimit_AddsOnce_WithSingleEvent" methodname="TryAddWithinLimit_AddsOnce_WithSingleEvent" classname="CharacterInventoryTests" runstate="Runnable" seed="1315014994" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000374" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1021" name="TryRemoveBagAt_OutOfRange_ReturnsFalse" fullname="CharacterInventoryTests.TryRemoveBagAt_OutOfRange_ReturnsFalse" methodname="TryRemoveBagAt_OutOfRange_ReturnsFalse" classname="CharacterInventoryTests" runstate="Runnable" seed="1118575385" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.002876" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1024" name="DetectionQuietGateTests" fullname="DetectionQuietGateTests" classname="DetectionQuietGateTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.002582" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1027" name="DistBandForSq_MatchesThreatEdges" fullname="DetectionQuietGateTests.DistBandForSq_MatchesThreatEdges" methodname="DistBandForSq_MatchesThreatEdges" classname="DetectionQuietGateTests" runstate="Runnable" seed="1793201689" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000334" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1029" name="Fingerprint_Changes_WhenAnyInputChanges" fullname="DetectionQuietGateTests.Fingerprint_Changes_WhenAnyInputChanges" methodname="Fingerprint_Changes_WhenAnyInputChanges" classname="DetectionQuietGateTests" runstate="Runnable" seed="832647827" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000452" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1028" name="Fingerprint_IsStable_ForIdenticalInputs" fullname="DetectionQuietGateTests.Fingerprint_IsStable_ForIdenticalInputs" methodname="Fingerprint_IsStable_ForIdenticalInputs" classname="DetectionQuietGateTests" runstate="Runnable" seed="640321223" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000134" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1030" name="Fingerprint_ToleratesFloatDust" fullname="DetectionQuietGateTests.Fingerprint_ToleratesFloatDust" methodname="Fingerprint_ToleratesFloatDust" classname="DetectionQuietGateTests" runstate="Runnable" seed="1692055772" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000126" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1026" name="ProgressPinned_BottomDecaysToZero" fullname="DetectionQuietGateTests.ProgressPinned_BottomDecaysToZero" methodname="ProgressPinned_BottomDecaysToZero" classname="DetectionQuietGateTests" runstate="Runnable" seed="708295465" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000226" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1025" name="ProgressPinned_TopHoldsDownToLose" fullname="DetectionQuietGateTests.ProgressPinned_TopHoldsDownToLose" methodname="ProgressPinned_TopHoldsDownToLose" classname="DetectionQuietGateTests" runstate="Runnable" seed="145091978" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000181" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1031" name="HealthContractTests" fullname="HealthContractTests" classname="HealthContractTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.013296" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1032" name="AmmoDamageSource_IsRoutedByInjuryResolver" fullname="HealthContractTests.AmmoDamageSource_IsRoutedByInjuryResolver" methodname="AmmoDamageSource_IsRoutedByInjuryResolver" classname="HealthContractTests" runstate="Runnable" seed="1940245477" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.001601" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1035" name="Armor_LightCoversChestOnly" fullname="HealthContractTests.Armor_LightCoversChestOnly" methodname="Armor_LightCoversChestOnly" classname="HealthContractTests" runstate="Runnable" seed="177986681" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000917" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1034" name="Armor_NoArmor_NeverProtects" fullname="HealthContractTests.Armor_NoArmor_NeverProtects" methodname="Armor_NoArmor_NeverProtects" classname="HealthContractTests" runstate="Runnable" seed="237943419" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000309" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1037" name="Armor_NullAmmo_NeverProtects" fullname="HealthContractTests.Armor_NullAmmo_NeverProtects" methodname="Armor_NullAmmo_NeverProtects" classname="HealthContractTests" runstate="Runnable" seed="1504087279" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000208" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1036" name="Armor_TakesDurabilityDamage_UntilDestroyed" fullname="HealthContractTests.Armor_TakesDurabilityDamage_UntilDestroyed" methodname="Armor_TakesDurabilityDamage_UntilDestroyed" classname="HealthContractTests" runstate="Runnable" seed="2078217500" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000713" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1042" name="Deterioration_FallbackRate_DecreasesWithPriority" fullname="HealthContractTests.Deterioration_FallbackRate_DecreasesWithPriority" methodname="Deterioration_FallbackRate_DecreasesWithPriority" classname="HealthContractTests" runstate="Runnable" seed="1982286431" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000597" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1041" name="Deterioration_StabilizedRate_NeverExceedsBase" fullname="HealthContractTests.Deterioration_StabilizedRate_NeverExceedsBase" methodname="Deterioration_StabilizedRate_NeverExceedsBase" classname="HealthContractTests" runstate="Runnable" seed="1027055686" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.001379" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1040" name="InjuryRoll_BluntSource_UsesBluntTable" fullname="HealthContractTests.InjuryRoll_BluntSource_UsesBluntTable" methodname="InjuryRoll_BluntSource_UsesBluntTable" classname="HealthContractTests" runstate="Runnable" seed="1294160861" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.001002" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1038" name="InjuryRoll_SingleEntryTables_AreDeterministic" fullname="HealthContractTests.InjuryRoll_SingleEntryTables_AreDeterministic" methodname="InjuryRoll_SingleEntryTables_AreDeterministic" classname="HealthContractTests" runstate="Runnable" seed="972645607" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000287" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1039" name="InjuryRoll_UnknownPart_FallsBackToGenericWound" fullname="HealthContractTests.InjuryRoll_UnknownPart_FallsBackToGenericWound" methodname="InjuryRoll_UnknownPart_FallsBackToGenericWound" classname="HealthContractTests" runstate="Runnable" seed="951557071" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000294" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1033" name="WakeUp_DoesNotReviveDeadUnit" fullname="HealthContractTests.WakeUp_DoesNotReviveDeadUnit" methodname="WakeUp_DoesNotReviveDeadUnit" classname="HealthContractTests" runstate="Runnable" seed="2007059396" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.004693" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1043" name="MissionPrepSnapshotTests" fullname="MissionPrepSnapshotTests" classname="MissionPrepSnapshotTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.005505" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1046" name="ApplyToInventory_NullInventory_DoesNotThrow" fullname="MissionPrepSnapshotTests.ApplyToInventory_NullInventory_DoesNotThrow" methodname="ApplyToInventory_NullInventory_DoesNotThrow" classname="MissionPrepSnapshotTests" runstate="Runnable" seed="491893124" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.001303" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1048" name="OverweightSnapshot_ApplyDropsExcess_ByWeightLimit" fullname="MissionPrepSnapshotTests.OverweightSnapshot_ApplyDropsExcess_ByWeightLimit" methodname="OverweightSnapshot_ApplyDropsExcess_ByWeightLimit" classname="MissionPrepSnapshotTests" runstate="Runnable" seed="1642819724" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.001724" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[Инвентарь] SnapshotB | превышен лимит веса (груз 0,0 + 50,0 > 12,0 кг), предмет не добавлен.
+]]></output>
+        </test-case>
+        <test-case id="1045" name="Roundtrip_EmptyInventory_StaysEmpty" fullname="MissionPrepSnapshotTests.Roundtrip_EmptyInventory_StaysEmpty" methodname="Roundtrip_EmptyInventory_StaysEmpty" classname="MissionPrepSnapshotTests" runstate="Runnable" seed="1274353225" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000349" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1044" name="Roundtrip_PreservesBagContentAndWeight" fullname="MissionPrepSnapshotTests.Roundtrip_PreservesBagContentAndWeight" methodname="Roundtrip_PreservesBagContentAndWeight" classname="MissionPrepSnapshotTests" runstate="Runnable" seed="1440390516" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000782" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1047" name="SetFromInventory_NullInventory_ClearsSnapshot" fullname="MissionPrepSnapshotTests.SetFromInventory_NullInventory_ClearsSnapshot" methodname="SetFromInventory_NullInventory_ClearsSnapshot" classname="MissionPrepSnapshotTests" runstate="Runnable" seed="1411770668" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000260" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1049" name="PerceivedContactLifecycleTests" fullname="PerceivedContactLifecycleTests" classname="PerceivedContactLifecycleTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.011241" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1056" name="ContactCreated_OnlyWhenProgressGreaterThanZero" fullname="PerceivedContactLifecycleTests.ContactCreated_OnlyWhenProgressGreaterThanZero" methodname="ContactCreated_OnlyWhenProgressGreaterThanZero" classname="PerceivedContactLifecycleTests" runstate="Runnable" seed="473620458" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.003885" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1057" name="DetectionAxis_StillDetectingWhileObserved_AtLowProgress" fullname="PerceivedContactLifecycleTests.DetectionAxis_StillDetectingWhileObserved_AtLowProgress" methodname="DetectionAxis_StillDetectingWhileObserved_AtLowProgress" classname="PerceivedContactLifecycleTests" runstate="Runnable" seed="1335484651" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.001000" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1054" name="DualObservers_IndependentContacts_SameTarget" fullname="PerceivedContactLifecycleTests.DualObservers_IndependentContacts_SameTarget" methodname="DualObservers_IndependentContacts_SameTarget" classname="PerceivedContactLifecycleTests" runstate="Runnable" seed="1323839331" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.001526" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1055" name="LastSeen_ComesFromObservation_NotLiveTransform" fullname="PerceivedContactLifecycleTests.LastSeen_ComesFromObservation_NotLiveTransform" methodname="LastSeen_ComesFromObservation_NotLiveTransform" classname="PerceivedContactLifecycleTests" runstate="Runnable" seed="1613256344" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000988" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1053" name="Reacquire_KeepsSameContact_AndUpdatesLastSeen" fullname="PerceivedContactLifecycleTests.Reacquire_KeepsSameContact_AndUpdatesLastSeen" methodname="Reacquire_KeepsSameContact_AndUpdatesLastSeen" classname="PerceivedContactLifecycleTests" runstate="Runnable" seed="279337096" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000907" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1052" name="SoftLose_AtExactRecentlyLostDuration_BecomesLost" fullname="PerceivedContactLifecycleTests.SoftLose_AtExactRecentlyLostDuration_BecomesLost" methodname="SoftLose_AtExactRecentlyLostDuration_BecomesLost" classname="PerceivedContactLifecycleTests" runstate="Runnable" seed="1509697260" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000488" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1051" name="SoftLose_GraceMinusEpsilon_StillRecentlyLost" fullname="PerceivedContactLifecycleTests.SoftLose_GraceMinusEpsilon_StillRecentlyLost" methodname="SoftLose_GraceMinusEpsilon_StillRecentlyLost" classname="PerceivedContactLifecycleTests" runstate="Runnable" seed="1729958059" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000499" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1050" name="SoftLose_KeepsLastSeen_AndTransitionsObserved_RecentlyLost_Lost" fullname="PerceivedContactLifecycleTests.SoftLose_KeepsLastSeen_AndTransitionsObserved_RecentlyLost_Lost" methodname="SoftLose_KeepsLastSeen_AndTransitionsObserved_RecentlyLost_Lost" classname="PerceivedContactLifecycleTests" runstate="Runnable" seed="1485583337" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000806" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1058" name="PerceptionWorkStaggerTests" fullname="PerceptionWorkStaggerTests" classname="PerceptionWorkStaggerTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.003180" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1062" name="FrameJitter_StaysWithin50ms" fullname="PerceptionWorkStaggerTests.FrameJitter_StaysWithin50ms" methodname="FrameJitter_StaysWithin50ms" classname="PerceptionWorkStaggerTests" runstate="Runnable" seed="410973907" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000486" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1063" name="NextInterval_StaysWithinBounds" fullname="PerceptionWorkStaggerTests.NextInterval_StaysWithinBounds" methodname="NextInterval_StaysWithinBounds" classname="PerceptionWorkStaggerTests" runstate="Runnable" seed="150790104" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000465" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1060" name="Phase01_IsDeterministic" fullname="PerceptionWorkStaggerTests.Phase01_IsDeterministic" methodname="Phase01_IsDeterministic" classname="PerceptionWorkStaggerTests" runstate="Runnable" seed="1054858593" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000214" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1061" name="Phase01_SpreadsNeighbors" fullname="PerceptionWorkStaggerTests.Phase01_SpreadsNeighbors" methodname="Phase01_SpreadsNeighbors" classname="PerceptionWorkStaggerTests" runstate="Runnable" seed="1213146228" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000448" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1059" name="Phase01_StaysInUnitRange_ForAllMagnitudes" fullname="PerceptionWorkStaggerTests.Phase01_StaysInUnitRange_ForAllMagnitudes" methodname="Phase01_StaysInUnitRange_ForAllMagnitudes" classname="PerceptionWorkStaggerTests" runstate="Runnable" seed="1084365906" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000397" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1064" name="PerfDiagBucketTests" fullname="PerfDiagBucketTests" classname="PerfDiagBucketTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.003167" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1068" name="BeginEnd_WithSamplerOff_AreNoOps" fullname="PerfDiagBucketTests.BeginEnd_WithSamplerOff_AreNoOps" methodname="BeginEnd_WithSamplerOff_AreNoOps" classname="PerfDiagBucketTests" runstate="Runnable" seed="436127800" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.001665" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1065" name="Indices_AreInsideCount" fullname="PerfDiagBucketTests.Indices_AreInsideCount" methodname="Indices_AreInsideCount" classname="PerfDiagBucketTests" runstate="Runnable" seed="1292351301" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000200" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1066" name="Names_MatchCount_AndAreUnique" fullname="PerfDiagBucketTests.Names_MatchCount_AndAreUnique" methodname="Names_MatchCount_AndAreUnique" classname="PerfDiagBucketTests" runstate="Runnable" seed="952130087" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000432" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1067" name="NewBuckets_HaveExpectedNames" fullname="PerfDiagBucketTests.NewBuckets_HaveExpectedNames" methodname="NewBuckets_HaveExpectedNames" classname="PerfDiagBucketTests" runstate="Runnable" seed="1228242032" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000195" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1069" name="PoseBlendRestartTests" fullname="PoseBlendRestartTests" classname="PoseBlendRestartTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.002488" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1070" name="RepeatedSamePoseRequest_DoesNotRestartBlend" fullname="PoseBlendRestartTests.RepeatedSamePoseRequest_DoesNotRestartBlend" methodname="RepeatedSamePoseRequest_DoesNotRestartBlend" classname="PoseBlendRestartTests" runstate="Runnable" seed="420395350" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.002112" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1071" name="TargetDetectionGateTests" fullname="TargetDetectionGateTests" classname="TargetDetectionGateTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.001927" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1073" name="DetectedContact_IsTargetable" fullname="TargetDetectionGateTests.DetectedContact_IsTargetable" methodname="DetectedContact_IsTargetable" classname="TargetDetectionGateTests" runstate="Runnable" seed="1374031782" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000769" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1072" name="FirstVisibleSnapshot_IsNotTargetableUntilDetected" fullname="TargetDetectionGateTests.FirstVisibleSnapshot_IsNotTargetableUntilDetected" methodname="FirstVisibleSnapshot_IsNotTargetableUntilDetected" classname="TargetDetectionGateTests" runstate="Runnable" seed="1125330686" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000286" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1074" name="KnownSoundContact_IsTargetableBeforeVisualDetection" fullname="TargetDetectionGateTests.KnownSoundContact_IsTargetableBeforeVisualDetection" methodname="KnownSoundContact_IsTargetableBeforeVisualDetection" classname="TargetDetectionGateTests" runstate="Runnable" seed="2120535842" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000256" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1075" name="TargetSelectionThrottleTests" fullname="TargetSelectionThrottleTests" classname="TargetSelectionThrottleTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.001539" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1078" name="AfterInterval_PassesAgain" fullname="TargetSelectionThrottleTests.AfterInterval_PassesAgain" methodname="AfterInterval_PassesAgain" classname="TargetSelectionThrottleTests" runstate="Runnable" seed="1781280158" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000171" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1081" name="DefaultInterval_IsPointOne" fullname="TargetSelectionThrottleTests.DefaultInterval_IsPointOne" methodname="DefaultInterval_IsPointOne" classname="TargetSelectionThrottleTests" runstate="Runnable" seed="771291882" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000106" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1076" name="FirstRun_AlwaysPasses" fullname="TargetSelectionThrottleTests.FirstRun_AlwaysPasses" methodname="FirstRun_AlwaysPasses" classname="TargetSelectionThrottleTests" runstate="Runnable" seed="811021045" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000093" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1079" name="Force_BypassesInterval" fullname="TargetSelectionThrottleTests.Force_BypassesInterval" methodname="Force_BypassesInterval" classname="TargetSelectionThrottleTests" runstate="Runnable" seed="797802574" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000126" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1077" name="RepeatInsideInterval_IsGated" fullname="TargetSelectionThrottleTests.RepeatInsideInterval_IsGated" methodname="RepeatInsideInterval_IsGated" classname="TargetSelectionThrottleTests" runstate="Runnable" seed="381136850" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000109" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1080" name="ZeroInterval_RestoresOldBehavior" fullname="TargetSelectionThrottleTests.ZeroInterval_RestoresOldBehavior" methodname="ZeroInterval_RestoresOldBehavior" classname="TargetSelectionThrottleTests" runstate="Runnable" seed="127372396" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000105" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1082" name="UiHoverSoundWiringTests" fullname="UiHoverSoundWiringTests" classname="UiHoverSoundWiringTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.005861" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1084" name="EnsureHoverSoundOn_IgnoresNonSelectable" fullname="UiHoverSoundWiringTests.EnsureHoverSoundOn_IgnoresNonSelectable" methodname="EnsureHoverSoundOn_IgnoresNonSelectable" classname="UiHoverSoundWiringTests" runstate="Runnable" seed="301272400" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000538" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1083" name="WireAll_AddsHoverSound_ToSelectable_WithoutDuplicates" fullname="UiHoverSoundWiringTests.WireAll_AddsHoverSound_ToSelectable_WithoutDuplicates" methodname="WireAll_AddsHoverSound_ToSelectable_WithoutDuplicates" classname="UiHoverSoundWiringTests" runstate="Runnable" seed="915831782" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.004896" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1085" name="VisionRayBudgetTests" fullname="VisionRayBudgetTests" classname="VisionRayBudgetTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.002491" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1086" name="DefaultLimit_Is160" fullname="VisionRayBudgetTests.DefaultLimit_Is160" methodname="DefaultLimit_Is160" classname="VisionRayBudgetTests" runstate="Runnable" seed="125153573" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000280" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1088" name="LegacyTryTakeRay_MirrorsTriState" fullname="VisionRayBudgetTests.LegacyTryTakeRay_MirrorsTriState" methodname="LegacyTryTakeRay_MirrorsTriState" classname="VisionRayBudgetTests" runstate="Runnable" seed="678365046" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000299" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1089" name="NewFrame_ResetsUsage_ButKeepsDeniedTotal" fullname="VisionRayBudgetTests.NewFrame_ResetsUsage_ButKeepsDeniedTotal" methodname="NewFrame_ResetsUsage_ButKeepsDeniedTotal" classname="VisionRayBudgetTests" runstate="Runnable" seed="1879876906" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000321" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1091" name="RaysPerFrame_ClampsNegativeToZero" fullname="VisionRayBudgetTests.RaysPerFrame_ClampsNegativeToZero" methodname="RaysPerFrame_ClampsNegativeToZero" classname="VisionRayBudgetTests" runstate="Runnable" seed="1242690441" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000172" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1090" name="Starvation_NoSingleFrameMonopoly_AcrossObservers" fullname="VisionRayBudgetTests.Starvation_NoSingleFrameMonopoly_AcrossObservers" methodname="Starvation_NoSingleFrameMonopoly_AcrossObservers" classname="VisionRayBudgetTests" runstate="Runnable" seed="2085741996" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000225" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1087" name="TakesUpToLimit_ThenExhausted" fullname="VisionRayBudgetTests.TakesUpToLimit_ThenExhausted" methodname="TakesUpToLimit_ThenExhausted" classname="VisionRayBudgetTests" runstate="Runnable" seed="1326049323" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000249" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1092" name="VisionSteppedExposureTests" fullname="VisionSteppedExposureTests" classname="VisionSteppedExposureTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.003059" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1097" name="Combine_ClampsToUnitRange" fullname="VisionSteppedExposureTests.Combine_ClampsToUnitRange" methodname="Combine_ClampsToUnitRange" classname="VisionSteppedExposureTests" runstate="Runnable" seed="355733793" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000450" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1098" name="Combine_StandingPreservesStepExposure" fullname="VisionSteppedExposureTests.Combine_StandingPreservesStepExposure" methodname="Combine_StandingPreservesStepExposure" classname="VisionSteppedExposureTests" runstate="Runnable" seed="184461274" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000137" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1093" name="ExposureForStep_MatchesAgreedLadder" fullname="VisionSteppedExposureTests.ExposureForStep_MatchesAgreedLadder" methodname="ExposureForStep_MatchesAgreedLadder" classname="VisionSteppedExposureTests" runstate="Runnable" seed="421412744" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000258" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1094" name="FlankExposure_CreepsCloseUp_HoldsAtDistance" fullname="VisionSteppedExposureTests.FlankExposure_CreepsCloseUp_HoldsAtDistance" methodname="FlankExposure_CreepsCloseUp_HoldsAtDistance" classname="VisionSteppedExposureTests" runstate="Runnable" seed="615140817" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000272" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1095" name="FlankExposure_ProgressGrowsSlowerThanChest" fullname="VisionSteppedExposureTests.FlankExposure_ProgressGrowsSlowerThanChest" methodname="FlankExposure_ProgressGrowsSlowerThanChest" classname="VisionSteppedExposureTests" runstate="Runnable" seed="405853170" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000189" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1099" name="FlankHalfOffset_StaysOnBody_AndPositive" fullname="VisionSteppedExposureTests.FlankHalfOffset_StaysOnBody_AndPositive" methodname="FlankHalfOffset_StaysOnBody_AndPositive" classname="VisionSteppedExposureTests" runstate="Runnable" seed="871308825" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000238" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1096" name="StanceFactor_StandingIsNeutral_CrouchAndProneDiscount" fullname="VisionSteppedExposureTests.StanceFactor_StandingIsNeutral_CrouchAndProneDiscount" methodname="StanceFactor_StandingIsNeutral_CrouchAndProneDiscount" classname="VisionSteppedExposureTests" runstate="Runnable" seed="630256129" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000241" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1100" name="VisionSteppedLadderPhysicsTests" fullname="VisionSteppedLadderPhysicsTests" classname="VisionSteppedLadderPhysicsTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.009439" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1105" name="BudgetExhausted_ReportsExhausted_NotHidden" fullname="VisionSteppedLadderPhysicsTests.BudgetExhausted_ReportsExhausted_NotHidden" methodname="BudgetExhausted_ReportsExhausted_NotHidden" classname="VisionSteppedLadderPhysicsTests" runstate="Runnable" seed="877275839" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.003739" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1102" name="ChestHighWall_ResolvesCrown_WithHalfExposure" fullname="VisionSteppedLadderPhysicsTests.ChestHighWall_ResolvesCrown_WithHalfExposure" methodname="ChestHighWall_ResolvesCrown_WithHalfExposure" classname="VisionSteppedLadderPhysicsTests" runstate="Runnable" seed="1902790705" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.002846" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1104" name="NarrowPillar_ResolvesFlank_WithLowExposure" fullname="VisionSteppedLadderPhysicsTests.NarrowPillar_ResolvesFlank_WithLowExposure" methodname="NarrowPillar_ResolvesFlank_WithLowExposure" classname="VisionSteppedLadderPhysicsTests" runstate="Runnable" seed="1623568766" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.001084" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1101" name="OpenField_ResolvesChest_WithFullExposure" fullname="VisionSteppedLadderPhysicsTests.OpenField_ResolvesChest_WithFullExposure" methodname="OpenField_ResolvesChest_WithFullExposure" classname="VisionSteppedLadderPhysicsTests" runstate="Runnable" seed="2132670373" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000493" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1103" name="TallWall_ResolvesHidden_WithZeroExposure" fullname="VisionSteppedLadderPhysicsTests.TallWall_ResolvesHidden_WithZeroExposure" methodname="TallWall_ResolvesHidden_WithZeroExposure" classname="VisionSteppedLadderPhysicsTests" runstate="Runnable" seed="316443982" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000419" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1106" name="VisionZoneAndLodPolicyTests" fullname="VisionZoneAndLodPolicyTests" classname="VisionZoneAndLodPolicyTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.003386" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1108" name="FocusedQuadratic_IsMonotonicAndContinuous" fullname="VisionZoneAndLodPolicyTests.FocusedQuadratic_IsMonotonicAndContinuous" methodname="FocusedQuadratic_IsMonotonicAndContinuous" classname="VisionZoneAndLodPolicyTests" runstate="Runnable" seed="1212314619" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000294" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1115" name="FrequencyPolicy_ImmediateThreat_IsCritical" fullname="VisionZoneAndLodPolicyTests.FrequencyPolicy_ImmediateThreat_IsCritical" methodname="FrequencyPolicy_ImmediateThreat_IsCritical" classname="VisionZoneAndLodPolicyTests" runstate="Runnable" seed="1117734060" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000376" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1113" name="FrequencyPolicy_NoOpponent_IsFar" fullname="VisionZoneAndLodPolicyTests.FrequencyPolicy_NoOpponent_IsFar" methodname="FrequencyPolicy_NoOpponent_IsFar" classname="VisionZoneAndLodPolicyTests" runstate="Runnable" seed="2117742111" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000121" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1114" name="FrequencyPolicy_ObservedOrSelected_IsCombat" fullname="VisionZoneAndLodPolicyTests.FrequencyPolicy_ObservedOrSelected_IsCombat" methodname="FrequencyPolicy_ObservedOrSelected_IsCombat" classname="VisionZoneAndLodPolicyTests" runstate="Runnable" seed="511454116" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000152" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1112" name="FrequencyPolicy_OpponentBeyondPerceptionRange_IsFar" fullname="VisionZoneAndLodPolicyTests.FrequencyPolicy_OpponentBeyondPerceptionRange_IsFar" methodname="FrequencyPolicy_OpponentBeyondPerceptionRange_IsFar" classname="VisionZoneAndLodPolicyTests" runstate="Runnable" seed="996179717" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000110" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1111" name="FrequencyPolicy_OpponentInPerceptionRange_IsNormal" fullname="VisionZoneAndLodPolicyTests.FrequencyPolicy_OpponentInPerceptionRange_IsNormal" methodname="FrequencyPolicy_OpponentInPerceptionRange_IsNormal" classname="VisionZoneAndLodPolicyTests" runstate="Runnable" seed="957673620" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000109" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1110" name="OpticFovCurve_RemainsTheLegacyCurve" fullname="VisionZoneAndLodPolicyTests.OpticFovCurve_RemainsTheLegacyCurve" methodname="OpticFovCurve_RemainsTheLegacyCurve" classname="VisionZoneAndLodPolicyTests" runstate="Runnable" seed="1751045704" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000194" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1109" name="PeripheralQuadratic_MatchesFocusedAtInnerEdge_AndEndsAtEdge" fullname="VisionZoneAndLodPolicyTests.PeripheralQuadratic_MatchesFocusedAtInnerEdge_AndEndsAtEdge" methodname="PeripheralQuadratic_MatchesFocusedAtInnerEdge_AndEndsAtEdge" classname="VisionZoneAndLodPolicyTests" runstate="Runnable" seed="1875695998" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000255" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1107" name="VisionZoneMath_FocusedAndPeripheralBoundaries" fullname="VisionZoneAndLodPolicyTests.VisionZoneMath_FocusedAndPeripheralBoundaries" methodname="VisionZoneMath_FocusedAndPeripheralBoundaries" classname="VisionZoneAndLodPolicyTests" runstate="Runnable" seed="1393831922" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:49Z" duration="0.000582" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1116" name="WeaponHoldStateMappingTests" fullname="WeaponHoldStateMappingTests" classname="WeaponHoldStateMappingTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:50Z" duration="1.614515" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1120" name="BaseLayer_HasNoLegacyHipWalkStatesOrAnyStateOverrides" fullname="WeaponHoldStateMappingTests.BaseLayer_HasNoLegacyHipWalkStatesOrAnyStateOverrides" methodname="BaseLayer_HasNoLegacyHipWalkStatesOrAnyStateOverrides" classname="WeaponHoldStateMappingTests" runstate="Runnable" seed="867990040" result="Passed" start-time="2026-12-03 21:26:49Z" end-time="2026-12-03 21:26:50Z" duration="1.611401" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1118" name="PoseClassification_MatchesFiveStateModel" fullname="WeaponHoldStateMappingTests.PoseClassification_MatchesFiveStateModel" methodname="PoseClassification_MatchesFiveStateModel" classname="WeaponHoldStateMappingTests" runstate="Runnable" seed="1532042108" result="Passed" start-time="2026-12-03 21:26:50Z" end-time="2026-12-03 21:26:50Z" duration="0.000399" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1117" name="PoseEnum_ActiveValuesAreStable" fullname="WeaponHoldStateMappingTests.PoseEnum_ActiveValuesAreStable" methodname="PoseEnum_ActiveValuesAreStable" classname="WeaponHoldStateMappingTests" runstate="Runnable" seed="404415712" result="Passed" start-time="2026-12-03 21:26:50Z" end-time="2026-12-03 21:26:50Z" duration="0.000321" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1121" name="TransitionTable_CoversAllActivePoses" fullname="WeaponHoldStateMappingTests.TransitionTable_CoversAllActivePoses" methodname="TransitionTable_CoversAllActivePoses" classname="WeaponHoldStateMappingTests" runstate="Runnable" seed="1840154920" result="Passed" start-time="2026-12-03 21:26:50Z" end-time="2026-12-03 21:26:50Z" duration="0.000485" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1119" name="WeaponHoldLayer_HasPoseStatesAndRightArmMask" fullname="WeaponHoldStateMappingTests.WeaponHoldLayer_HasPoseStatesAndRightArmMask" methodname="WeaponHoldLayer_HasPoseStatesAndRightArmMask" classname="WeaponHoldStateMappingTests" runstate="Runnable" seed="83424116" result="Passed" start-time="2026-12-03 21:26:50Z" end-time="2026-12-03 21:26:50Z" duration="0.001074" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[<b><color=#2EA3FF>MCP-FOR-UNITY</color></b>: [TestRunnerNoThrottle] Restored Interaction Mode after test run.
+Saving results to: C:/Users/Boris/AppData/LocalLow/DefaultCompany/My project 001\TestResults.xml
+]]></output>
+        </test-case>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

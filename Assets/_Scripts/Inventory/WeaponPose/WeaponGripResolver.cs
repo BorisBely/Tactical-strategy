@@ -14,7 +14,6 @@ public sealed class WeaponGripResolver : MonoBehaviour
 	[SerializeField] private UnitEquippedWeaponPose m_WeaponPose;
 	[SerializeField] private UnitAnimatorStance m_Stance;
 	[SerializeField] private VehiclePassengerState m_VehiclePassengerState;
-	[SerializeField] private UnitEquippedWeaponPoseRuntimeTuner m_RuntimeTuner;
 	[SerializeField, Range(0f, 1f)] private float m_DefaultLeftWeight = 0.9f;
 
 	private HandIkState m_CurrentState;
@@ -141,8 +140,6 @@ public sealed class WeaponGripResolver : MonoBehaviour
 		RefreshTargets(force: false);
 	}
 
-	private void HandleTunerModeChanged() => RefreshTargets(force: true);
-
 	private void Subscribe()
 	{
 		if (m_UnitEquipment != null)
@@ -152,8 +149,6 @@ public sealed class WeaponGripResolver : MonoBehaviour
 			m_WeaponPose.ReadyPoseBlendChanged += HandleReadyPoseChanged;
 			m_WeaponPose.PoseChanged += HandleReadyPoseChanged;
 		}
-		if (m_RuntimeTuner != null)
-			m_RuntimeTuner.TuningModeChanged += HandleTunerModeChanged;
 	}
 
 	private void Unsubscribe()
@@ -165,8 +160,6 @@ public sealed class WeaponGripResolver : MonoBehaviour
 			m_WeaponPose.ReadyPoseBlendChanged -= HandleReadyPoseChanged;
 			m_WeaponPose.PoseChanged -= HandleReadyPoseChanged;
 		}
-		if (m_RuntimeTuner != null)
-			m_RuntimeTuner.TuningModeChanged -= HandleTunerModeChanged;
 	}
 
 	private void ResolveRefs()
@@ -177,9 +170,6 @@ public sealed class WeaponGripResolver : MonoBehaviour
 			m_WeaponPose = GetComponent<UnitEquippedWeaponPose>() ?? GetComponentInParent<UnitEquippedWeaponPose>();
 		if (m_Stance == null)
 			m_Stance = GetComponent<UnitAnimatorStance>() ?? GetComponentInParent<UnitAnimatorStance>();
-		if (m_RuntimeTuner == null)
-			m_RuntimeTuner = GetComponent<UnitEquippedWeaponPoseRuntimeTuner>() ??
-			                 GetComponentInParent<UnitEquippedWeaponPoseRuntimeTuner>();
 		if (m_VehiclePassengerState == null)
 			m_VehiclePassengerState = GetComponentInParent<VehiclePassengerState>();
 	}

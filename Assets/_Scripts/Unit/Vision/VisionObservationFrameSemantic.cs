@@ -59,6 +59,7 @@ public static class VisionObservationFrameSemantic
 			h = h * 31 + QuantizeAngle(_observation.FovOffsetDegrees);
 			h = h * 31 + QuantizeExposure(_observation.Exposure01);
 			h = h * 31 + (int)_observation.Source;
+			h = h * 31 + (int)_observation.Zone;
 			return h;
 		}
 	}

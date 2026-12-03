@@ -14,7 +14,7 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// RTS-выбор юнитов: одиночный ЛКМ, ctrl-toggle, box selection и групповые команды.
 /// Инвентарь всегда привязан к последнему юниту в текущем выделении.
-/// Клавиши (без UI): F стоп, E: LowReady→HighReady→PreAim→Aiming→PointAim, Ctrl+E: NotReady↔NotReadyPatrol, Z/C стойки, T зарядка магазина, R перезарядка, V режим огня.
+/// Клавиши (без UI): F стоп, E: LowReady→HighReady→PreAim→Aiming→PointAim, Ctrl+E: NotReady toggle, Z/C стойки, T зарядка магазина, R перезарядка, V режим огня.
 /// На RTS-юнитах прямой клавиатурный ввод readiness layer отключён — см. <see cref="RtsUnitMember.ApplyDirectInputState"/>.
 /// </summary>
 [DisallowMultipleComponent]

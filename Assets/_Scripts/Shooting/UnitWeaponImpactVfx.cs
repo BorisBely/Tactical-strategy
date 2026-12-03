@@ -63,9 +63,6 @@ public sealed class UnitWeaponImpactVfx : MonoBehaviour
 		if (_trace.HitSelf)
 			return;
 
-		if (_trace.HasHit && _trace.HitCollider != null)
-			WorldSoundHub.PublishImpact(transform, _trace.EndPoint);
-
 		WeaponVfxProfile profile = WeaponVfxUtility.GetCurrentProfile(m_WeaponRuntime);
 		if (profile == null)
 			return;
