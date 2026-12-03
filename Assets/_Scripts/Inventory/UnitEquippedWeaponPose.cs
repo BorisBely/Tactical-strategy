@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 /// <summary>
@@ -19,6 +20,19 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 		AimCorrection = 1,
 	}
 
+	[Flags]
+	public enum WeaponHoldSuppressReason
+	{
+		None = 0,
+		VehicleSeat = 1 << 0,
+		GrenadeThrow = 1 << 1,
+		WeaponAction = 1 << 2,
+		Medical = 1 << 3,
+		CarryActor = 1 << 4,
+		ExternalCarry = 1 << 5,
+		ExternalMedical = 1 << 6,
+	}
+
 	public const string WeaponHoldLayerName = "WeaponHold";
 	public const string LowReadyStateName = "LowReady";
 	public const string HighReadyStateName = "HighReady";
@@ -32,6 +46,12 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	[SerializeField] private UnitRocketLauncherOrderController m_RocketLauncherOrder;
 	[SerializeField] private Animator m_Animator;
 	[SerializeField] private VehiclePassengerState m_VehiclePassengerState;
+	[SerializeField] private UnitGrenadeThrowController m_GrenadeThrow;
+	[SerializeField] private UnitWeaponReloadController m_WeaponReload;
+	[SerializeField] private UnitMagazineLoadingController m_MagazineLoading;
+	[SerializeField] private UnitSelfStabilizationController m_SelfStabilization;
+	[SerializeField] private UnitStabilizeOtherController m_StabilizeOther;
+	[SerializeField] private UnitBusyState m_BusyState;
 
 	[Header("Переход позы")]
 	[SerializeField, Min(0f)] private float m_FallbackBlendDuration = 0.28f;
@@ -55,6 +75,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	private bool m_VehiclePassengerLookupDone;
 	private bool m_RocketLookupDone;
 	private RtsUnitMember m_RtsMember;
+	private WeaponHoldSuppressReason m_HoldSuppressReasons;
 	#endregion
 
 	#region Public Properties
@@ -62,6 +83,8 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	public WeaponPoseState TargetPose => m_TargetPose;
 	public float PoseBlend01 => m_PoseBlend01;
 	public bool IsPoseBlendAnimating => m_IsPoseBlendAnimating;
+	public bool IsWeaponHoldSuppressed => m_HoldSuppressReasons != WeaponHoldSuppressReason.None;
+	public WeaponHoldSuppressReason ActiveWeaponHoldSuppressions => m_HoldSuppressReasons;
 
 	/// <summary>0 = NotReady / LowReady, 1 = raised combat pose.</summary>
 	public float ReadyPoseBlend01
@@ -128,6 +151,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 		m_PoseBlend01 = 1f;
 		m_IsPoseBlendAnimating = false;
 		CacheWeaponRoot();
+		RefreshActionSuppression();
 		ApplyWeaponHoldImmediate();
 	}
 
@@ -135,6 +159,8 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	{
 		UnsubscribeEquipmentEvents();
 		UnsubscribeVehiclePassengerEvents();
+		if (m_WeaponHoldLayerIndex >= 0 && m_Animator != null)
+			m_Animator.SetLayerWeight(m_WeaponHoldLayerIndex, 0f);
 	}
 
 	private void OnTransformParentChanged() => InvalidateRuntimeAddedLookups();
@@ -148,6 +174,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 
 		EnsureVehiclePassengerSubscription();
 		CacheWeaponRoot();
+		RefreshActionSuppression();
 
 		WeaponPoseState desired = ComputeDesiredPose();
 		if (desired != m_TargetPose)
@@ -179,6 +206,29 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 		ApplyWeaponHoldImmediate();
 		ReadyPoseBlendChanged?.Invoke();
 		PoseChanged?.Invoke();
+	}
+
+	public void SetWeaponHoldSuppressed(WeaponHoldSuppressReason _reason, bool _suppressed)
+	{
+		if (_reason == WeaponHoldSuppressReason.None)
+			return;
+
+		WeaponHoldSuppressReason previous = m_HoldSuppressReasons;
+		if (_suppressed)
+			m_HoldSuppressReasons |= _reason;
+		else
+			m_HoldSuppressReasons &= ~_reason;
+
+		if (previous == m_HoldSuppressReasons)
+			return;
+
+		if (m_HoldSuppressReasons != WeaponHoldSuppressReason.None)
+		{
+			if (m_WeaponHoldLayerIndex < 0)
+				ResolveWeaponHoldLayer();
+			if (m_WeaponHoldLayerIndex >= 0 && m_Animator != null)
+				m_Animator.SetLayerWeight(m_WeaponHoldLayerIndex, 0f);
+		}
 	}
 
 	/// <summary>Kept for API compatibility. Gameplay no longer writes weapon-local aim.</summary>
@@ -219,6 +269,18 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 			m_RagdollController = ComponentLookup.SelfOrParent<UnitRagdollController>(this);
 		if (m_RocketLauncherOrder == null)
 			m_RocketLauncherOrder = ComponentLookup.SelfOrParent<UnitRocketLauncherOrderController>(this);
+		if (m_GrenadeThrow == null)
+			m_GrenadeThrow = ComponentLookup.SelfOrParent<UnitGrenadeThrowController>(this);
+		if (m_WeaponReload == null)
+			m_WeaponReload = ComponentLookup.SelfOrParent<UnitWeaponReloadController>(this);
+		if (m_MagazineLoading == null)
+			m_MagazineLoading = ComponentLookup.SelfOrParent<UnitMagazineLoadingController>(this);
+		if (m_SelfStabilization == null)
+			m_SelfStabilization = ComponentLookup.SelfOrParent<UnitSelfStabilizationController>(this);
+		if (m_StabilizeOther == null)
+			m_StabilizeOther = ComponentLookup.SelfOrParent<UnitStabilizeOtherController>(this);
+		if (m_BusyState == null)
+			m_BusyState = ComponentLookup.SelfOrParent<UnitBusyState>(this);
 		if (m_Animator == null)
 			m_Animator = ComponentLookup.SelfOrChildren<Animator>(this);
 		TryGetComponent(out m_RtsMember);
@@ -469,15 +531,34 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 		m_Animator.SetLayerWeight(m_WeaponHoldLayerIndex, Mathf.MoveTowards(current, target, speed * Time.deltaTime));
 	}
 
+	private void RefreshActionSuppression()
+	{
+		bool weaponAction = (m_WeaponReload != null && m_WeaponReload.IsReloadBusy)
+		                    || (m_MagazineLoading != null &&
+		                        (m_MagazineLoading.IsLoadingMagazine || m_MagazineLoading.IsLoadingAllMagazines));
+		bool medical = (m_SelfStabilization != null && m_SelfStabilization.IsHealPresentationActive)
+		               || (m_StabilizeOther != null && m_StabilizeOther.IsHealPresentationActive);
+		bool carrying = m_BusyState != null &&
+		                m_BusyState.HasReason(UnitBusyState.BusyReason.CarryingFallen);
+		bool grenadeThrow = m_GrenadeThrow != null && m_GrenadeThrow.IsThrowAnimPlaying;
+
+		SetWeaponHoldSuppressed(WeaponHoldSuppressReason.WeaponAction, weaponAction);
+		SetWeaponHoldSuppressed(WeaponHoldSuppressReason.Medical, medical);
+		SetWeaponHoldSuppressed(WeaponHoldSuppressReason.CarryActor, carrying);
+		SetWeaponHoldSuppressed(WeaponHoldSuppressReason.GrenadeThrow, grenadeThrow);
+	}
+
 	private bool ShouldShowWeaponHoldLayer(WeaponPoseState _pose)
 	{
+		if (m_HoldSuppressReasons != WeaponHoldSuppressReason.None)
+			return false;
 		if (_pose == WeaponPoseState.NotReady)
 			return false;
 		if (m_RocketLauncherOrder != null && m_RocketLauncherOrder.ShouldDriveWeaponPose)
 			return false;
 		if (m_UnitEquipment != null && m_UnitEquipment.IsOperatingVehicleTurret)
 			return false;
-		if (m_UnitEquipment == null || m_UnitEquipment.MainWeaponRoot == null)
+		if (m_UnitEquipment == null || !m_UnitEquipment.IsMainWeaponVisualActive)
 			return false;
 		return true;
 	}

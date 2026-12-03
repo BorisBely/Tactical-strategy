@@ -58,6 +58,13 @@ public sealed class WeaponHoldStateMappingTests
 		Assert.That(layer.avatarMask, Is.Not.Null, "WeaponHold must be masked to hands/arms");
 		Assert.That(layer.defaultWeight, Is.EqualTo(0f), "Driver owns layer weight");
 
+		int layerIndex = FindLayerIndex(controller, c_LayerName);
+		Assert.That(layerIndex, Is.EqualTo(controller.layers.Length - 1), "WeaponHold must be the last layer");
+		Assert.That(layer.avatarMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.RightArm), Is.True);
+		Assert.That(layer.avatarMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.RightFingers), Is.True);
+		Assert.That(layer.avatarMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftArm), Is.False);
+		Assert.That(layer.avatarMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftFootIK), Is.False);
+
 		var names = new HashSet<string>();
 		ChildAnimatorState[] states = layer.stateMachine.states;
 		for (int i = 0; i < states.Length; i++)
@@ -105,5 +112,16 @@ public sealed class WeaponHoldStateMappingTests
 				return layers[i];
 		}
 		return null;
+	}
+
+	private static int FindLayerIndex(AnimatorController _controller, string _name)
+	{
+		AnimatorControllerLayer[] layers = _controller.layers;
+		for (int i = 0; i < layers.Length; i++)
+		{
+			if (layers[i] != null && layers[i].name == _name)
+				return i;
+		}
+		return -1;
 	}
 }

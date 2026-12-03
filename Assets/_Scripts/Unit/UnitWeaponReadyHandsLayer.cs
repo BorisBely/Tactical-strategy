@@ -591,6 +591,9 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 		TryApplyPendingLowReady();
 
+		if (IsWeaponPoseChangeBlockedByBusyAction())
+			return;
+
 		if (!CanUseDirectKeyboardInput() || !IsWeaponEquipped())
 			return;
 		if (m_BlockToggleInput)
@@ -823,6 +826,18 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		if (m_WeaponReloadController != null && m_WeaponReloadController.IsReloadBusy)
 			return true;
 		return false;
+	}
+
+	private bool IsWeaponPoseChangeBlockedByBusyAction()
+	{
+		if (m_BusyState == null)
+			return false;
+
+		return m_BusyState.HasReason(UnitBusyState.BusyReason.Throw)
+		       || m_BusyState.HasReason(UnitBusyState.BusyReason.Reload)
+		       || m_BusyState.HasReason(UnitBusyState.BusyReason.SelfStabilization)
+		       || m_BusyState.HasReason(UnitBusyState.BusyReason.StabilizeOther)
+		       || m_BusyState.HasReason(UnitBusyState.BusyReason.CarryingFallen);
 	}
 
 	private bool CanUseDirectKeyboardInput()

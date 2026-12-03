@@ -74,6 +74,9 @@ public class UnitEquipment : MonoBehaviour
 	/// <summary>Корень инстанса визуала в руке. Null если нет префаба или слот пуст.</summary>
 	public Transform MainWeaponRoot => m_MainWeaponInstance != null ? m_MainWeaponInstance.transform : null;
 
+	public bool IsMainWeaponVisualActive =>
+		m_MainWeaponInstance != null && m_MainWeaponInstance.activeInHierarchy;
+
 	public Transform EffectiveWeaponRoot
 	{
 		get

@@ -57,11 +57,16 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 	private int m_AimLayerIndex = -1;
 	private int m_MagazineLoadingLayerIndex = -1;
 	private float m_BaseLayerWeightBefore = 1f;
+	private bool m_BaseLayerZeroed;
+	private float m_AimLayerWeightBefore = 1f;
+	private bool m_AimLayerZeroedBySeat;
 	private bool m_PoseActive;
 	private bool m_IsDriverPose;
 	private bool m_IsLitterPose;
 	private bool m_IsPassengerHandsPose;
-	private bool m_HadReadyWanted;
+	private bool m_ReadyStateCaptured;
+	private WeaponPoseMode m_ReadyModeBeforeSeat = WeaponPoseMode.LowReady;
+	private bool m_WasPeacefulNotReadyBeforeSeat;
 	private bool m_HadKeyboardInputEnabled;
 	private bool m_HidMainWeapon;
 	private bool m_SuppressedDriverWeaponSystems;
@@ -72,8 +77,6 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 	private bool m_WasPreparing;
 	private bool m_PassengerWeaponAimingWasEnabled;
 	private bool m_GunnerWeaponAimingWasEnabled;
-	private bool m_GunnerAimLayerWasZeroed;
-	private float m_GunnerAimLayerWeightBefore = 1f;
 	private bool m_TunerPreviewActive;
 	private bool m_TunerPreviewWantsReady;
 	#endregion
@@ -112,10 +115,8 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 	{
 		CacheRefs();
 
-		if (m_ReadyHands != null)
-			m_HadKeyboardInputEnabled = m_ReadyHands.IsKeyboardInputEnabled;
-
 		ClearSeatPose();
+		CaptureReadyStateBeforeSeat();
 
 		m_Holster?.SetForcedHidden(true);
 		m_BackEquipment?.SetForcedHidden(true);
@@ -139,9 +140,6 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 		if (!m_Animator.enabled)
 			m_Animator.enabled = true;
 		m_Animator.applyRootMotion = false;
-
-		if (m_ReadyHands != null)
-			m_HadReadyWanted = m_ReadyHands.WantsReady;
 
 		if (m_IsLitterPose)
 		{
@@ -170,6 +168,7 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 			return;
 
 		CacheRefs();
+		bool hadSeatPose = m_PoseActive || m_ReadyStateCaptured;
 
 		if (m_Animator != null)
 		{
@@ -187,8 +186,11 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 
 			SetPassengerHandsLayerActive(false);
 
-			if (m_IsDriverPose || m_IsLitterPose || m_IsPassengerHandsPose || m_TunerPreviewActive)
-				m_Animator.SetLayerWeight(0, m_BaseLayerWeightBefore > 0f ? m_BaseLayerWeightBefore : 1f);
+			if (m_BaseLayerZeroed)
+			{
+				m_Animator.SetLayerWeight(0, m_BaseLayerWeightBefore);
+				m_BaseLayerZeroed = false;
+			}
 		}
 
 		if (m_IsLitterPose)
@@ -199,18 +201,18 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 		if (m_IsPassengerHandsPose && m_WeaponAiming != null && m_PassengerWeaponAimingWasEnabled)
 			m_WeaponAiming.enabled = true;
 
-		if (m_GunnerAimLayerWasZeroed && m_Animator != null && m_AimLayerIndex >= 0)
-			m_Animator.SetLayerWeight(m_AimLayerIndex, m_GunnerAimLayerWeightBefore);
+		if (m_AimLayerZeroedBySeat && m_Animator != null && m_AimLayerIndex >= 0)
+		{
+			m_Animator.SetLayerWeight(m_AimLayerIndex, m_AimLayerWeightBefore);
+			m_AimLayerZeroedBySeat = false;
+		}
+
 		if (m_WeaponAiming != null && m_GunnerWeaponAimingWasEnabled)
 			m_WeaponAiming.enabled = true;
-		m_GunnerAimLayerWasZeroed = false;
 		m_GunnerWeaponAimingWasEnabled = false;
 
 		if (m_ProximityReady != null)
 			m_ProximityReady.enabled = true;
-
-		if (m_AimLayerIndex >= 0 && m_Animator != null)
-			m_Animator.SetLayerWeight(m_AimLayerIndex, 1f);
 
 		if (m_HidMainWeapon && m_Equipment != null)
 		{
@@ -218,10 +220,12 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 			m_HidMainWeapon = false;
 		}
 
-		if (m_ReadyHands != null && m_HadReadyWanted)
-			m_ReadyHands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
-		if (m_ReadyHands != null)
-			m_ReadyHands.SetKeyboardInputEnabled(m_HadKeyboardInputEnabled);
+		if (hadSeatPose)
+		{
+			RestoreReadyStateAfterSeat();
+			if (m_ReadyHands != null)
+				m_ReadyHands.SetKeyboardInputEnabled(m_HadKeyboardInputEnabled);
+		}
 
 		m_Holster?.SetForcedHidden(false);
 		m_BackEquipment?.SetForcedHidden(false);
@@ -234,18 +238,22 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 			m_PassengerState = null;
 		}
 
+		SetWeaponHoldSuppressed(false);
+
 		m_PoseActive = false;
 		m_IsDriverPose = false;
 		m_IsLitterPose = false;
 		m_IsPassengerHandsPose = false;
-		m_HadReadyWanted = false;
+		m_ReadyStateCaptured = false;
+		m_WasPeacefulNotReadyBeforeSeat = false;
+		m_ReadyModeBeforeSeat = WeaponPoseMode.LowReady;
 		m_HadKeyboardInputEnabled = false;
 		m_WasVehicleReady = false;
 		m_WasPreparing = false;
 		m_PassengerWeaponAimingWasEnabled = false;
 		m_GunnerWeaponAimingWasEnabled = false;
-		m_GunnerAimLayerWasZeroed = false;
-		m_GunnerAimLayerWeightBefore = 1f;
+		m_AimLayerZeroedBySeat = false;
+		m_AimLayerWeightBefore = 1f;
 		m_TunerPreviewActive = false;
 		m_TunerPreviewWantsReady = false;
 	}
@@ -325,13 +333,14 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 
 	private void MaintainGunnerIkLayers()
 	{
+		SetWeaponHoldSuppressed(true);
 		if (m_CarriedPoseLayerIndex >= 0 && m_Animator.GetLayerWeight(m_CarriedPoseLayerIndex) < 0.99f)
 			m_Animator.SetLayerWeight(m_CarriedPoseLayerIndex, 1f);
 
 		if (m_AimLayerIndex < 0)
 			m_AimLayerIndex = m_Animator.GetLayerIndex("Aim_Point_U90-D90");
 		if (m_AimLayerIndex >= 0 && m_Animator.GetLayerWeight(m_AimLayerIndex) > 0f)
-			m_Animator.SetLayerWeight(m_AimLayerIndex, 0f);
+			ZeroAimLayerWeight();
 
 		if (m_MagazineLoadingLayerIndex < 0)
 			m_MagazineLoadingLayerIndex = m_Animator.GetLayerIndex(UnitMagazineLoadingController.MagazineLoadingHandsLayerName);
@@ -367,13 +376,13 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 		m_IsDriverPose = false;
 		m_IsLitterPose = false;
 		m_IsPassengerHandsPose = false;
+		SetWeaponHoldSuppressed(true);
 
 		if (!m_Animator.enabled)
 			m_Animator.enabled = true;
 		m_Animator.applyRootMotion = false;
 
-		m_BaseLayerWeightBefore = m_Animator.GetLayerWeight(0);
-		m_Animator.SetLayerWeight(0, 0f);
+		ZeroBaseLayerWeight();
 		m_Animator.SetBool(s_IsStabilizedSleeping, false);
 		m_Animator.SetBool(s_IsVehicleDriving, false);
 		m_Animator.SetBool(s_IsVehicleGunner, true);
@@ -386,13 +395,7 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 			m_WeaponAiming.enabled = false;
 		}
 
-		m_AimLayerIndex = m_Animator.GetLayerIndex("Aim_Point_U90-D90");
-		if (m_AimLayerIndex >= 0)
-		{
-			m_GunnerAimLayerWeightBefore = m_Animator.GetLayerWeight(m_AimLayerIndex);
-			m_Animator.SetLayerWeight(m_AimLayerIndex, 0f);
-			m_GunnerAimLayerWasZeroed = true;
-		}
+		ZeroAimLayerWeight();
 
 		if (m_Equipment != null)
 		{
@@ -409,25 +412,32 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 
 	private void ApplyLitterPose()
 	{
-		m_BaseLayerWeightBefore = m_Animator.GetLayerWeight(0);
-		m_Animator.SetLayerWeight(0, 0f);
+		SetWeaponHoldSuppressed(true);
+		ZeroBaseLayerWeight();
 		m_Animator.SetBool(s_IsStabilizedSleeping, true);
 		m_Animator.SetBool(s_IsVehicleDriving, false);
 		m_Animator.SetLayerWeight(m_CarriedPoseLayerIndex, 1f);
 		SetPassengerHandsLayerActive(false);
 		m_Ragdoll?.SetWeaponControlFrozenForAnimatedPose(true);
+
+		if (m_Equipment != null)
+		{
+			m_Equipment.SetMainWeaponVisualActive(false);
+			m_HidMainWeapon = true;
+		}
 	}
 
 	private void ApplyDriverPose()
 	{
-		m_BaseLayerWeightBefore = m_Animator.GetLayerWeight(0);
-		m_Animator.SetLayerWeight(0, 0f);
+		SetWeaponHoldSuppressed(true);
+		ZeroBaseLayerWeight();
 		SetPassengerHandsLayerActive(false);
 		SuppressDriverWeaponSystems(true);
 	}
 
 	private void ApplyPassengerPose(VehicleSeatId _seatId, VehicleController _vehicle)
 	{
+		SetWeaponHoldSuppressed(true);
 		SetPassengerHandsLayerActive(true);
 		m_Animator.SetBool(s_VehicleReady, false);
 		m_Animator.SetFloat(s_VehicleAimYaw, 0f);
@@ -435,8 +445,7 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 		int aimSide = IsLeftSideSeat(_seatId) ? 0 : 1;
 		m_Animator.SetInteger(s_VehicleAimSide, aimSide);
 
-		m_BaseLayerWeightBefore = m_Animator.GetLayerWeight(0);
-		m_Animator.SetLayerWeight(0, 0f);
+		ZeroBaseLayerWeight();
 
 		m_PassengerState = VehiclePassengerState.GetOrAdd(gameObject);
 		m_PassengerState.Attach(_vehicle, _seatId);
@@ -468,8 +477,8 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 		if (m_Animator == null || m_CarriedPoseLayerIndex < 0)
 			return;
 
-		if (m_ReadyHands != null)
-			m_HadKeyboardInputEnabled = m_ReadyHands.IsKeyboardInputEnabled;
+		CaptureReadyStateBeforeSeat();
+		SetWeaponHoldSuppressed(true);
 
 		m_Holster?.SetForcedHidden(true);
 		m_BackEquipment?.SetForcedHidden(true);
@@ -498,8 +507,7 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 		m_Animator.SetFloat(s_VehicleAimYaw, 0f);
 		m_Animator.SetInteger(s_VehicleAimSide, 1);
 
-		m_BaseLayerWeightBefore = m_Animator.GetLayerWeight(0);
-		m_Animator.SetLayerWeight(0, 0f);
+		ZeroBaseLayerWeight();
 
 		m_WasVehicleReady = false;
 		m_TunerPreviewWantsReady = false;
@@ -519,6 +527,7 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 		if (_wantsReady == m_TunerPreviewWantsReady)
 			return;
 
+		SetWeaponHoldSuppressed(!_wantsReady);
 		m_Animator.SetBool(s_VehicleReady, _wantsReady);
 
 		if (m_PassengerHandsLayerIndex < 0)
@@ -532,10 +541,7 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 			if (m_WeaponAiming != null && m_PassengerWeaponAimingWasEnabled)
 				m_WeaponAiming.enabled = true;
 
-			if (m_AimLayerIndex >= 0)
-				m_Animator.SetLayerWeight(m_AimLayerIndex, m_GunnerAimLayerWeightBefore > 0f
-					? m_GunnerAimLayerWeightBefore
-					: 1f);
+			RestoreAimLayerWeight();
 		}
 		else
 		{
@@ -548,12 +554,7 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 				m_WeaponAiming.enabled = false;
 			}
 
-			m_AimLayerIndex = m_Animator.GetLayerIndex("Aim_Point_U90-D90");
-			if (m_AimLayerIndex >= 0)
-			{
-				m_GunnerAimLayerWeightBefore = m_Animator.GetLayerWeight(m_AimLayerIndex);
-				m_Animator.SetLayerWeight(m_AimLayerIndex, 0f);
-			}
+			ZeroAimLayerWeight();
 		}
 
 		m_TunerPreviewWantsReady = _wantsReady;
@@ -566,14 +567,14 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 			m_Animator.SetLayerWeight(m_CarriedPoseLayerIndex, 1f);
 
 		if (m_Animator.GetLayerWeight(0) > 0.01f)
-			m_Animator.SetLayerWeight(0, 0f);
+			ZeroBaseLayerWeight();
 
 		if (m_TunerPreviewWantsReady)
 		{
 			if (m_AimLayerIndex < 0)
 				m_AimLayerIndex = m_Animator.GetLayerIndex("Aim_Point_U90-D90");
 			if (m_AimLayerIndex >= 0 && m_Animator.GetLayerWeight(m_AimLayerIndex) > 0f)
-				m_Animator.SetLayerWeight(m_AimLayerIndex, 0f);
+				ZeroAimLayerWeight();
 		}
 	}
 
@@ -597,6 +598,7 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 
 		bool wantsReady = m_PassengerState.IsVehicleReady || m_PassengerState.IsPreparing;
 		bool wasReady = m_WasVehicleReady || m_WasPreparing;
+		SetWeaponHoldSuppressed(!wantsReady);
 
 		if (wantsReady != wasReady)
 		{
@@ -621,14 +623,14 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 				}
 
 				// Гасим Aim_Point_U90-D90 слой — его вес остался от пехоты.
-				m_AimLayerIndex = m_Animator.GetLayerIndex("Aim_Point_U90-D90");
-				if (m_AimLayerIndex >= 0)
-					m_Animator.SetLayerWeight(m_AimLayerIndex, 0f);
+				ZeroAimLayerWeight();
 			}
 			else
 			{
 				if (m_WeaponAiming != null && m_PassengerWeaponAimingWasEnabled)
 					m_WeaponAiming.enabled = true;
+
+				RestoreAimLayerWeight();
 			}
 		}
 
@@ -638,6 +640,83 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 	#endregion
 
 	#region Private Methods — Helpers
+	private void CaptureReadyStateBeforeSeat()
+	{
+		m_ReadyStateCaptured = m_ReadyHands != null;
+		if (!m_ReadyStateCaptured)
+		{
+			m_HadKeyboardInputEnabled = false;
+			return;
+		}
+
+		m_ReadyModeBeforeSeat = m_ReadyHands.WantedMode;
+		m_WasPeacefulNotReadyBeforeSeat = m_ReadyHands.IsPeacefulNotReady;
+		m_HadKeyboardInputEnabled = m_ReadyHands.IsKeyboardInputEnabled;
+	}
+
+	private void RestoreReadyStateAfterSeat()
+	{
+		if (!m_ReadyStateCaptured || m_ReadyHands == null)
+			return;
+
+		if (m_WasPeacefulNotReadyBeforeSeat)
+			m_ReadyHands.SetPeacefulCarryPose(WeaponPoseState.NotReady);
+		else
+			m_ReadyHands.SetPoseModeWanted(m_ReadyModeBeforeSeat, true);
+	}
+
+	private void SetWeaponHoldSuppressed(bool _suppressed)
+	{
+		if (m_EquippedWeaponPose == null)
+			TryGetComponent(out m_EquippedWeaponPose);
+		if (m_EquippedWeaponPose == null)
+			m_EquippedWeaponPose = GetComponentInChildren<UnitEquippedWeaponPose>(true);
+
+		m_EquippedWeaponPose?.SetWeaponHoldSuppressed(
+			UnitEquippedWeaponPose.WeaponHoldSuppressReason.VehicleSeat, _suppressed);
+	}
+
+	private void ZeroBaseLayerWeight()
+	{
+		if (m_Animator == null)
+			return;
+
+		if (!m_BaseLayerZeroed)
+		{
+			m_BaseLayerWeightBefore = m_Animator.GetLayerWeight(0);
+			m_BaseLayerZeroed = true;
+		}
+
+		m_Animator.SetLayerWeight(0, 0f);
+	}
+
+	private void ZeroAimLayerWeight()
+	{
+		if (m_Animator == null)
+			return;
+		if (m_AimLayerIndex < 0)
+			m_AimLayerIndex = m_Animator.GetLayerIndex("Aim_Point_U90-D90");
+		if (m_AimLayerIndex < 0)
+			return;
+
+		if (!m_AimLayerZeroedBySeat)
+		{
+			m_AimLayerWeightBefore = m_Animator.GetLayerWeight(m_AimLayerIndex);
+			m_AimLayerZeroedBySeat = true;
+		}
+
+		m_Animator.SetLayerWeight(m_AimLayerIndex, 0f);
+	}
+
+	private void RestoreAimLayerWeight()
+	{
+		if (!m_AimLayerZeroedBySeat || m_Animator == null || m_AimLayerIndex < 0)
+			return;
+
+		m_Animator.SetLayerWeight(m_AimLayerIndex, m_AimLayerWeightBefore);
+		m_AimLayerZeroedBySeat = false;
+	}
+
 	private void SetPassengerHandsLayerActive(bool _active)
 	{
 		ResolvePassengerHandsLayerIndex();
@@ -759,6 +838,8 @@ public sealed class UnitVehicleSeatPoseController : MonoBehaviour
 			m_HandIk = GetComponentInChildren<AnimatorHandIk>(true);
 		if (m_EquippedWeaponPose == null)
 			TryGetComponent(out m_EquippedWeaponPose);
+		if (m_EquippedWeaponPose == null)
+			m_EquippedWeaponPose = GetComponentInChildren<UnitEquippedWeaponPose>(true);
 		if (m_PassengerState == null)
 			TryGetComponent(out m_PassengerState);
 

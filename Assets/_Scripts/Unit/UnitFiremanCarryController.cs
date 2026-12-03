@@ -135,6 +135,8 @@ public sealed class UnitFiremanCarryController : MonoBehaviour
 
 	private UnitRagdollController m_VictimRagdoll;
 
+	private UnitEquippedWeaponPose m_VictimWeaponPose;
+
 	private int m_CarriedPoseLayerIndex = -1;
 
 	#endregion
@@ -736,6 +738,13 @@ public sealed class UnitFiremanCarryController : MonoBehaviour
 
 
 
+		m_VictimWeaponPose = _victim.GetComponentInChildren<UnitEquippedWeaponPose>(true);
+
+		m_VictimWeaponPose?.SetWeaponHoldSuppressed(
+			UnitEquippedWeaponPose.WeaponHoldSuppressReason.ExternalCarry, true);
+
+
+
 		UnitStabilizedUnconsciousPoseController victimSleepPose =
 			_victim.GetComponent<UnitStabilizedUnconsciousPoseController>();
 		victimSleepPose?.NotifyExternalPoseOverride(true);
@@ -798,9 +807,18 @@ public sealed class UnitFiremanCarryController : MonoBehaviour
 
 
 
+	private void ReleaseVictimWeaponHoldSuppression()
+	{
+		m_VictimWeaponPose?.SetWeaponHoldSuppressed(
+			UnitEquippedWeaponPose.WeaponHoldSuppressReason.ExternalCarry, false);
+		m_VictimWeaponPose = null;
+	}
+
 	private void DetachVictim()
 
 	{
+
+		ReleaseVictimWeaponHoldSuppression();
 
 		if (m_CarriedVictim == null)
 

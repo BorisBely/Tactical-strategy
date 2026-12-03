@@ -28,6 +28,7 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 	[SerializeField] private CharacterInventory m_Inventory;
 	[SerializeField] private UnitBusyState m_BusyState;
 	[SerializeField] private Animator m_Animator;
+	[SerializeField] private UnitEquippedWeaponPose m_EquippedWeaponPose;
 	[SerializeField] private GrenadeThrowData m_Data;
 	[SerializeField] private Transform m_RightHandAnchor;
 	[SerializeField] private Transform m_LeftHandAnchor;
@@ -52,6 +53,8 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 	private Coroutine m_ThrowTurnCoroutine;
 	private bool m_PendingThrowOnRoute;
 	private int m_AimLayerIndex = -1;
+	private bool m_AimLayerWeightCaptured;
+	private float m_AimLayerWeightBefore;
 	private bool m_WeaponShownThisThrow;
 	#endregion
 
@@ -88,6 +91,12 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 			return false;
 
 		if (m_BusyState != null && m_BusyState.IsBusy)
+			return false;
+
+		if (TryGetComponent(out UnitVehicleMountState mount) && mount.IsMounted)
+			return false;
+
+		if (m_Equipment != null && m_Equipment.IsOperatingVehicleTurret)
 			return false;
 
 		if (m_Inventory == null)
@@ -393,7 +402,11 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 
 		ResolveAimLayerIndex();
 		if (m_Animator != null && m_AimLayerIndex >= 0)
+		{
+			CaptureAimLayerWeight();
+			SetWeaponHoldSuppressed(true);
 			m_Animator.SetLayerWeight(m_AimLayerIndex, 1f);
+		}
 
 		if (m_Animator != null)
 			m_Animator.SetTrigger(s_GrenadeThrow);
@@ -419,9 +432,8 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 		StopThrowTurnCoroutine();
 		StopThrowCompletionWatch();
 		ClearHandGrenadeVisual();
-
-		if (m_Animator != null && m_AimLayerIndex >= 0)
-			m_Animator.SetLayerWeight(m_AimLayerIndex, 0f);
+		SetWeaponHoldSuppressed(false);
+		RestoreAimLayerWeight();
 
 		if (m_Equipment != null)
 			m_Equipment.SetMainWeaponVisualActive(true);
@@ -484,6 +496,9 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 
 	public void AnimationEvent_GrenadeShowWeapon()
 	{
+		if (m_CurrentPhase != GrenadeThrowPhase.Animating)
+			return;
+
 		m_WeaponShownThisThrow = true;
 		if (m_Equipment != null)
 			m_Equipment.SetMainWeaponVisualActive(true);
@@ -502,6 +517,10 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 			m_BusyState = GetComponent<UnitBusyState>();
 		if (m_Animator == null)
 			m_Animator = GetComponentInChildren<Animator>();
+		if (m_EquippedWeaponPose == null)
+			m_EquippedWeaponPose = ComponentLookup.SelfOrParent<UnitEquippedWeaponPose>(this);
+		if (m_EquippedWeaponPose == null)
+			m_EquippedWeaponPose = GetComponentInChildren<UnitEquippedWeaponPose>(true);
 		if (m_ClickToMove == null)
 			m_ClickToMove = GetComponent<UnitClickToMove>();
 		if (m_LocomotionDriver == null)
@@ -517,6 +536,36 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 	private void ResolveAimLayerIndex()
 	{
 		m_AimLayerIndex = m_Animator != null ? m_Animator.GetLayerIndex(AimLayerName) : -1;
+	}
+
+	private void CaptureAimLayerWeight()
+	{
+		if (m_Animator == null || m_AimLayerIndex < 0)
+			return;
+
+		m_AimLayerWeightBefore = m_Animator.GetLayerWeight(m_AimLayerIndex);
+		m_AimLayerWeightCaptured = true;
+	}
+
+	private void RestoreAimLayerWeight()
+	{
+		if (!m_AimLayerWeightCaptured)
+			return;
+
+		m_AimLayerWeightCaptured = false;
+		if (m_Animator != null && m_AimLayerIndex >= 0)
+			m_Animator.SetLayerWeight(m_AimLayerIndex, m_AimLayerWeightBefore);
+	}
+
+	private void SetWeaponHoldSuppressed(bool _suppressed)
+	{
+		if (m_EquippedWeaponPose == null)
+			m_EquippedWeaponPose = ComponentLookup.SelfOrParent<UnitEquippedWeaponPose>(this);
+		if (m_EquippedWeaponPose == null)
+			m_EquippedWeaponPose = GetComponentInChildren<UnitEquippedWeaponPose>(true);
+
+		m_EquippedWeaponPose?.SetWeaponHoldSuppressed(
+			UnitEquippedWeaponPose.WeaponHoldSuppressReason.GrenadeThrow, _suppressed);
 	}
 
 	private ItemDefinition FindFirstGrenadeByType(GrenadeType _type)
@@ -883,8 +932,8 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 	{
 		m_CurrentPhase = GrenadeThrowPhase.None;
 
-		if (m_Animator != null && m_AimLayerIndex >= 0)
-			m_Animator.SetLayerWeight(m_AimLayerIndex, 0f);
+		SetWeaponHoldSuppressed(false);
+		RestoreAimLayerWeight();
 
 		if (m_BusyState != null)
 			m_BusyState.SetReasonActive(UnitBusyState.BusyReason.Throw, false);

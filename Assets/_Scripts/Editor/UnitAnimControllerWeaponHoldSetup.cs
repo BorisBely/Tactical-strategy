@@ -149,16 +149,23 @@ public static class UnitAnimControllerWeaponHoldSetup
 
 		bool last = layerIndex == layers.Length - 1;
 		bool maskOk = layer.avatarMask != null;
+		bool maskPartsOk = maskOk
+		                   && layer.avatarMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.RightArm)
+		                   && layer.avatarMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.RightFingers)
+		                   && !layer.avatarMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftArm)
+		                   && !layer.avatarMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftFootIK);
 		bool weightOk = Mathf.Approximately(layer.defaultWeight, 0f);
 		if (!last)
 			Debug.LogError($"[WeaponHoldSetup] VALIDATION FAIL: layer index {layerIndex} is not last ({layers.Length - 1})");
 		if (!maskOk)
 			Debug.LogError("[WeaponHoldSetup] VALIDATION FAIL: layer mask missing");
+		if (maskOk && !maskPartsOk)
+			Debug.LogError("[WeaponHoldSetup] VALIDATION FAIL: mask must be RightArm+RightFingers, without LeftArm/LeftFootIK");
 		if (!weightOk)
 			Debug.LogError($"[WeaponHoldSetup] VALIDATION FAIL: defaultWeight={layer.defaultWeight}");
 
-		if (statesOk && last && maskOk && weightOk)
-			Debug.Log($"[WeaponHoldSetup] VALIDATION PASS: layer={layerIndex}/{layers.Length - 1} states={names.Count} mask=yes");
+		if (statesOk && last && maskOk && maskPartsOk && weightOk)
+			Debug.Log($"[WeaponHoldSetup] VALIDATION PASS: layer={layerIndex}/{layers.Length - 1} states={names.Count} mask=RightArm+RightFingers");
 	}
 
 	private static AvatarMask EnsureMask()

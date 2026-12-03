@@ -106,6 +106,8 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 
 	private RtsUnitMember m_CurrentVictim;
 
+	private UnitEquippedWeaponPose m_VictimWeaponPose;
+
 	private UnitHealth m_VictimHealth;
 
 	private CharacterInventory m_VictimInventory;
@@ -210,6 +212,8 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 		UnsubscribeVictimEvents();
 
 		StopStabilizeOther(true, false);
+
+		ReleaseVictimWeaponHoldSuppression();
 
 	}
 
@@ -985,6 +989,8 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 
 		m_CurrentVictim = _victim;
 
+		SetVictimWeaponHoldSuppression(_victim, true);
+
 		m_VictimHealth = victimHealth;
 
 		m_VictimInventory = victimInventory;
@@ -1324,9 +1330,34 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 
 	#region Private Methods — Presentation Lifecycle
 
+	private void SetVictimWeaponHoldSuppression(RtsUnitMember _victim, bool _suppressed)
+	{
+		if (!_suppressed)
+		{
+			ReleaseVictimWeaponHoldSuppression();
+			return;
+		}
+
+		ReleaseVictimWeaponHoldSuppression();
+		m_VictimWeaponPose = _victim != null
+			? _victim.GetComponentInChildren<UnitEquippedWeaponPose>(true)
+			: null;
+		m_VictimWeaponPose?.SetWeaponHoldSuppressed(
+			UnitEquippedWeaponPose.WeaponHoldSuppressReason.ExternalMedical, true);
+	}
+
+	private void ReleaseVictimWeaponHoldSuppression()
+	{
+		m_VictimWeaponPose?.SetWeaponHoldSuppressed(
+			UnitEquippedWeaponPose.WeaponHoldSuppressReason.ExternalMedical, false);
+		m_VictimWeaponPose = null;
+	}
+
 	private void FinishHealOtherPresentation()
 
 	{
+
+		ReleaseVictimWeaponHoldSuppression();
 
 		HealthStatusHealProgressBridge.Clear(m_VictimHealth);
 

@@ -1,6 +1,6 @@
 # WorkPlan 2026-12-03: WeaponHold — подавление слоя по состояниям
 
-> Статус: план утверждён, реализация не начата.
+> Статус: реализовано 2026-12-03. Проверено: EditMode 102/102, PlayMode 14/14, компиляция без ошибок.
 > Контекст: `WeaponHold` — последний слой Animator с маской на правую руку, из-за чего он перекрывает Driving, GrenadeThrowStart, Seat_relax, Medkit_Hands, reload-клипы и т.д.
 > Цель: управлять владением правой рукой через явное подавление слоя, не меняя порядок слоёв.
 
@@ -157,19 +157,18 @@ SetWeaponHoldSuppressed(GrenadeThrow,
 
 ## 5. Маска WeaponHold
 
-Сейчас в `WeaponHold_HandsMask.mask` включены биты 6 и 9: `RightArm` + `LeftFootIK`. Нужно `RightArm` (6) + `RightFingers` (8), без `LeftFootIK`.
+Проверено после реализации: `WeaponHold_HandsMask.mask` уже содержит `RightArm` (6) + `RightFingers` (8), без `LeftFootIK`. Регенерация не требуется.
 
-Порядок:
+Для защиты от регрессии:
 
-1. Перегенерировать маску через `Polygone/Weapons/Poses/Setup WeaponHold Animator Layer` / `UnitAnimControllerWeaponHoldSetup.Setup()`, либо поправить YAML маски напрямую.
-2. Усилить `UnitAnimControllerWeaponHoldSetup.Validate`:
+1. В `UnitAnimControllerWeaponHoldSetup.Validate` добавлены проверки:
    - `RightArm == true`;
    - `RightFingers == true`;
    - `LeftArm == false`;
    - `LeftFootIK == false`;
    - `WeaponHold` — последний слой;
    - `defaultWeight == 0`.
-3. Добавить это же в EditMode-тест, чтобы маска не сломалась снова.
+2. Это же закреплено в EditMode-тесте `WeaponHoldLayer_HasPoseStatesAndRightArmMask`.
 
 ## 6. Тесты
 
@@ -227,6 +226,27 @@ SetWeaponHoldSuppressed(GrenadeThrow,
 6. Добавить блокировку E во время busy-действий.
 7. Прогнать EditMode/PlayMode и ручные проверки.
 
-## 10. Попутно найдено
+## 10. Результат реализации
+
+Изменены:
+
+- `UnitEquippedWeaponPose` — маска причин подавления, `SetWeaponHoldSuppressed`, `IsWeaponHoldSuppressed`, автоматические причины reload/mag/medical/carry/grenade, проверка активного визуала оружия, мгновенный weight 0 при подавлении и плавный возврат при снятии.
+- `UnitEquipment` — `IsMainWeaponVisualActive`.
+- `UnitVehicleSeatPoseController` — подавление для driver/litter/gunner/passenger-not-ready, точное восстановление base layer и Aim-слоя, восстановление ready mode/peaceful, скрытие оружия у litter.
+- `UnitGrenadeThrowController` — подавление на время броска, сохранение/восстановление веса Aim-слоя, запрет броска из машины/турели, guard для `AnimationEvent_GrenadeShowWeapon`.
+- `UnitWeaponReadyHandsLayer` — блокировка E/Ctrl+E во время Throw/Reload/SelfStabilization/StabilizeOther/CarryingFallen.
+- `UnitFiremanCarryController` — подавление WeaponHold у переносимого.
+- `UnitStabilizeOtherController` — подавление WeaponHold у цели лечения.
+- `UnitAnimControllerWeaponHoldSetup` — усиленная валидация маски.
+- `WeaponHoldStateMappingTests` — проверка последнего слоя и точных частей маски.
+- `WeaponHoldSuppressionTests` — PlayMode-проверка driver seat: suppression + weight 0 + release после `ClearSeatPose`.
+
+Результаты:
+
+- Компиляция Unity: без ошибок.
+- EditMode: 102/102 passed.
+- PlayMode: 14/14 passed.
+
+## 11. Попутно найдено
 
 - В `UnitGrenadeThrowController` методы `PlayThrowSound`, `GetProjectileSpawnPosition`, `TurnTowardTarget` нигде не вызываются — можно удалить или подключить отдельно. На конфликт слоёв не влияет.
