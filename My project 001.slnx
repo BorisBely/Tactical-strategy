@@ -1,0 +1,7 @@
+﻿<Solution>
+  <Project Path="_Scripts.csproj" />
+  <Project Path="_Scripts.Editor.csproj" />
+  <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="_Scripts.Tests.EditMode.csproj" />
+  <Project Path="_Scripts.Tests.PlayMode.csproj" />
+</Solution>

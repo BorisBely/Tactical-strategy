@@ -8523,7 +8523,6 @@ MonoBehaviour:
   m_CombatStats: {fileID: 0}
   m_IndividualTraits: {fileID: 0}
   m_CombatCondition: {fileID: 0}
-  m_RuntimeTuner: {fileID: 0}
   m_EnableKeyboardInput: 1
   m_ToggleReadyKey: 19
   m_EnterLowReadyClip: {fileID: 8300000, guid: a6ddd658e53ff1046bcc3d4d9b3d202a, type: 3}
@@ -8547,9 +8546,7 @@ MonoBehaviour:
   m_Equipment: {fileID: 5322687323565292150}
   m_StanceSource: {fileID: 0}
   m_ReadyHands: {fileID: 0}
-  m_RuntimeTuner: {fileID: 0}
   m_WeaponModeCrossFadeSeconds: 0.22
-  m_RelaxedReadyWalkCrossFadeSeconds: 0.18
   m_LogCrouchTransitions: 0
 --- !u!114 &1773384317962348157
 MonoBehaviour:
@@ -8638,7 +8635,6 @@ MonoBehaviour:
   m_RagdollController: {fileID: 0}
   m_GrenadeThrowController: {fileID: 0}
   m_RocketLauncherOrder: {fileID: 0}
-  m_RuntimeTuner: {fileID: 0}
   m_ClickToMove: {fileID: 0}
   m_LocomotionDriver: {fileID: 0}
   m_RtsMember: {fileID: 0}
@@ -8669,6 +8665,7 @@ MonoBehaviour:
   m_AimTrimYawMaxDegrees: 6
   m_AimTrimSmoothTime: 0.12
   m_ApplyWeaponVisualAim: 1
+  m_ApplyWeaponVisualAimInHipFire: 1
   m_WeaponVisualChildName: Visual
   m_WeaponVisualAimSmoothTime: 0.05
   m_WeaponModelYawLimitDegrees: 5
@@ -8710,6 +8707,8 @@ MonoBehaviour:
   m_DebugSmoothedPitch01: 0
   m_DebugWalkPitchCompensationDegrees: 0
   m_DebugAimLayerWeight: 0
+  m_DebugWeaponVisualAimActive: 0
+  m_DebugWeaponVisualAimAngleDegrees: 0
   m_DebugWeaponAimPitchDegrees: 0
   m_DebugSpineAimTargetDegrees: 0
   m_DebugAimTrimPitchDegrees: 0
@@ -9028,10 +9027,6 @@ MonoBehaviour:
   m_MaxBarrelAimErrorDegreesCrouch: 9
   m_MaxBarrelAimErrorDegreesCrouchMoving: 9
   m_MaxBarrelAimErrorDegreesMoving: 8
-  m_MaxBarrelAimErrorDegreesPointAim: 5
-  m_MaxBarrelAimErrorDegreesPointAimMoving: 10
-  m_MaxBarrelAimErrorDegreesPointAimCrouch: 7
-  m_MaxBarrelAimErrorDegreesPointAimCrouchMoving: 11
   m_MaxBarrelAimErrorDegreesHipFire: 12
   m_MaxBarrelAimErrorDegreesHipFireMoving: 16
   m_MaxBarrelAimErrorDegreesHipFireCrouch: 14
@@ -9179,7 +9174,6 @@ MonoBehaviour:
   m_FireController: {fileID: 0}
   m_WeaponRuntime: {fileID: 0}
   m_RagdollController: {fileID: 0}
-  m_RuntimeTuner: {fileID: 0}
   m_KickTransformOverride: {fileID: 0}
   m_EquippedWeaponPose: {fileID: 0}
   m_PitchCurve:
@@ -9370,7 +9364,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AnimatorHandIk
   m_UnitEquipment: {fileID: 5322687323565292150}
   m_GripResolver: {fileID: 731500000000000301}
-  m_RuntimeTuner: {fileID: 0}
   m_EquippedWeaponPose: {fileID: 731500000000000200}
   m_WeaponAiming: {fileID: 0}
   m_MagazineLoading: {fileID: 0}
@@ -9445,7 +9438,6 @@ MonoBehaviour:
   m_WeaponPose: {fileID: 731500000000000200}
   m_Stance: {fileID: 3741241907743255212}
   m_VehiclePassengerState: {fileID: 0}
-  m_RuntimeTuner: {fileID: 0}
   m_DefaultLeftWeight: 0.9
 --- !u!114 &9123456789012345678
 MonoBehaviour:
@@ -10412,7 +10404,6 @@ MonoBehaviour:
   m_FallenDragController: {fileID: 0}
   m_RightHandAnchor: {fileID: 0}
   m_LeftHandAnchor: {fileID: 0}
-  m_RuntimeTuner: {fileID: 0}
   m_EquippedWeaponPose: {fileID: 0}
   m_Stance: {fileID: 0}
   m_FireController: {fileID: 0}
