@@ -18,6 +18,17 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		Run,
 		Sprint
 	}
+
+	private struct NavAgentFrameSnapshot
+	{
+		public bool Operational;
+		public bool IsStopped;
+		public bool HasIncompletePath;
+		public bool HasMoveIntent;
+		public Vector3 PlanarVelocity;
+		public float PlanarSpeed;
+		public Vector3 SteeringTarget;
+	}
 	#endregion
 
 	#region Constants
@@ -108,8 +119,36 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	[Header("Rotation")]
 	[SerializeField, Min(0.1f)] private float m_RotateSpeed = 6f;
 	public float RotateSpeed { get => m_RotateSpeed; set => m_RotateSpeed = value; }
+	[Tooltip("Maximum root turn rate while walking / manual facing.")]
+	[SerializeField, Min(0f)] private float m_WalkTurnRateDegreesPerSecond = 360f;
+	[Tooltip("Maximum root turn rate while Run/Sprint and desired movement yaw is tracked.")]
+	[SerializeField, Min(0f)] private float m_RunTurnRateDegreesPerSecond = 540f;
+	[Tooltip("Movement facing sleeps once the yaw error is inside this tolerance. Keeps small NavMesh velocity noise from re-applying every frame.")]
+	[SerializeField, Min(0.1f)] private float m_MovementFacingApplyToleranceDegrees = 2f;
+	[Tooltip("Exponential catch-up rate for movement facing. Higher than precise manual turns so walking converges inside the max turn rate.")]
+	[SerializeField, Min(0.1f)] private float m_MovementTurnSmoothingRate = 20f;
 	[SerializeField, Min(0.02f)] private float m_FacingTargetYawSmoothTime = 0.18f;
 	[SerializeField, Range(0f, 15f)] private float m_EngageFacingDeadZoneDegrees = 2.5f;
+	[Tooltip("Blue/Green/manual hold: stop root corrections once the barrel yaw is this close.")]
+	[SerializeField, Min(0.1f)] private float m_PersistentHoldApplyToleranceDegrees = 2f;
+	[Tooltip("Root rotation is written only when the yaw actually changes by at least this much.")]
+	[SerializeField, Min(0f)] private float m_RootWriteEpsilonDegrees = 0.01f;
+	[Tooltip("When the remaining error is within this value the root snaps to the target and stops writing.")]
+	[SerializeField, Min(0f)] private float m_RootSnapToleranceDegrees = 0.05f;
+
+	[Header("Facing arbitration")]
+	[Tooltip("HighReady walk: target outside this world movement↔target angle takes root ownership.")]
+	[SerializeField, Range(10f, 80f)] private float m_HighReadyTargetEnterAngleDegrees = 35f;
+	[Tooltip("HighReady walk: root returns to movement when movement↔target angle drops to this value.")]
+	[SerializeField, Range(5f, 75f)] private float m_HighReadyMovementReturnAngleDegrees = 30f;
+	[Tooltip("After target loss keep the current root yaw for this pause before falling back to override/sound/path.")]
+	[SerializeField, Min(0f)] private float m_CombatFacingReleaseGraceSeconds = 0.35f;
+
+	[Header("Arrival settle")]
+	[SerializeField, Min(0f)] private float m_ArrivalSettleMaxSeconds = 0.75f;
+	[SerializeField, Min(0.1f)] private float m_ArrivalSettleToleranceDegrees = 2f;
+
+	[Header("Legacy manual facing")]
 	[Tooltip("Legacy: раньше ограничивал engage внутри конуса стрелки. Сейчас цель всегда приоритетнее стрелки; поле не используется.")]
 	[SerializeField, Range(5f, 90f)] private float m_ManualFacingTargetConeHalfAngle = 30f;
 	[Tooltip("Legacy: раньше handoff стрелка→engage. Сейчас цель всегда приоритетнее стрелки; поле не используется.")]
@@ -165,6 +204,17 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	private float m_EngageYawVelocity;
 	private bool m_TurnSuppressedReady;
 	private Vector3 m_LastLocomotionWorldDirection;
+	private Vector3 m_LastTravelDirection;
+	private bool m_HasLastTravelDirection;
+	private bool m_HadMoveIntentLastFrame;
+	private bool m_ArrivalSettleActive;
+	private float m_ArrivalSettleUntilTime;
+	private Vector3 m_ArrivalSettleDirection;
+	private NavFacingMode m_LastDemandMode = NavFacingMode.Idle;
+	private bool m_HighReadyTargetMode;
+	private Transform m_LastFacingTarget;
+	private bool m_WasEngagingTarget;
+	private float m_CombatFacingLostTime = -1f;
 	private float m_PostStandLowNavSpeedUntil = -1f;
 	private bool m_HasPendingNavOrder;
 	private Vector3 m_PendingNavDestination;
@@ -175,8 +225,6 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	private MoveTier m_LastIssuedTier;
 	private UnitNavigationReason m_LastIssuedReason;
 	private int m_LastIssueFrame = -1;
-	private int m_IntentCacheFrame = -1;
-	private bool m_IntentCacheValue;
 	private float m_TargetAgentSpeed;
 	public float FormationSpeedMultiplier = 1f;
 	public float StaminaSpeedMultiplier = 1f;
@@ -187,7 +235,15 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	/// <summary>В high ready — world yaw линии огня (ствол); иначе yaw корня.</summary>
 	public bool SuppressEarlyArrivalStop { get; set; }
 	private bool m_StanceMovementWasBlocked;
+	private bool m_StanceMovementBlockedThisFrame;
+	private bool m_MovingNowThisFrame;
 	private RtsUnitMember m_CachedRtsMember;
+	private UnitRocketLauncherOrderController m_RocketLauncherOrder;
+	private UnitFallenDragController m_FallenDragController;
+	private UnitFallenDragVictimFollower m_DragVictimFollower;
+	private UnitFiremanCarryController m_FiremanCarryController;
+	private VehiclePassengerState m_VehiclePassengerState;
+	private UnitRagdollController m_RagdollController;
 	private UnitNavState m_NavState;
 	private float m_NextFacingLogTime;
 	private string m_FacingLogMode = "none";
@@ -205,8 +261,20 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	private bool m_HasLastObservedMoveDirection;
 	private float m_LastObservedSpeed01;
 	private bool m_HasLastObservedSpeed01;
+	private int m_MoveDirectionCacheFrame = -1;
+	private Vector3 m_MoveDirectionCache;
+	private bool m_HasMoveDirectionCache;
+	private int m_ReadyFacingCacheFrame = -1;
+	private WeaponPoseState m_ReadyPoseCache = WeaponPoseState.NotReady;
+	private bool m_ReadyWantsCombatFacingCache;
+	private int m_EngagingCacheFrame = -1;
+	private bool m_EngagingCacheValue;
 	[SerializeField, Range(0.5f, 15f)] private float m_MovementFacingDirectionThresholdDegrees = 2f;
 	private bool m_NavStateEventsBound;
+	private bool m_CompositionReferencesResolved;
+	private int m_NavSnapshotFrame = -1;
+	private NavAgentFrameSnapshot m_NavSnapshot;
+	private int m_FacingRotationWriteCount;
 	#endregion
 
 	#region Public Properties
@@ -216,6 +284,10 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	public MoveTier CurrentMoveTier => m_Mode;
 	public bool HasMoveIntent => IsConscious() && IsNavAgentOperational() && HasActiveMoveIntent();
 	public bool IsMovingForPresentation => IsPlanarMoving() || HasActiveMoveIntent();
+	/// <summary>Last arbitrated facing owner (diagnostics/tests only).</summary>
+	public NavFacingMode CurrentFacingMode => m_LastDemandMode;
+	/// <summary>Actual root rotation writes performed by this driver (diagnostics/tests only).</summary>
+	public int FacingRotationWriteCount => m_FacingRotationWriteCount;
 	/// <summary>Множитель скорости проигрывания клипов (1 = без подстройки). См. <see cref="RtsUnitMember"/>.</summary>
 	public float AnimatorPlaybackSpeedMultiplier { get; private set; } = 1f;
 	#endregion
@@ -224,28 +296,20 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	{
 		if (m_Mode != MoveTier.Sprint)
 			return false;
-		if (HasActiveMoveIntent() || NavAgentHasIncompletePath())
+		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
+		if (nav.HasIncompletePath)
 			return true;
-		if (!IsNavAgentOperational())
-			return false;
-
-		Vector3 velocity = m_Agent.velocity;
-		velocity.y = 0f;
-		return velocity.sqrMagnitude > m_StopVelocityEpsilon * m_StopVelocityEpsilon;
+		return nav.Operational && nav.PlanarSpeed > m_StopVelocityEpsilon;
 	}
 
 	private bool IsRunActive()
 	{
 		if (m_Mode != MoveTier.Run)
 			return false;
-		if (HasActiveMoveIntent() || NavAgentHasIncompletePath())
+		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
+		if (nav.HasIncompletePath)
 			return true;
-		if (!IsNavAgentOperational())
-			return false;
-
-		Vector3 velocity = m_Agent.velocity;
-		velocity.y = 0f;
-		return velocity.sqrMagnitude > m_StopVelocityEpsilon * m_StopVelocityEpsilon;
+		return nav.Operational && nav.PlanarSpeed > m_StopVelocityEpsilon;
 	}
 
 	#region Public Methods
@@ -308,6 +372,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			m_PendingNavDestination = hit.position;
 			m_PendingNavOverridesMode = false;
 			m_HasPendingNavOrder = true;
+			InvalidateMoveDirectionCache();
 			ForceNavHotPathRefresh();
 			return true;
 		}
@@ -316,6 +381,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		ApplyTierSpeed();
 		m_Agent.ResetPath();
 		m_Agent.SetDestination(hit.position);
+		InvalidateMoveDirectionCache();
 		PrimeAnimatorForMoveStart();
 		ForceNavHotPathRefresh();
 		return true;
@@ -383,6 +449,10 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	{
 		bool hadMove = m_HasPendingNavOrder ||
 		               (IsNavAgentOperational() && m_Agent.hasPath && !m_Agent.isStopped);
+		CancelArrivalSettle();
+		InvalidateMoveDirectionCache();
+		m_HadMoveIntentLastFrame = false;
+		m_HasLastTravelDirection = false;
 		m_HasPendingNavOrder = false;
 		m_HasLastIssuedDestination = false;
 		m_LastIssuedReason = UnitNavigationReason.None;
@@ -412,6 +482,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			return;
 
 		m_Agent.isStopped = false;
+		InvalidateMoveDirectionCache();
 		ForceNavHotPathRefresh();
 	}
 
@@ -441,9 +512,12 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 		Vector3 reachedDest = m_Agent.destination;
 		float reachedRem = m_Agent.remainingDistance;
+		CaptureTravelDirection();
 		PerfDiagWork.NoteNavEarlyArrival();
 		m_Agent.isStopped = true;
 		m_Agent.ResetPath();
+		InvalidateMoveDirectionCache();
+		TryStartArrivalSettle();
 		if (UnitActionLog.Enabled)
 			LogNavMove("reached", reachedDest, reachedDest, m_Mode, true, "earlyArrival rem=" + UnitActionLog.F2(reachedRem));
 		ForceNavHotPathRefresh();
@@ -455,30 +529,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	{
 		m_Agent = GetComponent<NavMeshAgent>();
 		if (m_Animator == null)
-			m_Animator = GetComponentInChildren<Animator>();
-		if (m_TargetSelector == null)
-			m_TargetSelector = GetComponent<TargetSelector>();
-		if (m_Vision == null)
-			m_Vision = GetComponent<UnitVision>();
-		if (m_ReadyHands == null)
-			m_ReadyHands = GetComponent<UnitWeaponReadyHandsLayer>();
-		if (m_Equipment == null)
-			m_Equipment = GetComponent<UnitEquipment>();
-		if (m_FireController == null)
-			m_FireController = GetComponent<UnitWeaponFireController>();
-		if (m_GrenadeThrowController == null)
-			m_GrenadeThrowController = GetComponent<UnitGrenadeThrowController>();
-		if (m_SpineHorizontalAim == null)
-			m_SpineHorizontalAim = GetComponent<UnitSpineHorizontalAim>();
-		if (m_WeaponAiming == null)
-			m_WeaponAiming = GetComponent<UnitWeaponAiming>();
-		if (m_Consciousness == null)
-			m_Consciousness = GetComponent<UnitConsciousness>();
-		if (m_SelfStabilization == null)
-			m_SelfStabilization = GetComponent<UnitSelfStabilizationController>();
-		if (m_StabilizeOther == null)
-			m_StabilizeOther = GetComponent<UnitStabilizeOtherController>();
-		m_CachedRtsMember = GetComponent<RtsUnitMember>();
+			m_Animator = GetComponentInChildren<Animator>(true);
+		RefreshUnitCompositionReferences();
 		EnsureNavState();
 
 		m_Agent.updatePosition = true;
@@ -508,8 +560,92 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 	private void ResolveTargetSelector()
 	{
-		if (m_TargetSelector == null)
-			m_TargetSelector = GetComponent<TargetSelector>();
+		ResolveComponent(ref m_TargetSelector);
+	}
+
+	/// <summary>
+	/// Some role components (self-stabilization, stabilize-other, drag) are added
+	/// by UnitFactionConfigurator after Awake. Resolve the whole composition once
+	/// here and after role changes; missing optional components are never searched
+	/// every frame.
+	/// </summary>
+	public void RefreshUnitCompositionReferences(Transform _unitRoot = null)
+	{
+		m_CompositionReferencesResolved = false;
+		Transform resolvedRoot = ResolveUnitRoot(_unitRoot);
+
+		m_Animator = FindUnitComponent(resolvedRoot, m_Animator);
+		m_StanceSource = FindUnitComponent(resolvedRoot, m_StanceSource);
+		m_TargetSelector = FindUnitComponent(resolvedRoot, m_TargetSelector);
+		m_Vision = FindUnitComponent(resolvedRoot, m_Vision);
+		m_ReadyHands = FindUnitComponent(resolvedRoot, m_ReadyHands);
+		m_Equipment = FindUnitComponent(resolvedRoot, m_Equipment);
+		m_FireController = FindUnitComponent(resolvedRoot, m_FireController);
+		m_GrenadeThrowController = FindUnitComponent(resolvedRoot, m_GrenadeThrowController);
+		m_SpineHorizontalAim = FindUnitComponent(resolvedRoot, m_SpineHorizontalAim);
+		m_WeaponAiming = FindUnitComponent(resolvedRoot, m_WeaponAiming);
+		m_Consciousness = FindUnitComponent(resolvedRoot, m_Consciousness);
+		m_SelfStabilization = FindUnitComponent(resolvedRoot, m_SelfStabilization);
+		m_StabilizeOther = FindUnitComponent(resolvedRoot, m_StabilizeOther);
+		m_CachedRtsMember = FindUnitComponent(resolvedRoot, m_CachedRtsMember);
+		m_RocketLauncherOrder = FindUnitComponent(resolvedRoot, m_RocketLauncherOrder);
+		m_FallenDragController = FindUnitComponent(resolvedRoot, m_FallenDragController);
+		m_DragVictimFollower = FindUnitComponent(resolvedRoot, m_DragVictimFollower);
+		m_FiremanCarryController = FindUnitComponent(resolvedRoot, m_FiremanCarryController);
+		m_ReloadController = FindUnitComponent(resolvedRoot, m_ReloadController);
+		m_VehiclePassengerState = FindUnitComponent(resolvedRoot, m_VehiclePassengerState);
+		m_RagdollController = FindUnitComponent(resolvedRoot, m_RagdollController);
+
+		m_CompositionReferencesResolved = true;
+		PerfDiagWork.NoteFacingCompositionRefresh();
+	}
+
+	private Transform ResolveUnitRoot(Transform _explicitRoot)
+	{
+		if (_explicitRoot != null)
+			return _explicitRoot;
+
+		// Prefer the nearest unit-identity ancestor over transform.root: units
+		// can live under a shared container/vehicle, and root.GetComponentInChildren
+		// would otherwise be able to pick up a neighbour's component.
+		Transform current = transform;
+		while (current != null)
+		{
+			if (current.GetComponent<UnitFactionConfigurator>() != null ||
+			    current.GetComponent<RtsUnitMember>() != null ||
+			    current.GetComponent<UnitTeam>() != null)
+				return current;
+			current = current.parent;
+		}
+
+		return transform.root;
+	}
+
+	private T FindUnitComponent<T>(Transform _unitRoot, T _current) where T : Component
+	{
+		if (_current != null)
+			return _current;
+
+		PerfDiagWork.NoteFacingComponentSearch();
+		T found = GetComponent<T>();
+		if (found != null)
+			return found;
+
+		if (_unitRoot != null)
+		{
+			found = _unitRoot.GetComponentInChildren<T>(true);
+			if (found != null)
+				return found;
+		}
+
+		return GetComponentInChildren<T>(true);
+	}
+
+	private T ResolveComponent<T>(ref T _cached) where T : Component
+	{
+		if (_cached == null && !m_CompositionReferencesResolved)
+			RefreshUnitCompositionReferences();
+		return _cached;
 	}
 
 	private void Start()
@@ -565,10 +701,17 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 					ConsumePendingNavOrder();
 
 				bool stanceMovementBlocked = IsStanceTransitionMovementBlocked();
+				m_StanceMovementBlockedThisFrame = stanceMovementBlocked;
 				if (stanceMovementBlocked)
+				{
 					m_Agent.isStopped = true;
+					InvalidateMoveDirectionCache();
+				}
 				else if (m_StanceMovementWasBlocked && m_Agent.isStopped && NavAgentHasIncompletePath())
+				{
 					m_Agent.isStopped = false;
+					InvalidateMoveDirectionCache();
+				}
 
 				m_StanceMovementWasBlocked = stanceMovementBlocked;
 
@@ -578,20 +721,124 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 				UpdateMoveTierForStanceChanges();
 				UpdateAgentSpeedToTarget();
 				UpdateAlertFacingLifetime();
-				ObserveContinuousPresentationDirty();
+				bool movingNow = ObserveContinuousPresentationDirty();
+				m_MovingNowThisFrame = movingNow;
+				UpdateTravelDirectionAndArrivalSettle(movingNow);
 				if (!PerformanceIsolation.DisableNavFacing)
 				{
-					bool manualRouteFacing =
-						OverrideFacingAngle.HasValue &&
-						m_CachedRtsMember != null &&
-						m_CachedRtsMember.IsRotatingToRouteFacing;
-					if (manualRouteFacing)
-						m_ForceFacingApply = true;
-					if (m_PresentationDirty.FacingDirty || m_ForceFacingApply || manualRouteFacing ||
-					    HasActiveAlertFacing)
-						RunFacingSampled();
-					else
-						PerfDiagWork.NoteNavFacingEarlySkip();
+					using (InfantryProfilerMarkers.NavFacingTotal.Auto())
+					{
+						PerfDiagCpu.Begin(PerfDiagBucket.NavFacingTotal);
+						PerfDiagAlloc.Begin(PerfDiagBucket.NavFacingTotal);
+						try
+						{
+							PerfDiagWork.NoteFacingCandidateCheck();
+							bool hasCandidate;
+							using (InfantryProfilerMarkers.NavFacingCandidate.Auto())
+							{
+								PerfDiagCpu.Begin(PerfDiagBucket.NavFacingCandidate);
+								PerfDiagAlloc.Begin(PerfDiagBucket.NavFacingCandidate);
+								try
+								{
+									hasCandidate = HasAnyFacingCandidate();
+								}
+								finally
+								{
+									PerfDiagAlloc.End();
+									PerfDiagCpu.End();
+								}
+							}
+
+							if (!hasCandidate)
+							{
+								m_LastDemandMode = NavFacingMode.Idle;
+								PerfDiagWork.NoteNavFacingEarlySkip();
+							}
+							else
+							{
+								FacingFrameContext context = BuildFacingFrameContext();
+								HandleFacingTargetChange(context.SelectedTarget);
+								UpdateCombatGraceFromContext(ref context);
+
+								NavFacingMode mode;
+								using (InfantryProfilerMarkers.NavFacingArbitrate.Auto())
+								{
+									PerfDiagCpu.Begin(PerfDiagBucket.NavFacingArbitrate);
+									PerfDiagAlloc.Begin(PerfDiagBucket.NavFacingArbitrate);
+									try
+									{
+										PerfDiagWork.NoteFacingArbitration();
+										FacingArbitrationResult arbitration = FacingArbiter.Resolve(
+											BuildArbiterInput(in context),
+											m_HighReadyTargetMode,
+											m_HighReadyTargetEnterAngleDegrees,
+											m_HighReadyMovementReturnAngleDegrees);
+										mode = arbitration.Mode;
+										m_HighReadyTargetMode = arbitration.HighReadyTargetMode;
+										if (arbitration.CancelArrivalSettle)
+											CancelArrivalSettle();
+										if (arbitration.ResetCombatVelocity)
+											m_EngageYawVelocity = 0f;
+										if (arbitration.RestoreTurnReady)
+										{
+											m_ReadyHands?.TryRestoreReadyAfterTurn(false);
+											m_TurnSuppressedReady = false;
+										}
+									}
+									finally
+									{
+										PerfDiagAlloc.End();
+										PerfDiagCpu.End();
+									}
+								}
+
+								bool modeChanged = mode != m_LastDemandMode;
+								if (modeChanged)
+									PerfDiagWork.NoteFacingModeTransition();
+								m_LastDemandMode = mode;
+								if (mode == NavFacingMode.CombatTarget)
+									PerfDiagWork.NoteFacingCombatTargetFrame();
+								float yawError;
+								using (InfantryProfilerMarkers.NavFacingError.Auto())
+								{
+									PerfDiagCpu.Begin(PerfDiagBucket.NavFacingError);
+									PerfDiagAlloc.Begin(PerfDiagBucket.NavFacingError);
+									try
+									{
+										yawError = EstimateFacingYawErrorDegrees(ref context, mode);
+									}
+									finally
+									{
+										PerfDiagAlloc.End();
+										PerfDiagCpu.End();
+									}
+								}
+
+								bool activeMode = IsActiveFacingMode(mode);
+								bool demand =
+									PerformanceIsolation.BypassNavFacingGate ||
+									m_ForceFacingApply ||
+									HasActiveAlertFacing ||
+									mode == NavFacingMode.ArrivalSettle ||
+									(modeChanged && activeMode) ||
+									(activeMode && yawError >= ResolveFacingApplyTolerance(mode));
+								if (demand)
+								{
+									RunFacingSampled(ref context, mode, yawError);
+								}
+								else
+								{
+									m_PresentationDirty.ClearFacing();
+									PerfDiagWork.NoteNavFacingEarlySkip();
+								}
+							}
+						}
+						finally
+						{
+							PerfDiagAlloc.End();
+							PerfDiagCpu.End();
+						}
+					}
 				}
 				if (!PerformanceIsolation.DisableNavAnimatorPush)
 				{
@@ -620,7 +867,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		m_PresentationDirty.MarkFacing();
 	}
 
-	private void RunFacingSampled()
+	private void RunFacingSampled(ref FacingFrameContext _context, NavFacingMode _mode, float _yawError)
 	{
 		using (InfantryProfilerMarkers.NavFacing.Auto())
 		{
@@ -629,8 +876,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			{
 				var input = new NavFacingApplyPolicy.Input
 				{
-					Fingerprint = ComputeFacingInputFingerprint(),
-					YawErrorDegrees = EstimateFacingYawErrorDegrees()
+					Fingerprint = (int)_mode,
+					YawErrorDegrees = _yawError
 				};
 				bool force = m_ForceFacingApply;
 				bool bypass = PerformanceIsolation.BypassNavFacingGate;
@@ -647,7 +894,23 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 					return;
 				}
 
-				UpdateFacing();
+				PerfDiagWork.NoteFacingGatePassed();
+				PerfDiagWork.NoteFacingApplyCall();
+				using (InfantryProfilerMarkers.NavFacingApply.Auto())
+				{
+					PerfDiagCpu.Begin(PerfDiagBucket.NavFacingApply);
+					PerfDiagAlloc.Begin(PerfDiagBucket.NavFacingApply);
+					try
+					{
+						UpdateFacing(ref _context, _mode);
+					}
+					finally
+					{
+						PerfDiagAlloc.End();
+						PerfDiagCpu.End();
+					}
+				}
+
 				m_FacingApplyState = NavFacingApplyPolicy.RecordApply(input.Fingerprint);
 				PerfDiagWork.NoteNavFacingGateResult(true, force && !bypass);
 				m_ForceFacingApply = false;
@@ -666,17 +929,19 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			return true;
 		if (m_PresentationDirty.AnimatorDirty)
 			return true;
-		return IsPlanarMoving() || HasActiveMoveIntentCached();
+		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
+		return nav.PlanarSpeed > m_StopVelocityEpsilon || nav.HasMoveIntent;
 	}
 
-	private void ObserveContinuousPresentationDirty()
+	private bool ObserveContinuousPresentationDirty()
 	{
-		bool moving = IsPlanarMoving() || HasActiveMoveIntentCached();
+		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
+		bool moving = nav.PlanarSpeed > m_StopVelocityEpsilon || nav.HasMoveIntent;
 		if (!moving)
 		{
 			m_HasLastObservedMoveDirection = false;
 			m_HasLastObservedSpeed01 = false;
-			return;
+			return false;
 		}
 
 		if (TryGetMovementFacingDirection(out Vector3 facingDir) &&
@@ -691,13 +956,11 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			m_PresentationDirty.MarkAnimator();
 		}
 
-		if (!IsNavAgentOperational())
-			return;
+		if (!nav.Operational)
+			return true;
 
-		Vector3 vel = m_Agent.velocity;
-		vel.y = 0f;
 		float speedScale = GetNavSpeedScale();
-		float speed01 = speedScale > 0.0001f ? Mathf.Clamp01(vel.magnitude / speedScale) : 0f;
+		float speed01 = speedScale > 0.0001f ? Mathf.Clamp01(nav.PlanarSpeed / speedScale) : 0f;
 		if (NavAnimatorSpeedDirtyPolicy.ShouldMarkAnimatorDirty(
 			    speed01,
 			    ref m_LastObservedSpeed01,
@@ -707,6 +970,82 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			m_HasLastObservedSpeed01 = true;
 			m_PresentationDirty.MarkAnimator();
 		}
+
+		return true;
+	}
+
+	private void UpdateTravelDirectionAndArrivalSettle(bool _movingNow)
+	{
+		bool movingNow = _movingNow;
+		if (movingNow)
+		{
+			CaptureTravelDirection();
+			CancelArrivalSettle();
+			m_HadMoveIntentLastFrame = true;
+			return;
+		}
+
+		if (m_HadMoveIntentLastFrame &&
+		    !m_HasPendingNavOrder &&
+		    IsNavAgentOperational() &&
+		    !m_Agent.isStopped &&
+		    !m_Agent.pathPending)
+		{
+			TryStartArrivalSettle();
+		}
+
+		m_HadMoveIntentLastFrame = false;
+
+		if (m_ArrivalSettleActive && Time.time >= m_ArrivalSettleUntilTime)
+			CancelArrivalSettle();
+	}
+
+	private void CaptureTravelDirection()
+	{
+		if (m_HasLastObservedMoveDirection &&
+		    m_LastObservedMoveDirection.sqrMagnitude > 1e-6f)
+		{
+			m_LastTravelDirection = m_LastObservedMoveDirection.normalized;
+			m_HasLastTravelDirection = true;
+			return;
+		}
+
+		if (TryGetMovementFacingDirection(out Vector3 direction))
+		{
+			m_LastTravelDirection = direction;
+			m_HasLastTravelDirection = true;
+			return;
+		}
+
+		if (m_LastLocomotionWorldDirection.sqrMagnitude > 1e-6f)
+		{
+			m_LastTravelDirection = m_LastLocomotionWorldDirection.normalized;
+			m_HasLastTravelDirection = true;
+		}
+	}
+
+	private void TryStartArrivalSettle()
+	{
+		if (m_ArrivalSettleActive || !m_HasLastTravelDirection)
+			return;
+		if (m_LastTravelDirection.sqrMagnitude < 1e-6f)
+			return;
+		if (IsFacingBlockedByExternalState() || IsDragOrCarryActive() || IsProneNow())
+			return;
+		if (m_CachedRtsMember != null && m_CachedRtsMember.HasArrivalFacingIntent)
+			return;
+		if (IsEngagingVisibleTarget() || HasActiveAlertFacing)
+			return;
+
+		m_ArrivalSettleDirection = m_LastTravelDirection;
+		m_ArrivalSettleUntilTime = Time.time + Mathf.Max(0f, m_ArrivalSettleMaxSeconds);
+		m_ArrivalSettleActive = true;
+	}
+
+	private void CancelArrivalSettle()
+	{
+		m_ArrivalSettleActive = false;
+		m_ArrivalSettleUntilTime = 0f;
 	}
 
 	private void RunPushAnimatorSampled()
@@ -769,6 +1108,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			return NavIssueResult.Failed;
 		if (IsHealingBlocked())
 			return NavIssueResult.Failed;
+
+		CancelArrivalSettle();
+		InvalidateMoveDirectionCache();
 
 		TacticalNavIssue.ReadAgentBefore(
 			m_Agent,
@@ -909,6 +1251,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (IsHealingBlocked())
 			return;
 
+		CancelArrivalSettle();
+		InvalidateMoveDirectionCache();
+
 		if (_moveTier == MoveTier.Sprint)
 			m_ReadyHands?.SuppressReadyForSprintIfNeeded();
 		if (_moveTier == MoveTier.Run)
@@ -1031,10 +1376,10 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			return;
 
 		// Idle (same semantics as PushAnimator:moving): clear NavMeshAgent.speed smoothing leftovers.
-		// Cruise resolve (Animator.GetBool + equipment reads) runs only when moving —
+		// Cruise resolve (Animator.GetBool + equipment reads) runs only when moving -
 		// the idle branch below uses the stale m_TargetAgentSpeed exactly as before.
-		Vector3 planarVelocity = new Vector3(m_Agent.velocity.x, 0f, m_Agent.velocity.z);
-		bool moving = planarVelocity.magnitude > m_StopVelocityEpsilon || HasActiveMoveIntentCached();
+		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
+		bool moving = nav.PlanarSpeed > m_StopVelocityEpsilon || nav.HasMoveIntent;
 		if (!moving)
 		{
 			m_Agent.speed = 0f;
@@ -1104,12 +1449,49 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	/// </summary>
 	private bool HasActiveMoveIntentCached()
 	{
+		return GetNavAgentFrameSnapshot().HasMoveIntent;
+	}
+
+	private NavAgentFrameSnapshot GetNavAgentFrameSnapshot()
+	{
 		int frame = Time.frameCount;
-		if (m_IntentCacheFrame == frame)
-			return m_IntentCacheValue;
-		m_IntentCacheFrame = frame;
-		m_IntentCacheValue = HasActiveMoveIntent();
-		return m_IntentCacheValue;
+		if (m_NavSnapshotFrame == frame)
+			return m_NavSnapshot;
+
+		m_NavSnapshotFrame = frame;
+		NavAgentFrameSnapshot snapshot = default;
+		snapshot.Operational = IsNavAgentOperational();
+		if (snapshot.Operational)
+		{
+			snapshot.IsStopped = m_Agent.isStopped;
+			bool pathPending = m_Agent.pathPending;
+			NavMeshPathStatus pathStatus = m_Agent.pathStatus;
+			bool hasPath = m_Agent.hasPath;
+			float remaining = m_Agent.remainingDistance;
+			float stopDistance = m_Agent.stoppingDistance;
+
+			snapshot.HasIncompletePath =
+				pathPending ||
+				pathStatus == NavMeshPathStatus.PathPartial ||
+				(hasPath && (float.IsPositiveInfinity(remaining) ||
+				             remaining > stopDistance + 0.02f));
+			snapshot.HasMoveIntent = !snapshot.IsStopped && snapshot.HasIncompletePath;
+
+			Vector3 velocity = m_Agent.velocity;
+			velocity.y = 0f;
+			snapshot.PlanarVelocity = velocity;
+			snapshot.PlanarSpeed = velocity.magnitude;
+			snapshot.SteeringTarget = m_Agent.steeringTarget;
+		}
+
+		m_NavSnapshot = snapshot;
+		PerfDiagWork.NoteNavAgentSnapshot();
+		return snapshot;
+	}
+
+	private void InvalidateNavSnapshot()
+	{
+		m_NavSnapshotFrame = -1;
 	}
 
 	private bool HasActiveMoveIntent()
@@ -1132,39 +1514,21 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 	private bool NavAgentHasIncompletePath()
 	{
-		if (!IsNavAgentOperational())
-			return false;
-
-		if (m_Agent.pathPending)
-			return true;
-		if (m_Agent.pathStatus == NavMeshPathStatus.PathPartial)
-			return true;
-		if (!m_Agent.hasPath)
-			return false;
-		if (float.IsPositiveInfinity(m_Agent.remainingDistance))
-			return true;
-		return m_Agent.remainingDistance > m_Agent.stoppingDistance + 0.02f;
+		return GetNavAgentFrameSnapshot().HasIncompletePath;
 	}
 
 	private Vector3 PlanarLocomotionDirection(out float _planarSpeed, out bool _hasGoalAhead)
 	{
-		if (!IsNavAgentOperational())
-		{
-			_planarSpeed = 0f;
-			_hasGoalAhead = false;
-			return transform.forward;
-		}
-
-		Vector3 velocity = new Vector3(m_Agent.velocity.x, 0f, m_Agent.velocity.z);
-		_planarSpeed = velocity.magnitude;
-		_hasGoalAhead = HasActiveMoveIntentCached();
+		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
+		_planarSpeed = nav.PlanarSpeed;
+		_hasGoalAhead = nav.HasMoveIntent;
 
 		if (_planarSpeed > m_StopVelocityEpsilon)
-			return velocity.normalized;
+			return nav.PlanarVelocity / _planarSpeed;
 
 		if (_hasGoalAhead)
 		{
-			Vector3 toGoal = m_Agent.steeringTarget - transform.position;
+			Vector3 toGoal = nav.SteeringTarget - transform.position;
 			toGoal.y = 0f;
 			return toGoal.sqrMagnitude > 1e-4f ? toGoal.normalized : transform.forward;
 		}
@@ -1172,14 +1536,34 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		return transform.forward;
 	}
 
+	private void InvalidateMoveDirectionCache()
+	{
+		m_MoveDirectionCacheFrame = -1;
+		m_HasMoveDirectionCache = false;
+		m_MoveDirectionCache = Vector3.zero;
+		InvalidateNavSnapshot();
+	}
+
 	private bool TryGetMovementFacingDirection(out Vector3 _direction)
 	{
+		int frame = Time.frameCount;
+		if (m_MoveDirectionCacheFrame == frame)
+		{
+			_direction = m_MoveDirectionCache;
+			return m_HasMoveDirectionCache;
+		}
+
+		m_MoveDirectionCacheFrame = frame;
+		m_MoveDirectionCache = Vector3.zero;
+		m_HasMoveDirectionCache = false;
 		_direction = Vector3.zero;
 
 		Vector3 velocity = new Vector3(m_Agent.velocity.x, 0f, m_Agent.velocity.z);
 		if (velocity.sqrMagnitude > m_StopVelocityEpsilon * m_StopVelocityEpsilon)
 		{
-			_direction = velocity.normalized;
+			m_MoveDirectionCache = velocity.normalized;
+			m_HasMoveDirectionCache = true;
+			_direction = m_MoveDirectionCache;
 			return true;
 		}
 
@@ -1191,208 +1575,216 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (toSteer.sqrMagnitude < 1e-6f)
 			return false;
 
-		_direction = toSteer.normalized;
+		m_MoveDirectionCache = toSteer.normalized;
+		m_HasMoveDirectionCache = true;
+		_direction = m_MoveDirectionCache;
 		return true;
 	}
 
-	private void ApplyFacingDirection(Vector3 _direction)
+	private void WriteRootRotation(Quaternion _rotation, Quaternion _targetRotation)
+	{
+		// Quaternion.Angle has a ~0.16° equality cutoff, so tiny exponential
+		// steps at high FPS would be treated as "no change". All facing
+		// rotations are yaw-only; compare yaw deltas instead.
+		float currentYaw = transform.eulerAngles.y;
+		float newYaw = _rotation.eulerAngles.y;
+		float targetYaw = _targetRotation.eulerAngles.y;
+		float delta = Mathf.Abs(Mathf.DeltaAngle(currentYaw, newYaw));
+		if (delta <= 1e-5f)
+		{
+			PerfDiagWork.NoteFacingWriteSkipped();
+			return;
+		}
+
+		// The epsilon only suppresses a sub-visible final snap. Intermediate
+		// exponential steps must be written even at very high FPS, otherwise
+		// the root can stall just above the target angle.
+		bool atTarget = Mathf.Abs(Mathf.DeltaAngle(newYaw, targetYaw)) <= m_RootSnapToleranceDegrees;
+		if (atTarget && delta < m_RootWriteEpsilonDegrees)
+		{
+			PerfDiagWork.NoteFacingWriteSkipped();
+			return;
+		}
+
+		using (InfantryProfilerMarkers.NavFacingRotationWrite.Auto())
+		{
+			PerfDiagCpu.Begin(PerfDiagBucket.NavFacingRotationWrite);
+			try
+			{
+				transform.rotation = _rotation;
+				m_FacingRotationWriteCount++;
+				PerfDiagWork.NoteFacingRotationWrite();
+			}
+			finally
+			{
+				PerfDiagCpu.End();
+			}
+		}
+	}
+
+	private void WriteRootYaw(float _yawDegrees, float _targetYawDegrees)
+	{
+		WriteRootRotation(
+			Quaternion.Euler(0f, _yawDegrees, 0f),
+			Quaternion.Euler(0f, _targetYawDegrees, 0f));
+	}
+
+	private void ApplyFacingDirection(
+		Vector3 _direction,
+		float _maxTurnRateDegreesPerSecond,
+		float _smoothingRate)
 	{
 		if (_direction.sqrMagnitude < 1e-6f)
+		{
+			PerfDiagWork.NoteFacingSkippedNoDirection();
 			return;
+		}
 
 		Quaternion targetRotation = Quaternion.LookRotation(_direction, Vector3.up);
 		float angleDiff = Quaternion.Angle(transform.rotation, targetRotation);
 		HandleTurnReady(angleDiff);
-		transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, m_RotateSpeed * Time.deltaTime);
+
+		Quaternion next = NavFacingRotationMath.Step(
+			transform.rotation,
+			targetRotation,
+			_smoothingRate,
+			_maxTurnRateDegreesPerSecond,
+			Time.deltaTime);
+		if (Mathf.Abs(Mathf.DeltaAngle(next.eulerAngles.y, targetRotation.eulerAngles.y)) <= m_RootSnapToleranceDegrees)
+			next = targetRotation;
+		WriteRootRotation(next, targetRotation);
 	}
 
-	private void UpdateFacing()
+	private float ResolveTurnRate(NavFacingMode _mode, in FacingFrameContext _context)
+	{
+		if (_mode == NavFacingMode.RunMovement || _context.RunActive || _context.SprintActive)
+			return m_RunTurnRateDegreesPerSecond;
+		return m_WalkTurnRateDegreesPerSecond;
+	}
+
+	private float ResolveTurnSmoothingRate(NavFacingMode _mode)
+	{
+		if (_mode == NavFacingMode.PathMovement || _mode == NavFacingMode.RunMovement)
+			return m_MovementTurnSmoothingRate;
+		if (_mode == NavFacingMode.Alert || _mode == NavFacingMode.ArrivalSettle)
+			return Mathf.Max(m_RotateSpeed, 12f);
+		return m_RotateSpeed;
+	}
+
+	private void ApplyFacingYawSmooth(float _targetYaw)
+	{
+		float currentYaw = transform.eulerAngles.y;
+		float newYaw = Mathf.SmoothDampAngle(
+			currentYaw,
+			_targetYaw,
+			ref m_EngageYawVelocity,
+			m_FacingTargetYawSmoothTime);
+		if (Mathf.Abs(Mathf.DeltaAngle(newYaw, _targetYaw)) <= m_RootSnapToleranceDegrees)
+		{
+			newYaw = _targetYaw;
+			m_EngageYawVelocity = 0f;
+		}
+
+		WriteRootYaw(newYaw, _targetYaw);
+	}
+
+	private void UpdateFacing(ref FacingFrameContext _context, NavFacingMode _mode)
 	{
 		ResolveTargetSelector();
 		float yawBefore = transform.eulerAngles.y;
-		string mode = "none";
+		string mode = FacingModeName(_mode);
 		string detail = "";
 		try
 		{
-			if (m_GrenadeThrowController != null && (m_GrenadeThrowController.IsAiming || m_GrenadeThrowController.IsThrowAnimPlaying))
+			switch (_mode)
 			{
-				mode = "blocked";
-				detail = "grenade";
-				return;
-			}
-
-			if (ShouldApplyManualFacingOverride())
-			{
-				m_EngageYawVelocity = 0f;
-				mode = "manual";
-				detail = $"arrowYaw={OverrideFacingAngle.Value:F1}";
-				float bodyYaw = ResolveHorizontalFacingBodyYaw(OverrideFacingAngle.Value);
-				Vector3 overrideDir = UnitHorizontalFacingUtility.YawDegreesToForwardXZ(bodyYaw);
-				ApplyFacingDirection(overrideDir);
-				return;
-			}
-
-			if (m_CachedRtsMember != null &&
-			    m_CachedRtsMember.IsRotatingToRouteFacing &&
-			    !m_CachedRtsMember.ShouldYieldRouteFacingToCombatTarget)
-			{
-				mode = "blocked";
-				detail = "routeFacing";
-				return;
-			}
-
-			if (IsRunActive() || IsSprintActive())
-			{
-				m_EngageYawVelocity = 0f;
-				mode = "move";
-				detail = IsSprintActive() ? "sprint" : "run";
-				if (TryGetMovementFacingDirection(out Vector3 moveDirection))
-					ApplyFacingDirection(moveDirection);
-				return;
-			}
-
-			if (IsEngagingVisibleTarget())
-			{
-				if (TryApplyCombatWalkBarrelFacing(ref mode, ref detail))
+				case NavFacingMode.Manual:
+					m_EngageYawVelocity = 0f;
+					if (!_context.HasDesiredBodyYaw)
+						return;
+					if (m_LogFacingSystem)
+						detail = $"overrideYaw={OverrideFacingAngle.GetValueOrDefault():F1}";
+					ApplyFacingDirection(
+						UnitHorizontalFacingUtility.YawDegreesToForwardXZ(_context.DesiredBodyYaw),
+						ResolveTurnRate(_mode, in _context),
+						ResolveTurnSmoothingRate(_mode));
 					return;
 
-				if (m_SpineHorizontalAim == null)
-					m_SpineHorizontalAim = GetComponent<UnitSpineHorizontalAim>();
-
-				if (m_SpineHorizontalAim != null && m_SpineHorizontalAim.IsActive)
-				{
-					if (!TryGetRootBodyToTargetYaw(out float bodyToTargetYaw))
+				case NavFacingMode.RunMovement:
+				case NavFacingMode.PathMovement:
+					m_EngageYawVelocity = 0f;
+					if (!_context.HasMovementDirection)
 					{
-						mode = "engageSpine";
-						detail = "noBodyYaw";
+						PerfDiagWork.NoteFacingSkippedNoDirection();
 						return;
 					}
 
-					HandleTurnReady(Mathf.Abs(bodyToTargetYaw));
+					detail = _mode == NavFacingMode.RunMovement ? "run/sprint" : "path";
+					ApplyFacingDirection(
+						_context.MovementDirection,
+						ResolveTurnRate(_mode, in _context),
+						ResolveTurnSmoothingRate(_mode));
+					return;
 
-					if (!m_SpineHorizontalAim.WantsRootRecenter)
+				case NavFacingMode.CombatBarrel:
+					if (!_context.HasDesiredBodyYaw)
+						return;
+					float barrelCurrentYaw = transform.eulerAngles.y;
+					float barrelYawError = Mathf.DeltaAngle(barrelCurrentYaw, _context.DesiredBodyYaw);
+					HandleTurnReady(Mathf.Abs(barrelYawError));
+					if (Mathf.Abs(barrelYawError) <= m_EngageFacingDeadZoneDegrees)
 					{
 						m_EngageYawVelocity = 0f;
-						mode = "engageSpine";
-						detail = $"hold body↔target={bodyToTargetYaw:F1}° absorb={m_SpineHorizontalAim.CurrentAbsorbedYawDegrees:F1}°";
+						detail = "deadzone";
+						PerfDiagWork.NoteFacingSkippedDeadzone();
 						return;
 					}
 
-					mode = "engageSpine";
-					detail = $"recenter body↔target={bodyToTargetYaw:F1}°";
-					float currentYaw = transform.eulerAngles.y;
-					float targetYaw = currentYaw + bodyToTargetYaw;
-					float newYaw = Mathf.SmoothDampAngle(
-						currentYaw,
-						targetYaw,
-						ref m_EngageYawVelocity,
-						m_FacingTargetYawSmoothTime);
-					transform.rotation = Quaternion.Euler(0f, newYaw, 0f);
+					if (m_LogFacingSystem)
+						detail = $"bodyYaw={_context.DesiredBodyYaw:F1}° err={barrelYawError:F1}°";
+					ApplyFacingYawSmooth(_context.DesiredBodyYaw);
 					return;
-				}
 
-				if (!TryResolveEngageFacing(out Vector3 origin, out Vector3 facingForwardXZ))
-				{
-					mode = "engageRoot";
-					detail = "noOrigin";
+				case NavFacingMode.CombatTarget:
+					TryApplyCombatTargetFacing(ref _context, ref detail);
 					return;
-				}
 
-				if (m_TargetSelector == null ||
-				    !m_TargetSelector.TryGetEngageableAimPointWorld(out Vector3 aimPoint))
-				{
-					mode = "engageRoot";
-					detail = "noAimPoint";
+				case NavFacingMode.CombatSpine:
+					TryApplyCombatSpineFacing(ref _context, ref detail);
 					return;
-				}
-				Vector3 toTarget = aimPoint - origin;
-				toTarget.y = 0f;
-				if (toTarget.sqrMagnitude < 1e-6f)
-				{
-					mode = "engageRoot";
-					detail = "noAimPoint";
-					return;
-				}
 
-				Vector3 engageDir = toTarget.normalized;
-				float yawError = Vector3.SignedAngle(facingForwardXZ, engageDir, Vector3.up);
-				HandleTurnReady(Mathf.Abs(yawError));
-				if (Mathf.Abs(yawError) <= m_EngageFacingDeadZoneDegrees)
-				{
+				case NavFacingMode.Alert:
+					TryApplyAlertFacing(ref _context, ref detail);
+					return;
+
+				case NavFacingMode.ArrivalSettle:
 					m_EngageYawVelocity = 0f;
-					mode = "engageRoot";
-					detail = "deadzone";
+					if (m_LogFacingSystem)
+						detail = $"settle dir={m_ArrivalSettleDirection}";
+					ApplyFacingDirection(
+						m_ArrivalSettleDirection,
+						m_WalkTurnRateDegreesPerSecond,
+						ResolveTurnSmoothingRate(_mode));
+					if (m_ArrivalSettleDirection.sqrMagnitude > 1e-6f &&
+					    PlanarAngleToDirection(m_ArrivalSettleDirection) <= m_ArrivalSettleToleranceDegrees)
+						CancelArrivalSettle();
 					return;
-				}
-				mode = "engageRoot";
-				detail = $"yawErr={yawError:F1}°";
-				float fallbackCurrentYaw = transform.eulerAngles.y;
-				float fallbackTargetYaw = fallbackCurrentYaw + yawError;
-				float fallbackNewYaw = Mathf.SmoothDampAngle(
-					fallbackCurrentYaw,
-					fallbackTargetYaw,
-					ref m_EngageYawVelocity,
-					m_FacingTargetYawSmoothTime);
-				transform.rotation = Quaternion.Euler(0f, fallbackNewYaw, 0f);
-				return;
-			}
 
-			if (TryApplyAlertFacing(ref mode, ref detail))
-				return;
-
-			string engageGate = UnitFacingDebugLog.DiagnoseEngageGate(
-				IsRunActive(),
-				IsSprintActive(),
-				false,
-				m_ReadyHands,
-				m_TargetSelector);
-			m_EngageYawVelocity = 0f;
-
-			bool readyIdleHoldFacing = m_ReadyHands != null && m_ReadyHands.WantsCombatTargetFacing();
-			Vector3 direction = Vector3.zero;
-			Vector3 velocity = new Vector3(m_Agent.velocity.x, 0f, m_Agent.velocity.z);
-			float planarSpeed = velocity.magnitude;
-
-			if (planarSpeed > m_StopVelocityEpsilon)
-			{
-				mode = "path";
-				detail = $"vel engage={engageGate}";
-				direction = velocity.normalized;
-			}
-			else if (NavAgentHasIncompletePath())
-			{
-				if (readyIdleHoldFacing)
-				{
-					m_ReadyHands?.TryRestoreReadyAfterTurn(false);
-					m_TurnSuppressedReady = false;
-					mode = "idleHold";
-					detail = $"pathPending engage={engageGate}";
+				case NavFacingMode.CombatReleaseHold:
+					m_EngageYawVelocity = 0f;
+					detail = "combat release hold";
 					return;
-				}
 
-				Vector3 toSteer = m_Agent.steeringTarget - transform.position;
-				toSteer.y = 0f;
-				if (toSteer.sqrMagnitude < 1e-6f)
-				{
-					mode = "path";
-					detail = $"steerEmpty engage={engageGate}";
+				case NavFacingMode.Blocked:
+					m_EngageYawVelocity = 0f;
+					detail = "blocked";
 					return;
-				}
 
-				mode = "path";
-				detail = $"steer engage={engageGate}";
-				direction = toSteer.normalized;
+				default:
+					m_EngageYawVelocity = 0f;
+					detail = "idle";
+					return;
 			}
-			else
-			{
-				m_ReadyHands?.TryRestoreReadyAfterTurn(false);
-				m_TurnSuppressedReady = false;
-				mode = "idle";
-				detail = $"engage={engageGate}";
-				return;
-			}
-
-			ApplyFacingDirection(direction);
 		}
 		finally
 		{
@@ -1400,6 +1792,434 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			m_FacingLogDetail = detail;
 			m_FacingLogRootDelta = Mathf.DeltaAngle(yawBefore, transform.eulerAngles.y);
 		}
+	}
+
+	private float ResolveFacingApplyTolerance(NavFacingMode _mode)
+	{
+		if (_mode == NavFacingMode.PathMovement || _mode == NavFacingMode.RunMovement)
+			return Mathf.Max(m_FacingApplyConfig.MinYawErrorDegrees, m_MovementFacingApplyToleranceDegrees);
+		if (_mode == NavFacingMode.ArrivalSettle)
+			return m_ArrivalSettleToleranceDegrees;
+		if (_mode == NavFacingMode.Manual && IsPersistentManualHold())
+			return Mathf.Max(m_FacingApplyConfig.MinYawErrorDegrees, m_PersistentHoldApplyToleranceDegrees);
+		return m_FacingApplyConfig.MinYawErrorDegrees;
+	}
+
+	private bool IsPersistentManualHold()
+	{
+		if (m_CachedRtsMember == null)
+			return false;
+		RtsUnitMember.ArrowPriorityPhase phase = m_CachedRtsMember.CurrentArrowPriorityPhase;
+		return phase == RtsUnitMember.ArrowPriorityPhase.BlueHold ||
+		       phase == RtsUnitMember.ArrowPriorityPhase.GreenHold;
+	}
+
+	private static string FacingModeName(NavFacingMode _mode)
+	{
+		switch (_mode)
+		{
+			case NavFacingMode.Manual: return "manual";
+			case NavFacingMode.RunMovement: return "run";
+			case NavFacingMode.CombatBarrel: return "engageAimWalk";
+			case NavFacingMode.CombatTarget: return "engageRoot";
+			case NavFacingMode.CombatSpine: return "engageSpine";
+			case NavFacingMode.Alert: return "alert";
+			case NavFacingMode.PathMovement: return "path";
+			case NavFacingMode.ArrivalSettle: return "settle";
+			case NavFacingMode.CombatReleaseHold: return "combatHold";
+			case NavFacingMode.Blocked: return "blocked";
+			default: return "idle";
+		}
+	}
+
+	private bool HasAnyFacingCandidate()
+	{
+		if (m_PresentationDirty.FacingDirty || m_ForceFacingApply || HasActiveAlertFacing)
+			return true;
+		if (m_MovingNowThisFrame || m_ArrivalSettleActive)
+			return true;
+		if (OverrideFacingAngle.HasValue)
+			return true;
+		if (m_WasEngagingTarget || m_CombatFacingLostTime >= 0f)
+			return true;
+		if (m_TargetSelector != null && m_TargetSelector.SelectedTarget != null)
+			return true;
+		return false;
+	}
+
+	private static bool IsActiveFacingMode(NavFacingMode _mode)
+	{
+		switch (_mode)
+		{
+			case NavFacingMode.Manual:
+			case NavFacingMode.RunMovement:
+			case NavFacingMode.CombatBarrel:
+			case NavFacingMode.CombatTarget:
+			case NavFacingMode.CombatSpine:
+			case NavFacingMode.Alert:
+			case NavFacingMode.PathMovement:
+			case NavFacingMode.ArrivalSettle:
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	private FacingFrameContext BuildFacingFrameContext()
+	{
+		PerfDiagWork.NoteFacingContextBuild();
+		var context = default(FacingFrameContext);
+
+		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
+		context.HasMoveIntent = nav.HasMoveIntent;
+		context.HasIncompletePath = nav.HasIncompletePath;
+		context.AgentIsStopped = nav.IsStopped;
+		context.PlanarSpeed = nav.PlanarSpeed;
+
+		int frame = Time.frameCount;
+		if (m_MoveDirectionCacheFrame == frame)
+		{
+			context.HasMovementDirection = m_HasMoveDirectionCache;
+			context.MovementDirection = m_MoveDirectionCache;
+		}
+		else
+		{
+			m_MoveDirectionCacheFrame = frame;
+			m_HasMoveDirectionCache = false;
+			m_MoveDirectionCache = Vector3.zero;
+			if (nav.PlanarSpeed > m_StopVelocityEpsilon)
+			{
+				context.MovementDirection = nav.PlanarVelocity / nav.PlanarSpeed;
+				context.HasMovementDirection = true;
+			}
+			else if (nav.HasIncompletePath)
+			{
+				Vector3 toSteer = nav.SteeringTarget - transform.position;
+				toSteer.y = 0f;
+				if (toSteer.sqrMagnitude >= 1e-6f)
+				{
+					context.MovementDirection = toSteer.normalized;
+					context.HasMovementDirection = true;
+				}
+			}
+
+			m_HasMoveDirectionCache = context.HasMovementDirection;
+			m_MoveDirectionCache = context.MovementDirection;
+		}
+
+		context.IsPlanarMoving = context.PlanarSpeed > m_StopVelocityEpsilon || context.HasMoveIntent;
+		bool moveTierActive =
+			context.HasMoveIntent ||
+			context.HasIncompletePath ||
+			context.PlanarSpeed > m_StopVelocityEpsilon;
+		context.RunActive = m_Mode == MoveTier.Run && moveTierActive;
+		context.SprintActive = m_Mode == MoveTier.Sprint && moveTierActive;
+
+		context.Pose = GetReadyPoseState();
+		context.WantsCombatFacing = ReadyHandsWantCombatFacing();
+		context.CanShootFromPose = context.Pose.CanShootFromPose();
+		context.HighReadyPose = context.Pose == WeaponPoseState.HighReady;
+		UnitWeaponReloadController reload = ResolveComponent(ref m_ReloadController);
+		context.ReloadBusy = reload != null && reload.IsReloadBusy;
+		context.IsWalkLocomotion = UnitHorizontalFacingUtility.IsWalkLocomotion(
+			m_Animator,
+			context.RunActive || context.SprintActive);
+
+		ResolveTargetSelector();
+		context.SelectedTarget = m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
+		if (context.SelectedTarget != null)
+		{
+			using (InfantryProfilerMarkers.NavFacingTargetAim.Auto())
+			{
+				PerfDiagCpu.Begin(PerfDiagBucket.NavFacingTargetAim);
+				PerfDiagAlloc.Begin(PerfDiagBucket.NavFacingTargetAim);
+				try
+				{
+					PerfDiagWork.NoteFacingTargetAimRead();
+					if (m_TargetSelector.TryGetEngageableAimPointWorld(out Vector3 aimPoint))
+					{
+						Vector3 toTarget = aimPoint - transform.position;
+						toTarget.y = 0f;
+						if (toTarget.sqrMagnitude > 1e-6f)
+						{
+							context.TargetAimPoint = aimPoint;
+							context.TargetDirection = toTarget.normalized;
+							context.HasTarget = true;
+						}
+					}
+				}
+				finally
+				{
+					PerfDiagAlloc.End();
+					PerfDiagCpu.End();
+				}
+			}
+		}
+
+		context.Engaging = context.HasTarget && !context.RunActive && !context.SprintActive;
+		m_EngagingCacheFrame = frame;
+		m_EngagingCacheValue = context.Engaging;
+
+		if (context.HasMovementDirection && context.HasTarget)
+			context.MoveToTargetAngleDegrees = Vector3.Angle(context.MovementDirection, context.TargetDirection);
+
+		UnitSpineHorizontalAim spine = ResolveComponent(ref m_SpineHorizontalAim);
+		context.SpineActive = spine != null && spine.IsActive;
+		context.SpineWantsRootRecenter = context.SpineActive && spine.WantsRootRecenter;
+
+		context.ExternalBlocked = IsFacingBlockedByExternalState();
+		UnitFallenDragVictimFollower victim = ResolveComponent(ref m_DragVictimFollower);
+		context.BeingDraggedOrCarried = victim != null &&
+		                                (victim.IsBeingDragged || victim.IsBeingCarried);
+		context.CarrierOrDragger = IsDragOrCarryActive();
+		context.Prone = IsProneNow();
+		context.SelfHealing = IsSelfHealingNow();
+		context.StabilizingOther = IsStabilizingOtherNow();
+		UnitStabilizeOtherController stabilize = ResolveComponent(ref m_StabilizeOther);
+		context.HasVictimFacingOverride = stabilize != null && stabilize.HasVictimFacingOverride;
+		context.HasManualOverride = OverrideFacingAngle.HasValue;
+		context.ManualFacingAllowed = ShouldApplyManualFacingOverride(
+			context.IsPlanarMoving,
+			context.Engaging,
+			context.Pose.CanFireFromPose());
+		context.HasAlert = HasActiveAlertFacing;
+		context.ArrivalSettleActive = m_ArrivalSettleActive;
+
+		return context;
+	}
+
+	private static FacingArbiterInput BuildArbiterInput(in FacingFrameContext _context)
+	{
+		return new FacingArbiterInput
+		{
+			ExternalBlocked = _context.ExternalBlocked,
+			BeingDraggedOrCarried = _context.BeingDraggedOrCarried,
+			CarrierOrDragger = _context.CarrierOrDragger,
+			Prone = _context.Prone,
+			SelfHealing = _context.SelfHealing,
+			StabilizingOther = _context.StabilizingOther,
+			HasVictimFacingOverride = _context.HasVictimFacingOverride,
+			ManualFacingAllowed = _context.ManualFacingAllowed,
+			RunSprintActive = _context.RunActive || _context.SprintActive,
+			CombatGraceActive = _context.CombatGraceActive,
+			Engaging = _context.Engaging,
+			ReloadBusy = _context.ReloadBusy,
+			Moving = _context.IsPlanarMoving,
+			HasMovementDirection = _context.HasMovementDirection,
+			HighReadyPose = _context.HighReadyPose,
+			CombatShootWalk = _context.CanShootFromPose && _context.IsWalkLocomotion,
+			SpineActive = _context.SpineActive,
+			SpineWantsRootRecenter = _context.SpineWantsRootRecenter,
+			HasAlert = _context.HasAlert,
+			ArrivalSettleActive = _context.ArrivalSettleActive,
+			MoveToTargetAngleDegrees = _context.MoveToTargetAngleDegrees
+		};
+	}
+
+	private void HandleFacingTargetChange(Transform _target)
+	{
+		if (_target == m_LastFacingTarget)
+			return;
+
+		m_LastFacingTarget = _target;
+		m_EngageYawVelocity = 0f;
+		m_HighReadyTargetMode = false;
+
+		// A target switch/loss must wake facing even when the mode and the old
+		// error-gate fingerprint would otherwise stay unchanged.
+		m_ForceFacingApply = true;
+		m_PresentationDirty.MarkFacing();
+	}
+
+	private void RefreshReadyFacingCache()
+	{
+		int frame = Time.frameCount;
+		if (m_ReadyFacingCacheFrame == frame)
+			return;
+
+		m_ReadyFacingCacheFrame = frame;
+		ResolveComponent(ref m_ReadyHands);
+		if (m_ReadyHands == null)
+		{
+			m_ReadyPoseCache = WeaponPoseState.NotReady;
+			m_ReadyWantsCombatFacingCache = false;
+			return;
+		}
+
+		m_ReadyPoseCache = m_ReadyHands.EffectivePoseState;
+		m_ReadyWantsCombatFacingCache = m_ReadyHands.WantsCombatTargetFacing();
+	}
+
+	private WeaponPoseState GetReadyPoseState()
+	{
+		RefreshReadyFacingCache();
+		return m_ReadyPoseCache;
+	}
+
+	private bool ReadyHandsWantCombatFacing()
+	{
+		RefreshReadyFacingCache();
+		return m_ReadyWantsCombatFacingCache;
+	}
+
+	private bool IsHighReadyPose()
+	{
+		return GetReadyPoseState() == WeaponPoseState.HighReady;
+	}
+
+	private bool IsFacingBlockedByExternalState()
+	{
+		UnitGrenadeThrowController grenade = ResolveComponent(ref m_GrenadeThrowController);
+		if (grenade != null && (grenade.IsAiming || grenade.IsThrowAnimPlaying))
+			return true;
+
+		UnitRagdollController ragdoll = ResolveComponent(ref m_RagdollController);
+		if (ragdoll != null && ragdoll.IsRagdollActive)
+			return true;
+
+		VehiclePassengerState vehicle = ResolveComponent(ref m_VehiclePassengerState);
+		if (vehicle != null && (vehicle.IsVehicleReady || vehicle.IsPreparing))
+			return true;
+
+		UnitVision vision = ResolveComponent(ref m_Vision);
+		if (vision != null && vision.IsReadyBoreRootCorrectionActive)
+			return true;
+
+		if (m_StanceMovementBlockedThisFrame)
+			return true;
+
+		return false;
+	}
+
+	private bool IsDragOrCarryActive()
+	{
+		UnitFallenDragController drag = ResolveComponent(ref m_FallenDragController);
+		if (drag != null && drag.IsDragging)
+			return true;
+		UnitFiremanCarryController carry = ResolveComponent(ref m_FiremanCarryController);
+		if (carry != null && (carry.IsCarryingFallen || carry.IsCarryPresentationActive))
+			return true;
+		return false;
+	}
+
+	private bool IsProneNow()
+	{
+		return m_StanceSource != null && m_StanceSource.CurrentStance == LocomotionStance.Prone;
+	}
+
+	private bool IsStabilizingOtherNow()
+	{
+		UnitStabilizeOtherController stabilize = ResolveComponent(ref m_StabilizeOther);
+		return stabilize != null &&
+		       (stabilize.IsStabilizingOther || stabilize.IsHealPresentationActive);
+	}
+
+	private bool IsSelfHealingNow()
+	{
+		UnitSelfStabilizationController selfHeal = ResolveComponent(ref m_SelfStabilization);
+		return selfHeal != null &&
+		       (selfHeal.IsSelfHealing || selfHeal.IsHealPresentationActive);
+	}
+
+	private void UpdateCombatFacingGrace(bool _engaging)
+	{
+		if (_engaging)
+		{
+			m_WasEngagingTarget = true;
+			m_CombatFacingLostTime = -1f;
+			return;
+		}
+
+		if (!m_WasEngagingTarget)
+			return;
+
+		m_WasEngagingTarget = false;
+		if (m_CombatFacingReleaseGraceSeconds > 0.0001f)
+			m_CombatFacingLostTime = Time.time;
+	}
+
+	private void ResetCombatFacingGrace()
+	{
+		m_WasEngagingTarget = false;
+		m_CombatFacingLostTime = -1f;
+	}
+
+	private bool IsCombatFacingGraceActive()
+	{
+		if (m_CombatFacingLostTime < 0f)
+			return false;
+
+		if (Time.time - m_CombatFacingLostTime < m_CombatFacingReleaseGraceSeconds)
+			return true;
+
+		m_CombatFacingLostTime = -1f;
+		return false;
+	}
+
+	private void UpdateCombatGraceFromContext(ref FacingFrameContext _context)
+	{
+		if (_context.ExternalBlocked ||
+		    _context.BeingDraggedOrCarried ||
+		    _context.SelfHealing ||
+		    _context.StabilizingOther)
+			return;
+
+		bool runSprint = _context.RunActive || _context.SprintActive;
+		if (runSprint)
+			ResetCombatFacingGrace();
+		UpdateCombatFacingGrace(_context.Engaging);
+		_context.CombatGraceActive = !runSprint && IsCombatFacingGraceActive();
+	}
+
+	private bool TryApplyCombatTargetFacing(ref FacingFrameContext _context, ref string _detail)
+	{
+		if (!_context.HasEngageFacing || !_context.HasYawError)
+		{
+			_detail = _context.HasTarget ? "noEngageForward" : "noAimPoint";
+			return false;
+		}
+
+		HandleTurnReady(Mathf.Abs(_context.YawError));
+		if (Mathf.Abs(_context.YawError) <= m_EngageFacingDeadZoneDegrees)
+		{
+			m_EngageYawVelocity = 0f;
+			_detail = "deadzone";
+			PerfDiagWork.NoteFacingSkippedDeadzone();
+			return true;
+		}
+
+		float targetYaw = transform.eulerAngles.y + _context.YawError;
+		if (m_LogFacingSystem)
+			_detail = $"yawErr={_context.YawError:F1}°";
+		ApplyFacingYawSmooth(targetYaw);
+		return true;
+	}
+
+	private bool TryApplyCombatSpineFacing(ref FacingFrameContext _context, ref string _detail)
+	{
+		if (!_context.SpineActive)
+			return TryApplyCombatTargetFacing(ref _context, ref _detail);
+
+		if (!_context.SpineWantsRootRecenter)
+		{
+			m_EngageYawVelocity = 0f;
+			if (m_LogFacingSystem && _context.HasBodyToTargetYaw)
+				_detail = $"hold body↔target={_context.BodyToTargetYaw:F1}°";
+			return true;
+		}
+
+		if (!_context.HasBodyToTargetYaw)
+		{
+			_detail = "noBodyYaw";
+			return false;
+		}
+
+		HandleTurnReady(Mathf.Abs(_context.BodyToTargetYaw));
+		if (m_LogFacingSystem)
+			_detail = $"recenter body↔target={_context.BodyToTargetYaw:F1}°";
+		float targetYaw = transform.eulerAngles.y + _context.BodyToTargetYaw;
+		ApplyFacingYawSmooth(targetYaw);
+		return true;
 	}
 
 	private void HandleTurnReady(float _angleDegrees)
@@ -1447,7 +2267,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			return;
 
 		if (m_WeaponAiming == null)
-			m_WeaponAiming = GetComponent<UnitWeaponAiming>();
+			m_WeaponAiming = ResolveComponent(ref m_WeaponAiming);
 
 		m_LastEmittedFacingMode = m_FacingLogMode;
 		m_NextFacingLogTime = Time.unscaledTime + Mathf.Max(0.05f, m_LogFacingIntervalSeconds);
@@ -1464,84 +2284,42 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			m_TargetSelector);
 	}
 
-	private bool TryApplyAlertFacing(ref string _mode, ref string _detail)
+	private bool TryApplyAlertFacing(ref FacingFrameContext _context, ref string _detail)
 	{
 		if (!HasActiveAlertFacing)
 			return false;
 
 		m_EngageYawVelocity = 0f;
-		_mode = "alert";
-		_detail = $"soundYaw={m_AlertFacingAngle:F1}°";
+		if (m_LogFacingSystem)
+			_detail = $"soundYaw={m_AlertFacingAngle:F1}°";
 		Vector3 alertDirection = UnitHorizontalFacingUtility.YawDegreesToForwardXZ(m_AlertFacingAngle);
-		ApplyFacingDirection(alertDirection);
-		return true;
-	}
-
-	private bool TryApplyCombatWalkBarrelFacing(ref string _mode, ref string _detail)
-	{
-		if (m_ReadyHands == null)
-			m_ReadyHands = GetComponent<UnitWeaponReadyHandsLayer>();
-		if (!UnitHorizontalFacingUtility.IsCombatShootWalk(
-			    m_ReadyHands,
-			    m_Animator,
-			    IsRunActive() || IsSprintActive()))
-			return false;
-
-		if (m_ReloadController == null)
-			m_ReloadController = GetComponent<UnitWeaponReloadController>();
-		if (m_ReloadController != null && m_ReloadController.IsReloadBusy)
-			return false;
-
-		ResolveTargetSelector();
-		if (m_TargetSelector == null ||
-		    !m_TargetSelector.TryGetEngageableAimPointWorld(out Vector3 aimPoint))
-			return false;
-
-		if (!UnitHorizontalFacingUtility.TryGetTargetWorldYaw(transform, aimPoint, out float desiredBarrelYaw))
-			return false;
-
-		float bodyYaw = ResolveHorizontalFacingBodyYaw(desiredBarrelYaw);
-		float currentYaw = transform.eulerAngles.y;
-		float yawError = Mathf.DeltaAngle(currentYaw, bodyYaw);
-		HandleTurnReady(Mathf.Abs(yawError));
-		if (Mathf.Abs(yawError) <= m_EngageFacingDeadZoneDegrees)
-		{
-			m_EngageYawVelocity = 0f;
-			_mode = "engageAimWalk";
-			_detail = "deadzone";
-			return true;
-		}
-		_mode = "engageAimWalk";
-		_detail = $"barrelYaw={desiredBarrelYaw:F1}° bodyYaw={bodyYaw:F1}° err={yawError:F1}°";
-		float newYaw = Mathf.SmoothDampAngle(
-			currentYaw,
-			bodyYaw,
-			ref m_EngageYawVelocity,
-			m_FacingTargetYawSmoothTime);
-		transform.rotation = Quaternion.Euler(0f, newYaw, 0f);
+		ApplyFacingDirection(
+			alertDirection,
+			m_WalkTurnRateDegreesPerSecond,
+			ResolveTurnSmoothingRate(NavFacingMode.Alert));
 		return true;
 	}
 
 	private bool IsEngagingVisibleTarget()
 	{
+		int frame = Time.frameCount;
+		if (m_EngagingCacheFrame == frame)
+			return m_EngagingCacheValue;
+
+		m_EngagingCacheFrame = frame;
 		ResolveTargetSelector();
-		return m_TargetSelector != null &&
-		       m_TargetSelector.HasSelectedAimPoint &&
-		       m_TargetSelector.SelectedTarget != null &&
-		       ShouldRotateRootTowardVisionTarget();
+		m_EngagingCacheValue =
+			m_TargetSelector != null &&
+			m_TargetSelector.HasSelectedAimPoint &&
+			m_TargetSelector.SelectedTarget != null &&
+			ShouldRotateRootTowardVisionTarget();
+		return m_EngagingCacheValue;
 	}
 
-	private bool TryGetRootBodyToTargetYaw(out float _bodyToTargetYaw)
+	private bool TryGetRootBodyToTargetYaw(in FacingFrameContext _context, out float _bodyToTargetYaw)
 	{
 		_bodyToTargetYaw = 0f;
-		ResolveTargetSelector();
-		if (m_TargetSelector == null ||
-		    !m_TargetSelector.TryGetEngageableAimPointWorld(out Vector3 aimPoint))
-			return false;
-
-		Vector3 toTarget = aimPoint - transform.position;
-		toTarget.y = 0f;
-		if (toTarget.sqrMagnitude < 1e-6f)
+		if (!_context.HasTarget)
 			return false;
 
 		Vector3 bodyFwd = transform.forward;
@@ -1549,7 +2327,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (bodyFwd.sqrMagnitude < 1e-6f)
 			return false;
 
-		_bodyToTargetYaw = Vector3.SignedAngle(bodyFwd.normalized, toTarget.normalized, Vector3.up);
+		_bodyToTargetYaw = Vector3.SignedAngle(bodyFwd.normalized, _context.TargetDirection, Vector3.up);
 		return true;
 	}
 
@@ -1558,7 +2336,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		_origin = default;
 		_facingForwardXZ = default;
 
-		if (m_Vision == null)
+		UnitVision vision = ResolveComponent(ref m_Vision);
+		if (vision == null)
 			return false;
 
 		bool largeBarrelOffset =
@@ -1576,11 +2355,11 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			return true;
 		}
 
-		return m_Vision.TryGetEngageFacingOriginWorld(out _origin) &&
-		       m_Vision.TryGetEngageFacingForwardXZ(out _facingForwardXZ);
+		return vision.TryGetEngageFacingOriginWorld(out _origin) &&
+		       vision.TryGetEngageFacingForwardXZ(out _facingForwardXZ);
 	}
 
-	private bool ShouldApplyManualFacingOverride()
+	private bool ShouldApplyManualFacingOverride(bool _isPlanarMoving, bool _engaging, bool _wantsReady)
 	{
 		if (!OverrideFacingAngle.HasValue)
 			return false;
@@ -1593,9 +2372,16 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 				return true;
 		}
 
+		// Deferred route facing is only an intent: it must not keep the stale override alive
+		// and block movement-facing during Run/Sprint.
+		if (m_CachedRtsMember != null &&
+		    m_CachedRtsMember.IsRotatingToRouteFacing &&
+		    !m_CachedRtsMember.IsRouteFacingEffectivelyApplied)
+			return false;
+
 		// Цель всегда приоритетнее жёлтой стрелки: пока есть engage — крутим корень на цель.
 		// После потери/убийства цели OverrideFacingAngle остаётся и юнит возвращается к стрелке.
-		if (IsEngagingVisibleTarget())
+		if (_engaging)
 			return false;
 
 		if (m_CachedRtsMember != null)
@@ -1606,12 +2392,11 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 				return true;
 		}
 
-		bool moving = IsPlanarMoving();
 		bool hasIntent = m_CachedRtsMember != null && m_CachedRtsMember.HasActiveMovementIntent;
-		if (m_CachedRtsMember != null && !m_CachedRtsMember.WantsReady &&
-		    (moving || hasIntent) &&
+		if (m_CachedRtsMember != null && !_wantsReady &&
+		    (_isPlanarMoving || hasIntent) &&
 		    !m_CachedRtsMember.AllowsInMovementManualFacingOverride &&
-		    !m_CachedRtsMember.IsRotatingToRouteFacing)
+		    !m_CachedRtsMember.IsRouteFacingEffectivelyApplied)
 		{
 			return false;
 		}
@@ -1621,16 +2406,19 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 	private bool IsConscious()
 	{
-		return m_Consciousness == null || m_Consciousness.IsConscious;
+		UnitConsciousness consciousness = ResolveComponent(ref m_Consciousness);
+		return consciousness == null || consciousness.IsConscious;
 	}
 
 	private bool IsHealingBlocked()
 	{
-		if (m_SelfStabilization != null &&
-		    (m_SelfStabilization.IsSelfHealing || m_SelfStabilization.IsHealPresentationActive))
+		UnitSelfStabilizationController selfHeal = ResolveComponent(ref m_SelfStabilization);
+		if (selfHeal != null &&
+		    (selfHeal.IsSelfHealing || selfHeal.IsHealPresentationActive))
 			return true;
-		if (m_StabilizeOther != null &&
-		    (m_StabilizeOther.IsStabilizingOther || m_StabilizeOther.IsHealPresentationActive))
+		UnitStabilizeOtherController stabilize = ResolveComponent(ref m_StabilizeOther);
+		if (stabilize != null &&
+		    (stabilize.IsStabilizingOther || stabilize.IsHealPresentationActive))
 			return true;
 		return false;
 	}
@@ -1645,29 +2433,25 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (IsSprintActive() || IsRunActive())
 			return false;
 
-		UnitRocketLauncherOrderController rocketOrder = GetComponent<UnitRocketLauncherOrderController>();
-		if (rocketOrder != null &&
-		    rocketOrder.IsBusy &&
-		    (rocketOrder.CurrentPhase == RocketLauncherOrderPhase.Aiming ||
-		     rocketOrder.CurrentPhase == RocketLauncherOrderPhase.Firing))
+		UnitRocketLauncherOrderController rocket = ResolveComponent(ref m_RocketLauncherOrder);
+		if (rocket != null &&
+		    rocket.IsBusy &&
+		    (rocket.CurrentPhase == RocketLauncherOrderPhase.Aiming ||
+		     rocket.CurrentPhase == RocketLauncherOrderPhase.Firing))
 			return true;
 
 		ResolveTargetSelector();
 		if (m_TargetSelector != null && m_TargetSelector.GetEngageableSelectedTarget() != null)
 			return true;
 
-		if (m_ReadyHands == null)
-			m_ReadyHands = GetComponent<UnitWeaponReadyHandsLayer>();
-		return m_ReadyHands != null && m_ReadyHands.WantsCombatTargetFacing();
+		ResolveComponent(ref m_ReadyHands);
+		return m_ReadyHands != null && ReadyHandsWantCombatFacing();
 	}
 
 	private float ResolveHorizontalFacingBodyYaw(float _desiredWorldYaw)
 	{
-		if (m_ReadyHands == null)
-			m_ReadyHands = GetComponent<UnitWeaponReadyHandsLayer>();
-		if (m_Equipment == null)
-			m_Equipment = GetComponent<UnitEquipment>();
-
+		ResolveComponent(ref m_ReadyHands);
+		ResolveComponent(ref m_Equipment);
 		return UnitHorizontalFacingUtility.ResolveHorizontalFacingBodyYaw(
 			transform,
 			m_Equipment,
@@ -1700,6 +2484,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		ApplyTierSpeed();
 		m_Agent.ResetPath();
 		m_Agent.SetDestination(m_PendingNavDestination);
+		InvalidateMoveDirectionCache();
 		PrimeAnimatorForMoveStart();
 		if (m_Mode != MoveTier.Sprint)
 			m_ReadyHands?.TryRestoreReadyAfterSprint(false);
@@ -1714,12 +2499,10 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			return;
 		if (HasPendingSprintOrder())
 			return;
-		if (NavAgentHasIncompletePath())
+		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
+		if (nav.HasIncompletePath)
 			return;
-
-		Vector3 velocity = m_Agent.velocity;
-		velocity.y = 0f;
-		if (velocity.sqrMagnitude > m_StopVelocityEpsilon * m_StopVelocityEpsilon || HasActiveMoveIntent())
+		if (nav.PlanarSpeed > m_StopVelocityEpsilon || nav.HasMoveIntent)
 			return;
 
 		ForceWalkMoveMode();
@@ -1731,12 +2514,10 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			return;
 		if (HasPendingRunOrder())
 			return;
-		if (NavAgentHasIncompletePath())
+		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
+		if (nav.HasIncompletePath)
 			return;
-
-		Vector3 velocity = m_Agent.velocity;
-		velocity.y = 0f;
-		if (velocity.sqrMagnitude > m_StopVelocityEpsilon * m_StopVelocityEpsilon || HasActiveMoveIntent())
+		if (nav.PlanarSpeed > m_StopVelocityEpsilon || nav.HasMoveIntent)
 			return;
 
 		ForceWalkMoveMode();
@@ -1879,11 +2660,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 	private bool IsPlanarMoving()
 	{
-		if (!IsNavAgentOperational())
-			return HasActiveMoveIntent();
-
-		Vector3 planarVel = new Vector3(m_Agent.velocity.x, 0f, m_Agent.velocity.z);
-		return planarVel.sqrMagnitude > m_StopVelocityEpsilon * m_StopVelocityEpsilon || HasActiveMoveIntent();
+		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
+		return nav.PlanarSpeed > m_StopVelocityEpsilon || nav.HasMoveIntent;
 	}
 
 	private void PushAnimator()
@@ -2092,7 +2870,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (m_SteadyLocomotionRequiresFireCommand)
 		{
 			if (m_FireController == null)
-				m_FireController = GetComponent<UnitWeaponFireController>();
+				m_FireController = ResolveComponent(ref m_FireController);
 			if (m_FireController == null || !m_FireController.IsFiringCommandActive)
 				return false;
 		}
@@ -2143,6 +2921,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 	private void ForceNavHotPathRefresh()
 	{
+		InvalidateMoveDirectionCache();
 		m_ForceFacingApply = true;
 		m_ForceAnimatorPush = true;
 		m_PresentationDirty.MarkAll();
@@ -2203,9 +2982,10 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (m_StanceSource != null)
 			m_NavState.SetStance(m_StanceSource.CurrentStance);
 
-		bool operational = IsNavAgentOperational();
-		bool hasIncompletePath = operational && NavAgentHasIncompletePath();
-		bool moving = operational && IsPlanarMoving();
+		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
+		bool operational = nav.Operational;
+		bool hasIncompletePath = operational && nav.HasIncompletePath;
+		bool moving = operational && (nav.PlanarSpeed > m_StopVelocityEpsilon || nav.HasMoveIntent);
 		UnitNavState.MovementMode mode = m_HasPendingNavOrder
 			? UnitNavState.MovementMode.Pending
 			: hasIncompletePath || moving
@@ -2222,146 +3002,118 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		m_NavState.SetArrived(!hasIncompletePath && !m_HasPendingNavOrder);
 	}
 
-	private int ComputeFacingInputFingerprint()
+	private float EstimateFacingYawErrorDegrees(ref FacingFrameContext _context, NavFacingMode _mode)
 	{
-		unchecked
+		PerfDiagWork.NoteFacingErrorEstimate();
+		switch (_mode)
 		{
-			int hash = 17;
-			hash = hash * 31 + (m_HasPendingNavOrder ? 1 : 0);
-			hash = hash * 31 + (int)m_Mode;
-			hash = hash * 31 + (m_StanceSource != null ? (int)m_StanceSource.CurrentStance : 0);
-			hash = hash * 31 + (IsPlanarMoving() ? 1 : 0);
-			hash = hash * 31 + (NavAgentHasIncompletePath() ? 1 : 0);
-			hash = hash * 31 + (m_Agent != null && m_Agent.isStopped ? 1 : 0);
+			case NavFacingMode.Manual:
+				if (!_context.HasManualOverride || !OverrideFacingAngle.HasValue)
+					return 0f;
+				// With an active spine aim the live body↔barrel offset contains
+				// spine rotation. Compensating it would make the root chase the
+				// spine; aim the root at the requested world yaw instead.
+				_context.DesiredBodyYaw = _context.SpineActive
+					? OverrideFacingAngle.Value
+					: ResolveHorizontalFacingBodyYaw(OverrideFacingAngle.Value);
+				_context.HasDesiredBodyYaw = true;
+				return PlanarAngleToDirection(
+					UnitHorizontalFacingUtility.YawDegreesToForwardXZ(_context.DesiredBodyYaw));
 
-			if (m_HasLastIssuedDestination)
-				hash = hash * 31 + QuantizeWorldPosition(m_LastIssuedDestination);
+			case NavFacingMode.RunMovement:
+			case NavFacingMode.PathMovement:
+				return _context.HasMovementDirection
+					? PlanarAngleToDirection(_context.MovementDirection)
+					: 0f;
 
-			if (m_Agent != null && m_Agent.hasPath)
-				hash = hash * 31 + QuantizeWorldPosition(m_Agent.destination);
+			case NavFacingMode.CombatBarrel:
+				if (!_context.HasTarget)
+					return 0f;
+				if (!UnitHorizontalFacingUtility.TryGetTargetWorldYaw(
+					    transform,
+					    _context.TargetAimPoint,
+					    out float desiredBarrelYaw))
+					return 0f;
 
-			if (OverrideFacingAngle.HasValue)
-				hash = hash * 31 + Mathf.RoundToInt(OverrideFacingAngle.Value);
+				// When the spine aim is active it already rotates the weapon
+				// toward the target. Compensating the live body↔barrel offset
+				// here would double-count the spine and create a feedback loop.
+				_context.DesiredBodyYaw = _context.SpineActive
+					? desiredBarrelYaw
+					: ResolveHorizontalFacingBodyYaw(desiredBarrelYaw);
+				_context.HasDesiredBodyYaw = true;
+				float barrelError = Mathf.Abs(Mathf.DeltaAngle(transform.eulerAngles.y, _context.DesiredBodyYaw));
+				if (barrelError <= m_EngageFacingDeadZoneDegrees)
+				{
+					PerfDiagWork.NoteFacingSkippedDeadzone();
+					return 0f;
+				}
 
-			if (HasActiveAlertFacing)
-				hash = hash * 31 + Mathf.RoundToInt(m_AlertFacingAngle);
+				return barrelError;
 
-			if (m_GrenadeThrowController != null &&
-			    (m_GrenadeThrowController.IsAiming || m_GrenadeThrowController.IsThrowAnimPlaying))
-				hash = hash * 31 + 1001;
+			case NavFacingMode.CombatTarget:
+				return EstimateCombatTargetYawError(ref _context);
 
-			if (m_CachedRtsMember != null &&
-			    m_CachedRtsMember.IsRotatingToRouteFacing &&
-			    !m_CachedRtsMember.ShouldYieldRouteFacingToCombatTarget)
-				hash = hash * 31 + 1002;
+			case NavFacingMode.CombatSpine:
+				if (!_context.SpineActive)
+					return EstimateCombatTargetYawError(ref _context);
+				if (!_context.SpineWantsRootRecenter)
+					return 0f;
+				if (!TryGetRootBodyToTargetYaw(in _context, out float bodyToTargetYaw))
+					return 0f;
+				_context.BodyToTargetYaw = bodyToTargetYaw;
+				_context.HasBodyToTargetYaw = true;
+				return Mathf.Abs(bodyToTargetYaw);
 
-			if (ShouldApplyManualFacingOverride())
-				hash = hash * 31 + 1003;
+			case NavFacingMode.Alert:
+				return HasActiveAlertFacing
+					? PlanarAngleToDirection(
+						UnitHorizontalFacingUtility.YawDegreesToForwardXZ(m_AlertFacingAngle))
+					: 0f;
 
-			bool engaging = IsEngagingVisibleTarget();
-			hash = hash * 31 + (engaging ? 1 : 0);
-			if (engaging)
-			{
-				ResolveTargetSelector();
-				if (m_TargetSelector != null &&
-				    m_TargetSelector.TryGetEngageableAimPointWorld(out Vector3 aimPoint))
-					hash = hash * 31 + QuantizeWorldPosition(aimPoint);
+			case NavFacingMode.ArrivalSettle:
+				return PlanarAngleToDirection(m_ArrivalSettleDirection);
 
-				if (m_SpineHorizontalAim != null)
-					hash = hash * 31 + (m_SpineHorizontalAim.IsActive ? 1 : 0);
-			}
-
-			if (IsRunActive() || IsSprintActive())
-				hash = hash * 31 + 2001;
-			else if (TryGetMovementFacingDirection(out Vector3 moveDirection))
-				hash = hash * 31 + QuantizePlanarDirection(moveDirection);
-			else if (m_Agent != null && NavAgentHasIncompletePath())
-			{
-				Vector3 toSteer = m_Agent.steeringTarget - transform.position;
-				toSteer.y = 0f;
-				hash = hash * 31 + QuantizePlanarDirection(toSteer);
-			}
-
-			return hash;
+			default:
+				return 0f;
 		}
 	}
 
-	private float EstimateFacingYawErrorDegrees()
+	private float EstimateCombatTargetYawError(ref FacingFrameContext _context)
 	{
-		if (m_GrenadeThrowController != null &&
-		    (m_GrenadeThrowController.IsAiming || m_GrenadeThrowController.IsThrowAnimPlaying))
+		if (!_context.HasTarget)
 			return 0f;
 
-		if (ShouldApplyManualFacingOverride())
+		if (!_context.HasEngageFacing)
 		{
-			float bodyYaw = ResolveHorizontalFacingBodyYaw(OverrideFacingAngle.Value);
-			Vector3 overrideDir = UnitHorizontalFacingUtility.YawDegreesToForwardXZ(bodyYaw);
-			return PlanarAngleToDirection(overrideDir);
-		}
-
-		if (m_CachedRtsMember != null &&
-		    m_CachedRtsMember.IsRotatingToRouteFacing &&
-		    !m_CachedRtsMember.ShouldYieldRouteFacingToCombatTarget)
-			return 0f;
-
-		if (IsRunActive() || IsSprintActive())
-		{
-			if (TryGetMovementFacingDirection(out Vector3 moveDirection))
-				return PlanarAngleToDirection(moveDirection);
-			return 0f;
-		}
-
-		if (IsEngagingVisibleTarget())
-		{
-			if (m_SpineHorizontalAim == null)
-				m_SpineHorizontalAim = GetComponent<UnitSpineHorizontalAim>();
-
-			if (m_SpineHorizontalAim != null && m_SpineHorizontalAim.IsActive)
+			if (!TryResolveEngageFacing(out _, out Vector3 facingForwardXZ))
 			{
-				if (!m_SpineHorizontalAim.WantsRootRecenter)
+				facingForwardXZ = transform.forward;
+				facingForwardXZ.y = 0f;
+				if (facingForwardXZ.sqrMagnitude < 1e-6f)
 					return 0f;
-				if (TryGetRootBodyToTargetYaw(out float bodyToTargetYaw))
-					return Mathf.Abs(bodyToTargetYaw);
-				return 0f;
+				facingForwardXZ.Normalize();
 			}
 
-			if (!TryResolveEngageFacing(out Vector3 origin, out Vector3 facingForwardXZ))
-				return 0f;
-
-			ResolveTargetSelector();
-			if (m_TargetSelector == null ||
-			    !m_TargetSelector.TryGetEngageableAimPointWorld(out Vector3 aimPoint))
-				return 0f;
-
-			Vector3 toTarget = aimPoint - origin;
-			toTarget.y = 0f;
-			if (toTarget.sqrMagnitude < 1e-6f)
-				return 0f;
-
-			Vector3 engageDir = toTarget.normalized;
-			return Mathf.Abs(Vector3.SignedAngle(facingForwardXZ, engageDir, Vector3.up));
+			_context.EngageFacingForwardXZ = facingForwardXZ;
+			_context.HasEngageFacing = true;
 		}
 
-		if (HasActiveAlertFacing)
+		float signedError = Vector3.SignedAngle(
+			_context.EngageFacingForwardXZ,
+			_context.TargetDirection,
+			Vector3.up);
+		_context.YawError = signedError;
+		_context.HasYawError = true;
+
+		float error = Mathf.Abs(signedError);
+		if (error <= m_EngageFacingDeadZoneDegrees)
 		{
-			Vector3 alertDirection = UnitHorizontalFacingUtility.YawDegreesToForwardXZ(m_AlertFacingAngle);
-			return PlanarAngleToDirection(alertDirection);
+			PerfDiagWork.NoteFacingSkippedDeadzone();
+			return 0f;
 		}
 
-		Vector3 velocity = new Vector3(m_Agent.velocity.x, 0f, m_Agent.velocity.z);
-		float planarSpeed = velocity.magnitude;
-		if (planarSpeed > m_StopVelocityEpsilon)
-			return PlanarAngleToDirection(velocity.normalized);
-
-		if (NavAgentHasIncompletePath())
-		{
-			Vector3 toSteer = m_Agent.steeringTarget - transform.position;
-			toSteer.y = 0f;
-			if (toSteer.sqrMagnitude > 1e-6f)
-				return PlanarAngleToDirection(toSteer.normalized);
-		}
-
-		return 0f;
+		return error;
 	}
 
 	private float PlanarAngleToDirection(Vector3 _worldDirection)
@@ -2373,25 +3125,6 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			return 0f;
 
 		return Vector3.Angle(flatForward.normalized, _worldDirection.normalized);
-	}
-
-	private static int QuantizeWorldPosition(Vector3 _position, float _step = 0.25f)
-	{
-		int x = Mathf.RoundToInt(_position.x / _step);
-		int z = Mathf.RoundToInt(_position.z / _step);
-		unchecked
-		{
-			return (x * 397) ^ z;
-		}
-	}
-
-	private static int QuantizePlanarDirection(Vector3 _direction, float _bucketDegrees = 2f)
-	{
-		if (_direction.sqrMagnitude < 1e-6f)
-			return 0;
-
-		float yaw = Mathf.Atan2(_direction.x, _direction.z) * Mathf.Rad2Deg;
-		return Mathf.RoundToInt(yaw / _bucketDegrees);
 	}
 	#endregion
 }

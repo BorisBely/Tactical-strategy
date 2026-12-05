@@ -1,30 +1,46 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
 
 /// <summary>
 /// Creates/repairs the <c>WeaponHold</c> animator layer used by <see cref="UnitEquippedWeaponPose"/>.
-/// The layer masks the right hand/arm and carries one state per combat pose:
-/// LowReady, HighReady, Aiming, HipFire. NotReady stays on the base body with layer weight 0.
-/// Placeholder clips are copies of Stand_Aim_Idle until authored poses are added.
+/// The layer masks the right hand/arm and carries one state per combat pose and stance:
+/// LowReady, HighReady, Aiming, HipFire and their Crouch_ variants.
+/// NotReady stays on the base body with layer weight 0.
 /// </summary>
 public static class UnitAnimControllerWeaponHoldSetup
 {
 	private const string c_ControllerPath = "Assets/Animations/UnitAnimController.controller";
 	private const string c_ClipFolder = "Assets/Animations/WeaponHold";
 	private const string c_MaskPath = "Assets/Animations/WeaponHold/WeaponHold_HandsMask.mask";
-	private const string c_PlaceholderSource = "Assets/Animations/Rifle/Stand/Stand_Aim_Idle.anim";
 	private const string c_LayerName = UnitEquippedWeaponPose.WeaponHoldLayerName;
 
-	private static readonly string[] c_StateNames =
+	private sealed class StateBinding
 	{
-		UnitEquippedWeaponPose.LowReadyStateName,
-		UnitEquippedWeaponPose.HighReadyStateName,
-		UnitEquippedWeaponPose.AimingStateName,
-		UnitEquippedWeaponPose.HipFireStateName,
+		public readonly string StateName;
+		public readonly string ClipPath;
+
+		public StateBinding(string _stateName, string _clipPath)
+		{
+			StateName = _stateName;
+			ClipPath = _clipPath;
+		}
+	}
+
+	private static readonly StateBinding[] c_Bindings =
+	{
+		new StateBinding(UnitEquippedWeaponPose.LowReadyStateName, $"{c_ClipFolder}/WeaponHold_LowReady.anim"),
+		new StateBinding(UnitEquippedWeaponPose.HighReadyStateName, $"{c_ClipFolder}/WeaponHold_HighReady.anim"),
+		new StateBinding(UnitEquippedWeaponPose.AimingStateName, $"{c_ClipFolder}/WeaponHold_Aiming.anim"),
+		new StateBinding(UnitEquippedWeaponPose.HipFireStateName, $"{c_ClipFolder}/WeaponHold_HipFire.anim"),
+		new StateBinding(UnitEquippedWeaponPose.CrouchLowReadyStateName, $"{c_ClipFolder}/Crouch_WeaponHold_LowReady.anim"),
+		new StateBinding(UnitEquippedWeaponPose.CrouchHighReadyStateName, $"{c_ClipFolder}/Crouch_WeaponHold_HighReady.anim"),
+		new StateBinding(UnitEquippedWeaponPose.CrouchAimingStateName, $"{c_ClipFolder}/Crouch_WeaponHold_Aiming.anim"),
+		new StateBinding(UnitEquippedWeaponPose.CrouchHipFireStateName, $"{c_ClipFolder}/Crouch_WeaponHold_HipFire.anim"),
 	};
 
 	[MenuItem("Polygone/Weapons/Poses/Setup WeaponHold Animator Layer")]
@@ -82,18 +98,22 @@ public static class UnitAnimControllerWeaponHoldSetup
 
 		AnimatorStateMachine stateMachine = layer.stateMachine;
 		AnimatorState defaultState = null;
-		var states = new List<AnimatorState>();
-		for (int i = 0; i < c_StateNames.Length; i++)
+		for (int i = 0; i < c_Bindings.Length; i++)
 		{
-			string stateName = c_StateNames[i];
-			AnimationClip clip = EnsurePlaceholderClip(stateName);
-			AnimatorState state = FindState(stateMachine, stateName);
+			StateBinding binding = c_Bindings[i];
+			AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(binding.ClipPath);
+			if (clip == null)
+			{
+				Debug.LogError($"[WeaponHoldSetup] Missing clip for state {binding.StateName}: {binding.ClipPath}");
+				return;
+			}
+
+			AnimatorState state = FindState(stateMachine, binding.StateName);
 			if (state == null)
-				state = stateMachine.AddState(stateName, new Vector3(260f, 60f + i * 60f, 0f));
+				state = stateMachine.AddState(binding.StateName, new Vector3(260f, 60f + i * 60f, 0f));
 			state.motion = clip;
 			state.writeDefaultValues = false;
 			state.speed = 1f;
-			states.Add(state);
 			if (defaultState == null)
 				defaultState = state;
 		}
@@ -104,7 +124,7 @@ public static class UnitAnimControllerWeaponHoldSetup
 		if (layer.stateMachine != null)
 			EditorUtility.SetDirty(layer.stateMachine);
 		AssetDatabase.SaveAssets();
-		Debug.Log($"[WeaponHoldSetup] Layer '{c_LayerName}' ready: {string.Join(", ", c_StateNames)}");
+		Debug.Log($"[WeaponHoldSetup] Layer '{c_LayerName}' ready: {string.Join(", ", c_Bindings.Select(b => b.StateName))}");
 		Validate(controller);
 	}
 
@@ -138,12 +158,24 @@ public static class UnitAnimControllerWeaponHoldSetup
 		}
 
 		bool statesOk = true;
-		for (int i = 0; i < c_StateNames.Length; i++)
+		for (int i = 0; i < c_Bindings.Length; i++)
 		{
-			if (!names.Contains(c_StateNames[i]))
+			StateBinding binding = c_Bindings[i];
+			if (!names.Contains(binding.StateName))
 			{
 				statesOk = false;
-				Debug.LogError($"[WeaponHoldSetup] VALIDATION FAIL: missing state {c_StateNames[i]}");
+				Debug.LogError($"[WeaponHoldSetup] VALIDATION FAIL: missing state {binding.StateName}");
+				continue;
+			}
+
+			AnimatorState state = FindState(layer.stateMachine, binding.StateName);
+			AnimationClip clip = state != null ? state.motion as AnimationClip : null;
+			string expectedClipName = Path.GetFileNameWithoutExtension(binding.ClipPath);
+			if (clip == null || clip.name != expectedClipName)
+			{
+				statesOk = false;
+				Debug.LogError(
+					$"[WeaponHoldSetup] VALIDATION FAIL: state {binding.StateName} clip={clip?.name ?? "null"}, expected {expectedClipName}");
 			}
 		}
 
@@ -183,28 +215,6 @@ public static class UnitAnimControllerWeaponHoldSetup
 		mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightFingers, true);
 		EditorUtility.SetDirty(mask);
 		return mask;
-	}
-
-	private static AnimationClip EnsurePlaceholderClip(string _stateName)
-	{
-		string path = $"{c_ClipFolder}/WeaponHold_{_stateName}.anim";
-		AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
-		if (clip != null)
-			return clip;
-
-		if (AssetDatabase.LoadAssetAtPath<AnimationClip>(c_PlaceholderSource) != null)
-		{
-			if (AssetDatabase.CopyAsset(c_PlaceholderSource, path))
-			{
-				clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
-				if (clip != null)
-					return clip;
-			}
-		}
-
-		clip = new AnimationClip { name = $"WeaponHold_{_stateName}" };
-		AssetDatabase.CreateAsset(clip, path);
-		return clip;
 	}
 
 	private static AnimatorControllerLayer CreateLayer(AnimatorController _controller, string _name)

@@ -671,7 +671,9 @@ public sealed class UnitStabilizedUnconsciousPoseController : MonoBehaviour
 
 		m_NavMeshAgent.enabled = true;
 		m_NavMeshAgent.updatePosition = true;
-		m_NavMeshAgent.updateRotation = true;
+		// Facing always has a single owner: UnitNavLocomotionDriver. Never hand root yaw
+		// back to the NavMeshAgent after sleep.
+		m_NavMeshAgent.updateRotation = false;
 		if (m_NavMeshAgent.isOnNavMesh)
 			m_NavMeshAgent.Warp(transform.position);
 	}

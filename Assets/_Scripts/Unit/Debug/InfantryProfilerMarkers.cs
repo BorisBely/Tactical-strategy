@@ -30,6 +30,14 @@ public static class InfantryProfilerMarkers
 	public static readonly ProfilerMarker NavRtsMember = new ProfilerMarker("Infantry.Nav.RtsMember");
 	public static readonly ProfilerMarker NavPathQuery = new ProfilerMarker("Infantry.Nav.PathQuery");
 	public static readonly ProfilerMarker NavFacing = new ProfilerMarker("Infantry.Nav.Facing");
+	public static readonly ProfilerMarker NavFacingTotal = new ProfilerMarker("Infantry.Nav.Facing.Total");
+	public static readonly ProfilerMarker NavFacingCandidate = new ProfilerMarker("Infantry.Nav.Facing.Candidate");
+	public static readonly ProfilerMarker NavFacingArbitrate = new ProfilerMarker("Infantry.Nav.Facing.Arbitrate");
+	public static readonly ProfilerMarker NavFacingError = new ProfilerMarker("Infantry.Nav.Facing.Error");
+	public static readonly ProfilerMarker NavFacingFingerprint = new ProfilerMarker("Infantry.Nav.Facing.Fingerprint");
+	public static readonly ProfilerMarker NavFacingApply = new ProfilerMarker("Infantry.Nav.Facing.Apply");
+	public static readonly ProfilerMarker NavFacingRotationWrite = new ProfilerMarker("Infantry.Nav.Facing.RotationWrite");
+	public static readonly ProfilerMarker NavFacingTargetAim = new ProfilerMarker("Infantry.Nav.Facing.TargetAim");
 	public static readonly ProfilerMarker NavAnimatorPush = new ProfilerMarker("Infantry.Nav.AnimatorPush");
 	#endregion
 }

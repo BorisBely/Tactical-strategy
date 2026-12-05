@@ -1,6 +1,6 @@
 # План: непрерывный facing и арбитраж владельцев корня — 2026-12-04
 
-> Статус: рабочий план, не реализовано. Ревизия исходного анализа от 2026-12-04.
+> Статус: реализовано 2026-12-04. EditMode 130/130, PlayMode 31 сценарий (facing 11/11; SingleShot — известный флейк). Актуальные результаты после аудита 2026-12-05 — в разделе 10.
 > Область: `UnitNavLocomotionDriver`, `RtsUnitMember`, `UnitStabilizeOtherController`, `UnitStabilizedUnconsciousPoseController`, взаимодействие со `UnitSpineHorizontalAim`.
 > Правило: один этап = отдельный коммит; сначала воспроизводящие тесты; Unity закрыт на время batch-прогонов.
 
@@ -334,3 +334,85 @@ Persistent hold не очищать.
 - **Логика плана в целом готова**, но для Этапов 2–3 нужно закрыть пункты 8.2.1–8.2.7: без них расширение demand не даст корректного поведения в combat shoot walk, HighReady, reload, prone, drag/carry/heal и на прибытии.
 - **К реализации можно приступать с Этапа 1** (тесты) без дополнительных решений. Для Этапа 2 нужны решения 8.4.1–8.4.3, для Этапа 3 — 8.4.4–8.4.6.
 - Код в рамках этой проверки не изменялся.
+
+---
+
+## 9. Реализация 2026-12-04
+
+- В драйвере добавлены единый `FacingMode` / `ResolveFacingMode()`, error-gate по фактической ошибке и fingerprint с режимом. Активная потребность больше не выставляет `ForceFacingApply`.
+- Добавлены demand-проверки движения, боевого root-facing, ручного override, route-facing, звука и финишного доворота. `UnitRocketLauncherOrderController` и state-контроллеры закэшированы в `Awake`.
+- HighReady на ходу: serialized-гистерезис 35°/30° по мировому углу «движение ↔ цель», сброс при остановке, потере цели, Run/Sprint, ручном override и смене позы.
+- Перезарядка на ходу: весь `IsReloadBusy` — режим движения. Prone и drag/carry — только path-facing, ручные удержания приостановлены.
+- Поворот корня FPS-независимый: `NavFacingRotationMath` (экспоненциальное сглаживание + `RotateTowards`), Walk 360°/с, Run/Sprint 540°/с.
+- Прибытие: короткий settle 0.75 с / 2° к последнему направлению движения; отменяется целью, новым приказом, ручным/route facing, звуком и внешним владельцем корня. API: `RtsUnitMember.HasArrivalFacingIntent`.
+- RTS: `IsRouteFacingEffectivelyApplied` отделяет намерение от фактического владения; deferred route-facing больше не блокирует Run/Sprint. Persistent hold не очищается.
+- После сна `NavMeshAgent.updateRotation = false`; драйвер остаётся единственным владельцем корня.
+- Потеря цели: пауза 0.35 с, затем обычные приоритеты (override → звук → путь → idle).
+- Тесты: `NavFacingApplyPolicyTests`, `NavFacingRotationMathTests`, `FacingArbitrationMathTests` (EditMode); `FacingContinuityTests` — 11 PlayMode-сценариев (90° walk, повторный override, движущаяся цель, прибытие, deferred route-facing, Q-turn, reload на ходу, сон, засыпание apply после выравнивания, waypoint facing, Run TurnOnArrival).
+- Вертикальное прицеливание не входило в область: root-facing работает только по XZ, pitch остаётся в `UnitWeaponAiming` / spine pitch.
+- После проверки просадок добавлены дешёвый early-out для юнитов без facing-кандидатов, кэш направления движения/позы/`IsEngagingVisibleTarget` на кадр и возврат ошибки `0` внутри engage-deadzone (иначе `CombatBarrel`/`CombatTarget` заново применялись каждый кадр после выравнивания).
+- Клик с facing: deferred Run/Sprint больше не блокирует доворот после остановки (`ShouldDeferRouteFacingOverride` учитывает `IsPhysicallyMoving()`); при прибытии выполняется fallback-активация waypoint-стрелки, чтобы 5 Гц tick не пропустил окно; очистка маршрута больше не отменяет уже начавшийся `Turning`.
+
+---
+
+## 10. Аудит 2026-12-05: телеметрия, контекст и арбитраж
+
+Реализовано по итогам статического аудита (P0+P1+P2), код проверен batchmode-прогонами.
+
+### 10.1. Телеметрия и владение rotation
+
+- `PerfDiagBucket`/`InfantryProfilerMarkers`: добавлены `navFacingTotal`, `candidate`, `arbitrate`, `error`, `fingerprint`, `apply`, `rotationWrite`, `targetAim`.
+- `PerfDiagWork`: счётчики `facingCandidateChecks`, `facingArbitrations`, `facingErrorEstimates`, `facingGatePassed`, `facingApplyCalls`, `facingRotationWrites`, `facingWriteSkips`, `facingSkippedNoDirection`, `facingSkippedDeadzone`.
+- Все три прежние записи root сведены в `WriteRootRotation`/`WriteRootYaw`. Write-epsilon 0.01° применяется только к финальному snap; промежуточные шаги пишутся всегда. Причина: `Quaternion.Angle` имеет порог равенства ~0.16°, из-за которого на высоком FPS (batchmode ~3000 fps) шаги 0.1° считались «нет изменения» и поворот застревал.
+- `UnitVision` получил `IsReadyBoreRootCorrectionActive`; драйвер считает этот режим внешним владельцем и не пишет root, пока идёт коррекция. Флаг сбрасывается в `finally`, `OnEnable` и `OnDisable`.
+
+### 10.2. FacingFrameContext и чистый FacingArbiter
+
+- Новые файлы: `Navigation/FacingArbiter.cs` (enum `NavFacingMode`, вход/результат, чистая арбитрация без Unity API) и `Navigation/FacingFrameContext.cs` (покадровый снимок).
+- `UnitNavLocomotionDriver` один раз за кадр собирает движение/NavMesh, позу, reload, engaging, target aim point/direction, spine, manual/route/alert/settle и внешние состояния. `EstimateFacingYawErrorDegrees` и `UpdateFacing` работают только по снимку; aim point и engageability больше не запрашиваются повторно.
+- `TargetSelector.TryGetEngageableAimPointWorld` исправлен: не возвращает `true` с нулевой точкой, если цель перестала быть engageable.
+- Тяжёлый `ComputeFacingInputFingerprint` удалён из покадрового пути; gate использует режим + фактическую угловую ошибку, пробуждение — force/dirty/mode change/смену цели.
+
+### 10.3. Приоритеты и переходы состояний
+
+- Арбитраж: external blocked / victim dragged-carried → self-heal hold → stabilize-other (только CoFace override) → drag/carry/prone path-only → combat grace → manual → run/sprint → combat → alert → settle → path → idle.
+- `UnitFallenDragVictimFollower` закэширован; `IsBeingDragged || IsBeingCarried` — жёсткий blocked. Носильщик учитывает `IsCarryingFallen || IsCarryPresentationActive`.
+- `UnitStabilizeOtherController.HasVictimFacingOverride` отличает CoFace от постороннего override.
+- `m_HighReadyTargetMode` сбрасывается при blocked/manual/run/sprint/потере цели/смене стойки; `m_EngageYawVelocity` сбрасывается на смене цели и при выходе из combat независимо от error-gate.
+- Drag/carry отменяет незавершённый arrival settle.
+- Для `CombatBarrel` при активной спине root идёт прямо на цель без компенсации живого body↔barrel offset: иначе спина и корень дублировали друг друга (feedback loop).
+
+### 10.4. Тесты и результаты
+
+- EditMode: **150/150 passed** (`Logs/FacingEditModeBatchFinal3.xml`, batchmode `-nographics`).
+- PlayMode: **49/49 passed** (`Logs/FacingPlayModeBatchFinal3.xml`, batchmode `-nographics`), включая:
+  - `HighReadyWalk_OutsideCone_TurnsToTarget_ThenReturnsToMovement`;
+  - `HipFireWalk_KeepsBarrelOnTargetWithoutSpineDuplication`;
+  - `IdleWithoutTarget_WritesNothing`;
+  - `ThirtyVsOneTwentyFps_FinalYawMatches` (`Time.captureFramerate` 30/120);
+  - `FacingCost_CurrentVsDisabled` (раздельные CPU-only и Alloc-only прогоны, fixed frame count);
+  - `FacingScaling_CpuPerUnit` (6/12/32 юнита);
+  - `BypassGateNegativeControl_ForcesThenStopsApplies`;
+  - `RealSleepCycle_DisablesFacingAndRestoresRotationOwnership`;
+  - `BlueHold_PersistsAfterAlignment`, `GreenHold_PersistsAfterAlignment` (0 apply + 0 writes после HardStop);
+  - `HighReady_BlockingStanceChange_ClearsStaleTargetMode` (0 CombatTarget frames);
+  - `Unconscious_NoFacingWrites`, `Ragdoll_NoFacingWrites`, `SelfHealing_HoldsRootAgainstOverride`;
+  - `DraggedVictim_NoFacingWrites` (per-driver write counter), `DraggedCarrier_OnlyPathFacing`;
+  - `VisionBoreCorrection_BlocksFacingWritesUntilCleared`;
+  - `SixStrafingShooters_FacingBudget` (Category=Perf).
+- Ужесточены пороги: Walk 90° < 2°, Arrival < 3°, Q-turn < 1° за 1.5 с, StraightWalk — 0 apply и 0 rotation writes за 5 с; persistent override не очищается и перестаёт писать.
+- CPU-only A/B (6 стрелков, 180 кадров, budget 0.5 мс/кадр): A `facingMsPerFrame≈0.035`, `arbitrations=contexts=aimReads=snapshots=6/frame` (точное равенство `frames×units`), `componentSearches=0`; B (`DisableNavFacing`) `0 ms`, `0 arbitrations`, `0 writes`.
+- Alloc-only A/B: реальный `ProfilerRecorder` (`GC.Alloc`, `SumAllSamplesInFrame`, `CollectOnlyOnCurrentThread`), `allocStatus=Measured`; `allocEnabledBytes=allocDisabledBytes=342000`, `allocFacingDelta=0` за 180 кадров. `PerfDiagAlloc` оставлен как heap-net-growth диагностика (`GC.GetTotalMemory(false)`); `GC.GetAllocatedBytesForCurrentThread` в этом runtime возвращает 0 и больше не используется как доказательство.
+- Масштабирование: 6/12/32 юнита — `msPerUnitPerFrame≈0.0054/0.0049/0.0056`; contexts/snapshots ровно `frames×units`; component-search 0; порог линейности — не хуже 2× на юнита.
+- Найден и исправлен реальный источник аллокаций: `UnitConsciousness.IsTargetableTarget` вызывал `GetComponent<UnitConsciousness>()` (аллокация в этом runtime); заменён на `TryGetComponent`.
+- Role-компоненты, добавляемые `UnitFactionConfigurator` после `Awake`, резолвятся один раз через `RefreshUnitCompositionReferences(explicit root)`; `UnitFactionConfigurator` передаёт свой unit root, `VehiclePassengerState.GetOrAdd` вызывает refresh после добавления. В Update больше нет `GetComponentInChildren` для отсутствующих optional-компонентов.
+- NavMeshAgent читается один раз за кадр через `NavAgentFrameSnapshot`; facing, presentation, animator push, run/sprint, arrival и nav-state используют один снимок.
+- `SquadCombatTests.SingleShot_WoundsEnemy_ConsumesAmmo` — известный флейк: в одном полном прогоне упал, в изоляции и последующих прогонах прошёл.
+
+### 10.5. Остаточные ограничения
+
+- Development Build A/B/C (median/p95 frame time, Render Thread/GPU) не выполнялся: финальные прогоны — batchmode `-nographics` после падений Editor на D3D12. CPU/GC-измерения достоверны, но standalone FPS/GPU-замер остаётся открытым.
+- Исторический baseline «80→50 FPS» не воспроизводим: состояние до аудита было в незакоммиченном рабочем дереве, снапшота нет. Есть только A/B текущей реализации (facing on/off).
+- Grenade/vehicle интеграционные тесты не добавлялись (по выбору: ragdoll + self-heal + drag); их внешнее владение покрыто чистой арбитрацией и code-контрактом.
+- `LocomotionProneFeature.Enabled` по умолчанию false; HighReady-stance тест включает фичу только на время теста и восстанавливает значение.
+- Интерактивный Editor с D3D12 падал при тяжёлых PlayMode-прогонах; для финальной проверки Editor закрыт и использован batchmode `-nographics`.

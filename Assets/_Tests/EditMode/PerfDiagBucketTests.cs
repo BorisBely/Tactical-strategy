@@ -25,7 +25,15 @@ public sealed class PerfDiagBucketTests
 			PerfDiagBucket.AudioEmit,
 			PerfDiagBucket.HealthTick,
 			PerfDiagBucket.RouteMaintain,
-			PerfDiagBucket.ProjectileTick
+			PerfDiagBucket.ProjectileTick,
+			PerfDiagBucket.NavFacingTotal,
+			PerfDiagBucket.NavFacingCandidate,
+			PerfDiagBucket.NavFacingArbitrate,
+			PerfDiagBucket.NavFacingError,
+			PerfDiagBucket.NavFacingFingerprint,
+			PerfDiagBucket.NavFacingApply,
+			PerfDiagBucket.NavFacingRotationWrite,
+			PerfDiagBucket.NavFacingTargetAim
 		};
 		foreach (int index in indices)
 		{
@@ -55,6 +63,14 @@ public sealed class PerfDiagBucketTests
 		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.HealthTick], Is.EqualTo("healthTick"));
 		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.RouteMaintain], Is.EqualTo("routeMaintain"));
 		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.ProjectileTick], Is.EqualTo("projectileTick"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.NavFacingTotal], Is.EqualTo("navFacingTotal"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.NavFacingCandidate], Is.EqualTo("navFacingCandidate"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.NavFacingArbitrate], Is.EqualTo("navFacingArbitrate"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.NavFacingError], Is.EqualTo("navFacingError"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.NavFacingFingerprint], Is.EqualTo("navFacingFingerprint"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.NavFacingApply], Is.EqualTo("navFacingApply"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.NavFacingRotationWrite], Is.EqualTo("navFacingRotationWrite"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.NavFacingTargetAim], Is.EqualTo("navFacingTargetAim"));
 	}
 
 	[Test]

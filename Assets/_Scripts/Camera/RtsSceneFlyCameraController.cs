@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// Перемещение камеры в рантайме в стиле Fly Mode окна Scene: WASD, Q/E, Shift, колёсико.
-/// Направление взгляда — ПКМ + мышь (без выделения или Alt+ПКМ), либо СКМ + мышь при выделенных юнитах.
+/// Направление взгляда — ПКМ + мышь без выделения, либо СКМ + мышь при выделенных юнитах.
 /// СКМ + мышь без выделения — панорамирование по плоскости вида.
 /// </summary>
 [DisallowMultipleComponent]
@@ -88,11 +88,7 @@ public sealed class RtsSceneFlyCameraController : MonoBehaviour
 		if (selection != null && selection.ShouldSuppressCameraInput)
 			return false;
 
-		if (!HasSelectedUnits())
-			return true;
-
-		Keyboard keyboard = Keyboard.current;
-		return keyboard != null && (keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed);
+		return !HasSelectedUnits();
 	}
 
 	private bool CanLookWithMiddleMouse()

@@ -8205,8 +8205,20 @@ MonoBehaviour:
   m_AfterStandUpWalkAnimHoldSeconds: 0.32
   m_StandUpNavSpeedAnimatorCeiling: 0.042
   m_RotateSpeed: 6
+  m_WalkTurnRateDegreesPerSecond: 360
+  m_RunTurnRateDegreesPerSecond: 540
+  m_MovementFacingApplyToleranceDegrees: 2
+  m_MovementTurnSmoothingRate: 20
   m_FacingTargetYawSmoothTime: 0.18
   m_EngageFacingDeadZoneDegrees: 2.5
+  m_PersistentHoldApplyToleranceDegrees: 2
+  m_RootWriteEpsilonDegrees: 0.01
+  m_RootSnapToleranceDegrees: 0.05
+  m_HighReadyTargetEnterAngleDegrees: 35
+  m_HighReadyMovementReturnAngleDegrees: 30
+  m_CombatFacingReleaseGraceSeconds: 0.35
+  m_ArrivalSettleMaxSeconds: 0.75
+  m_ArrivalSettleToleranceDegrees: 2
   m_ManualFacingTargetConeHalfAngle: 30
   m_ManualFacingEngageHandoffDegrees: 3
   m_SteadyAnimatorLocomotionWhileEngagingAndFiring: 1
@@ -8545,7 +8557,6 @@ MonoBehaviour:
   m_Animator: {fileID: 5771954729034314130}
   m_Equipment: {fileID: 5322687323565292150}
   m_StanceSource: {fileID: 0}
-  m_ReadyHands: {fileID: 0}
   m_WeaponModeCrossFadeSeconds: 0.22
   m_LogCrouchTransitions: 0
 --- !u!114 &1773384317962348157

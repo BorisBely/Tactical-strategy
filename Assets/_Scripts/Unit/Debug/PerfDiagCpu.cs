@@ -78,5 +78,15 @@ public static class PerfDiagCpu
 			_sb.Append(PerfDiagBucket.Names[i]).Append("CpuMsPerSec=").Append((s_Ms[i] / sec).ToString("F3")).AppendLine();
 		}
 	}
+
+	public static double GetMs(int _bucket)
+	{
+		return _bucket >= 0 && _bucket < PerfDiagBucket.Count ? s_Ms[_bucket] : 0d;
+	}
+
+	public static int GetCalls(int _bucket)
+	{
+		return _bucket >= 0 && _bucket < PerfDiagBucket.Count ? s_Calls[_bucket] : 0;
+	}
 	#endregion
 }

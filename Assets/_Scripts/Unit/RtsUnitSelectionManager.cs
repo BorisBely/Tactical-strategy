@@ -115,6 +115,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	private bool m_HasFormationFacingSet;
 	private bool m_PreviewCtrlFormationFacingLatched;
 	private bool m_PreviewShiftEnqueueLatched;
+	private bool m_PreviewPlanLatched;
 	private bool m_RmbStartedOnSelectedUnit;
 	private bool m_IsInPlaceFacingPreview;
 	private Vector2 m_RmbDownMousePos;
@@ -217,11 +218,11 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	}
 
 	private bool m_IsRotateToPointMode;
-	private bool m_RotateToPointExitAfterCommand;
-	private readonly List<GameObject> m_RotateToPointMarkers = new List<GameObject>();
-	private Vector3? m_PendingRotateToPointMarkerWorld;
-	private bool m_RotateToPointMarkerArmed;
-	[SerializeField, Min(0.5f)] private float m_RotateToPointMarkerLifetime = 2f;
+	private GameObject m_RotateToPointAimMarker;
+	private readonly List<LineRenderer> m_RotateToPointPreviewArrows = new List<LineRenderer>();
+	private readonly List<RtsUnitMember> m_RotateToPointValidUnits = new List<RtsUnitMember>(16);
+	private Material m_RotateToPointPreviewArrowMaterial;
+	private static readonly Color s_RotateToPointArrowColor = new Color(1f, 0.85f, 0.2f, 0.95f);
 
 	private Transform m_PriorityTargetTransform;
 	private GameObject m_PriorityTargetMarker;
@@ -347,7 +348,12 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			Destroy(m_RouteEditHandle);
 
 		DestroyDrawRoutePreviewLine();
-		ClearRotateToPointMarkers();
+		ClearRotateToPointVisuals();
+		if (m_RotateToPointPreviewArrowMaterial != null)
+		{
+			Destroy(m_RotateToPointPreviewArrowMaterial);
+			m_RotateToPointPreviewArrowMaterial = null;
+		}
 		ClearPriorityTarget();
 		DestroyPriorityTargetMarker();
 
@@ -411,6 +417,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			HandleRightMouseCommand();
 		UpdatePreviewCtrlFormationLatch();
 		UpdatePreviewShiftEnqueueLatch();
+		UpdatePreviewPlanLatch();
 		HandleFormationKeyInput();
 		HandleKeyboardCommands();
 		UpdateFormationSyncSpeeds();
@@ -5032,11 +5039,6 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 	private void HandleRightMouseDown()
 	{
-		// Stage 2.1b: Alt+RMB is camera look (see RtsSceneFlyCameraController.
-		// CanLookWithRightMouse) — never start a move preview or order from it.
-		if (IsAltHeld())
-			return;
-
 		Vector2 mousePosition = Mouse.current.position.ReadValue();
 		FallenUnitInteractionMenuController menu = FallenUnitInteractionMenuController.Instance;
 		if (menu != null && menu.IsVisible && menu.IsScreenPointOverMenu(mousePosition))
@@ -5106,7 +5108,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			}
 		}
 
-		if (m_IsHoveringPathSegment && m_SelectedUnits.Count > 0 && !clickedSelectedUnit)
+		if (!IsAltHeld() && m_IsHoveringPathSegment && m_SelectedUnits.Count > 0 && !clickedSelectedUnit)
 		{
 			BeginPendingRouteMenu(m_HoveredUnitIndex, m_HoveredSegmentIndex, m_HoveredSegmentWorldPoint, mousePosition);
 			return;
@@ -5278,6 +5280,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		bool startedOnSelectedUnit = m_RmbStartedOnSelectedUnit;
 
 		bool shiftEnqueue = m_PreviewShiftEnqueueLatched;
+		bool planEnqueue = m_PreviewPlanLatched || IsAltHeld();
 		if (shiftEnqueue && hasGroupFormationFacing && IsPreviewCtrlFormationFacingActive())
 			isGroupCtrlFormationSector = true;
 
@@ -5305,7 +5308,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			offsets,
 			center,
 			facingAngles,
-			IsAltHeld() ? (shiftEnqueue ? -1 : 1) : 0,
+			planEnqueue ? -1 : 0,
 			facingMode,
 			formationFacingAngles,
 			moveTier,
@@ -5314,7 +5317,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			isGroupCtrlFormationSector,
 			formationCtrlBaseYaw,
 			allowArrivalFormationFacing,
-			shiftEnqueue);
+			shiftEnqueue || planEnqueue);
 
 		ClearPreviewMarkers(_clearFormationFacing: false);
 	}
@@ -5346,6 +5349,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		m_HasFormationFacingSet = false;
 		m_PreviewCtrlFormationFacingLatched = IsCtrlPressed();
 		m_PreviewShiftEnqueueLatched = IsShiftHeld();
+		m_PreviewPlanLatched = IsAltHeld();
 		m_PreviewFormationForwardOverride = null;
 		m_PreviewGroupFormationFacingMode = GroupFormationFacingMode.TurnOnArrival;
 		m_PreviewFormationManualFacingAngle = 0f;
@@ -5413,7 +5417,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			return;
 
 		List<RtsUnitMember> validUnits = GetValidSelectedUnits();
-		bool appendToExistingRoute = m_PreviewShiftEnqueueLatched || IsShiftHeld();
+		bool appendToExistingRoute = m_PreviewShiftEnqueueLatched || IsShiftHeld() || m_PreviewPlanLatched || IsAltHeld();
 		for (int i = 0; i < validUnits.Count && i < m_PreviewOffsets.Count; i++)
 		{
 			validUnits[i].SetPreviewAppendToExistingRoute(appendToExistingRoute);
@@ -5452,7 +5456,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		m_PreviewCenterPoint = hit.point;
 
 		List<RtsUnitMember> validUnits = GetValidSelectedUnits();
-		bool appendToExistingRoute = m_PreviewShiftEnqueueLatched || IsShiftHeld();
+		bool appendToExistingRoute = m_PreviewShiftEnqueueLatched || IsShiftHeld() || m_PreviewPlanLatched || IsAltHeld();
 		for (int i = 0; i < validUnits.Count && i < m_PreviewOffsets.Count; i++)
 		{
 			validUnits[i].SetPreviewAppendToExistingRoute(appendToExistingRoute);
@@ -6236,6 +6240,13 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			return;
 		}
 
+		if (m_PreviewPlanLatched || IsAltHeld())
+		{
+			PreserveFormationFacingSetFromQuickRotate();
+			CommitMovePreviewOrder();
+			return;
+		}
+
 		if (m_PreviewMoveTier == UnitClickToMove.MoveTier.Run)
 		{
 			PreserveFormationFacingSetFromQuickRotate();
@@ -6345,7 +6356,9 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 					: (float?)null;
 				RtsUnitMember.FacingArrowMode waitFacingMode = facingMode;
 				bool waitActivateAtSegmentStart = holdFacingForEntireSegment;
-				if (facing.HasValue && isGroup && !_isGroupCtrlFormationFacing && !allowArrivalFormationFacing)
+				if (facing.HasValue && isGroup && !_isGroupCtrlFormationFacing && !allowArrivalFormationFacing &&
+				    waitFacingMode != RtsUnitMember.FacingArrowMode.HoldToEnd &&
+				    waitFacingMode != RtsUnitMember.FacingArrowMode.LookAtPoint)
 				{
 					waitFacingMode = RtsUnitMember.FacingArrowMode.TurnOnArrival;
 					waitActivateAtSegmentStart = false;
@@ -6418,6 +6431,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			validUnits[i].ClearWaypoints();
 
 		bool[] inPlaceFacing = new bool[validUnits.Count];
+		bool[] hasFormationSlotArrivalYaw = new bool[validUnits.Count];
 		bool forceInPlace = _rmbStartedOnSelectedUnit &&
 		                    (validUnits.Count == 1
 			                    ? IsInPlaceFacingPreviewContext(validUnits, _center, _offsets)
@@ -6426,37 +6440,31 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		{
 			Vector3 dest = ResolveFormationDestination(_center, _offsets[i]);
 			bool hasFacing = facingAngles != null && i < facingAngles.Count;
+			hasFormationSlotArrivalYaw[i] = allowArrivalFormationFacing &&
+			                                formationFacingAngles != null &&
+			                                i < formationFacingAngles.Count;
 			inPlaceFacing[i] = hasFacing &&
 			                   (forceInPlace || IsNearMoveDestination(validUnits[i].transform.position, dest));
 
 			if (inPlaceFacing[i])
 			{
 				float stagger = isGroup ? ResolveUnitGroupCommandStaggerDelay(validUnits[i]) : 0f;
-				validUnits[i].IssueInPlaceFacingOrder(facingAngles[i], facingMode, stagger);
+				Vector3? inPlaceLookPoint = facingMode == RtsUnitMember.FacingArrowMode.LookAtPoint
+					? m_PreviewFormationManualLookPoint
+					: null;
+				validUnits[i].IssueInPlaceFacingOrder(
+					facingAngles[i],
+					facingMode,
+					stagger,
+					_lookPoint: inPlaceLookPoint);
 				continue;
 			}
 
-			validUnits[i].SetDestinationDirect(dest, _moveTier);
-			if (hasFacing)
-			{
-				RtsUnitMember.FacingArrowMode waypointFacingMode = facingMode;
-				bool waypointActivateAtSegmentStart = holdFacingForEntireSegment;
-				if (isGroup && !_isGroupCtrlFormationFacing && !allowArrivalFormationFacing)
-				{
-					waypointFacingMode = RtsUnitMember.FacingArrowMode.TurnOnArrival;
-					waypointActivateAtSegmentStart = false;
-				}
-
-				Vector3 facingAnchor = dest;
-				validUnits[i].SetWaypointFacing(
-					0,
-					facingAngles[i],
-					facingAnchor,
-					waypointFacingMode,
-					null,
-					_forceReadyOnActivation: holdFacingForEntireSegment,
-					_activateAtSegmentStart: waypointActivateAtSegmentStart);
-			}
+			// Arrival facing must live in an RtsUnitMember route command. A direct
+			// SetDestinationDirect order carries no waypoint, so SetWaypointFacing would
+			// silently drop the committed arrow and the unit would never turn to it.
+			if (!hasFacing && !hasFormationSlotArrivalYaw[i])
+				validUnits[i].SetDestinationDirect(dest, _moveTier);
 		}
 
 		ApplyFormationFacingStateAfterMoveOrderSetup(
@@ -6466,15 +6474,49 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			isRunTier);
 
 		ApplyFormationSyncSpeeds(validUnits, _offsets, _center);
-		ApplyFormationSlotArrivalYawToUnits(validUnits, formationFacingAngles, allowArrivalFormationFacing);
 
 		for (int i = 0; i < validUnits.Count && i < _offsets.Count; i++)
 		{
 			if (inPlaceFacing[i])
 				continue;
 
+			Vector3 dest = ResolveFormationDestination(_center, _offsets[i]);
+			bool hasFacing = facingAngles != null && i < facingAngles.Count;
 			float moveStagger = isGroup ? ResolveUnitGroupCommandStaggerDelay(validUnits[i]) : 0f;
-			validUnits[i].IssueMoveOrder(ResolveFormationDestination(_center, _offsets[i]), _moveTier, moveStagger);
+
+			if (hasFacing || hasFormationSlotArrivalYaw[i])
+			{
+				// Resets a stale in-place facing turn so the queued route command starts
+				// immediately and its arrow keeps a valid waypoint binding.
+				validUnits[i].SetDestinationDirect(dest, _moveTier);
+
+				RtsUnitMember.FacingArrowMode waypointFacingMode = facingMode;
+				bool waypointActivateAtSegmentStart = holdFacingForEntireSegment;
+				if (hasFacing && isGroup && !_isGroupCtrlFormationFacing && !allowArrivalFormationFacing &&
+				    waypointFacingMode != RtsUnitMember.FacingArrowMode.HoldToEnd &&
+				    waypointFacingMode != RtsUnitMember.FacingArrowMode.LookAtPoint)
+				{
+					waypointFacingMode = RtsUnitMember.FacingArrowMode.TurnOnArrival;
+					waypointActivateAtSegmentStart = false;
+				}
+
+				float? formationSlotYaw = hasFormationSlotArrivalYaw[i]
+					? formationFacingAngles[i]
+					: (float?)null;
+				validUnits[i].EnqueueWaypoint(
+					dest,
+					_moveTier,
+					hasFacing ? facingAngles[i] : (float?)null,
+					waypointFacingMode,
+					0,
+					null,
+					waypointActivateAtSegmentStart,
+					moveStagger,
+					formationSlotYaw);
+				continue;
+			}
+
+			validUnits[i].IssueMoveOrder(dest, _moveTier, moveStagger);
 		}
 	}
 
@@ -6501,12 +6543,16 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		for (int i = 0; i < _units.Count && i < _offsets.Count; i++)
 		{
 			Vector3 dest = ResolveFormationDestination(_center, _offsets[i]);
-			if (_tier == UnitClickToMove.MoveTier.Run && _units[i].TryUpgradeMoveTargetToRun(dest))
+			if (_tier == UnitClickToMove.MoveTier.Run && _waitGroup >= 0 && _units[i].TryUpgradeMoveTargetToRun(dest))
 				continue;
 
 			int waitGroup = _waitGroup;
+			bool waitAtSegmentStart = false;
 			if (_waitGroup < 0)
-				waitGroup = _units[i].GetNextAutoWaitGroup();
+			{
+				waitGroup = _units[i].GetNextPlanWaitGroup();
+				waitAtSegmentStart = waitGroup >= 1;
+			}
 
 			float? facing = (_facingAngles != null && i < _facingAngles.Count)
 				? _facingAngles[i]
@@ -6551,7 +6597,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 				activateAtSegmentStart,
 				useGroupStagger ? ResolveUnitGroupCommandStaggerDelay(_units[i]) : 0f,
 				formationSlotYaw,
-				_waitAtSegmentStart: _waitGroup < 0);
+				waitAtSegmentStart);
 		}
 	}
 
@@ -6605,6 +6651,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		m_HasFormationFacingSet = false;
 		m_PreviewCtrlFormationFacingLatched = false;
 		m_PreviewShiftEnqueueLatched = false;
+		m_PreviewPlanLatched = false;
 		m_RmbStartedOnSelectedUnit = false;
 		m_IsInPlaceFacingPreview = false;
 		m_PreviewFacingAngles = null;
@@ -7080,6 +7127,14 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			return;
 
 		m_PreviewShiftEnqueueLatched = true;
+	}
+
+	private void UpdatePreviewPlanLatch()
+	{
+		if (!IsAltHeld() || !m_IsPreviewingMove)
+			return;
+
+		m_PreviewPlanLatched = true;
 	}
 
 	private void UpdatePreviewCtrlFormationLatch()
@@ -8277,7 +8332,6 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		}
 
 		EnterRotateToPointMode();
-		m_RotateToPointExitAfterCommand = true;
 	}
 
 	private void EnterRotateToPointMode()
@@ -8290,18 +8344,16 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		if (m_IsPreviewingMove)
 			CancelMovePreview();
 
+		ClearRotateToPointVisuals();
 		m_IsRotateToPointMode = true;
+		EnsureRotateToPointAimMarker();
+		UpdateRotateToPointAimVisualsFromCursor();
 	}
 
-	private void ExitRotateToPointMode(bool _clearConfirmedMarkers = true)
+	private void ExitRotateToPointMode()
 	{
 		m_IsRotateToPointMode = false;
-		if (_clearConfirmedMarkers)
-		{
-			ClearRotateToPointMarkers();
-			m_PendingRotateToPointMarkerWorld = null;
-			m_RotateToPointMarkerArmed = false;
-		}
+		ClearRotateToPointVisuals();
 	}
 
 	private void HandleRotateToPointInput()
@@ -8314,35 +8366,136 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		bool hitGround = Physics.Raycast(ray, out RaycastHit hit, 2000f, m_CommandGroundMask, QueryTriggerInteraction.Ignore);
 
 		if (Keyboard.current != null &&
-		    (Keyboard.current.fKey.wasPressedThisFrame ||
+		    (Keyboard.current.qKey.wasPressedThisFrame ||
+		     Keyboard.current.fKey.wasPressedThisFrame ||
 		     Keyboard.current.escapeKey.wasPressedThisFrame))
 		{
 			ExitRotateToPointMode();
 			return;
 		}
 
+		if (hitGround)
+			UpdateRotateToPointAimVisuals(hit.point);
+
 		if (Mouse.current.leftButton.wasPressedThisFrame && !IsPointerOverUi() && hitGround)
 		{
-			Vector3 point = hit.point;
-			CommandSelectedRotateToPoint(point);
+			CommandSelectedRotateToPoint(hit.point);
 			m_LeftMouseDownScreen = Mouse.current.position.ReadValue();
 			m_LeftMouseStartedOverUi = true;
-
-			if (m_RotateToPointExitAfterCommand)
-				ExitRotateToPointMode(_clearConfirmedMarkers: false);
+			ExitRotateToPointMode();
 		}
 	}
 
-	private void SpawnRotateToPointMarker(Vector3 _worldPoint)
+	private void EnsureRotateToPointAimMarker()
 	{
-		GameObject marker = CreateRotateToPointMarkerInternal();
-		if (marker == null)
+		if (m_RotateToPointAimMarker != null)
 			return;
 
-		marker.transform.position = _worldPoint + Vector3.up * 0.05f;
-		m_RotateToPointMarkers.Add(marker);
-		float lifetime = Mathf.Max(0.1f, RtsUnitMember.FacingIndicatorDurationSeconds);
-		StartCoroutine(DestroyRotateToPointMarkerAfter(marker, lifetime));
+		m_RotateToPointAimMarker = CreateRotateToPointMarkerInternal();
+		if (m_RotateToPointAimMarker != null)
+			m_RotateToPointAimMarker.SetActive(false);
+	}
+
+	private void UpdateRotateToPointAimVisualsFromCursor()
+	{
+		if (Mouse.current == null || m_SelectionCamera == null)
+			return;
+
+		Ray ray = m_SelectionCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
+		if (Physics.Raycast(ray, out RaycastHit hit, 2000f, m_CommandGroundMask, QueryTriggerInteraction.Ignore))
+			UpdateRotateToPointAimVisuals(hit.point);
+	}
+
+	private void UpdateRotateToPointAimVisuals(Vector3 _worldPoint)
+	{
+		if (m_RotateToPointAimMarker != null)
+		{
+			m_RotateToPointAimMarker.SetActive(true);
+			m_RotateToPointAimMarker.transform.position = _worldPoint + Vector3.up * 0.05f;
+		}
+
+		List<RtsUnitMember> validUnits = RefreshRotateToPointValidUnits();
+		EnsureRotateToPointPreviewArrows(validUnits.Count);
+
+		for (int i = 0; i < m_RotateToPointPreviewArrows.Count; i++)
+		{
+			LineRenderer line = m_RotateToPointPreviewArrows[i];
+			if (line == null)
+				continue;
+
+			if (i >= validUnits.Count || validUnits[i] == null)
+			{
+				line.enabled = false;
+				continue;
+			}
+
+			Vector3 anchor = validUnits[i].transform.position;
+			Vector3 toPoint = _worldPoint - anchor;
+			toPoint.y = 0f;
+			if (toPoint.sqrMagnitude < 0.0001f)
+			{
+				line.enabled = false;
+				continue;
+			}
+
+			float angle = Mathf.Atan2(toPoint.x, toPoint.z) * Mathf.Rad2Deg;
+			RtsUnitMember.GetFacingArrowShaftEndpoints(
+				anchor,
+				angle,
+				RtsUnitMember.FacingArrowMode.TurnOverDistance,
+				Vector3.zero,
+				false,
+				out Vector3 shaftStart,
+				out Vector3 shaftEnd);
+
+			line.startColor = s_RotateToPointArrowColor;
+			line.endColor = s_RotateToPointArrowColor;
+			line.enabled = true;
+			line.SetPosition(0, shaftStart);
+			line.SetPosition(1, shaftEnd);
+		}
+	}
+
+	private List<RtsUnitMember> RefreshRotateToPointValidUnits()
+	{
+		m_RotateToPointValidUnits.Clear();
+		for (int i = 0; i < m_SelectedUnits.Count; i++)
+		{
+			RtsUnitMember unit = m_SelectedUnits[i];
+			if (unit != null && UnitFallenStateUtility.IsRtsControllable(unit))
+				m_RotateToPointValidUnits.Add(unit);
+		}
+
+		return m_RotateToPointValidUnits;
+	}
+
+	private void EnsureRotateToPointPreviewArrows(int _count)
+	{
+		while (m_RotateToPointPreviewArrows.Count < _count)
+		{
+			GameObject go = new GameObject("RotateToPointPreviewArrow");
+			go.transform.SetParent(transform, false);
+			LineRenderer line = go.AddComponent<LineRenderer>();
+			line.positionCount = 2;
+			line.startWidth = 0.02f;
+			line.endWidth = 0.02f;
+			line.sharedMaterial = ResolveRotateToPointPreviewArrowMaterial();
+			line.startColor = s_RotateToPointArrowColor;
+			line.endColor = s_RotateToPointArrowColor;
+			line.enabled = false;
+			m_RotateToPointPreviewArrows.Add(line);
+		}
+	}
+
+	private Material ResolveRotateToPointPreviewArrowMaterial()
+	{
+		if (m_RotateToPointPreviewArrowMaterial != null)
+			return m_RotateToPointPreviewArrowMaterial;
+
+		Shader shader = Shader.Find("Sprites/Default");
+		if (shader != null)
+			m_RotateToPointPreviewArrowMaterial = new Material(shader);
+		return m_RotateToPointPreviewArrowMaterial;
 	}
 
 	private GameObject CreateRotateToPointMarkerInternal()
@@ -8371,45 +8524,26 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		return marker;
 	}
 
-	private IEnumerator DestroyRotateToPointMarkerAfter(GameObject _marker, float _seconds)
+	private void ClearRotateToPointVisuals()
 	{
-		yield return new WaitForSeconds(Mathf.Max(0.1f, _seconds));
-		if (_marker != null)
+		if (m_RotateToPointAimMarker != null)
 		{
-			m_RotateToPointMarkers.Remove(_marker);
-			Destroy(_marker);
+			Destroy(m_RotateToPointAimMarker);
+			m_RotateToPointAimMarker = null;
 		}
-	}
 
-	private void ClearRotateToPointMarkers()
-	{
-		for (int i = 0; i < m_RotateToPointMarkers.Count; i++)
+		for (int i = 0; i < m_RotateToPointPreviewArrows.Count; i++)
 		{
-			if (m_RotateToPointMarkers[i] != null)
-				Destroy(m_RotateToPointMarkers[i]);
+			if (m_RotateToPointPreviewArrows[i] != null)
+				Destroy(m_RotateToPointPreviewArrows[i].gameObject);
 		}
-		m_RotateToPointMarkers.Clear();
-	}
-
-	private void HandleRotateToPointFacingReached()
-	{
-		if (!m_RotateToPointMarkerArmed || !m_PendingRotateToPointMarkerWorld.HasValue)
-			return;
-
-		m_RotateToPointMarkerArmed = false;
-		Vector3 point = m_PendingRotateToPointMarkerWorld.Value;
-		m_PendingRotateToPointMarkerWorld = null;
-		SpawnRotateToPointMarker(point);
+		m_RotateToPointPreviewArrows.Clear();
 	}
 
 	private void CommandSelectedRotateToPoint(Vector3 _worldPoint)
 	{
 		List<RtsUnitMember> validUnits = GetValidSelectedUnits();
 		bool isGroup = validUnits.Count >= 2;
-
-		m_PendingRotateToPointMarkerWorld = _worldPoint;
-		m_RotateToPointMarkerArmed = true;
-		bool anyIssued = false;
 
 		for (int i = 0; i < validUnits.Count; i++)
 		{
@@ -8424,19 +8558,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 			float angle = Mathf.Atan2(toPoint.x, toPoint.z) * Mathf.Rad2Deg;
 			float stagger = isGroup ? ResolveUnitGroupCommandStaggerDelay(unit) : 0f;
-			// Стрелка под юнитом и маркер в точке — после доворота (см. NotifyFacingTurnReachedIfPending).
-			unit.IssueYellowFacingCheckOrder(
-				angle,
-				stagger,
-				_showFacingIndicator: true,
-				_onFacingTurnReached: HandleRotateToPointFacingReached);
-			anyIssued = true;
-		}
-
-		if (!anyIssued)
-		{
-			m_PendingRotateToPointMarkerWorld = null;
-			m_RotateToPointMarkerArmed = false;
+			unit.IssueYellowFacingCheckOrder(angle, stagger, _showFacingIndicator: true);
 		}
 	}
 

@@ -167,8 +167,20 @@ public sealed class VehiclePassengerState : MonoBehaviour
 	{
 		if (_unitObject == null)
 			return null;
+		bool added = false;
 		if (!_unitObject.TryGetComponent(out VehiclePassengerState state))
+		{
 			state = _unitObject.AddComponent<VehiclePassengerState>();
+			added = true;
+		}
+
+		if (added)
+		{
+			UnitNavLocomotionDriver driver =
+				_unitObject.GetComponentInChildren<UnitNavLocomotionDriver>(true);
+			driver?.RefreshUnitCompositionReferences(_unitObject.transform);
+		}
+
 		return state;
 	}
 	#endregion

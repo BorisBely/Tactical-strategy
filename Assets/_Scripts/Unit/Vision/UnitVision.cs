@@ -346,10 +346,16 @@ public sealed class UnitVision : MonoBehaviour
 		RunScheduledScan(true);
 	}
 
+	/// <summary>
+	/// Returns the nearest target that the latest vision frame actually observed
+	/// (LOS + cover already resolved) inside the requested world-space sector.
+	/// Raw opponent enumeration is intentionally not used: a target behind a wall
+	/// must not count as visible.
+	/// </summary>
 	public bool TryFindTargetInDirection(float _worldAngle, float _halfAngleDegrees, out Transform _bestTarget)
 	{
 		_bestTarget = null;
-		if (!isActiveAndEnabled || m_Registry == null || m_Team == null)
+		if (!isActiveAndEnabled || m_Perception == null || m_Registry == null || m_Team == null)
 			return false;
 
 		Vector3 dirXZ = new Vector3(
@@ -361,22 +367,23 @@ public sealed class UnitVision : MonoBehaviour
 		float rangeSq = ResolvedMaxRange * ResolvedMaxRange;
 		float bestDistSq = float.MaxValue;
 
-		m_CandidateProvider.CollectOpponentsRaw(m_OpponentBuffer);
+		IReadOnlyList<VisionObservation> observations = m_Perception.Observations;
 
-		for (int i = 0; i < m_OpponentBuffer.Count; i++)
+		for (int i = 0; i < observations.Count; i++)
 		{
-			UnitVision other = m_OpponentBuffer[i];
-			if (other == null || other == this || !other.isActiveAndEnabled)
+			VisionObservation observation = observations[i];
+			Transform target = observation.Target;
+			if (target == null || !observation.IsVisible)
 				continue;
-			if (!UnitConsciousness.IsTargetableTarget(other.transform))
+			if (!UnitConsciousness.IsTargetableTarget(target))
 				continue;
-			if (other.TryGetComponent(out DamageableTarget damageable) && !damageable.IsAlive)
+			if (target.TryGetComponent(out DamageableTarget damageable) && !damageable.IsAlive)
 				continue;
-			if (m_TargetSelector != null && m_TargetSelector.IsLineOfFireSuppressed(other.transform))
+			if (m_TargetSelector != null && m_TargetSelector.IsLineOfFireSuppressed(target))
 				continue;
 
-			Vector3 targetCenter = GetCandidateRoughCenter(other.transform);
-			Vector3 toTarget = targetCenter - origin;
+			Vector3 targetPoint = observation.HasAimPoint ? observation.AimPoint : observation.Position;
+			Vector3 toTarget = targetPoint - origin;
 			toTarget.y = 0f;
 			float distSq = toTarget.sqrMagnitude;
 			if (distSq > rangeSq || distSq < 0.0001f)
@@ -389,12 +396,15 @@ public sealed class UnitVision : MonoBehaviour
 			if (distSq < bestDistSq)
 			{
 				bestDistSq = distSq;
-				_bestTarget = other.transform;
+				_bestTarget = target;
 			}
 		}
 
 		return _bestTarget != null;
 	}
+
+	/// <summary>While true, the vision ready-transition owns root yaw; navigation facing must not compete.</summary>
+	public bool IsReadyBoreRootCorrectionActive => m_HasReadyTransitionDesiredBoreForwardXZ;
 
 	/// <summary>Called from <see cref="UnitWeaponReadyHandsLayer"/> on pose / ready change.</summary>
 	public void NotifyWeaponReadyChanged(bool _ready)
@@ -528,6 +538,7 @@ public sealed class UnitVision : MonoBehaviour
 		m_ForceProfileRefresh = true;
 		m_PendingDetailRequestTime = -1f;
 		m_PendingDetailBand = VisionFrequencyBand.Normal;
+		m_HasReadyTransitionDesiredBoreForwardXZ = false;
 		if (m_ObservationSource != null)
 			m_ObservationSource.InvalidateSightCache();
 		ScheduleInitialScan();
@@ -538,6 +549,7 @@ public sealed class UnitVision : MonoBehaviour
 
 	private void OnDisable()
 	{
+		m_HasReadyTransitionDesiredBoreForwardXZ = false;
 		UnhookVisionSourceEvents();
 		if (m_Registry != null)
 			m_Registry.Unregister(this);
@@ -2688,14 +2700,21 @@ public sealed class UnitVision : MonoBehaviour
 
 		float duration = Mathf.Max(0.01f, m_ReadyBoreRootTurnDuration);
 		float elapsed = 0f;
-		while (elapsed < duration)
+		try
 		{
-			if (SelectedCombatTarget != null || !TryGetWeaponBoreForwardXZ(out Vector3 boreForwardXZ))
-				yield break;
+			while (elapsed < duration)
+			{
+				if (SelectedCombatTarget != null || !TryGetWeaponBoreForwardXZ(out Vector3 boreForwardXZ))
+					yield break;
 
-			ApplyReadyRootBoreCorrectionStep(boreForwardXZ, _desiredBoreForwardXZ, Time.deltaTime, duration);
-			elapsed += Time.deltaTime;
-			yield return null;
+				ApplyReadyRootBoreCorrectionStep(boreForwardXZ, _desiredBoreForwardXZ, Time.deltaTime, duration);
+				elapsed += Time.deltaTime;
+				yield return null;
+			}
+		}
+		finally
+		{
+			m_HasReadyTransitionDesiredBoreForwardXZ = false;
 		}
 	}
 

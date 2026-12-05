@@ -208,7 +208,14 @@ public sealed class TargetSelector : MonoBehaviour
 			return false;
 		}
 
-		_aimPoint = GetEngageableAimPointWorld();
+		Transform selected = GetEngageableSelectedTarget();
+		if (selected == null)
+		{
+			_aimPoint = Vector3.zero;
+			return false;
+		}
+
+		_aimPoint = GetEngageableAimPointWorld(selected);
 		return true;
 	}
 
@@ -218,8 +225,13 @@ public sealed class TargetSelector : MonoBehaviour
 		if (selected == null || !m_HasSelectedAimPoint)
 			return Vector3.zero;
 
+		return GetEngageableAimPointWorld(selected);
+	}
+
+	private Vector3 GetEngageableAimPointWorld(Transform _selected)
+	{
 		Vector3 basePoint = m_SelectedAimPointWorld;
-		if (m_VelocityTrackedTarget == selected && m_TargetVelocityEstimate.sqrMagnitude > 0.0001f)
+		if (m_VelocityTrackedTarget == _selected && m_TargetVelocityEstimate.sqrMagnitude > 0.0001f)
 		{
 			float dt = Mathf.Min(Time.time - m_LastAimPointUpdateTime, m_AimPointMaxProjectionSeconds);
 			if (dt > 0.001f)

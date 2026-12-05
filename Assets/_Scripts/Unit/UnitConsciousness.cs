@@ -65,7 +65,9 @@ public sealed class UnitConsciousness : MonoBehaviour
 		if (_target == null)
 			return false;
 
-		UnitConsciousness consciousness = _target.GetComponent<UnitConsciousness>();
+		// GetComponent<T>() allocates in this runtime; TryGetComponent is the
+		// allocation-free path used by the facing/TargetEngageability hot path.
+		_target.TryGetComponent(out UnitConsciousness consciousness);
 		return consciousness == null || consciousness.IsTargetable;
 	}
 	#endregion

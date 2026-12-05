@@ -74,6 +74,7 @@ public sealed class UnitFactionConfigurator : MonoBehaviour
 			ApplyCamouflage(ResolveCamouflageIndex());
 		ApplyFactionVisualRefreshes();
 		ApplyRoleComponents(isPlayer);
+		GetComponentInChildren<UnitNavLocomotionDriver>(true)?.RefreshUnitCompositionReferences(transform);
 
 		if (m_ReadyHands != null)
 			m_ReadyHands.ApplyDefaultEquippedPose();
@@ -308,6 +309,7 @@ public sealed class UnitFactionConfigurator : MonoBehaviour
 		m_RuntimeConfig.SetTeam(_newTeam);
 		bool isPlayer = _newTeam == UnitTeamId.Player;
 		ApplyRoleComponents(isPlayer);
+		GetComponentInChildren<UnitNavLocomotionDriver>(true)?.RefreshUnitCompositionReferences(transform);
 		RefreshVisionRegistry();
 	}
 

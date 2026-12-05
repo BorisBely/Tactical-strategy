@@ -55,8 +55,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 	[SerializeField, Min(0.1f)] private float m_CornerSmoothingNavMeshSampleRadius = 1.5f;
 	[SerializeField] private bool m_EnableCornerSmoothingMovement;
 	[SerializeField, Min(0.2f)] private float m_ContinuousRouteLookaheadDistance = 0.6f;
-	[Header("Segment Facing (ПКМ по отрезку маршрута)")]
-	[SerializeField, Min(0.5f)] private float m_FacingTurnOverDistance = 5f;
 
 	private static Material s_PathLineMaterial;
 	private static readonly Vector3 s_PathLineYOffset = Vector3.up * 0.03f;
@@ -90,12 +88,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private float m_FacingRotateVelocity;
 	private bool m_FacingSuppressedReady;
 	private bool m_FacingAutoRestoreReady;
-	private bool m_IsInFacingTurn;
 	private FacingArrowMode m_FacingTurnMode;
-	private Vector3 m_FacingTurnStartPos;
-	private float m_FacingTurnStartAngle;
 	private float m_FacingTurnTargetAngle;
-	private float m_FacingTurnDistanceTraveled;
 	private Vector3 m_FacingLookPoint;
 	private FormationSyncGroup m_FormationSyncGroup;
 	private bool m_HasPendingFormationSlotArrivalYaw;
@@ -280,6 +274,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private static bool s_EnableArrowSpacingConstraint = true;
 
 	private ArrowPriorityPhase m_ArrowPriorityPhase;
+	private bool m_ArrowHoldBoundToRoute;
 	private bool m_ArrowTurnScanRequested;
 	private bool m_HasOldTargetAngle;
 	private float m_OldTargetAngle;
@@ -313,12 +308,25 @@ public sealed class RtsUnitMember : MonoBehaviour
 	public bool HasPendingRtsCommand => m_PendingCommandCoroutine != null;
 	public bool IsRotatingToRouteFacing => m_IsRotatingToFacing;
 
+	/// <summary>
+	/// Route facing is allowed to own the root right now. Unlike <see cref="IsRotatingToRouteFacing"/>
+	/// this excludes deferred Run/Sprint intent and route facing that yielded to a combat target.
+	/// </summary>
+	public bool IsRouteFacingEffectivelyApplied =>
+		m_IsRotatingToFacing &&
+		!ShouldYieldRouteFacingToCombatTarget &&
+		!ShouldDeferRouteFacingOverride();
+
+	/// <summary>An explicit arrival-facing command exists; the driver must not invent its own settle.</summary>
+	public bool HasArrivalFacingIntent =>
+		HasExplicitLookDirection || m_HasPendingFormationSlotArrivalYaw;
+
 	/// <summary>Любая стрелка / ручной facing / маршрутный facing — звук не должен перебивать взгляд.</summary>
 	public bool HasExplicitLookDirection
 	{
 		get
 		{
-			if (m_HasWantedFacing || m_IsInFacingTurn)
+			if (m_HasWantedFacing)
 				return true;
 			if (m_ArrowPriorityPhase != ArrowPriorityPhase.None)
 				return true;
@@ -345,7 +353,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	/// <summary>
 	/// Синяя/зелёная hold-стрелка явно держит взгляд по сегменту и не уступает цели.
-	/// Жёлтый разворот, leftover OverrideFacingAngle и wanted-facing уступают поднятому оружию с целью.
+	/// Жёлтый разворот, leftover OverrideFacingAngle и wanted-facing уступают только реально
+	/// engageable цели или ракетному aiming/firing; одно лишь поднятое оружие не блокирует поворот.
 	/// </summary>
 	public bool ShouldYieldRouteFacingToCombatTarget
 	{
@@ -362,13 +371,10 @@ public sealed class RtsUnitMember : MonoBehaviour
 			if (selector.GetEngageableSelectedTarget() != null)
 				return true;
 
-			if (m_RocketLauncherOrderController != null &&
-			    m_RocketLauncherOrderController.IsBusy &&
-			    (m_RocketLauncherOrderController.CurrentPhase == RocketLauncherOrderPhase.Aiming ||
-			     m_RocketLauncherOrderController.CurrentPhase == RocketLauncherOrderPhase.Firing))
-				return true;
-
-			return m_ReadyHands != null && m_ReadyHands.WantsCombatTargetFacing();
+			return m_RocketLauncherOrderController != null &&
+			       m_RocketLauncherOrderController.IsBusy &&
+			       (m_RocketLauncherOrderController.CurrentPhase == RocketLauncherOrderPhase.Aiming ||
+			        m_RocketLauncherOrderController.CurrentPhase == RocketLauncherOrderPhase.Firing);
 		}
 	}
 	public bool IsWaitingAtRouteGate => m_IsWaitingAtRouteGate;
@@ -895,13 +901,17 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (PerformanceIsolation.DisableNavigation || PerformanceIsolation.DisableRtsUnitMember)
 			return false;
 
-		return m_HasActiveDestination || HasQueuedCommands || m_IsRotatingToFacing || m_IsInFacingTurn ||
-		       m_IsWaitingAtRouteGate || HasPendingRtsCommand || m_IsExecutingGrenadeOrder || m_IsExecutingRouteOrder;
+		return m_HasActiveDestination || HasQueuedCommands || m_IsRotatingToFacing ||
+		       m_IsWaitingAtRouteGate || HasPendingRtsCommand || m_IsExecutingGrenadeOrder || m_IsExecutingRouteOrder ||
+		       m_YellowDeferredActive || m_FacingArrowsDirty || m_PersistentFacingIndicator.HasValue ||
+		       (m_ArrowPriorityPhase == ArrowPriorityPhase.Turning &&
+		        m_ActiveArrowPriorityMode == FacingArrowMode.TurnOverDistance);
 	}
 
 	private bool NeedsFacingMaintenance()
 	{
-		return m_IsRotatingToFacing || m_IsInFacingTurn || m_FacingArrowsDirty ||
+		return m_IsRotatingToFacing || m_FacingArrowsDirty ||
+		       m_PersistentFacingIndicator.HasValue ||
 		       m_ArrowPriorityPhase != ArrowPriorityPhase.None ||
 		       (m_HasActiveDestination && m_ActiveFacingArrows != null && m_ActiveFacingArrows.Count > 0);
 	}
@@ -1002,7 +1012,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 			PerfDiagCpu.Begin(PerfDiagBucket.NavFacing);
 			try
 			{
-				UpdateFacingTurn();
 				UpdateArrowPriority();
 				if (m_FacingArrowsDirty)
 					SyncFacingArrows();
@@ -1060,6 +1069,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (agent.remainingDistance > advanceDistance)
 			return;
 
+		if (HasPendingFacingArrowAtActiveWaypoint())
+			return;
+
 		if (m_EnableRouteCornerSmoothing && m_Waypoints.Count >= 2)
 		{
 			Vector3 corner = m_Waypoints[0];
@@ -1078,6 +1090,35 @@ public sealed class RtsUnitMember : MonoBehaviour
 		LogRouteDebugEvent($"EARLY_ADVANCE rem={agent.remainingDistance:F2} intermediate={isIntermediate} {BuildRouteDebugSnapshot()}");
 #endif
 		TryAdvanceRouteQueue();
+	}
+
+	/// <summary>
+	/// Early cutover would remove the waypoint before the 5 Hz arrow check can reach
+	/// the 0.35 m activation radius. If an arrow is bound to this waypoint, let the
+	/// unit arrive normally so the arrow fires at the point, then the queue advances.
+	/// </summary>
+	private bool HasPendingFacingArrowAtActiveWaypoint()
+	{
+		if (m_ActiveFacingArrows == null || m_ActiveFacingArrows.Count == 0)
+			return false;
+		if (m_Waypoints.Count == 0)
+			return false;
+
+		Vector3 waypoint = m_Waypoints[0];
+		for (int i = 0; i < m_ActiveFacingArrows.Count; i++)
+		{
+			FacingArrow arrow = m_ActiveFacingArrows[i];
+			if (arrow.Mode == FacingArrowMode.TurnOnArrival || arrow.ActivateAtSegmentStart)
+				continue;
+			if (arrow.RouteSegmentIndex != 0)
+				continue;
+			if (!TryResolveFacingArrowAnchorForActivation(arrow, out Vector3 anchor))
+				continue;
+			if (IsNearDestination(anchor, waypoint, c_FacingArrowActivationReachRadius))
+				return true;
+		}
+
+		return false;
 	}
 
 	private void AdvanceSmoothingArc()
@@ -1228,6 +1269,11 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (!HasReachedActiveDestination(agent))
 			return;
 
+		// The 5 Hz maintenance tick can miss the small activation window on the
+		// arrival frame. Activate a pending waypoint facing arrow here before the
+		// waypoint is removed and its arrow binding is shifted.
+		TryActivateClosestFacingArrowInRange();
+
 		if (TryActivateFormationSlotArrivalFacing())
 			return;
 
@@ -1236,11 +1282,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		if (ShouldClearFacingOnLegArrival())
 		{
-			if (m_IsInFacingTurn)
-			{
-				ClearFacingTurn(ShouldPreserveHeadingOnLegArrival());
-			}
-			else if (m_HasWantedFacing)
+			if (m_HasWantedFacing)
 			{
 				if (m_IsRotatingToFacing)
 				{
@@ -1268,7 +1310,13 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		if (!m_HasActiveDestination && m_Waypoints.Count == 0 && m_CommandQueue.Count == 0)
 		{
-			ResetActiveArrowFacingHold();
+			// Do not cancel a first-frame arrival facing turn. The route may advance
+			// before the arrow-priority turn has had a chance to finish.
+			bool facingTurnActive =
+				m_ArrowPriorityPhase == ArrowPriorityPhase.Turning ||
+				m_YellowDeferredActive;
+			if (!facingTurnActive)
+				ResetActiveArrowFacingHold();
 			ResetActiveMoveTierWhenIdle();
 			ClearPathSegmentLineGeometry();
 		}
@@ -1505,6 +1553,27 @@ public sealed class RtsUnitMember : MonoBehaviour
 			return 3;
 		if (maxGroup <= 0)
 			return 1;
+		return maxGroup + 1;
+	}
+
+	public int GetNextPlanWaitGroup()
+	{
+		int maxGroup = 0;
+		for (int i = 0; i < m_CommandQueue.Count; i++)
+		{
+			if (m_CommandQueue[i].WaitGroup > maxGroup)
+				maxGroup = m_CommandQueue[i].WaitGroup;
+		}
+
+		if (m_ActiveDestinationWaitGroup > maxGroup)
+			maxGroup = m_ActiveDestinationWaitGroup;
+
+		if (m_IsWaitingAtRouteGate && m_ActiveWaitGroup > maxGroup)
+			maxGroup = m_ActiveWaitGroup;
+
+		if (maxGroup >= 3)
+			return 0;
+
 		return maxGroup + 1;
 	}
 
@@ -3999,9 +4068,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		if (ShouldClearFacingOnLegArrival())
 		{
-			if (m_IsInFacingTurn)
-				ClearFacingTurn(ShouldPreserveHeadingOnLegArrival());
-			else if (m_HasWantedFacing)
+			if (m_HasWantedFacing)
 			{
 				if (!m_IsRotatingToFacing)
 					ClearFacingOverride();
@@ -4016,7 +4083,11 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		if (!m_HasActiveDestination && m_Waypoints.Count == 0 && m_CommandQueue.Count == 0)
 		{
-			ResetActiveArrowFacingHold();
+			bool facingTurnActive =
+				m_ArrowPriorityPhase == ArrowPriorityPhase.Turning ||
+				m_YellowDeferredActive;
+			if (!facingTurnActive)
+				ResetActiveArrowFacingHold();
 			ResetActiveMoveTierWhenIdle();
 			ClearPathSegmentLineGeometry();
 		}
@@ -4046,7 +4117,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 		float _angle,
 		FacingArrowMode _mode = FacingArrowMode.TurnOverDistance,
 		float _groupStaggerDelaySeconds = 0f,
-		bool _showFacingIndicator = false)
+		bool _showFacingIndicator = false,
+		Vector3? _lookPoint = null)
 	{
 		// Латчим intent сразу: иначе ClearPreviewMarkers → ClearWaypoints → CancelPendingCommand
 		// успевает отменить отложенную команду до reaction delay.
@@ -4070,16 +4142,36 @@ public sealed class RtsUnitMember : MonoBehaviour
 			else if (m_LocomotionDriver != null)
 				m_LocomotionDriver.HardStop();
 
-			SetWantedFacingAngle(_angle);
-			if (_showFacingIndicator)
-				SetFacingIndicator(_angle, s_FacingArrowColor);
+			if (_mode == FacingArrowMode.TurnOnArrival)
+			{
+				SetWantedFacingAngle(_angle);
+				if (_showFacingIndicator)
+					SetFacingIndicator(_angle, s_FacingArrowColor);
+				return;
+			}
+
+			m_HasWantedFacing = false;
+			bool hasLookPoint = _mode == FacingArrowMode.LookAtPoint && _lookPoint.HasValue;
+			var arrow = new FacingArrow
+			{
+				Angle = _angle,
+				Mode = _mode,
+				HasLookPoint = hasLookPoint,
+				LookPointWorld = hasLookPoint ? _lookPoint.Value : Vector3.zero,
+			};
+
+			StartFacingTurn(arrow, transform.position, _isActiveSegment: false);
+			m_ArrowHoldBoundToRoute = false;
+
+			if (_showFacingIndicator && _mode == FacingArrowMode.TurnOverDistance)
+				SetFacingIndicatorDuringTurn(_angle, GetFacingArrowColor(_mode));
 		}, _groupStaggerDelaySeconds);
 	}
 
 	/// <summary>
 	/// Q / rotate-to-point: тот же сценарий, что у жёлтой стрелки на маршруте
 	/// (доворот → скан → sector/return/hold). Маршрут и движение не сбрасываются.
-	/// Индикатор-стрелка и callback — после фактического доворота, не в момент клика.
+	/// Индикатор-стрелка видна с начала доворота; callback — после фактического доворота.
 	/// </summary>
 	public void IssueYellowFacingCheckOrder(
 		float _angle,
@@ -4096,6 +4188,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 			};
 			StartFacingTurn(arrow, transform.position, _isActiveSegment: true);
 
+			if (_showFacingIndicator)
+				SetFacingIndicatorDuringTurn(_angle, s_FacingArrowColor);
+
 			m_PendingShowFacingIndicatorAfterTurn = _showFacingIndicator;
 			m_PendingFacingIndicatorAngle = _angle;
 			m_OnFacingTurnReached = _onFacingTurnReached;
@@ -4108,8 +4203,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		m_ArrowPriorityPhase == ArrowPriorityPhase.Turning ||
 		m_ArrowPriorityPhase == ArrowPriorityPhase.YellowReturning ||
 		m_ArrowPriorityPhase == ArrowPriorityPhase.BlueHold ||
-		m_ArrowPriorityPhase == ArrowPriorityPhase.GreenHold ||
-		(m_IsInFacingTurn && IsInMovementManualFacingMode(m_FacingTurnMode));
+			m_ArrowPriorityPhase == ArrowPriorityPhase.GreenHold;
 
 	[System.Obsolete("Use CurrentArrowPriorityPhase instead.")]
 	public bool IsBlueGreenHolding =>
@@ -4157,7 +4251,26 @@ public sealed class RtsUnitMember : MonoBehaviour
 		};
 		m_PersistentFacingIndicatorColor = _color;
 		MarkFacingArrowsDirty();
+		RefreshRouteMaintenanceRegistration();
 		m_FacingIndicatorClearCoroutine = StartCoroutine(ClearFacingIndicatorAfter(FacingIndicatorDurationSeconds));
+	}
+
+	private void SetFacingIndicatorDuringTurn(float _angle, Color _color)
+	{
+		if (m_FacingIndicatorClearCoroutine != null)
+		{
+			StopCoroutine(m_FacingIndicatorClearCoroutine);
+			m_FacingIndicatorClearCoroutine = null;
+		}
+
+		m_PersistentFacingIndicator = new FacingArrow
+		{
+			Angle = _angle,
+			Mode = FacingArrowMode.TurnOverDistance,
+		};
+		m_PersistentFacingIndicatorColor = _color;
+		MarkFacingArrowsDirty();
+		RefreshRouteMaintenanceRegistration();
 	}
 
 	public void ClearFacingIndicator()
@@ -4169,6 +4282,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		}
 		m_PersistentFacingIndicator = null;
 		MarkFacingArrowsDirty();
+		RefreshRouteMaintenanceRegistration();
 	}
 
 	private System.Collections.IEnumerator ClearFacingIndicatorAfter(float _seconds)
@@ -4177,6 +4291,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		m_PersistentFacingIndicator = null;
 		m_FacingIndicatorClearCoroutine = null;
 		MarkFacingArrowsDirty();
+		RefreshRouteMaintenanceRegistration();
 	}
 
 	public float? YellowRememberedAngle =>
@@ -5015,8 +5130,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 	{
 		if (m_ArrowPriorityPhase != ArrowPriorityPhase.None)
 			return true;
-		if (m_IsInFacingTurn)
-			return true;
 		if (m_YellowDeferredActive)
 			return true;
 		if (m_PersistentFacingIndicator.HasValue)
@@ -5118,6 +5231,12 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (!m_HasActiveDestination)
 			return false;
 
+		// Run/Sprint deferral exists to keep movement-facing while actually moving.
+		// Once the unit has stopped, an arrival/in-place facing order must be allowed
+		// to rotate the root even if the segment was ordered as Run/Sprint.
+		if (!IsPhysicallyMoving())
+			return false;
+
 		UnitClickToMove.MoveTier activeTier = m_IsExecutingSmoothingArc
 			? m_SmoothingMoveTier
 			: m_ActiveMoveTier;
@@ -5160,8 +5279,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		{
 			if (m_HasActiveDestination &&
 			    m_HasWantedFacing &&
-			    m_ActiveFacingArrows == null &&
-			    !m_IsInFacingTurn)
+			    m_ActiveFacingArrows == null)
 			{
 				ClearFacingOverride();
 				m_HasWantedFacing = false;
@@ -5177,7 +5295,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		LogMissedFacingArrowsIfAny();
 #endif
 
-		if (m_HasWantedFacing && !m_IsInFacingTurn)
+		if (m_HasWantedFacing)
 		{
 			ClearFacingOverride();
 			m_HasWantedFacing = false;
@@ -5331,6 +5449,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 	{
 		bool preserveYellowTargetMemory = _arrow.Mode == FacingArrowMode.TurnOverDistance;
 		ResetActiveArrowFacingHold(_clearYellowTargetMemory: !preserveYellowTargetMemory);
+		m_ArrowHoldBoundToRoute =
+			m_HasActiveDestination || m_CommandQueue.Count > 0 || m_Waypoints.Count > 0;
 
 		// Facing (incl. green LookAt) cannot stay in route-menu Run — permanent Walk for remaining route.
 		if (_arrow.Mode != FacingArrowMode.TurnOnArrival)
@@ -5342,7 +5462,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		ResolveCachedTargetSelector();
 		if (!m_HasOldTargetAngle &&
 		    m_CachedTargetSelector != null &&
-		    m_CachedTargetSelector.SelectedTarget != null)
+		    m_CachedTargetSelector.GetEngageableSelectedTarget() != null)
 		{
 			Vector3 toTarget = m_CachedTargetSelector.SelectedTarget.position - transform.position;
 			toTarget.y = 0f;
@@ -5388,10 +5508,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		{
 			case FacingArrowMode.TurnOverDistance:
 				m_FacingTurnMode = FacingArrowMode.TurnOverDistance;
-				m_FacingTurnStartPos = _unitPos;
-				m_FacingTurnStartAngle = transform.eulerAngles.y;
 				m_FacingTurnTargetAngle = _arrow.Angle;
-				m_FacingTurnDistanceTraveled = 0f;
 				break;
 
 			case FacingArrowMode.HoldToEnd:
@@ -5401,6 +5518,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 			case FacingArrowMode.LookAtPoint:
 				m_FacingTurnMode = FacingArrowMode.LookAtPoint;
+				m_FacingTurnTargetAngle = _arrow.Angle;
 				m_FacingLookPoint = _arrow.HasLookPoint
 					? ResolveFacingArrowLookPoint(_arrow, _isActiveSegment)
 					: ResolveFacingArrowAnchor(_arrow, _isActiveSegment) +
@@ -5410,9 +5528,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 			case FacingArrowMode.TurnOnArrival:
 				break;
 		}
-
-		// Arrow-priority (TurnOverDistance / Blue / Green) ведёт facing через UpdateArrowPriority, не legacy UpdateFacingTurn.
-		m_IsInFacingTurn = false;
 	}
 
 	private bool IsFinalRouteStopForArrivalFacing()
@@ -5520,65 +5635,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 			m_LocomotionDriver.HardStop();
 	}
 
-	private void UpdateFacingTurn()
-	{
-		if (!m_IsInFacingTurn)
-			return;
-
-		if (m_ArrowPriorityPhase != ArrowPriorityPhase.None)
-			return;
-
-		// Жёлтая стрелка и hold-фазы полностью обслуживаются UpdateArrowPriority — legacy turn не должен
-		// снова выставлять override после PHASE -> None (иначе engage/path дёргаются).
-		if (m_YellowDeferredActive)
-			return;
-
-		if (!m_HasActiveDestination && !IsExecutingMoveOrder())
-		{
-			ClearFacingTurn(ShouldPreserveHeadingOnLegArrival());
-			return;
-		}
-
-		UnitClickToMove.MoveTier activeTier = m_IsExecutingSmoothingArc
-			? m_SmoothingMoveTier
-			: m_ActiveMoveTier;
-		if (IsRunOrSprintMoveTier(activeTier))
-			return;
-
-		switch (m_FacingTurnMode)
-		{
-			case FacingArrowMode.TurnOverDistance:
-			{
-				float dx = transform.position.x - m_FacingTurnStartPos.x;
-				float dz = transform.position.z - m_FacingTurnStartPos.z;
-				float dist = Mathf.Sqrt(dx * dx + dz * dz);
-				m_FacingTurnDistanceTraveled = dist;
-
-				ApplyLocomotionFacingOverride(m_FacingTurnTargetAngle, "FacingTurn.TurnOverDistance");
-
-				if (dist >= m_FacingTurnOverDistance)
-					ClearFacingTurn();
-				break;
-			}
-
-			case FacingArrowMode.HoldToEnd:
-				ApplyLocomotionFacingOverride(m_FacingTurnTargetAngle, "FacingTurn.HoldToEnd");
-				break;
-
-			case FacingArrowMode.LookAtPoint:
-			{
-				Vector3 toLook = m_FacingLookPoint - transform.position;
-				toLook.y = 0f;
-				if (toLook.sqrMagnitude > 0.01f)
-				{
-					float angle = Mathf.Atan2(toLook.x, toLook.z) * Mathf.Rad2Deg;
-					ApplyLocomotionFacingOverride(angle, "FacingTurn.LookAtPoint");
-				}
-				break;
-			}
-		}
-	}
-
 	private void UpdateArrowPriority()
 	{
 		EnforceArrowPriorityLocomotionConstraints();
@@ -5603,6 +5659,24 @@ public sealed class RtsUnitMember : MonoBehaviour
 		}
 
 		UpdateYellowDeferredMonitor();
+		ClearRouteBoundArrowHoldIfRouteEnded();
+	}
+
+	private void ClearRouteBoundArrowHoldIfRouteEnded()
+	{
+		if (!m_ArrowHoldBoundToRoute)
+			return;
+		if (m_ArrowPriorityPhase != ArrowPriorityPhase.BlueHold &&
+		    m_ArrowPriorityPhase != ArrowPriorityPhase.GreenHold &&
+		    m_ArrowPriorityPhase != ArrowPriorityPhase.YellowReturning)
+			return;
+		if (m_HasActiveDestination || m_CommandQueue.Count > 0 || m_Waypoints.Count > 0)
+			return;
+		if (m_ArrowPriorityPhase == ArrowPriorityPhase.Turning)
+			return;
+
+		ResetActiveArrowFacingHold();
+		RefreshRouteMaintenanceRegistration();
 	}
 
 	private void UpdateTurningPhase()
@@ -5676,14 +5750,15 @@ public sealed class RtsUnitMember : MonoBehaviour
 			ClearOldTargetAngle("postScan.sectorHit");
 			m_YellowDeferredActive = true;
 			FinishArrowPriorityTurning(_clearOverride: true);
+			RefreshRouteMaintenanceRegistration();
 			return;
 		}
 
 		if (m_HasOldTargetAngle)
 		{
-			m_IsInFacingTurn = false;
 			m_ArrowPriorityPhase = ArrowPriorityPhase.YellowReturning;
 			ApplyLocomotionFacingOverride(m_OldTargetAngle, "Yellow.returnOldTarget");
+			RefreshRouteMaintenanceRegistration();
 			return;
 		}
 
@@ -5694,6 +5769,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		ClearOldTargetAngle("postScan.fallback");
 		FinishArrowPriorityTurning(_clearOverride: false);
+		RefreshRouteMaintenanceRegistration();
 	}
 
 	private bool HasTargetInYellowArrowScanSector()
@@ -5707,7 +5783,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	private void FinishArrowPriorityTurning(bool _clearOverride)
 	{
-		m_IsInFacingTurn = false;
 		m_ArrowTurnScanRequested = false;
 		m_ArrowPriorityPhase = ArrowPriorityPhase.None;
 
@@ -5719,20 +5794,21 @@ public sealed class RtsUnitMember : MonoBehaviour
 	{
 		if (!m_HasOldTargetAngle)
 		{
-			m_IsInFacingTurn = false;
 			ClearFacingOverride("YellowReturning.noOldTarget");
 			m_ArrowPriorityPhase = ArrowPriorityPhase.None;
+			RefreshRouteMaintenanceRegistration();
 			return;
 		}
 
 		ResolveCachedTargetSelector();
-		if (m_CachedTargetSelector != null && m_CachedTargetSelector.SelectedTarget != null)
+		if (m_CachedTargetSelector != null &&
+		    m_CachedTargetSelector.GetEngageableSelectedTarget() != null)
 		{
 			ClearOldTargetAngle("yellowReturning.targetVisible");
 			m_YellowDeferredActive = true;
-			m_IsInFacingTurn = false;
 			ClearFacingOverride("YellowReturning.targetAcquired");
 			m_ArrowPriorityPhase = ArrowPriorityPhase.None;
+			RefreshRouteMaintenanceRegistration();
 			return;
 		}
 
@@ -5748,11 +5824,13 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (!IsNearYellowArrowPosition())
 		{
 			m_YellowDeferredActive = false;
+			RefreshRouteMaintenanceRegistration();
 			return;
 		}
 
 		ResolveCachedTargetSelector();
-		if (m_CachedTargetSelector != null && m_CachedTargetSelector.SelectedTarget != null)
+		if (m_CachedTargetSelector != null &&
+		    m_CachedTargetSelector.GetEngageableSelectedTarget() != null)
 			return;
 
 		if (!HasActiveMovementIntent)
@@ -5769,7 +5847,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 		m_ActiveArrowPriorityMode = FacingArrowMode.TurnOverDistance;
 		m_FacingTurnMode = FacingArrowMode.TurnOverDistance;
 		m_FacingTurnTargetAngle = m_YellowArrowAngle;
-		m_IsInFacingTurn = false;
 		m_ArrowPriorityPhase = ArrowPriorityPhase.Turning;
 		m_ArrowTurnScanRequested = false;
 	}
@@ -5800,7 +5877,10 @@ public sealed class RtsUnitMember : MonoBehaviour
 		Vector3 toLook = m_FacingLookPoint - unitPos;
 		toLook.y = 0f;
 		if (toLook.sqrMagnitude < 0.01f)
+		{
+			ApplyLocomotionFacingOverride(m_FacingTurnTargetAngle, "GreenHold.keepLastAngle");
 			return;
+		}
 
 		float centerAngle = Mathf.Atan2(toLook.x, toLook.z) * Mathf.Rad2Deg;
 		ResolveCachedVision();
@@ -5832,6 +5912,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private void ClearArrowPriorityState()
 	{
 		m_ArrowPriorityPhase = ArrowPriorityPhase.None;
+		m_ArrowHoldBoundToRoute = false;
 		m_ArrowTurnScanRequested = false;
 		m_YellowDeferredActive = false;
 		m_YellowArrowWorldPos = default;
@@ -5847,7 +5928,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 		ClearArrowPriorityState();
 		if (_clearYellowTargetMemory)
 			ClearOldTargetAngle("reset.hold");
-		m_IsInFacingTurn = false;
 		m_FacingTurnMode = FacingArrowMode.TurnOverDistance;
 		m_FacingRotateVelocity = 0f;
 		m_FacingSuppressedReady = false;
@@ -5890,9 +5970,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 				return true;
 		}
 
-		return m_IsInFacingTurn &&
-		       (m_FacingTurnMode == FacingArrowMode.HoldToEnd ||
-		        m_FacingTurnMode == FacingArrowMode.LookAtPoint);
+		return false;
 	}
 
 	private void ResetArrowHoldForNewRouteArrow(string _reason)
@@ -5959,7 +6037,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 		FacingArrowMode turnMode = m_FacingTurnMode;
 		float targetAngle = m_FacingTurnTargetAngle;
 
-		m_IsInFacingTurn = false;
 		m_FacingTurnMode = FacingArrowMode.TurnOverDistance;
 
 		if (phase == ArrowPriorityPhase.BlueHold ||
@@ -5993,18 +6070,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 		m_FacingRotateVelocity = 0f;
 		m_FacingSuppressedReady = false;
 		m_FacingAutoRestoreReady = false;
-	}
-
-	private bool ShouldPreserveHeadingOnLegArrival()
-	{
-		if (!m_IsInFacingTurn)
-			return false;
-
-		if (m_FacingTurnMode != FacingArrowMode.TurnOverDistance &&
-		    m_FacingTurnMode != FacingArrowMode.HoldToEnd)
-			return false;
-
-		return m_CommandQueue.Count == 0;
 	}
 
 	private float GetEffectiveRotateSpeed()
@@ -6076,17 +6141,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 		    m_ArrowPriorityPhase == ArrowPriorityPhase.YellowReturning)
 			return false;
 
-		if (m_IsInFacingTurn)
-		{
-			if (m_FacingTurnMode == FacingArrowMode.LookAtPoint)
-				return m_CommandQueue.Count == 0;
-
-			if (m_FacingTurnMode == FacingArrowMode.HoldToEnd)
-				return true;
-
-			return true;
-		}
-
 		return m_HasWantedFacing;
 	}
 
@@ -6153,6 +6207,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 				$"hasDest={m_HasActiveDestination} legStart={FormatRoutePoint(m_ActiveRouteSegmentStart)}");
 		}
 #endif
+
+		RefreshRouteMaintenanceRegistration();
 	}
 
 	public static void GetFacingArrowShaftEndpoints(
@@ -6342,8 +6398,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	private bool HasManualRouteFacingActive()
 	{
-		if (m_IsInFacingTurn)
-			return true;
 		if (HasNonArrivalFacingArrows(m_ActiveFacingArrows))
 			return true;
 		if (m_HasWantedFacing)
@@ -6363,11 +6417,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 		}
 
 		return false;
-	}
-
-	private static bool IsInMovementManualFacingMode(FacingArrowMode _mode)
-	{
-		return _mode == FacingArrowMode.HoldToEnd || _mode == FacingArrowMode.LookAtPoint;
 	}
 
 	private bool IsPhysicallyMoving()

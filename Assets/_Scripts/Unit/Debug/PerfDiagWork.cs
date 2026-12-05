@@ -133,6 +133,23 @@ public static class PerfDiagWork
 	public static int NavAnimatorPushSkips;
 	public static int NavAnimatorPushForced;
 	public static int NavFacingEarlySkips;
+	public static int FacingCandidateChecks;
+	public static int FacingArbitrations;
+	public static int FacingErrorEstimates;
+	public static int FacingFingerprints;
+	public static int FacingGatePassed;
+	public static int FacingApplyCalls;
+	public static int FacingRotationWrites;
+	public static int FacingWriteSkips;
+	public static int FacingSkippedNoDirection;
+	public static int FacingSkippedDeadzone;
+	public static int FacingComponentSearches;
+	public static int FacingCompositionRefreshes;
+	public static int FacingContextBuilds;
+	public static int FacingTargetAimReads;
+	public static int NavAgentSnapshots;
+	public static int FacingCombatTargetFrames;
+	public static int FacingModeTransitions;
 	public static int NavAnimatorEarlySkips;
 	public static int AnimEvaluations;
 	public static int AnimEarlyOuts;
@@ -309,6 +326,23 @@ public static class PerfDiagWork
 		NavAnimatorPushSkips = 0;
 		NavAnimatorPushForced = 0;
 		NavFacingEarlySkips = 0;
+		FacingCandidateChecks = 0;
+		FacingArbitrations = 0;
+		FacingErrorEstimates = 0;
+		FacingFingerprints = 0;
+		FacingGatePassed = 0;
+		FacingApplyCalls = 0;
+		FacingRotationWrites = 0;
+		FacingWriteSkips = 0;
+		FacingSkippedNoDirection = 0;
+		FacingSkippedDeadzone = 0;
+		FacingComponentSearches = 0;
+		FacingCompositionRefreshes = 0;
+		FacingContextBuilds = 0;
+		FacingTargetAimReads = 0;
+		NavAgentSnapshots = 0;
+		FacingCombatTargetFrames = 0;
+		FacingModeTransitions = 0;
 		NavAnimatorEarlySkips = 0;
 		AnimEvaluations = 0;
 		AnimEarlyOuts = 0;
@@ -507,6 +541,24 @@ public static class PerfDiagWork
 		_sb.AppendLine("navFacingAppliesPerSec=" + (NavFacingApplies / s).ToString("F1"));
 		_sb.AppendLine("navFacingForced=" + NavFacingForced);
 		_sb.AppendLine("navFacingForcedPerSec=" + (NavFacingForced / s).ToString("F1"));
+		_sb.AppendLine("navFacingEarlySkips=" + NavFacingEarlySkips);
+		_sb.AppendLine("facingCandidateChecks=" + FacingCandidateChecks);
+		_sb.AppendLine("facingArbitrations=" + FacingArbitrations);
+		_sb.AppendLine("facingErrorEstimates=" + FacingErrorEstimates);
+		_sb.AppendLine("facingFingerprints=" + FacingFingerprints);
+		_sb.AppendLine("facingGatePassed=" + FacingGatePassed);
+		_sb.AppendLine("facingApplyCalls=" + FacingApplyCalls);
+		_sb.AppendLine("facingRotationWrites=" + FacingRotationWrites);
+		_sb.AppendLine("facingWriteSkips=" + FacingWriteSkips);
+		_sb.AppendLine("facingSkippedNoDirection=" + FacingSkippedNoDirection);
+		_sb.AppendLine("facingSkippedDeadzone=" + FacingSkippedDeadzone);
+		_sb.AppendLine("facingComponentSearches=" + FacingComponentSearches);
+		_sb.AppendLine("facingCompositionRefreshes=" + FacingCompositionRefreshes);
+		_sb.AppendLine("facingContextBuilds=" + FacingContextBuilds);
+		_sb.AppendLine("facingTargetAimReads=" + FacingTargetAimReads);
+		_sb.AppendLine("navAgentSnapshots=" + NavAgentSnapshots);
+		_sb.AppendLine("facingCombatTargetFrames=" + FacingCombatTargetFrames);
+		_sb.AppendLine("facingModeTransitions=" + FacingModeTransitions);
 		_sb.AppendLine("navAnimatorPushEvaluations=" + NavAnimatorPushEvaluations);
 		_sb.AppendLine("navAnimatorPushEvaluationsPerSec=" + (NavAnimatorPushEvaluations / s).ToString("F1"));
 		_sb.AppendLine("navAnimatorPushSkips=" + NavAnimatorPushSkips);
@@ -619,6 +671,40 @@ public static class PerfDiagWork
 	}
 
 	public static void NoteNavFacingEarlySkip() => NavFacingEarlySkips++;
+
+	public static void NoteFacingCandidateCheck() => FacingCandidateChecks++;
+
+	public static void NoteFacingArbitration() => FacingArbitrations++;
+
+	public static void NoteFacingErrorEstimate() => FacingErrorEstimates++;
+
+	public static void NoteFacingFingerprint() => FacingFingerprints++;
+
+	public static void NoteFacingGatePassed() => FacingGatePassed++;
+
+	public static void NoteFacingApplyCall() => FacingApplyCalls++;
+
+	public static void NoteFacingRotationWrite() => FacingRotationWrites++;
+
+	public static void NoteFacingWriteSkipped() => FacingWriteSkips++;
+
+	public static void NoteFacingSkippedNoDirection() => FacingSkippedNoDirection++;
+
+	public static void NoteFacingSkippedDeadzone() => FacingSkippedDeadzone++;
+
+	public static void NoteFacingComponentSearch() => FacingComponentSearches++;
+
+	public static void NoteFacingCompositionRefresh() => FacingCompositionRefreshes++;
+
+	public static void NoteFacingContextBuild() => FacingContextBuilds++;
+
+	public static void NoteFacingTargetAimRead() => FacingTargetAimReads++;
+
+	public static void NoteNavAgentSnapshot() => NavAgentSnapshots++;
+
+	public static void NoteFacingCombatTargetFrame() => FacingCombatTargetFrames++;
+
+	public static void NoteFacingModeTransition() => FacingModeTransitions++;
 
 	public static void NoteNavAnimatorEarlySkip() => NavAnimatorEarlySkips++;
 

@@ -34,10 +34,15 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	}
 
 	public const string WeaponHoldLayerName = "WeaponHold";
+	private static readonly int s_Stance = Animator.StringToHash(UnitAnimatorWeaponMode.ParamStance);
 	public const string LowReadyStateName = "LowReady";
 	public const string HighReadyStateName = "HighReady";
 	public const string AimingStateName = "Aiming";
 	public const string HipFireStateName = "HipFire";
+	public const string CrouchLowReadyStateName = "Crouch_LowReady";
+	public const string CrouchHighReadyStateName = "Crouch_HighReady";
+	public const string CrouchAimingStateName = "Crouch_Aiming";
+	public const string CrouchHipFireStateName = "Crouch_HipFire";
 
 	#region Serialized Fields
 	[SerializeField] private UnitEquipment m_UnitEquipment;
@@ -68,6 +73,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	private float m_PoseBlendDuration = 0.28f;
 	private int m_LastPoseBlendAdvanceFrame = -1;
 	private int m_WeaponHoldLayerIndex = -1;
+	private int m_LastStance = int.MinValue;
 	private WeaponPoseState m_LastIkPoseSide;
 	private bool m_HasIkPoseSide;
 	private Transform m_WeaponRoot;
@@ -178,6 +184,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 			BeginPoseTransition(desired);
 
 		AdvancePoseBlend();
+		UpdateWeaponHoldStateForStance();
 		NotifyIkPoseSideIfChanged();
 		UpdateWeaponHoldLayerWeight();
 	}
@@ -492,8 +499,10 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 		if (m_WeaponHoldLayerIndex < 0)
 			return;
 
+		int stance = ReadStance();
+		m_LastStance = stance;
 		m_Animator.SetLayerWeight(m_WeaponHoldLayerIndex, ShouldShowWeaponHoldLayer(m_TargetPose) ? 1f : 0f);
-		if (TryGetStateName(m_TargetPose, out string stateName))
+		if (TryGetStateName(m_TargetPose, stance, out string stateName))
 			m_Animator.CrossFadeInFixedTime(stateName, 0.01f, m_WeaponHoldLayerIndex, 0f);
 	}
 
@@ -503,11 +512,26 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 			ResolveWeaponHoldLayer();
 		if (m_WeaponHoldLayerIndex < 0)
 			return;
-		if (!TryGetStateName(_pose, out string stateName))
+
+		int stance = ReadStance();
+		m_LastStance = stance;
+		if (!TryGetStateName(_pose, stance, out string stateName))
 			return;
 
 		m_Animator.CrossFadeInFixedTime(stateName, Mathf.Max(0.01f, _duration), m_WeaponHoldLayerIndex, 0f);
 	}
+
+	private void UpdateWeaponHoldStateForStance()
+	{
+		int stance = ReadStance();
+		if (stance == m_LastStance)
+			return;
+
+		CrossFadeWeaponHold(m_TargetPose, Mathf.Max(0.01f, m_FallbackBlendDuration));
+	}
+
+	private int ReadStance() =>
+		m_Animator != null ? m_Animator.GetInteger(s_Stance) : (int)LocomotionStance.Standing;
 
 	private void UpdateWeaponHoldLayerWeight()
 	{
@@ -519,7 +543,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 			ResolveWeaponHoldLayer();
 		if (m_WeaponHoldLayerIndex < 0)
 			return;
-		if (wasUnresolved && TryGetStateName(m_TargetPose, out _))
+		if (wasUnresolved && TryGetStateName(m_TargetPose, ReadStance(), out _))
 			CrossFadeWeaponHold(m_TargetPose, 0.01f);
 
 		float target = ShouldShowWeaponHoldLayer(m_TargetPose) ? 1f : 0f;
@@ -560,21 +584,22 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 		return true;
 	}
 
-	private static bool TryGetStateName(WeaponPoseState _pose, out string _stateName)
+	private static bool TryGetStateName(WeaponPoseState _pose, int _stance, out string _stateName)
 	{
+		bool crouch = _stance == (int)LocomotionStance.Crouch;
 		switch (_pose)
 		{
 			case WeaponPoseState.LowReady:
-				_stateName = LowReadyStateName;
+				_stateName = crouch ? CrouchLowReadyStateName : LowReadyStateName;
 				return true;
 			case WeaponPoseState.HighReady:
-				_stateName = HighReadyStateName;
+				_stateName = crouch ? CrouchHighReadyStateName : HighReadyStateName;
 				return true;
 			case WeaponPoseState.Aiming:
-				_stateName = AimingStateName;
+				_stateName = crouch ? CrouchAimingStateName : AimingStateName;
 				return true;
 			case WeaponPoseState.HipFire:
-				_stateName = HipFireStateName;
+				_stateName = crouch ? CrouchHipFireStateName : HipFireStateName;
 				return true;
 			default:
 				_stateName = null;

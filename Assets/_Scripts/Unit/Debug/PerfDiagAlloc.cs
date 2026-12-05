@@ -42,6 +42,7 @@ public static class PerfDiagAlloc
 	private static Recorder s_LegacyGc;
 	private static int s_Depth;
 	private static bool s_RecorderReady;
+	private static bool s_EventCountersEnabled;
 	#endregion
 
 	#region Unity Hooks
@@ -50,6 +51,7 @@ public static class PerfDiagAlloc
 	{
 		Reset();
 		DisposeRecorders();
+		s_EventCountersEnabled = false;
 		s_Depth = 0;
 	}
 	#endregion
@@ -73,13 +75,19 @@ public static class PerfDiagAlloc
 			return;
 		if (_bucket < 0 || _bucket >= BucketCount || s_Depth >= s_StackBucket.Length)
 			return;
-		if (!EnsureRecorders())
-			return;
+
+		// Managed allocation sampling does not depend on the profiler recorder.
+		// Event counters are opt-in because enabling the recorder can change
+		// global Profiler state for the rest of the Editor session.
+		if (s_EventCountersEnabled)
+			EnsureRecorders();
 
 		s_StackBucket[s_Depth] = _bucket;
-		s_StackCounter[s_Depth] = ReadCounterBytes();
-		s_StackHeap[s_Depth] = Profiler.GetMonoUsedSizeLong();
-		s_StackEvents[s_Depth] = ReadCounterEvents();
+		s_StackCounter[s_Depth] = s_EventCountersEnabled && s_RecorderReady ? ReadCounterBytes() : 0;
+		// GC.GetAllocatedBytesForCurrentThread is stubbed to zero in this
+		// runtime; GC.GetTotalMemory is the working managed-heap counter.
+		s_StackHeap[s_Depth] = System.GC.GetTotalMemory(false);
+		s_StackEvents[s_Depth] = s_EventCountersEnabled && s_RecorderReady ? ReadCounterEvents() : 0;
 		s_Depth++;
 		s_Calls[_bucket]++;
 	}
@@ -88,19 +96,29 @@ public static class PerfDiagAlloc
 	{
 		if (!PerformanceIsolation.AllocSampler || s_Depth <= 0)
 			return;
-		if (!s_RecorderReady)
-			return;
 
 		s_Depth--;
 		int bucket = s_StackBucket[s_Depth];
-		long counterDelta = ReadCounterBytes() - s_StackCounter[s_Depth];
-		long heapDelta = Profiler.GetMonoUsedSizeLong() - s_StackHeap[s_Depth];
-		int eventDelta = ReadCounterEvents() - s_StackEvents[s_Depth];
-		long deltaBytes = counterDelta > 0 ? counterDelta : (heapDelta > 0 ? heapDelta : 0);
+		bool useRecorder = s_EventCountersEnabled && s_RecorderReady;
+		long counterDelta = useRecorder ? ReadCounterBytes() - s_StackCounter[s_Depth] : 0;
+		long managedDelta = System.GC.GetTotalMemory(false) - s_StackHeap[s_Depth];
+		int eventDelta = useRecorder ? ReadCounterEvents() - s_StackEvents[s_Depth] : 0;
+		// Heap delta is process-wide but synchronous within the scope. The
+		// profiler counter remains a fallback for event counts.
+		long deltaBytes = managedDelta > 0 ? managedDelta : (counterDelta > 0 ? counterDelta : 0);
 		if (deltaBytes > 0)
 			s_Bytes[bucket] += deltaBytes;
 		if (eventDelta > 0)
 			s_Events[bucket] += eventDelta;
+	}
+
+	public static void SetEventCountersEnabled(bool _enabled)
+	{
+		s_EventCountersEnabled = _enabled;
+		if (_enabled)
+			EnsureRecorders();
+		else
+			DisposeRecorders();
 	}
 
 	public static void Append(StringBuilder _sb, int _frames, float _windowSec)
@@ -128,6 +146,16 @@ public static class PerfDiagAlloc
 			_sb.Append(name).Append("EventsPerFrame=").Append((s_Events[i] / frames).ToString("F1")).AppendLine();
 			_sb.Append(name).Append("BytesPerSec=").Append((s_Bytes[i] / sec).ToString("F0")).AppendLine();
 		}
+	}
+
+	public static long GetBytes(int _bucket)
+	{
+		return _bucket >= 0 && _bucket < BucketCount ? s_Bytes[_bucket] : 0L;
+	}
+
+	public static int GetEvents(int _bucket)
+	{
+		return _bucket >= 0 && _bucket < BucketCount ? s_Events[_bucket] : 0;
 	}
 	#endregion
 

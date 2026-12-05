@@ -30,6 +30,59 @@ public sealed class WeaponHoldSuppressionTests
 	}
 
 	[UnityTest]
+	public IEnumerator CrouchSwitch_UsesCrouchWeaponHoldState()
+	{
+		m_Spawned = Object.Instantiate(m_Template, Vector3.zero, Quaternion.identity);
+		m_Spawned.name = "TestWeaponHoldStance";
+		m_Spawned.SetActive(true);
+		yield return null;
+		yield return null;
+
+		Animator animator = m_Spawned.GetComponentInChildren<Animator>(true);
+		UnitAnimatorStance stance = m_Spawned.GetComponentInChildren<UnitAnimatorStance>(true);
+		UnitWeaponReadyHandsLayer readyHands = m_Spawned.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		Assert.That(animator, Is.Not.Null, "unit has no Animator");
+		Assert.That(stance, Is.Not.Null, "unit has no UnitAnimatorStance");
+		Assert.That(readyHands, Is.Not.Null, "unit has no UnitWeaponReadyHandsLayer");
+
+		int weaponHoldLayer = animator.GetLayerIndex(UnitEquippedWeaponPose.WeaponHoldLayerName);
+		Assert.That(weaponHoldLayer, Is.GreaterThanOrEqualTo(0), "animator has no WeaponHold layer");
+
+		readyHands.SetPoseModeWanted(WeaponPoseMode.HighReady, false);
+		yield return WaitForWeaponHoldState(animator, weaponHoldLayer, UnitEquippedWeaponPose.HighReadyStateName);
+		Assert.That(
+			animator.GetCurrentAnimatorStateInfo(weaponHoldLayer).IsName(UnitEquippedWeaponPose.HighReadyStateName),
+			Is.True,
+			"standing unit must use the stand HighReady state");
+
+		stance.RequestCrouch();
+		yield return WaitForWeaponHoldState(animator, weaponHoldLayer, UnitEquippedWeaponPose.CrouchHighReadyStateName);
+		Assert.That(
+			animator.GetCurrentAnimatorStateInfo(weaponHoldLayer).IsName(UnitEquippedWeaponPose.CrouchHighReadyStateName),
+			Is.True,
+			"crouched unit must use the crouch HighReady state");
+
+		stance.RequestStanding();
+		yield return WaitForWeaponHoldState(animator, weaponHoldLayer, UnitEquippedWeaponPose.HighReadyStateName);
+		Assert.That(
+			animator.GetCurrentAnimatorStateInfo(weaponHoldLayer).IsName(UnitEquippedWeaponPose.HighReadyStateName),
+			Is.True,
+			"standing unit must return to the stand HighReady state");
+	}
+
+	private static IEnumerator WaitForWeaponHoldState(Animator _animator, int _layer, string _stateName)
+	{
+		float deadline = Time.realtimeSinceStartup + 3f;
+		while (Time.realtimeSinceStartup < deadline)
+		{
+			if (!_animator.IsInTransition(_layer) &&
+			    _animator.GetCurrentAnimatorStateInfo(_layer).IsName(_stateName))
+				yield break;
+			yield return null;
+		}
+	}
+
+	[UnityTest]
 	public IEnumerator DriverSeat_SuppressesWeaponHold_AndClearReleases()
 	{
 		m_Spawned = Object.Instantiate(m_Template, Vector3.zero, Quaternion.identity);

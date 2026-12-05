@@ -19,6 +19,22 @@ public sealed class WeaponHoldStateMappingTests
 		"HighReady",
 		"Aiming",
 		"HipFire",
+		"Crouch_LowReady",
+		"Crouch_HighReady",
+		"Crouch_Aiming",
+		"Crouch_HipFire",
+	};
+
+	private static readonly Dictionary<string, string> c_ExpectedClips = new Dictionary<string, string>
+	{
+		{ "LowReady", "WeaponHold_LowReady" },
+		{ "HighReady", "WeaponHold_HighReady" },
+		{ "Aiming", "WeaponHold_Aiming" },
+		{ "HipFire", "WeaponHold_HipFire" },
+		{ "Crouch_LowReady", "Crouch_WeaponHold_LowReady" },
+		{ "Crouch_HighReady", "Crouch_WeaponHold_HighReady" },
+		{ "Crouch_Aiming", "Crouch_WeaponHold_Aiming" },
+		{ "Crouch_HipFire", "Crouch_WeaponHold_HipFire" },
 	};
 
 	[Test]
@@ -74,7 +90,19 @@ public sealed class WeaponHoldStateMappingTests
 		}
 
 		for (int i = 0; i < c_StateNames.Length; i++)
-			Assert.That(names.Contains(c_StateNames[i]), Is.True, $"Missing state {c_StateNames[i]}");
+		{
+			string stateName = c_StateNames[i];
+			Assert.That(names.Contains(stateName), Is.True, $"Missing state {stateName}");
+
+			AnimatorState state = FindState(layer.stateMachine, stateName);
+			Assert.That(state, Is.Not.Null, $"Missing state object {stateName}");
+			Assert.That(state.motion, Is.Not.Null, $"State {stateName} has no clip");
+
+			AnimationClip clip = state.motion as AnimationClip;
+			Assert.That(clip, Is.Not.Null, $"State {stateName} motion is not an AnimationClip");
+			Assert.That(clip.name, Is.EqualTo(c_ExpectedClips[stateName]),
+				$"State {stateName} uses clip {clip.name}");
+		}
 
 		Assert.That(names.Contains("NotReady"), Is.False, "NotReady stays on the base body");
 	}
@@ -154,6 +182,18 @@ public sealed class WeaponHoldStateMappingTests
 				Assert.That(seconds, Is.GreaterThan(0f), $"{poses[i]} -> {poses[j]}");
 			}
 		}
+	}
+
+	private static AnimatorState FindState(AnimatorStateMachine _machine, string _name)
+	{
+		ChildAnimatorState[] states = _machine.states;
+		for (int i = 0; i < states.Length; i++)
+		{
+			if (states[i].state != null && states[i].state.name == _name)
+				return states[i].state;
+		}
+
+		return null;
 	}
 
 	private static AnimatorControllerLayer FindLayer(AnimatorController _controller, string _name)

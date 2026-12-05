@@ -81,6 +81,7 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 	[Header("Debug")]
 
 	[SerializeField] private bool m_IsStabilizingOther;
+	private bool m_HasVictimFacingOverride;
 
 	[SerializeField] private RtsUnitMember m_DebugVictim;
 
@@ -147,6 +148,10 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 	public bool IsStabilizingOther => m_IsStabilizingOther;
 
 	public bool IsHealPresentationActive => m_HealPresentationActive;
+
+	/// <summary>True only while the stabilization procedure itself owns the root yaw
+	/// (CoFaceVictim). Distinguishes it from a stale Blue/Green or route override.</summary>
+	public bool HasVictimFacingOverride => m_HasVictimFacingOverride;
 
 	public bool HasActiveSession =>
 		m_IsStabilizingOther || m_HealPresentationActive || m_StabilizeOtherCoroutine != null;
@@ -814,6 +819,7 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 
 	private void SetStabilizeFacingOverride(float? _yawDegrees)
 	{
+		m_HasVictimFacingOverride = _yawDegrees.HasValue;
 		if (m_ClickToMove != null)
 			m_ClickToMove.OverrideFacingAngle = _yawDegrees;
 		if (m_LocomotionDriver != null)

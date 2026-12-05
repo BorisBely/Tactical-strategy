@@ -35,7 +35,15 @@ public static class PerfDiagBucket
 	public const int HealthTick = 29;
 	public const int RouteMaintain = 30;
 	public const int ProjectileTick = 31;
-	public const int Count = 32;
+	public const int NavFacingTotal = 32;
+	public const int NavFacingCandidate = 33;
+	public const int NavFacingArbitrate = 34;
+	public const int NavFacingError = 35;
+	public const int NavFacingFingerprint = 36;
+	public const int NavFacingApply = 37;
+	public const int NavFacingRotationWrite = 38;
+	public const int NavFacingTargetAim = 39;
+	public const int Count = 40;
 
 	public static readonly string[] Names =
 	{
@@ -70,6 +78,14 @@ public static class PerfDiagBucket
 		"audioEmit",
 		"healthTick",
 		"routeMaintain",
-		"projectileTick"
+		"projectileTick",
+		"navFacingTotal",
+		"navFacingCandidate",
+		"navFacingArbitrate",
+		"navFacingError",
+		"navFacingFingerprint",
+		"navFacingApply",
+		"navFacingRotationWrite",
+		"navFacingTargetAim"
 	};
 }
