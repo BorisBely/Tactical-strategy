@@ -19,7 +19,19 @@ public enum SquadValidationCode
 	DeploymentRequiresVehicle,
 	MissingDeploymentPoint,
 	NotEnoughVehicleSeats,
-	EmbarkedCapacityExceeded
+	EmbarkedCapacityExceeded,
+	InvalidRequest,
+	UnitIsInVehicle,
+	UnitUnavailable,
+	TargetSquadMissing,
+	TargetSubgroupMissing,
+	SourceSquadMissing,
+	SubgroupUnitCapacityExceeded,
+	BattleSquadCreationDisabled,
+	BattleReorganizationDisabled,
+	VehicleReassignmentBlocked,
+	UndoUnavailable,
+	RedoUnavailable
 }
 
 public readonly struct SquadValidationIssue

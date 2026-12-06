@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+
+public enum SquadEditingContext
+{
+	Editor,
+	Battle
+}
+
+public enum SquadOperationKind
+{
+	Invalid,
+	CreateSquad,
+	MoveUnits,
+	MoveUnitsToNewSubgroup,
+	MoveSubgroup,
+	MergeSquads,
+	DisbandSquad,
+	RemoveUnits,
+	ReorderSubgroup
+}
+
+public enum SquadOperationStatus
+{
+	Success,
+	NoOp,
+	Rejected
+}
+
+public enum SquadChangeKind
+{
+	None,
+	Created,
+	UnitsMoved,
+	SubgroupMoved,
+	SquadsMerged,
+	SquadDisbanded,
+	UnitsRemoved,
+	SubgroupReordered,
+	Undo,
+	Redo
+}
+
+public enum SquadUnitEditability
+{
+	Editable,
+	InVehicle,
+	Unavailable
+}
+
+public interface ISquadUnitEditabilityProvider
+{
+	SquadUnitEditability GetEditability(UnitId _unitId);
+}
+
+public readonly struct SquadChangedEvent
+{
+	private readonly SquadId[] m_AffectedSquads;
+
+	public SquadChangedEvent(SquadChangeKind _kind, SquadId[] _affectedSquads, bool _fromHistory)
+	{
+		Kind = _kind;
+		FromHistory = _fromHistory;
+		m_AffectedSquads = _affectedSquads ?? Array.Empty<SquadId>();
+	}
+
+	public SquadChangeKind Kind { get; }
+	public bool FromHistory { get; }
+	public IReadOnlyList<SquadId> AffectedSquads => m_AffectedSquads;
+}
+
+public sealed class SquadOperationResult
+{
+	public SquadOperationStatus Status { get; internal set; } = SquadOperationStatus.Rejected;
+	public SquadValidationResult Validation { get; internal set; } = new SquadValidationResult();
+	public IReadOnlyList<SquadId> AffectedSquads { get; internal set; } = Array.Empty<SquadId>();
+
+	public bool IsSuccess => Status == SquadOperationStatus.Success;
+	public bool IsNoOp => Status == SquadOperationStatus.NoOp;
+}
+
+public sealed class SquadOperationPreview
+{
+	public bool CanApply { get; internal set; }
+	public SquadOperationStatus Status { get; internal set; } = SquadOperationStatus.Rejected;
+	public SquadValidationResult Validation { get; internal set; } = new SquadValidationResult();
+	public IReadOnlyList<SquadCardProjection> Cards { get; internal set; } = Array.Empty<SquadCardProjection>();
+	public IReadOnlyList<UnitId> NormalizedUnits { get; internal set; } = Array.Empty<UnitId>();
+	public IReadOnlyList<SquadId> AffectedSquads { get; internal set; } = Array.Empty<SquadId>();
+}
+
+public sealed class SquadOperationRequest
+{
+	private SquadOperationRequest(SquadOperationKind _kind)
+	{
+		Kind = _kind;
+		InsertIndex = -1;
+	}
+
+	public SquadOperationKind Kind { get; }
+	public List<UnitId> Units { get; } = new List<UnitId>();
+	public SquadId SquadId { get; private set; }
+	public SquadId SourceSquadId { get; private set; }
+	public SubgroupId SubgroupId { get; private set; }
+	public int InsertIndex { get; private set; }
+	public int DisplayNumber { get; private set; }
+	public bool ReleaseSourceVehicle { get; private set; }
+
+	public static SquadOperationRequest CreateSquad(IReadOnlyList<UnitId> _units, int _displayNumber = 0)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.CreateSquad);
+		request.DisplayNumber = _displayNumber;
+		AppendUnits(request.Units, _units);
+		return request;
+	}
+
+	public static SquadOperationRequest MoveUnits(
+		IReadOnlyList<UnitId> _units,
+		SquadId _targetSquadId,
+		SubgroupId _targetSubgroupId = default,
+		int _insertIndex = -1)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.MoveUnits);
+		request.SquadId = _targetSquadId;
+		request.SubgroupId = _targetSubgroupId;
+		request.InsertIndex = _insertIndex;
+		AppendUnits(request.Units, _units);
+		return request;
+	}
+
+	public static SquadOperationRequest MoveUnitsToNewSubgroup(
+		IReadOnlyList<UnitId> _units,
+		SquadId _targetSquadId,
+		int _insertIndex = -1)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.MoveUnitsToNewSubgroup);
+		request.SquadId = _targetSquadId;
+		request.InsertIndex = _insertIndex;
+		AppendUnits(request.Units, _units);
+		return request;
+	}
+
+	public static SquadOperationRequest MoveSubgroup(
+		SubgroupId _subgroupId,
+		SquadId _targetSquadId,
+		int _insertIndex = -1)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.MoveSubgroup);
+		request.SubgroupId = _subgroupId;
+		request.SquadId = _targetSquadId;
+		request.InsertIndex = _insertIndex;
+		return request;
+	}
+
+	public static SquadOperationRequest MergeSquads(
+		SquadId _sourceSquadId,
+		SquadId _targetSquadId,
+		bool _releaseSourceVehicle = false)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.MergeSquads);
+		request.SourceSquadId = _sourceSquadId;
+		request.SquadId = _targetSquadId;
+		request.ReleaseSourceVehicle = _releaseSourceVehicle;
+		return request;
+	}
+
+	public static SquadOperationRequest DisbandSquad(SquadId _squadId)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.DisbandSquad);
+		request.SquadId = _squadId;
+		return request;
+	}
+
+	public static SquadOperationRequest RemoveUnits(IReadOnlyList<UnitId> _units)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.RemoveUnits);
+		AppendUnits(request.Units, _units);
+		return request;
+	}
+
+	public static SquadOperationRequest ReorderSubgroup(
+		SquadId _squadId,
+		SubgroupId _subgroupId,
+		int _targetIndex)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.ReorderSubgroup);
+		request.SquadId = _squadId;
+		request.SubgroupId = _subgroupId;
+		request.InsertIndex = _targetIndex;
+		return request;
+	}
+
+	private static void AppendUnits(List<UnitId> _target, IReadOnlyList<UnitId> _units)
+	{
+		if (_units == null)
+			return;
+
+		for (int i = 0; i < _units.Count; i++)
+			_target.Add(_units[i]);
+	}
+}

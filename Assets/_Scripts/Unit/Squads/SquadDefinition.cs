@@ -63,7 +63,10 @@ public sealed class SubgroupDefinition
 		if (_unitId.IsEmpty || m_UnitIds.Contains(_unitId))
 			return false;
 
-		int index = Mathf.Clamp(_index, 0, m_UnitIds.Count);
+		int index = _index < 0
+			? m_UnitIds.Count
+			: Mathf.Clamp(_index, 0, m_UnitIds.Count);
+
 		m_UnitIds.Insert(index, _unitId);
 		return true;
 	}
@@ -175,7 +178,11 @@ public sealed class SquadDefinition
 		if (IndexOfSubgroup(_subgroup.Id) >= 0)
 			return false;
 
-		m_Subgroups.Insert(Mathf.Clamp(_index, 0, m_Subgroups.Count), _subgroup);
+		int index = _index < 0
+			? m_Subgroups.Count
+			: Mathf.Clamp(_index, 0, m_Subgroups.Count);
+
+		m_Subgroups.Insert(index, _subgroup);
 		return true;
 	}
 
@@ -197,7 +204,11 @@ public sealed class SquadDefinition
 
 		SubgroupDefinition subgroup = m_Subgroups[index];
 		m_Subgroups.RemoveAt(index);
-		m_Subgroups.Insert(Mathf.Clamp(_targetIndex, 0, m_Subgroups.Count), subgroup);
+		int targetIndex = _targetIndex < 0
+			? m_Subgroups.Count
+			: Mathf.Clamp(_targetIndex, 0, m_Subgroups.Count);
+
+		m_Subgroups.Insert(targetIndex, subgroup);
 		return true;
 	}
 }

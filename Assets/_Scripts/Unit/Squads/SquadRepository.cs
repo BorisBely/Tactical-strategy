@@ -97,11 +97,19 @@ public sealed class SquadRepository
 	internal SquadDefinition AddSquad(int _displayNumber = 0)
 	{
 		SquadId squadId = SquadId.New();
-		int displayNumber = _displayNumber > 0 ? _displayNumber : ResolveSmallestFreeDisplayNumber();
-		SquadDefinition squad = new SquadDefinition(squadId, displayNumber);
+		return AddSquadWithId(squadId, _displayNumber);
+	}
 
-		m_Squads.Add(squadId, squad);
-		m_Order.Add(squadId);
+	internal SquadDefinition AddSquadWithId(SquadId _squadId, int _displayNumber)
+	{
+		if (_squadId.IsEmpty || m_Squads.ContainsKey(_squadId))
+			return null;
+
+		int displayNumber = _displayNumber > 0 ? _displayNumber : ResolveSmallestFreeDisplayNumber();
+		SquadDefinition squad = new SquadDefinition(_squadId, displayNumber);
+
+		m_Squads.Add(_squadId, squad);
+		m_Order.Add(_squadId);
 		return squad;
 	}
 
@@ -133,16 +141,20 @@ public sealed class SquadRepository
 
 	internal SubgroupDefinition AddSubgroup(SquadId _squadId, string _displayName = null)
 	{
+		return AddSubgroupWithId(_squadId, SubgroupId.New(), _displayName);
+	}
+
+	internal SubgroupDefinition AddSubgroupWithId(SquadId _squadId, SubgroupId _subgroupId, string _displayName = null)
+	{
 		SquadDefinition squad = GetSquad(_squadId);
-		if (squad == null)
+		if (squad == null || _subgroupId.IsEmpty || m_SubgroupOwners.ContainsKey(_subgroupId))
 			return null;
 
-		SubgroupId subgroupId = SubgroupId.New();
-		SubgroupDefinition subgroup = squad.AddSubgroup(subgroupId, _displayName);
+		SubgroupDefinition subgroup = squad.AddSubgroup(_subgroupId, _displayName);
 		if (subgroup == null)
 			return null;
 
-		m_SubgroupOwners.Add(subgroupId, _squadId);
+		m_SubgroupOwners.Add(_subgroupId, _squadId);
 		return subgroup;
 	}
 
@@ -169,6 +181,39 @@ public sealed class SquadRepository
 	{
 		SquadDefinition squad = GetSquad(_squadId);
 		return squad != null && squad.MoveSubgroup(_subgroupId, _targetIndex);
+	}
+
+	internal bool TryMoveSubgroup(SubgroupId _subgroupId, SquadId _targetSquadId, int _targetIndex)
+	{
+		if (!m_SubgroupOwners.TryGetValue(_subgroupId, out SquadId sourceSquadId))
+			return false;
+
+		SquadDefinition sourceSquad = GetSquad(sourceSquadId);
+		SquadDefinition targetSquad = GetSquad(_targetSquadId);
+		if (sourceSquad == null || targetSquad == null)
+			return false;
+
+		if (sourceSquadId == _targetSquadId)
+			return sourceSquad.MoveSubgroup(_subgroupId, _targetIndex);
+
+		SubgroupDefinition subgroup = sourceSquad.FindSubgroup(_subgroupId);
+		if (subgroup == null)
+			return false;
+
+		int sourceIndex = sourceSquad.IndexOfSubgroup(_subgroupId);
+		sourceSquad.RemoveSubgroup(_subgroupId);
+		if (!targetSquad.InsertSubgroup(_targetIndex, subgroup))
+		{
+			sourceSquad.InsertSubgroup(sourceIndex, subgroup);
+			return false;
+		}
+
+		m_SubgroupOwners[_subgroupId] = _targetSquadId;
+
+		for (int i = 0; i < subgroup.UnitIds.Count; i++)
+			m_Membership[subgroup.UnitIds[i]] = new SquadMembership(_targetSquadId, _subgroupId);
+
+		return true;
 	}
 
 	internal bool TryAddUnit(SquadId _squadId, SubgroupId _subgroupId, UnitId _unitId)
@@ -222,8 +267,10 @@ public sealed class SquadRepository
 		if (sourceIndex < 0)
 			return false;
 
+		int targetIndex = _targetIndex < 0 ? targetSubgroup.UnitCount : _targetIndex;
+
 		sourceSubgroup.RemoveUnit(_unitId);
-		if (!targetSubgroup.InsertUnit(_targetIndex, _unitId))
+		if (!targetSubgroup.InsertUnit(targetIndex, _unitId))
 		{
 			sourceSubgroup.InsertUnit(sourceIndex, _unitId);
 			return false;
@@ -295,6 +342,123 @@ public sealed class SquadRepository
 		m_Membership.Clear();
 		m_VehicleAssignments.Clear();
 		m_SubgroupOwners.Clear();
+	}
+
+	public SquadModelSnapshot CaptureSnapshot()
+	{
+		SquadModelSnapshot snapshot = new SquadModelSnapshot();
+
+		for (int i = 0; i < m_Order.Count; i++)
+		{
+			SquadDefinition squad = GetSquad(m_Order[i]);
+			if (squad == null)
+				continue;
+
+			SquadSnapshot squadSnapshot = new SquadSnapshot
+			{
+				Id = squad.Id,
+				DisplayNumber = squad.DisplayNumber,
+				DisplayName = squad.DisplayName,
+				Hotkey = squad.Hotkey,
+				AssignedVehicle = squad.AssignedVehicle,
+				Deployment = squad.Deployment,
+				DeploymentPoint = squad.DeploymentPoint,
+				Lifecycle = squad.Lifecycle,
+				Color = squad.Visuals.Color,
+				IconId = squad.Visuals.IconId
+			};
+
+			for (int j = 0; j < squad.Subgroups.Count; j++)
+			{
+				SubgroupDefinition subgroup = squad.Subgroups[j];
+				SubgroupSnapshot subgroupSnapshot = new SubgroupSnapshot
+				{
+					Id = subgroup.Id,
+					DisplayName = subgroup.DisplayName
+				};
+
+				for (int k = 0; k < subgroup.UnitIds.Count; k++)
+					subgroupSnapshot.UnitIds.Add(subgroup.UnitIds[k]);
+
+				squadSnapshot.Subgroups.Add(subgroupSnapshot);
+			}
+
+			snapshot.Squads.Add(squadSnapshot);
+		}
+
+		return snapshot;
+	}
+
+	public void RestoreSnapshot(SquadModelSnapshot _snapshot)
+	{
+		if (_snapshot == null)
+			throw new ArgumentNullException(nameof(_snapshot));
+
+		Clear();
+
+		for (int i = 0; i < _snapshot.Squads.Count; i++)
+		{
+			SquadSnapshot squadSnapshot = _snapshot.Squads[i];
+			SquadDefinition squad = AddSquadWithId(squadSnapshot.Id, squadSnapshot.DisplayNumber);
+			if (squad == null)
+			{
+				Clear();
+				throw new InvalidOperationException($"Cannot restore squad {squadSnapshot.Id}: duplicate or empty id.");
+			}
+
+			squad.DisplayName = squadSnapshot.DisplayName;
+			squad.Hotkey = squadSnapshot.Hotkey;
+			squad.Deployment = squadSnapshot.Deployment;
+			squad.DeploymentPoint = squadSnapshot.DeploymentPoint;
+			squad.Lifecycle = squadSnapshot.Lifecycle;
+			squad.Visuals.Color = squadSnapshot.Color;
+			squad.Visuals.IconId = squadSnapshot.IconId;
+
+			for (int j = 0; j < squadSnapshot.Subgroups.Count; j++)
+			{
+				SubgroupSnapshot subgroupSnapshot = squadSnapshot.Subgroups[j];
+				SubgroupDefinition subgroup = AddSubgroupWithId(
+					squad.Id,
+					subgroupSnapshot.Id,
+					subgroupSnapshot.DisplayName);
+
+				if (subgroup == null)
+				{
+					Clear();
+					throw new InvalidOperationException($"Cannot restore subgroup {subgroupSnapshot.Id}.");
+				}
+
+				for (int k = 0; k < subgroupSnapshot.UnitIds.Count; k++)
+				{
+					UnitId unitId = subgroupSnapshot.UnitIds[k];
+					if (!TryAddUnit(squad.Id, subgroup.Id, unitId))
+					{
+						Clear();
+						throw new InvalidOperationException($"Cannot restore unit {unitId} into subgroup {subgroup.Id}.");
+					}
+				}
+			}
+
+			if (squadSnapshot.AssignedVehicle.HasValue
+			    && !TryAssignVehicle(squad.Id, squadSnapshot.AssignedVehicle.Value))
+			{
+				Clear();
+				throw new InvalidOperationException($"Cannot restore vehicle for squad {squad.Id}.");
+			}
+		}
+
+		if (!TryValidateIntegrity(out string error))
+		{
+			Clear();
+			throw new InvalidOperationException($"Restored squad state is inconsistent: {error}");
+		}
+	}
+
+	public SquadRepository Clone()
+	{
+		SquadRepository clone = new SquadRepository();
+		clone.RestoreSnapshot(CaptureSnapshot());
+		return clone;
 	}
 
 	public bool TryValidateIntegrity(out string _error)
