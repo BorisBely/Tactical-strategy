@@ -201,10 +201,10 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 			GameObject panelGo = new GameObject("ShootingRangePanel", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
 			panelGo.transform.SetParent(m_CanvasRoot.transform, false);
 			m_PanelRoot = panelGo.GetComponent<RectTransform>();
-			m_PanelRoot.anchorMin = new Vector2(1f, 1f);
-			m_PanelRoot.anchorMax = new Vector2(1f, 1f);
-			m_PanelRoot.pivot = new Vector2(1f, 1f);
-			m_PanelRoot.anchoredPosition = new Vector2(-16f, -16f);
+			m_PanelRoot.anchorMin = new Vector2(1f, 0f);
+			m_PanelRoot.anchorMax = new Vector2(1f, 0f);
+			m_PanelRoot.pivot = new Vector2(1f, 0f);
+			m_PanelRoot.anchoredPosition = new Vector2(-16f, 16f);
 			m_PanelRoot.sizeDelta = new Vector2(320f, 0f);
 
 			Image panelImage = panelGo.GetComponent<Image>();
@@ -214,7 +214,7 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 			VerticalLayoutGroup layout = panelGo.GetComponent<VerticalLayoutGroup>();
 			layout.padding = new RectOffset(12, 12, 12, 12);
 			layout.spacing = 8f;
-			layout.childAlignment = TextAnchor.UpperRight;
+			layout.childAlignment = TextAnchor.LowerRight;
 			layout.childControlWidth = true;
 			layout.childControlHeight = true;
 			layout.childForceExpandWidth = true;
@@ -733,7 +733,7 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 
 		VerticalLayoutGroup layout = contentGo.GetComponent<VerticalLayoutGroup>();
 		layout.spacing = 4f;
-		layout.childAlignment = TextAnchor.UpperRight;
+		layout.childAlignment = TextAnchor.LowerRight;
 		layout.childControlWidth = true;
 		layout.childControlHeight = true;
 		layout.childForceExpandWidth = true;
