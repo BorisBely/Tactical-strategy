@@ -228,6 +228,13 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	private Quaternion m_WeaponVisualLocalToRoot = Quaternion.identity;
 	private bool m_WeaponVisualAimApplied;
 	private int m_LastWeaponVisualAimFrame = -1;
+	private bool m_NoTargetAimSettled;
+	private float m_NoTargetAimSettledBodyYaw;
+	private WeaponPoseState m_NoTargetAimSettledPose;
+	private float m_NoTargetAimLastApplyTime;
+	private const float c_NoTargetAimSettleDegrees = 1.25f;
+	private const float c_NoTargetAimBodyYawTolerance = 0.35f;
+	private const float c_NoTargetAimMovingRefreshSeconds = 0.2f;
 	private int m_CachedWeaponVisualAimFrame = -1;
 	private Transform m_CachedWeaponVisualAimTarget;
 	private Vector3 m_CachedWeaponVisualAimPoint;
@@ -1961,6 +1968,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		}
 		m_CachedWeaponVisualAimFrame = -1;
 		m_CachedWeaponVisualAimTarget = null;
+		m_NoTargetAimSettled = false;
+		m_WeaponVisualAimApplied = false;
 	}
 
 	private void RestoreWeaponVisualAim()
@@ -1968,6 +1977,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		if (m_WeaponAimRoot != null && m_WeaponVisualAimApplied)
 			m_WeaponAimRoot.localRotation = m_WeaponAimRootAuthoredLocal;
 		m_WeaponVisualAimApplied = false;
+		m_NoTargetAimSettled = false;
 	}
 
 	/// <summary>
@@ -2009,6 +2019,30 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			m_DebugWeaponVisualAimAngleDegrees = 0f;
 			RestoreWeaponVisualAim();
 			return;
+		}
+
+		if (noTargetAim && m_NoTargetAimSettled && !_force)
+		{
+			float bodyYaw = transform.eulerAngles.y;
+			bool bodyStill =
+				m_NoTargetAimSettledPose == pose &&
+				Mathf.Abs(Mathf.DeltaAngle(bodyYaw, m_NoTargetAimSettledBodyYaw)) <= c_NoTargetAimBodyYawTolerance;
+			bool refreshDue = IsLocomotionMovingNow() &&
+			                  Time.time - m_NoTargetAimLastApplyTime >= c_NoTargetAimMovingRefreshSeconds;
+			bool aligned = false;
+			if (UnitHorizontalFacingUtility.TryGetBarrelForwardXZ(m_UnitEquipment, out Vector3 barrelFwd))
+			{
+				Vector3 bodyFwd = transform.forward;
+				bodyFwd.y = 0f;
+				aligned = bodyFwd.sqrMagnitude > 1e-6f &&
+				          Vector3.Angle(bodyFwd.normalized, barrelFwd) <= c_NoTargetAimSettleDegrees;
+			}
+
+			if (bodyStill && aligned && !refreshDue)
+			{
+				m_DebugWeaponVisualAimAngleDegrees = 0f;
+				return;
+			}
 		}
 
 		Vector3 aimPoint = active
@@ -2054,11 +2088,23 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		if (m_DebugWeaponVisualAimAngleDegrees < c_WeaponVisualAimWriteThresholdDegrees)
 		{
 			aimRoot.localRotation = startLocal;
+			if (noTargetAim)
+				MarkNoTargetAimSettled(pose);
 			return;
 		}
 
 		aimRoot.localRotation = targetLocal;
 		m_WeaponVisualAimApplied = true;
+		if (noTargetAim)
+			MarkNoTargetAimSettled(pose);
+	}
+
+	private void MarkNoTargetAimSettled(WeaponPoseState _pose)
+	{
+		m_NoTargetAimSettled = true;
+		m_NoTargetAimSettledBodyYaw = transform.eulerAngles.y;
+		m_NoTargetAimSettledPose = _pose;
+		m_NoTargetAimLastApplyTime = Time.time;
 	}
 
 	private Vector3 GetCachedTargetAimPointWorld(Transform _targetRoot)

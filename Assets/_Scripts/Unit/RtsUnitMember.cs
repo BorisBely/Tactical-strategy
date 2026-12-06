@@ -261,6 +261,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 #endif
 	private List<FacingArrow> m_ActiveFacingArrows;
 	private int m_LastFacingArrowScanFrame = -1;
+	private int m_FacingArrowAheadScanFrame = -1;
+	private bool m_FacingArrowAheadInLookahead;
+	private float m_FacingArrowAheadLookahead;
 	private bool m_DeferredAdvanceAfterArrowTurn;
 	private float m_DeferredAdvanceStartTime;
 	private int m_ActiveWaitGroup;
@@ -1158,6 +1161,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 	{
 		if (m_ActiveFacingArrows == null || m_ActiveFacingArrows.Count == 0)
 			return false;
+		if (m_FacingArrowAheadScanFrame == Time.frameCount &&
+		    Mathf.Abs(m_FacingArrowAheadLookahead - _lookahead) <= 0.001f)
+			return m_FacingArrowAheadInLookahead;
 
 		Vector3 unitPos = transform.position;
 		float reach = Mathf.Max(0f, _lookahead) + c_FacingArrowActivationReachRadius;
@@ -5490,6 +5496,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		bool bestCrossed = false;
 		float bestPrevT = 0f;
 		bool bestHadPrevT = false;
+		bool scanHasArrowAhead = false;
 
 		for (int i = 0; i < m_ActiveFacingArrows.Count; i++)
 		{
@@ -5517,9 +5524,19 @@ public sealed class RtsUnitMember : MonoBehaviour
 				unitPos,
 				out Vector3 scanAnchor,
 				out float scanDist,
-				out float _,
-				out _,
-				out string scanReason);
+				out string scanReason,
+				unitT,
+				hasUnitT);
+
+			if (hasUnitT &&
+			    unitT + 0.001f < arrowT &&
+			    IsNearDestination(
+				    unitPos,
+				    scanAnchor,
+				    m_ContinuousRouteLookaheadDistance + c_FacingArrowActivationReachRadius))
+			{
+				scanHasArrowAhead = true;
+			}
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 			if (MovementTrace.ShouldWrite(UnitActionLog.RouteArrow) &&
@@ -5553,6 +5570,10 @@ public sealed class RtsUnitMember : MonoBehaviour
 				bestHadPrevT = hadPrevT;
 			}
 		}
+
+		m_FacingArrowAheadInLookahead = scanHasArrowAhead;
+		m_FacingArrowAheadLookahead = m_ContinuousRouteLookaheadDistance;
+		m_FacingArrowAheadScanFrame = Time.frameCount;
 
 		if (bestIndex < 0)
 			return false;
@@ -5610,10 +5631,31 @@ public sealed class RtsUnitMember : MonoBehaviour
 		out bool _hasUnitSegmentT,
 		out string _reachReason)
 	{
+		_hasUnitSegmentT = TryGetRouteSegmentProgressForUnit(
+			_arrow.RouteSegmentIndex,
+			_unitPos,
+			out _unitSegmentT);
+		return EvaluateFacingArrowReach(
+			_arrow,
+			_unitPos,
+			out _anchorWorld,
+			out _planarDist,
+			out _reachReason,
+			_unitSegmentT,
+			_hasUnitSegmentT);
+	}
+
+	private bool EvaluateFacingArrowReach(
+		in FacingArrow _arrow,
+		Vector3 _unitPos,
+		out Vector3 _anchorWorld,
+		out float _planarDist,
+		out string _reachReason,
+		float _unitSegmentT,
+		bool _hasUnitSegmentT)
+	{
 		_anchorWorld = default;
 		_planarDist = float.MaxValue;
-		_unitSegmentT = 0f;
-		_hasUnitSegmentT = false;
 		_reachReason = "invalidAnchor";
 
 		if (!TryResolveFacingArrowAnchorForActivation(_arrow, out _anchorWorld))
@@ -5622,7 +5664,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 		float dx = _unitPos.x - _anchorWorld.x;
 		float dz = _unitPos.z - _anchorWorld.z;
 		_planarDist = Mathf.Sqrt(dx * dx + dz * dz);
-		_hasUnitSegmentT = TryGetRouteSegmentProgressForUnit(_arrow.RouteSegmentIndex, _unitPos, out _unitSegmentT);
 
 		if (_planarDist <= c_FacingArrowActivationReachRadius)
 		{
@@ -8170,6 +8211,11 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	private void UpdateRouteDebugPeriodicState()
 	{
+		if (!RouteMovementDebug.LoggingEnabled &&
+		    !MovementTrace.AnyFileOutput &&
+		    !MovementTrace.DrawOnGuiForSelected &&
+		    !m_DrawRouteMovementDebug)
+			return;
 		if (m_Waypoints.Count == 0 && m_CommandQueue.Count == 0 && !m_HasActiveDestination &&
 		    !m_IsWaitingAtRouteGate)
 			return;
@@ -8214,6 +8260,11 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	private string BuildRouteDebugSnapshot()
 	{
+		bool traceDetail =
+			m_DrawRouteMovementDebug ||
+			MovementTrace.DrawOnGuiForSelected ||
+			RouteMovementDebug.LoggingEnabled ||
+			MovementTrace.AnyFileOutput;
 		NavMeshAgent agent = GetComponent<NavMeshAgent>();
 		float remaining = -1f;
 		float speed = 0f;
@@ -8240,10 +8291,18 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		string wp0 = m_Waypoints.Count > 0 ? FormatRoutePoint(m_Waypoints[0]) : "none";
 		string wp1 = m_Waypoints.Count > 1 ? FormatRoutePoint(m_Waypoints[1]) : "none";
-		string arrowInfo = m_ActiveFacingArrows != null && m_ActiveFacingArrows.Count > 0
-			? $" pendingArrows={m_ActiveFacingArrows.Count} arrowPhase={m_ArrowPriorityPhase} " +
-			  $"pending=[{FormatFacingArrowListDebug(m_ActiveFacingArrows)}]"
-			: $" arrowPhase={m_ArrowPriorityPhase}";
+		string arrowInfo;
+		if (m_ActiveFacingArrows != null && m_ActiveFacingArrows.Count > 0)
+		{
+			arrowInfo = traceDetail
+				? $" pendingArrows={m_ActiveFacingArrows.Count} arrowPhase={m_ArrowPriorityPhase} " +
+				  $"pending=[{FormatFacingArrowListDebug(m_ActiveFacingArrows)}]"
+				: $" pendingArrows={m_ActiveFacingArrows.Count} arrowPhase={m_ArrowPriorityPhase}";
+		}
+		else
+		{
+			arrowInfo = $" arrowPhase={m_ArrowPriorityPhase}";
+		}
 
 		float bodyYaw = transform.eulerAngles.y;
 		float moveYaw = float.NaN;
@@ -8254,8 +8313,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 			moveYaw = Mathf.Atan2(velocity.x, velocity.z) * Mathf.Rad2Deg;
 		}
 
-		string driverInfo = "driver=none";
-		if (m_LocomotionDriver != null)
+		string driverInfo = traceDetail ? "driver=none" : "driver=off";
+		if (traceDetail && m_LocomotionDriver != null)
 		{
 			driverInfo =
 				$"driverFace={m_LocomotionDriver.DebugFacingMode} " +
