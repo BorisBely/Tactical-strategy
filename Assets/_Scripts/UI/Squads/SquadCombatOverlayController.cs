@@ -619,6 +619,13 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			return;
 		}
 
+		if (keyboard.uKey.isPressed
+		    && RtsUnitSelectionManager.Instance != null
+		    && RtsUnitSelectionManager.Instance.HasSelectedVehicle)
+		{
+			return;
+		}
+
 		int digit = ReadDigit(keyboard);
 		if (digit == 0)
 			return;

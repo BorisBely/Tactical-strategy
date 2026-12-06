@@ -850,6 +850,13 @@ public sealed partial class RtsUnitSelectionManager
 		if (Keyboard.current == null)
 			return;
 
+		if (MissionPrepScreenBindings.Instance != null
+		    && MissionPrepScreenBindings.Instance.IsMissionPrepOpen)
+		{
+			m_DisembarkDigitChord = false;
+			return;
+		}
+
 		m_VehicleEKeyConsumed = false;
 
 		if (m_SelectedVehicle != null && Keyboard.current.fKey.wasPressedThisFrame)

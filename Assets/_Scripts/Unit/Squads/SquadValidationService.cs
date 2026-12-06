@@ -31,7 +31,9 @@ public enum SquadValidationCode
 	BattleReorganizationDisabled,
 	VehicleReassignmentBlocked,
 	UndoUnavailable,
-	RedoUnavailable
+	RedoUnavailable,
+	MissionInvariantViolation,
+	VehicleAssignedToSquad
 }
 
 public readonly struct SquadValidationIssue

@@ -20,6 +20,9 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	private RectTransform m_MissionContent;
 	private RectTransform m_BaseContent;
 	private RectTransform m_CardList;
+	private RectTransform m_FreeSection;
+	private RectTransform m_FreeGrid;
+	private TMP_Text m_FreeCountText;
 	private TMP_Text m_StatusText;
 	private TMP_Text m_InspectorText;
 	private Button m_ActionButton;
@@ -130,6 +133,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			m_BuiltCardCount++;
 		}
 
+		RefreshFreeMissionSection();
 		RefreshInspector();
 		RefreshStatus();
 
@@ -238,9 +242,10 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		SetLayout(header, -1f, 88f, true, false);
 
 		RectTransform topRow = CreateRow("TopRow", header.transform, 28f);
-		CreateButton(topRow, "＋ Отряд", CreateSquadDraft, 88f, 24f);
-		m_UndoButton = CreateButton(topRow, "Отменить", HandleUndo, 82f, 24f);
-		m_RedoButton = CreateButton(topRow, "Повторить", HandleRedo, 82f, 24f);
+		CreateButton(topRow, "＋ Отряд", CreateSquadDraft, 78f, 24f);
+		CreateButton(topRow, "Начать", HandleStartMission, 58f, 24f);
+		m_UndoButton = CreateButton(topRow, "Отменить", HandleUndo, 74f, 24f);
+		m_RedoButton = CreateButton(topRow, "Повторить", HandleRedo, 74f, 24f);
 		m_StatusText = CreateText(topRow, string.Empty, 12f, TextAlignmentOptions.MidlineLeft, InventoryUiTheme.PrimaryText, true);
 		m_StatusText.enableWordWrapping = false;
 		m_StatusText.overflowMode = TextOverflowModes.Ellipsis;
@@ -253,6 +258,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		m_DeploymentButton.gameObject.SetActive(false);
 		m_ActionButton = CreateButton(inspectorRow, "Расформировать", HandleActionClicked, 126f, 22f);
 		m_ActionButton.gameObject.SetActive(false);
+
+		BuildFreeMissionSection();
 
 		GameObject list = new GameObject("SquadCards", typeof(RectTransform));
 		list.transform.SetParent(m_MissionContent, false);
@@ -272,9 +279,143 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 		GameObject reserve = CreateBackground("SquadReserveDrop", m_MissionContent, new Color(0.16f, 0.16f, 0.16f, 0.65f));
 		SetLayout(reserve, -1f, 30f, true, false);
-		CreateTextStretch(reserve.transform, "Перетащите сюда, чтобы убрать из отряда", 11f, TextAlignmentOptions.Midline, InventoryUiTheme.SectionHeaderText);
+		CreateTextStretch(reserve.transform, "Перетащите сюда, чтобы исключить из миссии", 11f, TextAlignmentOptions.Midline, InventoryUiTheme.SectionHeaderText);
 		MissionPrepSquadBoardDropZone reserveZone = reserve.AddComponent<MissionPrepSquadBoardDropZone>();
 		reserveZone.Configure(_cell => TryDropCellToReserve(_cell), HandleDropUnitToReserve);
+	}
+
+	private void BuildFreeMissionSection()
+	{
+		GameObject section = CreateBackground(
+			"MissionFreeSection",
+			m_MissionContent,
+			new Color(0.11f, 0.11f, 0.11f, 0.9f));
+		SetLayout(section, -1f, -1f, true, false);
+
+		VerticalLayoutGroup layout = section.AddComponent<VerticalLayoutGroup>();
+		layout.spacing = 4f;
+		layout.padding = new RectOffset(5, 5, 4, 4);
+		layout.childControlWidth = true;
+		layout.childControlHeight = false;
+		layout.childForceExpandWidth = true;
+		layout.childForceExpandHeight = false;
+
+		RectTransform header = CreateRow("FreeHeader", section.transform, 22f);
+		header.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
+		CreateText(header, "Свободные на миссии", 11f, TextAlignmentOptions.MidlineLeft, InventoryUiTheme.PrimaryText, true);
+		m_FreeCountText = CreateText(header, "0", 11f, TextAlignmentOptions.MidlineRight, InventoryUiTheme.SectionHeaderText, false, 34f);
+
+		GameObject grid = new GameObject("FreeGrid", typeof(RectTransform));
+		grid.transform.SetParent(section.transform, false);
+		m_FreeGrid = grid.transform as RectTransform;
+		GridLayoutGroup gridLayout = grid.AddComponent<GridLayoutGroup>();
+		gridLayout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+		gridLayout.constraintCount = 4;
+		gridLayout.cellSize = new Vector2(86f, 22f);
+		gridLayout.spacing = new Vector2(3f, 3f);
+		gridLayout.padding = new RectOffset(0, 0, 0, 0);
+		gridLayout.childAlignment = TextAnchor.UpperLeft;
+		SetLayout(grid, -1f, 22f, true, false);
+
+		MissionPrepSquadBoardDropZone zone = section.AddComponent<MissionPrepSquadBoardDropZone>();
+		zone.Configure(
+			TryAddCellToMission,
+			TryRemoveUnitToMissionFree);
+	}
+
+	private void RefreshFreeMissionSection()
+	{
+		if (m_FreeGrid == null || m_System == null)
+			return;
+
+		for (int i = m_FreeGrid.childCount - 1; i >= 0; i--)
+		{
+			GameObject child = m_FreeGrid.GetChild(i).gameObject;
+			child.SetActive(false);
+			Destroy(child);
+		}
+
+		List<UnitId> freeUnits = new List<UnitId>(8);
+		m_System.MissionRoster.GetFreeMissionUnits(m_System.Repository, freeUnits);
+
+		if (m_FreeCountText != null)
+			m_FreeCountText.text = freeUnits.Count.ToString();
+
+		for (int i = 0; i < freeUnits.Count; i++)
+			CreateFreeUnitButton(freeUnits[i]);
+
+		int rows = Mathf.Max(1, (freeUnits.Count + 3) / 4);
+		SetLayout(m_FreeGrid.gameObject, -1f, rows * 22f + Mathf.Max(0, rows - 1) * 3f, true, false);
+
+		LayoutRebuilder.ForceRebuildLayoutImmediate(m_FreeGrid);
+	}
+
+	private void CreateFreeUnitButton(UnitId _unitId)
+	{
+		GameObject buttonGo = CreateBackground("FreeUnit", m_FreeGrid, InventoryUiTheme.CellBackground);
+		Button button = buttonGo.AddComponent<Button>();
+		button.targetGraphic = buttonGo.GetComponent<Image>();
+		ColorBlock colors = button.colors;
+		colors.highlightedColor = InventoryUiTheme.CellHover;
+		colors.pressedColor = InventoryUiTheme.UnitCellSelected;
+		button.colors = colors;
+
+		CreateTextStretch(
+			buttonGo.transform,
+			ResolveUnitShortName(_unitId),
+			10f,
+			TextAlignmentOptions.Midline,
+			InventoryUiTheme.PrimaryText);
+
+		UnitId unitId = _unitId;
+		button.onClick.AddListener(() =>
+		{
+			SquadBoardUnitDrag drag = buttonGo.GetComponent<SquadBoardUnitDrag>();
+			if (drag != null && drag.ConsumeSuppressedClick())
+				return;
+
+			HandleFreeUnitClicked(unitId);
+		});
+
+		SquadBoardUnitDrag unitDrag = buttonGo.AddComponent<SquadBoardUnitDrag>();
+		unitDrag.Configure(this, unitId);
+	}
+
+	private void HandleFreeUnitClicked(UnitId _unitId)
+	{
+		m_EditorKind = EditorSelectionKind.FreeUnit;
+		m_EditorSquad = default;
+		m_EditorSubgroup = default;
+		m_EditorUnit = _unitId;
+		RefreshInspector();
+
+		if (UnitPersistentId.TryResolve(_unitId, out GameObject unitRoot) && unitRoot != null)
+			m_Screen?.SelectUnitForEditing(unitRoot);
+	}
+
+	private bool TryAddCellToMission(MissionPrepUnitCellView _cell)
+	{
+		UnitId unitId = ResolveCellUnitId(_cell);
+		if (unitId.IsEmpty || m_System == null)
+			return false;
+
+		SquadOperationResult result = m_System.Commands.Execute(
+			SquadOperationRequest.AddUnitsToMission(new[] { unitId }));
+
+		ApplyResult(result);
+		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
+	}
+
+	private bool TryRemoveUnitToMissionFree(UnitId _unitId)
+	{
+		if (_unitId.IsEmpty || m_System == null)
+			return false;
+
+		SquadOperationResult result = m_System.Commands.Execute(
+			SquadOperationRequest.RemoveUnits(new[] { _unitId }));
+
+		ApplyResult(result);
+		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
 	}
 
 	private void BuildSquadCard(SquadDefinition _squad)
@@ -708,7 +849,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			return false;
 
 		SquadOperationResult result = m_System.Commands.Execute(
-			SquadOperationRequest.RemoveUnits(new[] { _unitId }));
+			SquadOperationRequest.RemoveUnitsFromMission(new[] { _unitId }));
 
 		ApplyResult(result);
 		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
@@ -771,10 +912,44 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 				break;
 
 			case EditorSelectionKind.Unit:
+				if (!m_EditorUnit.IsEmpty && HandleRemoveUnitFromSquad(m_EditorUnit))
+					SelectSquad(m_EditorSquad);
+				break;
+
+			case EditorSelectionKind.FreeUnit:
 				if (!m_EditorUnit.IsEmpty && HandleDropUnitToReserve(m_EditorUnit))
 					ClearEditorSelection();
 				break;
 		}
+	}
+
+	private bool HandleRemoveUnitFromSquad(UnitId _unitId)
+	{
+		if (m_System == null)
+			return false;
+
+		SquadOperationResult result = m_System.Commands.Execute(
+			SquadOperationRequest.RemoveUnits(new[] { _unitId }));
+
+		ApplyResult(result);
+		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
+	}
+
+	private void HandleStartMission()
+	{
+		if (m_System == null)
+			return;
+
+		if (m_System.MissionRoster.UnitCount == 0)
+		{
+			m_LastMessage = "В миссии нет бойцов";
+			m_LastMessageIsError = true;
+			RefreshStatus();
+			return;
+		}
+
+		m_System.SetMissionEditorOpen(false);
+		MissionPrepScreenBindings.Instance?.SetMissionPrepWindowOpen(false);
 	}
 
 	private void HandleUndo()
@@ -906,7 +1081,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 					int index = squad.IndexOfSubgroup(m_EditorSubgroup) + 1;
 					m_InspectorText.text =
 						$"Отряд {squad.DisplayNumber} · подгруппа {index}: {subgroup.UnitCount} бойцов";
-					SetActionButton("Убрать в резерв", true);
+					SetActionButton("В свободные", true);
 				}
 				else
 				{
@@ -925,7 +1100,24 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 				{
 					m_InspectorText.text =
 						$"Отряд {squad.DisplayNumber} · {ResolveUnitName(m_EditorUnit)}";
-					SetActionButton("Убрать в резерв", true);
+					SetActionButton("В свободные", true);
+				}
+				else
+				{
+					m_InspectorText.text = string.Empty;
+					SetActionButton(string.Empty, false);
+				}
+
+				break;
+			}
+
+			case EditorSelectionKind.FreeUnit:
+			{
+				if (m_System.MissionRoster.ContainsUnit(m_EditorUnit))
+				{
+					m_InspectorText.text =
+						$"Свободный на миссии · {ResolveUnitName(m_EditorUnit)}";
+					SetActionButton("Исключить из миссии", true);
 				}
 				else
 				{
@@ -971,6 +1163,17 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		if (m_EditorKind == EditorSelectionKind.None)
 			return;
 
+		if (m_EditorKind == EditorSelectionKind.FreeUnit)
+		{
+			if (!m_System.MissionRoster.ContainsUnit(m_EditorUnit)
+			    || m_System.Repository.TryGetMembership(m_EditorUnit, out _))
+			{
+				ClearEditorSelection();
+			}
+
+			return;
+		}
+
 		SquadDefinition squad = m_System.Repository.GetSquad(m_EditorSquad);
 		if (squad == null)
 		{
@@ -1013,7 +1216,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 				continue;
 
 			UnitId unitId = UnitPersistentId.EnsureFor(cell.BoundUnitRoot);
-			bool inSquad = m_System.Repository.TryGetMembership(unitId, out _);
+			bool inMission = m_System.MissionRoster.ContainsUnit(unitId);
 			bool assigned = m_Spawner.VehicleAssignments.TryGetUnitAssignment(
 				cell.BoundUnitRoot,
 				out _,
@@ -1023,9 +1226,9 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			MissionPrepSquadReserveState state = cell.GetComponent<MissionPrepSquadReserveState>();
 			if (state == null)
 				state = cell.gameObject.AddComponent<MissionPrepSquadReserveState>();
-			state.Hidden = inSquad || dead;
+			state.Hidden = inMission || dead;
 
-			bool shouldShow = !inSquad && !assigned && !dead;
+			bool shouldShow = !inMission && !assigned && !dead;
 			if (cell.gameObject.activeSelf != shouldShow)
 				cell.gameObject.SetActive(shouldShow);
 		}
@@ -1405,6 +1608,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		None,
 		Squad,
 		Subgroup,
-		Unit
+		Unit,
+		FreeUnit
 	}
 }

@@ -707,6 +707,22 @@ public sealed class SquadCommandServiceTests
 		Assert.That(result.Validation.HasCode(SquadValidationCode.DeploymentRequiresVehicle), Is.True);
 		Assert.That(squad.Squad.Deployment, Is.EqualTo(DeploymentMode.MissionDefault));
 	}
+	[Test]
+	public void Undo_VehicleAssignment_BlockedWhenUnitBoarded()
+	{
+		SquadFixture squad = CreateSquad(1);
+		VehicleId vehicleId = VehicleId.New();
+
+		Assert.That(m_Service.Execute(
+			SquadOperationRequest.AssignVehicle(squad.Squad.Id, vehicleId)).IsSuccess, Is.True);
+
+		m_Editability.Set(squad.Units[0], SquadUnitEditability.InVehicle);
+		SquadOperationResult undo = m_Service.Undo();
+
+		Assert.That(undo.Status, Is.EqualTo(SquadOperationStatus.Rejected));
+		Assert.That(undo.Validation.HasCode(SquadValidationCode.UnitIsInVehicle), Is.True);
+		Assert.That(m_Repository.TryGetSquadForVehicle(vehicleId, out _), Is.True);
+	}
 	private SquadFixture CreateSquad(params int[] _subgroupSizes)
 	{
 		SquadFixture fixture = new SquadFixture

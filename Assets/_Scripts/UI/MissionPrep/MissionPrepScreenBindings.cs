@@ -65,7 +65,7 @@ public sealed class MissionPrepScreenBindings : MonoBehaviour
 
 	private void Update()
 	{
-		if (PauseMenuController.IsPaused)
+		if (PauseMenuController.IsPaused || GameInputGate.ShouldBlockGameplayInput())
 			return;
 
 		Keyboard keyboard = Keyboard.current;

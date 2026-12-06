@@ -10,6 +10,7 @@ public sealed class SquadCommandService
 	private readonly SquadRulesConfig m_Rules;
 	private readonly SquadValidationService m_Validator;
 	private readonly ISquadUnitEditabilityProvider m_Editability;
+	private readonly MissionRosterState m_MissionRoster;
 	private readonly List<SquadHistoryEntry> m_UndoHistory = new List<SquadHistoryEntry>(16);
 	private readonly List<SquadHistoryEntry> m_RedoHistory = new List<SquadHistoryEntry>(16);
 
@@ -17,12 +18,14 @@ public sealed class SquadCommandService
 		SquadRepository _repository,
 		SquadRulesConfig _rules = null,
 		SquadValidationService _validator = null,
-		ISquadUnitEditabilityProvider _editability = null)
+		ISquadUnitEditabilityProvider _editability = null,
+		MissionRosterState _missionRoster = null)
 	{
 		m_Repository = _repository ?? throw new ArgumentNullException(nameof(_repository));
 		m_Rules = _rules != null ? _rules : SquadRulesConfig.Default;
 		m_Validator = _validator != null ? _validator : new SquadValidationService(m_Rules);
 		m_Editability = _editability;
+		m_MissionRoster = _missionRoster;
 	}
 
 	public event Action<SquadChangedEvent> SquadChanged;
@@ -51,6 +54,7 @@ public sealed class SquadCommandService
 
 		preview.Validation = requestValidation;
 		preview.NormalizedUnits = normalized;
+		SetPreviewMission(preview, m_MissionRoster);
 
 		if (requestValidation.HasErrors)
 		{
@@ -67,14 +71,16 @@ public sealed class SquadCommandService
 		}
 
 		SquadRepository clone = m_Repository.Clone();
+		MissionRosterState missionClone = m_MissionRoster != null ? m_MissionRoster.Clone() : null;
 		SquadExecutionReport cloneReport = new SquadExecutionReport();
 
-		if (!ExecuteCore(clone, _request, normalized, cloneReport))
+		if (!ExecuteCore(clone, missionClone, _request, normalized, cloneReport))
 		{
 			MergeIssues(preview.Validation, cloneReport.Issues);
 			preview.Status = cloneReport.NoOp ? SquadOperationStatus.NoOp : SquadOperationStatus.Rejected;
 			preview.Cards = ProjectRepository(clone);
 			preview.AffectedSquads = cloneReport.AffectedArray;
+			SetPreviewMission(preview, missionClone);
 			return preview;
 		}
 
@@ -83,17 +89,20 @@ public sealed class SquadCommandService
 			preview.Status = SquadOperationStatus.NoOp;
 			preview.Cards = ProjectRepository(clone);
 			preview.AffectedSquads = cloneReport.AffectedArray;
+			SetPreviewMission(preview, missionClone);
 			return preview;
 		}
 
 		SquadValidationResult cloneValidation = m_Validator.Validate(clone);
 		MergeIssues(preview.Validation, cloneValidation.Issues);
+		ValidateMissionInvariants(clone, missionClone, preview.Validation);
 
-		if (cloneValidation.HasErrors)
+		if (cloneValidation.HasErrors || preview.Validation.HasErrors)
 		{
 			preview.Status = SquadOperationStatus.Rejected;
 			preview.Cards = ProjectRepository(clone);
 			preview.AffectedSquads = cloneReport.AffectedArray;
+			SetPreviewMission(preview, missionClone);
 			return preview;
 		}
 
@@ -101,6 +110,7 @@ public sealed class SquadCommandService
 		preview.CanApply = true;
 		preview.Cards = ProjectRepository(clone);
 		preview.AffectedSquads = cloneReport.AffectedArray;
+		SetPreviewMission(preview, missionClone);
 		return preview;
 	}
 
@@ -136,9 +146,10 @@ public sealed class SquadCommandService
 		}
 
 		SquadRepository clone = m_Repository.Clone();
+		MissionRosterState missionClone = m_MissionRoster != null ? m_MissionRoster.Clone() : null;
 		SquadExecutionReport cloneReport = new SquadExecutionReport();
 
-		if (!ExecuteCore(clone, _request, normalized, cloneReport))
+		if (!ExecuteCore(clone, missionClone, _request, normalized, cloneReport))
 		{
 			MergeIssues(result.Validation, cloneReport.Issues);
 			result.Status = cloneReport.NoOp ? SquadOperationStatus.NoOp : SquadOperationStatus.Rejected;
@@ -153,19 +164,22 @@ public sealed class SquadCommandService
 
 		SquadValidationResult cloneValidation = m_Validator.Validate(clone);
 		MergeIssues(result.Validation, cloneValidation.Issues);
+		ValidateMissionInvariants(clone, missionClone, result.Validation);
 
-		if (cloneValidation.HasErrors)
+		if (cloneValidation.HasErrors || result.Validation.HasErrors)
 		{
 			result.Status = SquadOperationStatus.Rejected;
 			return result;
 		}
 
 		SquadModelSnapshot before = m_Repository.CaptureSnapshot();
+		MissionRosterSnapshot missionBefore = m_MissionRoster?.Capture();
 		SquadExecutionReport liveReport = new SquadExecutionReport();
 
-		if (!ExecuteCore(m_Repository, _request, normalized, liveReport))
+		if (!ExecuteCore(m_Repository, m_MissionRoster, _request, normalized, liveReport))
 		{
 			m_Repository.RestoreSnapshot(before);
+			m_MissionRoster?.ApplySnapshot(missionBefore);
 			MergeIssues(result.Validation, liveReport.Issues);
 			result.Status = SquadOperationStatus.Rejected;
 			return result;
@@ -173,18 +187,21 @@ public sealed class SquadCommandService
 
 		SquadValidationResult liveValidation = m_Validator.Validate(m_Repository);
 		MergeIssues(result.Validation, liveValidation.Issues);
+		ValidateMissionInvariants(m_Repository, m_MissionRoster, result.Validation);
 
-		if (liveValidation.HasErrors)
+		if (liveValidation.HasErrors || result.Validation.HasErrors)
 		{
 			m_Repository.RestoreSnapshot(before);
+			m_MissionRoster?.ApplySnapshot(missionBefore);
 			result.Status = SquadOperationStatus.Rejected;
 			return result;
 		}
 
 		SquadModelSnapshot after = m_Repository.CaptureSnapshot();
+		MissionRosterSnapshot missionAfter = m_MissionRoster?.Capture();
 		SquadId[] affected = liveReport.AffectedArray;
 
-		PushHistory(before, after, ResolveChangeKind(_request), affected);
+		PushHistory(before, missionBefore, after, missionAfter, ResolveChangeKind(_request), affected);
 		m_RedoHistory.Clear();
 
 		result.Status = SquadOperationStatus.Success;
@@ -197,6 +214,15 @@ public sealed class SquadCommandService
 	{
 		m_UndoHistory.Clear();
 		m_RedoHistory.Clear();
+	}
+
+	public void NotifyStateRestored()
+	{
+		ClearHistory();
+		FireEvent(
+			SquadChangeKind.MissionRosterChanged,
+			System.Array.Empty<SquadId>(),
+			true);
 	}
 
 	public SquadOperationResult ApplyCasualties(
@@ -225,6 +251,7 @@ public sealed class SquadCommandService
 				continue;
 
 			m_Repository.TryRemoveUnit(unitId);
+			m_MissionRoster?.RemoveUnit(unitId);
 
 			SquadRuntimeState state = _runtimeStates?.GetOrCreate(squad.Id);
 			state?.AddCasualty(unitId);
@@ -276,7 +303,7 @@ public sealed class SquadCommandService
 		}
 
 		SquadHistoryEntry entry = m_UndoHistory[m_UndoHistory.Count - 1];
-		result = RestoreHistory(entry, entry.Before, true);
+		result = RestoreHistory(entry, entry.Before, entry.MissionBefore, true);
 		return result;
 	}
 
@@ -292,7 +319,7 @@ public sealed class SquadCommandService
 		}
 
 		SquadHistoryEntry entry = m_RedoHistory[m_RedoHistory.Count - 1];
-		result = RestoreHistory(entry, entry.After, false);
+		result = RestoreHistory(entry, entry.After, entry.MissionAfter, false);
 		return result;
 	}
 
@@ -364,6 +391,22 @@ public sealed class SquadCommandService
 
 			case SquadOperationKind.SetDeployment:
 				ValidateSetDeployment(_repository, _request, result, ref _noOp);
+				break;
+
+			case SquadOperationKind.AddUnitsToMission:
+				ValidateAddUnitsToMission(_normalized, result, ref _noOp);
+				break;
+
+			case SquadOperationKind.RemoveUnitsFromMission:
+				ValidateRemoveUnitsFromMission(_repository, _normalized, result, ref _noOp);
+				break;
+
+			case SquadOperationKind.AddVehicleToMission:
+				ValidateAddVehicleToMission(_request.VehicleId, result, ref _noOp);
+				break;
+
+			case SquadOperationKind.RemoveVehicleFromMission:
+				ValidateRemoveVehicleFromMission(_repository, _request.VehicleId, result, ref _noOp);
 				break;
 		}
 
@@ -625,10 +668,14 @@ public sealed class SquadCommandService
 
 	private bool ExecuteCore(
 		SquadRepository _repository,
+		MissionRosterState _missionRoster,
 		SquadOperationRequest _request,
 		IReadOnlyList<UnitId> _units,
 		SquadExecutionReport _report)
 	{
+		if (_missionRoster != null)
+			EnsureRepositoryAssignmentsOnMission(_repository, _missionRoster);
+
 		switch (_request.Kind)
 		{
 			case SquadOperationKind.CreateSquad:
@@ -675,12 +722,220 @@ public sealed class SquadCommandService
 				ExecuteSetDeployment(_repository, _request, _report);
 				break;
 
+			case SquadOperationKind.AddUnitsToMission:
+				ExecuteAddUnitsToMission(_missionRoster, _units, _report);
+				break;
+
+			case SquadOperationKind.RemoveUnitsFromMission:
+				ExecuteRemoveUnitsFromMission(_repository, _missionRoster, _units, _report);
+				break;
+
+			case SquadOperationKind.AddVehicleToMission:
+				ExecuteAddVehicleToMission(_missionRoster, _request.VehicleId, _report);
+				break;
+
+			case SquadOperationKind.RemoveVehicleFromMission:
+				ExecuteRemoveVehicleFromMission(_repository, _missionRoster, _request.VehicleId, _report);
+				break;
+
 			default:
 				_report.Fail(SquadValidationCode.InvalidRequest);
 				break;
 		}
 
+		if (_missionRoster != null && _report.Success && !_report.NoOp)
+			EnsureRepositoryAssignmentsOnMission(_repository, _missionRoster);
+
 		return _report.Success;
+	}
+
+	private static void EnsureRepositoryAssignmentsOnMission(
+		SquadRepository _repository,
+		MissionRosterState _missionRoster)
+	{
+		if (_repository == null || _missionRoster == null)
+			return;
+
+		for (int i = 0; i < _repository.Order.Count; i++)
+		{
+			SquadDefinition squad = _repository.GetSquad(_repository.Order[i]);
+			if (squad == null)
+				continue;
+
+			for (int j = 0; j < squad.Subgroups.Count; j++)
+			{
+				SubgroupDefinition subgroup = squad.Subgroups[j];
+				for (int k = 0; k < subgroup.UnitIds.Count; k++)
+					_missionRoster.AddUnit(subgroup.UnitIds[k]);
+			}
+
+			if (squad.AssignedVehicle.HasValue)
+				_missionRoster.AddVehicle(squad.AssignedVehicle.Value);
+		}
+	}
+
+	private void ExecuteAddUnitsToMission(
+		MissionRosterState _missionRoster,
+		IReadOnlyList<UnitId> _units,
+		SquadExecutionReport _report)
+	{
+		if (_missionRoster == null)
+		{
+			_report.Fail(SquadValidationCode.InvalidRequest);
+			return;
+		}
+
+		bool changed = false;
+		for (int i = 0; i < _units.Count; i++)
+			changed |= _missionRoster.AddUnit(_units[i]);
+
+		if (!changed)
+		{
+			_report.NoOp = true;
+			return;
+		}
+
+		_report.Touch(default);
+	}
+
+	private void ExecuteRemoveUnitsFromMission(
+		SquadRepository _repository,
+		MissionRosterState _missionRoster,
+		IReadOnlyList<UnitId> _units,
+		SquadExecutionReport _report)
+	{
+		if (_missionRoster == null || _units == null || _units.Count == 0)
+		{
+			_report.NoOp = true;
+			return;
+		}
+
+		HashSet<SquadId> sourceSquads = CollectSourceSquads(_repository, _units);
+		bool changed = false;
+
+		for (int i = 0; i < _units.Count; i++)
+		{
+			_repository.TryRemoveUnit(_units[i]);
+			changed |= _missionRoster.RemoveUnit(_units[i]);
+		}
+
+		if (!changed)
+		{
+			_report.NoOp = true;
+			return;
+		}
+
+		CleanupSources(_repository, sourceSquads, _report);
+		_report.Touch(default);
+	}
+
+	private void ExecuteAddVehicleToMission(
+		MissionRosterState _missionRoster,
+		VehicleId _vehicleId,
+		SquadExecutionReport _report)
+	{
+		if (_missionRoster == null || _vehicleId.IsEmpty)
+		{
+			_report.Fail(SquadValidationCode.InvalidRequest);
+			return;
+		}
+
+		if (!_missionRoster.AddVehicle(_vehicleId))
+		{
+			_report.NoOp = true;
+			return;
+		}
+
+		_report.Touch(default);
+	}
+
+	private void ExecuteRemoveVehicleFromMission(
+		SquadRepository _repository,
+		MissionRosterState _missionRoster,
+		VehicleId _vehicleId,
+		SquadExecutionReport _report)
+	{
+		if (_missionRoster == null || _vehicleId.IsEmpty)
+		{
+			_report.Fail(SquadValidationCode.InvalidRequest);
+			return;
+		}
+
+		if (!_missionRoster.RemoveVehicle(_vehicleId))
+		{
+			_report.NoOp = true;
+			return;
+		}
+
+		_report.Touch(default);
+	}
+
+	private static void SetPreviewMission(SquadOperationPreview _preview, MissionRosterState _mission)
+	{
+		if (_preview == null)
+			return;
+
+		if (_mission == null)
+		{
+			_preview.MissionUnitIds = System.Array.Empty<UnitId>();
+			_preview.MissionVehicleIds = System.Array.Empty<VehicleId>();
+			return;
+		}
+
+		UnitId[] units = new UnitId[_mission.UnitCount];
+		for (int i = 0; i < units.Length; i++)
+			units[i] = _mission.MissionUnitIds[i];
+
+		VehicleId[] vehicles = new VehicleId[_mission.VehicleCount];
+		for (int i = 0; i < vehicles.Length; i++)
+			vehicles[i] = _mission.MissionVehicleIds[i];
+
+		_preview.MissionUnitIds = units;
+		_preview.MissionVehicleIds = vehicles;
+	}
+
+	private static void ValidateMissionInvariants(
+		SquadRepository _repository,
+		MissionRosterState _missionRoster,
+		SquadValidationResult _result)
+	{
+		if (_repository == null || _missionRoster == null)
+			return;
+
+		for (int i = 0; i < _repository.Order.Count; i++)
+		{
+			SquadDefinition squad = _repository.GetSquad(_repository.Order[i]);
+			if (squad == null)
+				continue;
+
+			for (int j = 0; j < squad.Subgroups.Count; j++)
+			{
+				SubgroupDefinition subgroup = squad.Subgroups[j];
+				for (int k = 0; k < subgroup.UnitIds.Count; k++)
+				{
+					UnitId unitId = subgroup.UnitIds[k];
+					if (!_missionRoster.ContainsUnit(unitId))
+					{
+						AddError(
+							_result,
+							SquadValidationCode.MissionInvariantViolation,
+							squad.Id,
+							subgroup.Id,
+							unitId);
+					}
+				}
+			}
+
+			if (squad.AssignedVehicle.HasValue
+			    && !_missionRoster.ContainsVehicle(squad.AssignedVehicle.Value))
+			{
+				AddError(
+					_result,
+					SquadValidationCode.MissionInvariantViolation,
+					squad.Id,
+					_vehicleId: squad.AssignedVehicle.Value);
+			}
+		}
 	}
 
 	private void ExecuteCreateSquad(
@@ -1175,6 +1430,117 @@ public sealed class SquadCommandService
 		_report.Touch(squad.Id);
 	}
 
+	private void ValidateAddUnitsToMission(
+		IReadOnlyList<UnitId> _units,
+		SquadValidationResult _result,
+		ref bool _noOp)
+	{
+		if (m_MissionRoster == null)
+		{
+			AddError(_result, SquadValidationCode.InvalidRequest);
+			return;
+		}
+
+		if (_units.Count == 0)
+		{
+			_noOp = true;
+			return;
+		}
+
+		List<UnitId> toAdd = new List<UnitId>(_units.Count);
+		for (int i = 0; i < _units.Count; i++)
+		{
+			if (!m_MissionRoster.ContainsUnit(_units[i]))
+				toAdd.Add(_units[i]);
+		}
+
+		if (toAdd.Count == 0)
+		{
+			_noOp = true;
+			return;
+		}
+
+		for (int i = 0; i < toAdd.Count; i++)
+			CheckUnitEditability(toAdd[i], _result);
+	}
+
+	private void ValidateRemoveUnitsFromMission(
+		SquadRepository _repository,
+		IReadOnlyList<UnitId> _units,
+		SquadValidationResult _result,
+		ref bool _noOp)
+	{
+		if (m_MissionRoster == null)
+		{
+			AddError(_result, SquadValidationCode.InvalidRequest);
+			return;
+		}
+
+		if (_units.Count == 0)
+		{
+			_noOp = true;
+			return;
+		}
+
+		bool any = false;
+		for (int i = 0; i < _units.Count; i++)
+		{
+			UnitId unitId = _units[i];
+			bool inMission = m_MissionRoster.ContainsUnit(unitId);
+			bool inSquad = _repository.TryGetMembership(unitId, out _);
+			if (!inMission && !inSquad)
+				continue;
+
+			any = true;
+			CheckUnitEditability(unitId, _result);
+		}
+
+		if (!any)
+			_noOp = true;
+	}
+
+	private void ValidateAddVehicleToMission(
+		VehicleId _vehicleId,
+		SquadValidationResult _result,
+		ref bool _noOp)
+	{
+		if (m_MissionRoster == null || _vehicleId.IsEmpty)
+		{
+			AddError(_result, SquadValidationCode.InvalidRequest);
+			return;
+		}
+
+		if (m_MissionRoster.ContainsVehicle(_vehicleId))
+			_noOp = true;
+	}
+
+	private void ValidateRemoveVehicleFromMission(
+		SquadRepository _repository,
+		VehicleId _vehicleId,
+		SquadValidationResult _result,
+		ref bool _noOp)
+	{
+		if (m_MissionRoster == null || _vehicleId.IsEmpty)
+		{
+			AddError(_result, SquadValidationCode.InvalidRequest);
+			return;
+		}
+
+		if (!m_MissionRoster.ContainsVehicle(_vehicleId))
+		{
+			_noOp = true;
+			return;
+		}
+
+		if (_repository.TryGetSquadForVehicle(_vehicleId, out SquadId owner))
+		{
+			AddError(
+				_result,
+				SquadValidationCode.VehicleAssignedToSquad,
+				owner,
+				_vehicleId: _vehicleId);
+		}
+	}
 	private void ValidateAssignVehicle(
 		SquadRepository _repository,
 		SquadOperationRequest _request,
@@ -1518,6 +1884,7 @@ public sealed class SquadCommandService
 	private SquadOperationResult RestoreHistory(
 		SquadHistoryEntry _entry,
 		SquadModelSnapshot _target,
+		MissionRosterSnapshot _targetMission,
 		bool _isUndo)
 	{
 		SquadOperationResult result = new SquadOperationResult();
@@ -1530,7 +1897,8 @@ public sealed class SquadCommandService
 		}
 
 		SquadModelSnapshot current = m_Repository.CaptureSnapshot();
-		ValidateHistoryTransition(current, _target, result.Validation);
+		MissionRosterSnapshot currentMission = m_MissionRoster?.Capture();
+		ValidateHistoryTransition(current, currentMission, _target, _targetMission, result.Validation);
 
 		if (result.Validation.HasErrors)
 		{
@@ -1540,16 +1908,20 @@ public sealed class SquadCommandService
 
 		SquadRepository temp = new SquadRepository();
 		temp.RestoreSnapshot(_target);
+		MissionRosterState tempMission = new MissionRosterState();
+		tempMission.ApplySnapshot(_targetMission);
 		SquadValidationResult validation = m_Validator.Validate(temp);
 		MergeIssues(result.Validation, validation.Issues);
+		ValidateMissionInvariants(temp, tempMission, result.Validation);
 
-		if (validation.HasErrors)
+		if (validation.HasErrors || result.Validation.HasErrors)
 		{
 			result.Status = SquadOperationStatus.Rejected;
 			return result;
 		}
 
 		m_Repository.RestoreSnapshot(_target);
+		m_MissionRoster?.ApplySnapshot(_targetMission);
 
 		if (_isUndo)
 		{
@@ -1576,7 +1948,9 @@ public sealed class SquadCommandService
 
 	private void ValidateHistoryTransition(
 		SquadModelSnapshot _current,
+		MissionRosterSnapshot _currentMission,
 		SquadModelSnapshot _target,
+		MissionRosterSnapshot _targetMission,
 		SquadValidationResult _result)
 	{
 		if (m_Editability == null)
@@ -1591,6 +1965,108 @@ public sealed class SquadCommandService
 
 		foreach (KeyValuePair<UnitId, UnitPlacement> pair in targetMap)
 			CheckPlacementDifference(pair.Key, currentMap, targetMap, visited, _result);
+
+		ValidateMissionTransition(_currentMission, _targetMission, _result);
+		ValidateVehicleAssignmentTransition(_current, _target, _result);
+	}
+
+	private void ValidateMissionTransition(
+		MissionRosterSnapshot _current,
+		MissionRosterSnapshot _target,
+		SquadValidationResult _result)
+	{
+		HashSet<UnitId> currentUnits = new HashSet<UnitId>();
+		HashSet<UnitId> targetUnits = new HashSet<UnitId>();
+
+		if (_current != null)
+		{
+			for (int i = 0; i < _current.UnitIds.Count; i++)
+				currentUnits.Add(_current.UnitIds[i]);
+		}
+
+		if (_target != null)
+		{
+			for (int i = 0; i < _target.UnitIds.Count; i++)
+				targetUnits.Add(_target.UnitIds[i]);
+		}
+
+		foreach (UnitId unitId in currentUnits)
+		{
+			if (!targetUnits.Contains(unitId))
+				CheckUnitEditability(unitId, _result);
+		}
+
+		foreach (UnitId unitId in targetUnits)
+		{
+			if (!currentUnits.Contains(unitId))
+				CheckUnitEditability(unitId, _result);
+		}
+	}
+
+	private void ValidateVehicleAssignmentTransition(
+		SquadModelSnapshot _current,
+		SquadModelSnapshot _target,
+		SquadValidationResult _result)
+	{
+		Dictionary<SquadId, VehicleId?> currentVehicles = BuildVehicleAssignmentMap(_current);
+		Dictionary<SquadId, VehicleId?> targetVehicles = BuildVehicleAssignmentMap(_target);
+
+		foreach (KeyValuePair<SquadId, VehicleId?> pair in currentVehicles)
+		{
+			targetVehicles.TryGetValue(pair.Key, out VehicleId? targetVehicle);
+			if (Nullable.Equals(pair.Value, targetVehicle))
+				continue;
+
+			ValidateSquadUnitsEditability(pair.Key, _target, _result);
+		}
+
+		foreach (KeyValuePair<SquadId, VehicleId?> pair in targetVehicles)
+		{
+			if (currentVehicles.ContainsKey(pair.Key))
+				continue;
+
+			ValidateSquadUnitsEditability(pair.Key, _target, _result);
+		}
+	}
+
+	private void ValidateSquadUnitsEditability(
+		SquadId _squadId,
+		SquadModelSnapshot _snapshot,
+		SquadValidationResult _result)
+	{
+		if (_snapshot == null)
+			return;
+
+		for (int i = 0; i < _snapshot.Squads.Count; i++)
+		{
+			SquadSnapshot squad = _snapshot.Squads[i];
+			if (squad.Id != _squadId)
+				continue;
+
+			for (int j = 0; j < squad.Subgroups.Count; j++)
+			{
+				SubgroupSnapshot subgroup = squad.Subgroups[j];
+				for (int k = 0; k < subgroup.UnitIds.Count; k++)
+					CheckUnitEditability(subgroup.UnitIds[k], _result);
+			}
+
+			return;
+		}
+	}
+
+	private static Dictionary<SquadId, VehicleId?> BuildVehicleAssignmentMap(SquadModelSnapshot _snapshot)
+	{
+		Dictionary<SquadId, VehicleId?> map = new Dictionary<SquadId, VehicleId?>();
+		if (_snapshot == null)
+			return map;
+
+		for (int i = 0; i < _snapshot.Squads.Count; i++)
+		{
+			SquadSnapshot squad = _snapshot.Squads[i];
+			map[squad.Id] = squad.AssignedVehicle;
+		}
+
+		return map;
 	}
 
 	private void CheckPlacementDifference(
@@ -1634,11 +2110,19 @@ public sealed class SquadCommandService
 
 	private void PushHistory(
 		SquadModelSnapshot _before,
+		MissionRosterSnapshot _missionBefore,
 		SquadModelSnapshot _after,
+		MissionRosterSnapshot _missionAfter,
 		SquadChangeKind _kind,
 		SquadId[] _affectedSquads)
 	{
-		m_UndoHistory.Add(new SquadHistoryEntry(_before, _after, _kind, _affectedSquads));
+		m_UndoHistory.Add(new SquadHistoryEntry(
+			_before,
+			_missionBefore,
+			_after,
+			_missionAfter,
+			_kind,
+			_affectedSquads));
 
 		if (m_UndoHistory.Count > c_MaxHistoryEntries)
 			m_UndoHistory.RemoveAt(0);
@@ -1738,6 +2222,12 @@ public sealed class SquadCommandService
 
 			case SquadOperationKind.SetDeployment:
 				return SquadChangeKind.DeploymentChanged;
+
+			case SquadOperationKind.AddUnitsToMission:
+			case SquadOperationKind.RemoveUnitsFromMission:
+			case SquadOperationKind.AddVehicleToMission:
+			case SquadOperationKind.RemoveVehicleFromMission:
+				return SquadChangeKind.MissionRosterChanged;
 
 			default:
 				return SquadChangeKind.None;
@@ -1860,18 +2350,24 @@ public sealed class SquadCommandService
 	{
 		public SquadHistoryEntry(
 			SquadModelSnapshot _before,
+			MissionRosterSnapshot _missionBefore,
 			SquadModelSnapshot _after,
+			MissionRosterSnapshot _missionAfter,
 			SquadChangeKind _kind,
 			SquadId[] _affectedSquads)
 		{
 			Before = _before;
+			MissionBefore = _missionBefore ?? new MissionRosterSnapshot();
 			After = _after;
+			MissionAfter = _missionAfter ?? new MissionRosterSnapshot();
 			Kind = _kind;
 			AffectedSquads = _affectedSquads ?? Array.Empty<SquadId>();
 		}
 
 		public SquadModelSnapshot Before { get; }
+		public MissionRosterSnapshot MissionBefore { get; }
 		public SquadModelSnapshot After { get; }
+		public MissionRosterSnapshot MissionAfter { get; }
 		public SquadChangeKind Kind { get; }
 		public SquadId[] AffectedSquads { get; }
 	}

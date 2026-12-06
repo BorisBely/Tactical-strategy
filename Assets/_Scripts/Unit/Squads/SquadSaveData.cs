@@ -4,8 +4,10 @@ using System.Collections.Generic;
 [Serializable]
 public sealed class SquadSaveData
 {
-	public int schemaVersion = 1;
+	public int schemaVersion = 2;
 	public List<SquadSaveSquadData> squads = new List<SquadSaveSquadData>();
+	public List<string> missionUnitIds = new List<string>();
+	public List<string> missionVehicleIds = new List<string>();
 }
 
 [Serializable]

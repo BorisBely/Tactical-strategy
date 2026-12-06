@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(-200)]
@@ -15,6 +16,7 @@ public sealed class SquadSystem : MonoBehaviour
 	public SquadRepository Repository { get; private set; }
 	public SquadValidationService Validation { get; private set; }
 	public SquadRuntimeStateRepository RuntimeStates { get; private set; }
+	public MissionRosterState MissionRoster { get; private set; }
 	public SquadCommandService Commands { get; private set; }
 	public SquadSelectionService Selection { get; private set; }
 
@@ -30,9 +32,10 @@ public sealed class SquadSystem : MonoBehaviour
 		Rules = m_Rules != null ? m_Rules : SquadRulesConfig.Default;
 		Repository = new SquadRepository();
 		RuntimeStates = new SquadRuntimeStateRepository();
+		MissionRoster = new MissionRosterState();
 		EditabilityProvider editability = new EditabilityProvider();
 		Validation = new SquadValidationService(Rules, new VehicleCapacityProvider());
-		Commands = new SquadCommandService(Repository, Rules, Validation, editability);
+		Commands = new SquadCommandService(Repository, Rules, Validation, editability, MissionRoster);
 		Selection = new SquadSelectionService(
 			Repository,
 			Rules,
@@ -67,6 +70,187 @@ public sealed class SquadSystem : MonoBehaviour
 		return gameObject.AddComponent<SquadSystem>();
 	}
 
+	public void SetMissionEditorOpen(bool _open)
+	{
+		MissionPrepSquadSpawner spawner =
+			FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		if (spawner == null)
+			return;
+
+		IReadOnlyList<MissionPrepUnitCellView> cells = spawner.UnitCells;
+		for (int i = 0; i < cells.Count; i++)
+		{
+			MissionPrepUnitCellView cell = cells[i];
+			if (cell == null || cell.BoundUnitRoot == null)
+				continue;
+
+			UnitId unitId = UnitPersistentId.EnsureFor(cell.BoundUnitRoot);
+			bool dead = IsDeadUnit(cell.BoundUnitRoot);
+			bool active = !dead && (_open || MissionRoster.ContainsUnit(unitId));
+			if (cell.BoundUnitRoot.activeSelf != active)
+				cell.BoundUnitRoot.SetActive(active);
+		}
+
+		IReadOnlyList<VehicleController> vehicles = spawner.SpawnedVehicles;
+		for (int i = 0; i < vehicles.Count; i++)
+		{
+			VehicleController vehicle = vehicles[i];
+			if (vehicle == null)
+				continue;
+
+			VehicleId vehicleId = VehiclePersistentId.EnsureFor(vehicle.gameObject);
+			bool active = _open || MissionRoster.ContainsVehicle(vehicleId);
+			if (vehicle.gameObject.activeSelf != active)
+				vehicle.gameObject.SetActive(active);
+		}
+
+		if (!_open)
+			ApplyDeploymentModes(spawner);
+	}
+
+	private void ApplyDeploymentModes(MissionPrepSquadSpawner _spawner)
+	{
+		for (int i = 0; i < Repository.Order.Count; i++)
+		{
+			SquadDefinition squad = Repository.GetSquad(Repository.Order[i]);
+			if (squad == null || !squad.AssignedVehicle.HasValue)
+				continue;
+
+			if (!VehiclePersistentId.TryResolve(squad.AssignedVehicle.Value, out VehicleController vehicle)
+			    || vehicle == null)
+			{
+				continue;
+			}
+
+			if (squad.Deployment == DeploymentMode.Embarked)
+			{
+				List<RtsUnitMember> boarders = new List<RtsUnitMember>(squad.UnitCount);
+				for (int j = 0; j < squad.Subgroups.Count; j++)
+				{
+					SubgroupDefinition subgroup = squad.Subgroups[j];
+					for (int k = 0; k < subgroup.UnitIds.Count; k++)
+					{
+						if (!UnitPersistentId.TryResolve(subgroup.UnitIds[k], out GameObject unitRoot)
+						    || unitRoot == null)
+						{
+							continue;
+						}
+
+						RtsUnitMember member = unitRoot.GetComponentInChildren<RtsUnitMember>(true);
+						if (member != null && !UnitVehicleMountState.IsUnitMounted(member))
+							boarders.Add(member);
+					}
+				}
+
+				if (boarders.Count > 0 && vehicle.CanAcceptAnyBoarder(boarders))
+					vehicle.BoardUnits(boarders, VehicleBoardSide.Any, false);
+				continue;
+			}
+
+			if (squad.Deployment == DeploymentMode.NearVehicle)
+				PlaceSquadNearVehicle(squad, vehicle);
+		}
+	}
+
+	private static void PlaceSquadNearVehicle(SquadDefinition _squad, VehicleController _vehicle)
+	{
+		int index = 0;
+		Vector3 right = _vehicle.transform.right;
+		Vector3 forward = _vehicle.transform.forward;
+
+		for (int i = 0; i < _squad.Subgroups.Count; i++)
+		{
+			SubgroupDefinition subgroup = _squad.Subgroups[i];
+			for (int j = 0; j < subgroup.UnitIds.Count; j++)
+			{
+				if (!UnitPersistentId.TryResolve(subgroup.UnitIds[j], out GameObject unitRoot)
+				    || unitRoot == null)
+				{
+					continue;
+				}
+
+				RtsUnitMember member = unitRoot.GetComponentInChildren<RtsUnitMember>(true);
+				if (member == null || UnitVehicleMountState.IsUnitMounted(member))
+					continue;
+
+				Vector3 offset = right * ((index % 3) - 1) * 1.6f
+				                 - forward * (2.2f + (index / 3) * 1.6f);
+				Vector3 target = _vehicle.transform.position + offset;
+
+				NavMeshAgent agent = member.GetComponent<NavMeshAgent>();
+				if (agent != null
+				    && agent.enabled
+				    && NavMesh.SamplePosition(target, out NavMeshHit hit, 4f, NavMesh.AllAreas))
+				{
+					agent.Warp(hit.position);
+				}
+				else
+				{
+					member.transform.position = target;
+				}
+
+				index++;
+			}
+		}
+	}
+
+	public bool SaveMission(string _path, out string _error)
+	{
+		SquadPersistenceService persistence = new SquadPersistenceService(
+			Rules,
+			UnitExists,
+			VehicleExists);
+		return persistence.SaveToFile(Repository, MissionRoster, _path, out _error);
+	}
+
+	public bool LoadMission(string _path, out string _error)
+	{
+		SquadPersistenceService persistence = new SquadPersistenceService(
+			Rules,
+			UnitExists,
+			VehicleExists);
+		SquadLoadResult result = persistence.LoadFromFile(_path);
+		if (!result.Success)
+		{
+			_error = BuildPersistenceError(result);
+			return false;
+		}
+
+		SquadPersistenceService.Apply(Repository, MissionRoster, result);
+		RuntimeStates.Clear();
+		Selection.ClearSelection();
+		Commands.NotifyStateRestored();
+		SetMissionEditorOpen(MissionPrepScreenBindings.Instance != null
+		                     && MissionPrepScreenBindings.Instance.IsMissionPrepOpen);
+		_error = string.Empty;
+		return true;
+	}
+
+	private static bool UnitExists(UnitId _unitId)
+	{
+		return UnitPersistentId.TryResolve(_unitId, out UnitPersistentId _);
+	}
+
+	private static bool VehicleExists(VehicleId _vehicleId)
+	{
+		return VehiclePersistentId.TryResolve(_vehicleId, out VehiclePersistentId _);
+	}
+
+	private static string BuildPersistenceError(SquadLoadResult _result)
+	{
+		if (_result.Issues.Count == 0)
+			return "Загрузка отклонена.";
+
+		return _result.Issues[0].Message;
+	}
+	private static bool IsDeadUnit(GameObject _unitRoot)
+	{
+		if (_unitRoot == null)
+			return false;
+
+		UnitHealth health = _unitRoot.GetComponentInChildren<UnitHealth>(true);
+		return health != null && health.IsDead;
+	}
 	public UnitId EnsureUnitId(RtsUnitMember _unit)
 	{
 		return _unit != null

@@ -100,12 +100,61 @@ public sealed class SquadPersistenceServiceTests
 	}
 
 	[Test]
+	public void CaptureAndLoad_PreservesMissionFreeUnitsAndVehicles()
+	{
+		SquadFixture squad = CreateSquad(1);
+		MissionRosterState mission = new MissionRosterState();
+		mission.AddUnit(squad.Units[0]);
+		UnitId freeUnit = UnitId.New();
+		mission.AddUnit(freeUnit);
+		VehicleId freeVehicle = VehicleId.New();
+		mission.AddVehicle(freeVehicle);
+
+		SquadSaveData data = m_Service.Capture(m_Repository, mission);
+		SquadLoadResult result = m_Service.Load(data);
+
+		Assert.That(result.Success, Is.True);
+		Assert.That(result.MissionSnapshot.UnitIds, Is.EquivalentTo(new[] { squad.Units[0], freeUnit }));
+		Assert.That(result.MissionSnapshot.VehicleIds, Is.EquivalentTo(new[] { freeVehicle }));
+	}
+
+	[Test]
+	public void Load_SquadUnitMissingFromMission_Rejected()
+	{
+		SquadSaveData data = new SquadSaveData();
+		string unitId = UnitId.New().ToString();
+		SquadSaveSquadData squad = CreateSaveSquad(1, 1, unitId);
+		data.squads.Add(squad);
+
+		SquadLoadResult result = m_Service.Load(data);
+
+		Assert.That(result.Success, Is.False);
+		Assert.That(result.HasCode(SquadPersistenceCode.MissionInvariantViolation), Is.True);
+	}
+
+	[Test]
+	public void Load_InvalidDeploymentEnum_Rejected()
+	{
+		SquadSaveData data = new SquadSaveData();
+		string unitId = UnitId.New().ToString();
+		SquadSaveSquadData squad = CreateSaveSquad(1, 1, unitId);
+		squad.deployment = 999;
+		data.squads.Add(squad);
+		FillMission(data);
+
+		SquadLoadResult result = m_Service.Load(data);
+
+		Assert.That(result.Success, Is.False);
+		Assert.That(result.HasCode(SquadPersistenceCode.InvalidDeployment), Is.True);
+	}
+	[Test]
 	public void Load_DuplicateUnitId_Rejected()
 	{
 		UnitId unitId = UnitId.New();
 		SquadSaveData data = new SquadSaveData();
 		data.squads.Add(CreateSaveSquad(1, 1, unitId.ToString()));
 		data.squads.Add(CreateSaveSquad(2, 1, unitId.ToString()));
+		FillMission(data);
 
 		SquadLoadResult result = m_Service.Load(data);
 
@@ -124,6 +173,7 @@ public sealed class SquadPersistenceServiceTests
 		squad.subgroups.Add(CreateSaveSubgroup(UnitId.New().ToString()));
 		squad.subgroups.Add(CreateSaveSubgroup(UnitId.New().ToString()));
 		data.squads.Add(squad);
+		FillMission(data);
 
 		SquadLoadResult result = m_Service.Load(data);
 
@@ -142,6 +192,7 @@ public sealed class SquadPersistenceServiceTests
 		second.vehicleId = vehicleId.ToString();
 		data.squads.Add(first);
 		data.squads.Add(second);
+		FillMission(data);
 
 		SquadLoadResult result = m_Service.Load(data);
 
@@ -168,6 +219,7 @@ public sealed class SquadPersistenceServiceTests
 		SquadSaveData data = new SquadSaveData();
 		string unitId = UnitId.New().ToString();
 		data.squads.Add(CreateSaveSquad(1, 1, unitId));
+		FillMission(data);
 
 		SquadLoadResult result = m_Service.Load(data);
 
@@ -182,6 +234,7 @@ public sealed class SquadPersistenceServiceTests
 		SquadSaveData data = new SquadSaveData();
 		SquadSaveSquadData squad = CreateSaveSquad(1, 1, "not-a-guid");
 		data.squads.Add(squad);
+		FillMission(data);
 
 		SquadLoadResult result = m_Service.Load(data);
 
@@ -211,6 +264,22 @@ public sealed class SquadPersistenceServiceTests
 		}
 	}
 
+	private static void FillMission(SquadSaveData _data)
+	{
+		for (int i = 0; i < _data.squads.Count; i++)
+		{
+			SquadSaveSquadData squad = _data.squads[i];
+			for (int j = 0; j < squad.subgroups.Count; j++)
+			{
+				SquadSaveSubgroupData subgroup = squad.subgroups[j];
+				for (int k = 0; k < subgroup.unitIds.Count; k++)
+					_data.missionUnitIds.Add(subgroup.unitIds[k]);
+			}
+
+			if (!string.IsNullOrWhiteSpace(squad.vehicleId))
+				_data.missionVehicleIds.Add(squad.vehicleId);
+		}
+	}
 	private SquadFixture CreateSquad(params int[] _subgroupSizes)
 	{
 		SquadFixture fixture = new SquadFixture

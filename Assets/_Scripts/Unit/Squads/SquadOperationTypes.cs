@@ -20,7 +20,11 @@ public enum SquadOperationKind
 	ReorderSubgroup,
 	AssignVehicle,
 	UnassignVehicle,
-	SetDeployment
+	SetDeployment,
+	AddUnitsToMission,
+	RemoveUnitsFromMission,
+	AddVehicleToMission,
+	RemoveVehicleFromMission
 }
 
 public enum SquadOperationStatus
@@ -42,6 +46,7 @@ public enum SquadChangeKind
 	SubgroupReordered,
 	VehicleAssignmentChanged,
 	DeploymentChanged,
+	MissionRosterChanged,
 	Casualties,
 	Undo,
 	Redo
@@ -93,6 +98,8 @@ public sealed class SquadOperationPreview
 	public IReadOnlyList<SquadCardProjection> Cards { get; internal set; } = Array.Empty<SquadCardProjection>();
 	public IReadOnlyList<UnitId> NormalizedUnits { get; internal set; } = Array.Empty<UnitId>();
 	public IReadOnlyList<SquadId> AffectedSquads { get; internal set; } = Array.Empty<SquadId>();
+	public IReadOnlyList<UnitId> MissionUnitIds { get; internal set; } = Array.Empty<UnitId>();
+	public IReadOnlyList<VehicleId> MissionVehicleIds { get; internal set; } = Array.Empty<VehicleId>();
 }
 
 public sealed class SquadOperationRequest
@@ -218,6 +225,34 @@ public sealed class SquadOperationRequest
 		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.SetDeployment);
 		request.SquadId = _squadId;
 		request.Deployment = _mode;
+		return request;
+	}
+
+	public static SquadOperationRequest AddUnitsToMission(IReadOnlyList<UnitId> _units)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.AddUnitsToMission);
+		AppendUnits(request.Units, _units);
+		return request;
+	}
+
+	public static SquadOperationRequest RemoveUnitsFromMission(IReadOnlyList<UnitId> _units)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.RemoveUnitsFromMission);
+		AppendUnits(request.Units, _units);
+		return request;
+	}
+
+	public static SquadOperationRequest AddVehicleToMission(VehicleId _vehicleId)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.AddVehicleToMission);
+		request.VehicleId = _vehicleId;
+		return request;
+	}
+
+	public static SquadOperationRequest RemoveVehicleFromMission(VehicleId _vehicleId)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.RemoveVehicleFromMission);
+		request.VehicleId = _vehicleId;
 		return request;
 	}
 
