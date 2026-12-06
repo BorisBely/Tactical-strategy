@@ -24,7 +24,7 @@ public sealed class UnitPerformanceLOD : MonoBehaviour
 
 	#region Public Properties
 	/// <summary>Phase 5: shared LOD frame — distance/visibility measured here (5 Hz)
-	/// and reused by Presentation/HUD/VisualLod instead of three own measurements.</summary>
+	/// and reused by Presentation/VisualLod instead of separate measurements.</summary>
 	public float DistanceMeters => m_DistanceMeters;
 	public bool IsVisible => m_Visible;
 	public UnitPerformanceImportance Importance => m_Importance;

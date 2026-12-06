@@ -14,7 +14,7 @@ public static class PerformanceIsolation
 	private const string c_DisableTargetSelectorKey = "PerfIsolation.DisableTargetSelector";
 	private const string c_DisableNavigationKey = "PerfIsolation.DisableNavigation";
 	private const string c_DisableAnimationIkKey = "PerfIsolation.DisableAnimationIk";
-	private const string c_DisableCombatHudKey = "PerfIsolation.DisableCombatHud";
+	private const string c_DisableWorldActionBarKey = "PerfIsolation.DisableWorldActionBar";
 	private const string c_DisablePhysicsSimKey = "PerfIsolation.DisablePhysicsSim";
 	private const string c_DisableCombatStackKey = "PerfIsolation.DisableCombatStack";
 	private const string c_DisableRuntimeImguiKey = "PerfIsolation.DisableRuntimeImgui";
@@ -53,7 +53,7 @@ public static class PerformanceIsolation
 	private static bool s_DisableTargetSelector;
 	private static bool s_DisableNavigation;
 	private static bool s_DisableAnimationIk;
-	private static bool s_DisableCombatHud;
+	private static bool s_DisableWorldActionBar;
 	private static bool s_DisablePhysicsSim;
 	private static bool s_DisableCombatStack;
 	private static bool s_DisableRuntimeImgui;
@@ -131,10 +131,10 @@ public static class PerformanceIsolation
 		set { SetFlag(c_DisableAnimationIkKey, value, ref s_DisableAnimationIk); }
 	}
 
-	public static bool DisableCombatHud
+	public static bool DisableWorldActionBar
 	{
-		get { EnsureCache(); return s_DisableCombatHud; }
-		set { SetFlag(c_DisableCombatHudKey, value, ref s_DisableCombatHud); }
+		get { EnsureCache(); return s_DisableWorldActionBar; }
+		set { SetFlag(c_DisableWorldActionBarKey, value, ref s_DisableWorldActionBar); }
 	}
 
 	public static bool DisablePhysicsSim
@@ -335,7 +335,7 @@ public static class PerformanceIsolation
 		DisableTargetSelector = false;
 		DisableNavigation = false;
 		DisableAnimationIk = false;
-		DisableCombatHud = false;
+		DisableWorldActionBar = false;
 		DisableCombatStack = false;
 		DisableRuntimeImgui = false;
 		PerceptionThrottleMul = 1;
@@ -382,7 +382,7 @@ public static class PerformanceIsolation
 		       " target=" + (s_DisableTargetSelector ? "1" : "0") +
 		       " nav=" + (s_DisableNavigation ? "1" : "0") +
 		       " animIk=" + (s_DisableAnimationIk ? "1" : "0") +
-		       " hud=" + (s_DisableCombatHud ? "1" : "0") +
+		       " hud=" + (s_DisableWorldActionBar ? "1" : "0") +
 		       " phys=" + (s_DisablePhysicsSim ? "1" : "0") +
 		       " combat=" + (s_DisableCombatStack ? "1" : "0") +
 		       " imgui=" + (s_DisableRuntimeImgui ? "1" : "0") +
@@ -436,7 +436,7 @@ public static class PerformanceIsolation
 		s_DisableTargetSelector = PlayerPrefs.GetInt(c_DisableTargetSelectorKey, 0) == 1;
 		s_DisableNavigation = PlayerPrefs.GetInt(c_DisableNavigationKey, 0) == 1;
 		s_DisableAnimationIk = PlayerPrefs.GetInt(c_DisableAnimationIkKey, 0) == 1;
-		s_DisableCombatHud = PlayerPrefs.GetInt(c_DisableCombatHudKey, 0) == 1;
+		s_DisableWorldActionBar = PlayerPrefs.GetInt(c_DisableWorldActionBarKey, 0) == 1;
 		s_DisablePhysicsSim = PlayerPrefs.GetInt(c_DisablePhysicsSimKey, 0) == 1;
 		s_DisableCombatStack = PlayerPrefs.GetInt(c_DisableCombatStackKey, 0) == 1;
 		s_DisableRuntimeImgui = PlayerPrefs.GetInt(c_DisableRuntimeImguiKey, 0) == 1;

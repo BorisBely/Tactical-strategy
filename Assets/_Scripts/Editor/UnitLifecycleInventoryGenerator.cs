@@ -113,8 +113,6 @@ public static class UnitLifecycleInventoryGenerator
 			return "ARCH.2.8 RTS decompose";
 		if (_className.Contains("UnitNavLocomotion") || _className.Contains("UnitClickToMove"))
 			return "ARCH.2.6/2.7 Nav consolidation";
-		if (_className.Contains("UnitWorldCombatHud"))
-			return "ARCH.2.12 HUD event-driven";
 		if (_className.Contains("AnimatorHandIk") || _className.Contains("UnitSpine") || _className.Contains("UnitEquippedWeaponPose"))
 			return "ARCH.2.11 Pose/IK LOD";
 		if (_className.Contains("Scheduler") || _className.Contains("Maintenance"))

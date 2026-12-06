@@ -17,29 +17,6 @@ public static class PerformanceLodDomainMapping
 		}
 	}
 
-	public static HudLodBand ToHudBand(
-		UnitPerformanceImportance _importance,
-		bool _selected,
-		bool _visible)
-	{
-		if (_selected)
-			return HudLodBand.Full;
-		if (!_visible)
-			return HudLodBand.Off;
-		switch (_importance)
-		{
-			case UnitPerformanceImportance.Critical:
-			case UnitPerformanceImportance.High:
-				return HudLodBand.Reduced;
-			case UnitPerformanceImportance.Normal:
-				return HudLodBand.Reduced;
-			case UnitPerformanceImportance.Low:
-				return HudLodBand.Minimal;
-			default:
-				return HudLodBand.Off;
-		}
-	}
-
 	public static VisionFrequencyBand ToVisionBandFloor(
 		UnitPerformanceImportance _importance,
 		bool _immediateThreat)

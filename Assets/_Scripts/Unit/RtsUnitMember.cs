@@ -1461,12 +1461,10 @@ public sealed class RtsUnitMember : MonoBehaviour
 			RefreshSelectionNameLabel();
 			MarkFacingArrowsDirty();
 			m_PresentationDirty.OnSelectionChanged();
-			UnitHudSelectionBridge.NotifySelectionChanged(gameObject, true);
 			RtsRouteMaintenanceScheduler.RegisterSelected(this);
 		}
 		else
 		{
-			UnitHudSelectionBridge.NotifySelectionChanged(gameObject, false);
 			RtsRouteMaintenanceScheduler.UnregisterSelected(this);
 		}
 
