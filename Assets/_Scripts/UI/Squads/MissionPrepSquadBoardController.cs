@@ -24,6 +24,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	private RectTransform m_FreeGrid;
 	private TMP_Text m_FreeCountText;
 	private TMP_Text m_AddSelectedLabel;
+	private GameObject m_InspectorPanel;
+	private bool m_InspectorSuppressed;
 	private TMP_InputField m_ReserveSearch;
 	private Button m_UnitsFilterButton;
 	private Button m_VehiclesFilterButton;
@@ -85,6 +87,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	private void OnDestroy()
 	{
 		Unsubscribe();
+		if (m_Screen != null)
+			m_Screen.UnitEquipmentOpened -= HandleEquipmentOpened;
 	}
 
 	private void Update()
@@ -203,6 +207,9 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		BuildBoardUi();
 		Subscribe();
 
+		if (m_Screen != null)
+			m_Screen.UnitEquipmentOpened += HandleEquipmentOpened;
+
 		IsInitialized = true;
 		RefreshBoard();
 	}
@@ -264,7 +271,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		headerLayout.childControlHeight = false;
 		headerLayout.childForceExpandWidth = true;
 		headerLayout.childForceExpandHeight = false;
-		SetLayout(header, -1f, 116f, true, false);
+		SetLayout(header, -1f, 88f, true, false);
 
 		RectTransform topRow = CreateRow("TopRow", header.transform, 28f);
 		CreateButton(topRow, "＋ Отряд", CreateSquadDraft, 78f, 24f);
@@ -275,14 +282,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		m_StatusText.enableWordWrapping = false;
 		m_StatusText.overflowMode = TextOverflowModes.Ellipsis;
 
-		RectTransform inspectorRow = CreateRow("InspectorRow", header.transform, 42f);
-		m_InspectorText = CreateText(inspectorRow, string.Empty, 12f, TextAlignmentOptions.MidlineLeft, InventoryUiTheme.PrimaryText, true);
-		m_InspectorText.enableWordWrapping = false;
-		m_InspectorText.overflowMode = TextOverflowModes.Ellipsis;
-		m_DeploymentButton = CreateButton(inspectorRow, "Старт", HandleDeploymentClicked, 118f, 22f);
-		m_DeploymentButton.gameObject.SetActive(false);
-		m_ActionButton = CreateButton(inspectorRow, "Расформировать", HandleActionClicked, 126f, 22f);
-		m_ActionButton.gameObject.SetActive(false);
+		BuildInspectorPanelOrFallback(header.transform);
 
 		RectTransform filterRow = CreateRow("ReserveTools", header.transform, 24f);
 		m_ReserveSearch = CreateInputField(filterRow, "Поиск резерва", 132f);
@@ -331,6 +331,72 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 				SquadOperationRequest.RemoveUnitsFromMission(new[] { unitId })));
 	}
 
+	private void BuildInspectorPanelOrFallback(Transform _header)
+	{
+		Transform equipmentPanel = FindDeepChild(transform, "PrepPresetEquipmentPanel");
+		Transform content = equipmentPanel != null
+			? FindDeepChild(equipmentPanel, "ColumnContent")
+			: null;
+
+		if (content != null)
+		{
+			GameObject panel = CreateBackground(
+				"SquadInspectorPanel",
+				content,
+				InventoryUiTheme.TitleBar);
+			m_InspectorPanel = panel;
+			RectTransform rect = panel.transform as RectTransform;
+			rect.anchorMin = new Vector2(0f, 1f);
+			rect.anchorMax = new Vector2(1f, 1f);
+			rect.pivot = new Vector2(0.5f, 1f);
+			rect.anchoredPosition = Vector2.zero;
+			rect.sizeDelta = new Vector2(0f, 96f);
+
+			LayoutElement layoutElement = panel.AddComponent<LayoutElement>();
+			layoutElement.ignoreLayout = true;
+			layoutElement.preferredHeight = 96f;
+
+			VerticalLayoutGroup layout = panel.AddComponent<VerticalLayoutGroup>();
+			layout.spacing = 4f;
+			layout.padding = new RectOffset(6, 6, 6, 6);
+			layout.childControlWidth = true;
+			layout.childControlHeight = false;
+			layout.childForceExpandWidth = true;
+			layout.childForceExpandHeight = false;
+
+			m_InspectorText = CreateText(
+				panel.transform,
+				string.Empty,
+				11f,
+				TextAlignmentOptions.MidlineLeft,
+				InventoryUiTheme.PrimaryText,
+				true);
+			m_InspectorText.enableWordWrapping = true;
+			m_InspectorText.overflowMode = TextOverflowModes.Ellipsis;
+			LayoutElement textLayout = m_InspectorText.GetComponent<LayoutElement>();
+			if (textLayout != null)
+				textLayout.preferredHeight = 38f;
+
+			RectTransform actions = CreateRow("InspectorActions", panel.transform, 24f);
+			actions.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
+			m_DeploymentButton = CreateButton(actions, "Старт", HandleDeploymentClicked, 118f, 22f);
+			m_DeploymentButton.gameObject.SetActive(false);
+			m_ActionButton = CreateButton(actions, "Расформировать", HandleActionClicked, 126f, 22f);
+			m_ActionButton.gameObject.SetActive(false);
+
+			panel.transform.SetAsLastSibling();
+			return;
+		}
+
+		RectTransform inspectorRow = CreateRow("InspectorRow", _header, 32f);
+		m_InspectorText = CreateText(inspectorRow, string.Empty, 11f, TextAlignmentOptions.MidlineLeft, InventoryUiTheme.PrimaryText, true);
+		m_InspectorText.enableWordWrapping = false;
+		m_InspectorText.overflowMode = TextOverflowModes.Ellipsis;
+		m_DeploymentButton = CreateButton(inspectorRow, "Старт", HandleDeploymentClicked, 100f, 22f);
+		m_DeploymentButton.gameObject.SetActive(false);
+		m_ActionButton = CreateButton(inspectorRow, "Расформировать", HandleActionClicked, 108f, 22f);
+		m_ActionButton.gameObject.SetActive(false);
+	}
 	private void BuildFreeMissionSection()
 	{
 		GameObject section = CreateBackground(
@@ -447,6 +513,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	private void HandleFreeUnitClicked(UnitId _unitId, bool _openEquipment)
 	{
+		m_InspectorSuppressed = false;
 		m_EditorKind = EditorSelectionKind.FreeUnit;
 		m_EditorSquad = default;
 		m_EditorSubgroup = default;
@@ -958,12 +1025,19 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		    && UnitPersistentId.TryResolve(_unitId, out GameObject unitRoot)
 		    && unitRoot != null)
 		{
+			m_InspectorSuppressed = true;
+			SetInspectorPanelVisible(false);
 			m_Screen?.SelectUnitForEditing(unitRoot);
+		}
+		else
+		{
+			m_InspectorSuppressed = false;
 		}
 	}
 
 	private void SelectSquad(SquadId _squadId)
 	{
+		m_InspectorSuppressed = false;
 		m_EditorKind = EditorSelectionKind.Squad;
 		m_EditorSquad = _squadId;
 		m_EditorSubgroup = default;
@@ -973,6 +1047,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	private void SelectSubgroup(SquadId _squadId, SubgroupId _subgroupId)
 	{
+		m_InspectorSuppressed = false;
 		m_EditorKind = EditorSelectionKind.Subgroup;
 		m_EditorSquad = _squadId;
 		m_EditorSubgroup = _subgroupId;
@@ -1426,6 +1501,9 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 		ValidateEditorSelection();
 
+		if (m_InspectorPanel != null)
+			m_InspectorPanel.SetActive(m_EditorKind != EditorSelectionKind.None && !m_InspectorSuppressed);
+
 		if (m_DeploymentButton != null)
 			m_DeploymentButton.gameObject.SetActive(false);
 
@@ -1571,6 +1649,17 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			SelectSubgroup(m_EditorSquad, m_EditorSubgroup);
 	}
 
+	private void HandleEquipmentOpened()
+	{
+		m_InspectorSuppressed = true;
+		SetInspectorPanelVisible(false);
+	}
+
+	private void SetInspectorPanelVisible(bool _visible)
+	{
+		if (m_InspectorPanel != null)
+			m_InspectorPanel.SetActive(_visible);
+	}
 	private void ClearEditorSelection()
 	{
 		m_EditorKind = EditorSelectionKind.None;

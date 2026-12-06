@@ -41,6 +41,7 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 	public InventoryPanelView PresetInventoryPanel => m_PresetInventoryPanel;
 	public InventoryPanelView AvailableEquipmentPanel => m_AvailableEquipmentPanel;
 	public GameObject CurrentUnitRoot => m_CurrentUnitCell != null ? m_CurrentUnitCell.BoundUnitRoot : null;
+	public event System.Action UnitEquipmentOpened;
 	#endregion
 
 	#region Unity Lifecycle
