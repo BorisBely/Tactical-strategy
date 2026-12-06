@@ -1912,7 +1912,8 @@ public sealed class SquadCommandService
 		tempMission.ApplySnapshot(_targetMission);
 		SquadValidationResult validation = m_Validator.Validate(temp);
 		MergeIssues(result.Validation, validation.Issues);
-		ValidateMissionInvariants(temp, tempMission, result.Validation);
+		if (m_MissionRoster != null)
+			ValidateMissionInvariants(temp, tempMission, result.Validation);
 
 		if (validation.HasErrors || result.Validation.HasErrors)
 		{

@@ -4,6 +4,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 public sealed class MissionPrepSquadBoardPlayModeTests
 {
@@ -104,6 +105,85 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(board.BuiltCardCount, Is.EqualTo(1));
 	}
 
+	[UnityTest]
+	public IEnumerator ReserveClickAndAddButton_MovesUnitToMission()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 60 && spawner.UnitCells.Count == 0; i++)
+			yield return null;
+
+		MissionPrepUnitCellView cell = spawner.UnitCells[0];
+		Assert.That(cell, Is.Not.Null);
+		Assert.That(cell.BoundUnitRoot, Is.Not.Null);
+
+		Button clickArea = cell.GetComponentInChildren<Button>(true);
+		Assert.That(clickArea, Is.Not.Null);
+		clickArea.onClick.Invoke();
+		yield return null;
+
+		Assert.That(board.ReserveSelectionCount, Is.EqualTo(1));
+
+		UnitId unitId = UnitPersistentId.EnsureFor(cell.BoundUnitRoot);
+		board.AddSelectedReserveToMission();
+		yield return null;
+
+		Assert.That(SquadSystem.Instance.MissionRoster.ContainsUnit(unitId), Is.True);
+		Assert.That(board.ReserveSelectionCount, Is.EqualTo(0));
+		Assert.That(cell.gameObject.activeSelf, Is.False);
+	}
+	[UnityTest]
+	public IEnumerator StartMission_LeavesOnlyMissionUnitsActive()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 60 && spawner.UnitCells.Count < 2; i++)
+			yield return null;
+
+		Assert.That(spawner.UnitCells.Count, Is.GreaterThanOrEqualTo(2));
+
+		GameObject selectedRoot = spawner.UnitCells[0].BoundUnitRoot;
+		GameObject reserveRoot = spawner.UnitCells[1].BoundUnitRoot;
+		Assert.That(selectedRoot, Is.Not.Null);
+		Assert.That(reserveRoot, Is.Not.Null);
+
+		SquadSystem system = SquadSystem.Instance;
+		UnitId selectedId = UnitPersistentId.EnsureFor(selectedRoot);
+
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.AddUnitsToMission(new[] { selectedId })).IsSuccess, Is.True);
+
+		system.SetMissionEditorOpen(false);
+		MissionPrepScreenBindings.Instance.SetMissionPrepWindowOpen(false);
+		yield return null;
+
+		Assert.That(selectedRoot.activeSelf, Is.True);
+		Assert.That(reserveRoot.activeSelf, Is.False);
+		Assert.That(system.Repository.TryGetMembership(selectedId, out _), Is.False);
+
+		system.Selection.SelectUnit(selectedId);
+		yield return null;
+
+		Assert.That(RtsUnitSelectionManager.Instance.SelectedUnitCount, Is.EqualTo(1));
+	}
 	[UnityTest]
 	public IEnumerator Board_HidesUnitFromReserveAfterDrop()
 	{

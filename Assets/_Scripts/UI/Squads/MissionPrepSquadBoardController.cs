@@ -23,6 +23,10 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	private RectTransform m_FreeSection;
 	private RectTransform m_FreeGrid;
 	private TMP_Text m_FreeCountText;
+	private TMP_Text m_AddSelectedLabel;
+	private readonly HashSet<UnitId> m_ReserveSelection = new HashSet<UnitId>();
+	private readonly List<MissionPrepUnitCellView> m_SubscribedCells = new List<MissionPrepUnitCellView>(24);
+	private UnitId m_ReserveAnchor;
 	private TMP_Text m_StatusText;
 	private TMP_Text m_InspectorText;
 	private Button m_ActionButton;
@@ -44,6 +48,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	public bool IsInitialized { get; private set; }
 	public int BuiltCardCount => m_BuiltCardCount;
+	public int ReserveSelectionCount => m_ReserveSelection.Count;
 
 	private void Start()
 	{
@@ -135,6 +140,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			m_BuiltCardCount++;
 		}
 
+		SyncReserveCellSubscriptions();
+		UpdateReserveHighlights();
 		RefreshFreeMissionSection();
 		RefreshInspector();
 		RefreshStatus();
@@ -318,7 +325,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		RectTransform header = CreateRow("FreeHeader", section.transform, 22f);
 		header.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
 		CreateText(header, "Свободные на миссии", 11f, TextAlignmentOptions.MidlineLeft, InventoryUiTheme.PrimaryText, true);
-		CreateButton(header, "+", HandleAddSelectedToMission, 20f, 20f);
+		Button addSelected = CreateButton(header, "+", HandleAddSelectedToMission, 20f, 20f);
+		m_AddSelectedLabel = addSelected.GetComponentInChildren<TMP_Text>(true);
 		m_FreeCountText = CreateText(header, "0", 11f, TextAlignmentOptions.MidlineRight, InventoryUiTheme.SectionHeaderText, false, 34f);
 
 		GameObject grid = new GameObject("FreeGrid", typeof(RectTransform));
@@ -428,13 +436,200 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		}
 	}
 
+	private void SyncReserveCellSubscriptions()
+	{
+		if (m_Spawner == null)
+			return;
+
+		IReadOnlyList<MissionPrepUnitCellView> cells = m_Spawner.UnitCells;
+		bool same = m_SubscribedCells.Count == cells.Count;
+		if (same)
+		{
+			for (int i = 0; i < cells.Count; i++)
+			{
+				if (m_SubscribedCells[i] != cells[i])
+				{
+					same = false;
+					break;
+				}
+			}
+		}
+
+		if (same)
+			return;
+
+		for (int i = 0; i < m_SubscribedCells.Count; i++)
+		{
+			if (m_SubscribedCells[i] != null)
+				m_SubscribedCells[i].Clicked -= HandleReserveCellClicked;
+		}
+
+		m_SubscribedCells.Clear();
+		for (int i = 0; i < cells.Count; i++)
+		{
+			MissionPrepUnitCellView cell = cells[i];
+			if (cell == null)
+				continue;
+
+			cell.Clicked += HandleReserveCellClicked;
+			m_SubscribedCells.Add(cell);
+		}
+	}
+
+	private void HandleReserveCellClicked(MissionPrepUnitCellView _cell)
+	{
+		if (_cell == null || _cell.IsVehicleCell || _cell.IsInsideSeatSlot || _cell.BoundUnitRoot == null)
+			return;
+
+		UnitId unitId = UnitPersistentId.EnsureFor(_cell.BoundUnitRoot);
+		if (unitId.IsEmpty || m_System == null || m_System.MissionRoster.ContainsUnit(unitId))
+			return;
+
+		Keyboard keyboard = Keyboard.current;
+		bool ctrl = keyboard != null && keyboard.ctrlKey.isPressed;
+		bool shift = keyboard != null && keyboard.shiftKey.isPressed;
+
+		if (shift && !m_ReserveAnchor.IsEmpty)
+		{
+			SelectReserveRange(m_ReserveAnchor, unitId);
+		}
+		else if (ctrl)
+		{
+			if (!m_ReserveSelection.Add(unitId))
+				m_ReserveSelection.Remove(unitId);
+			m_ReserveAnchor = unitId;
+		}
+		else
+		{
+			m_ReserveSelection.Clear();
+			m_ReserveSelection.Add(unitId);
+			m_ReserveAnchor = unitId;
+		}
+
+		UpdateReserveHighlights();
+	}
+
+	private void SelectReserveRange(UnitId _anchor, UnitId _target)
+	{
+		if (m_Spawner == null)
+			return;
+
+		IReadOnlyList<MissionPrepUnitCellView> cells = m_Spawner.UnitCells;
+		int start = -1;
+		int end = -1;
+
+		for (int i = 0; i < cells.Count; i++)
+		{
+			MissionPrepUnitCellView cell = cells[i];
+			if (cell == null || cell.IsVehicleCell || cell.BoundUnitRoot == null)
+				continue;
+
+			UnitId unitId = UnitPersistentId.EnsureFor(cell.BoundUnitRoot);
+			if (unitId == _anchor)
+				start = i;
+			if (unitId == _target)
+				end = i;
+		}
+
+		if (start < 0 || end < 0)
+			return;
+
+		int from = Mathf.Min(start, end);
+		int to = Mathf.Max(start, end);
+		for (int i = from; i <= to; i++)
+		{
+			MissionPrepUnitCellView cell = cells[i];
+			if (cell == null || cell.IsVehicleCell || cell.BoundUnitRoot == null)
+				continue;
+
+			UnitId unitId = UnitPersistentId.EnsureFor(cell.BoundUnitRoot);
+			if (!unitId.IsEmpty && !m_System.MissionRoster.ContainsUnit(unitId))
+				m_ReserveSelection.Add(unitId);
+		}
+	}
+
+	private void UpdateReserveHighlights()
+	{
+		if (m_Spawner == null)
+			return;
+
+		IReadOnlyList<MissionPrepUnitCellView> cells = m_Spawner.UnitCells;
+		for (int i = 0; i < cells.Count; i++)
+		{
+			MissionPrepUnitCellView cell = cells[i];
+			if (cell == null || cell.IsVehicleCell || cell.IsInsideSeatSlot || cell.BoundUnitRoot == null)
+				continue;
+
+			UnitId unitId = UnitPersistentId.EnsureFor(cell.BoundUnitRoot);
+			if (unitId.IsEmpty || m_System.MissionRoster.ContainsUnit(unitId))
+				m_ReserveSelection.Remove(unitId);
+
+			SetReserveHighlight(cell, m_ReserveSelection.Contains(unitId));
+		}
+
+		if (m_AddSelectedLabel != null)
+		{
+			m_AddSelectedLabel.text = m_ReserveSelection.Count > 0
+				? "+" + m_ReserveSelection.Count
+				: "+";
+		}
+	}
+
+	private void SetReserveHighlight(MissionPrepUnitCellView _cell, bool _active)
+	{
+		Transform existing = _cell.transform.Find("SquadReserveSelected");
+		if (!_active)
+		{
+			if (existing != null)
+				Destroy(existing.gameObject);
+			return;
+		}
+
+		if (existing != null)
+			return;
+
+		GameObject overlay = new GameObject("SquadReserveSelected", typeof(RectTransform), typeof(Image));
+		overlay.transform.SetParent(_cell.transform, false);
+		RectTransform rect = overlay.transform as RectTransform;
+		rect.anchorMin = Vector2.zero;
+		rect.anchorMax = Vector2.one;
+		rect.offsetMin = Vector2.zero;
+		rect.offsetMax = Vector2.zero;
+		rect.SetAsFirstSibling();
+		LayoutElement layout = overlay.AddComponent<LayoutElement>();
+		layout.ignoreLayout = true;
+
+		Image image = overlay.GetComponent<Image>();
+		InventorySlotUiUtility.EnsureImageCanRenderSolidColor(image);
+		image.color = new Color(0.32f, 0.55f, 0.38f, 0.24f);
+		image.raycastTarget = false;
+	}
+
+	public void AddSelectedReserveToMission()
+	{
+		HandleAddSelectedToMission();
+	}
+
 	private void HandleAddSelectedToMission()
 	{
 		if (m_Screen == null || m_System == null)
 			return;
 
-		GameObject root = m_Screen.CurrentUnitRoot;
-		if (root == null)
+		List<UnitId> units = new List<UnitId>(m_ReserveSelection.Count);
+		units.AddRange(m_ReserveSelection);
+
+		if (units.Count == 0)
+		{
+			GameObject root = m_Screen.CurrentUnitRoot;
+			if (root != null)
+			{
+				UnitId unitId = UnitPersistentId.EnsureFor(root);
+				if (!unitId.IsEmpty)
+					units.Add(unitId);
+			}
+		}
+
+		if (units.Count == 0)
 		{
 			m_LastMessage = "Выберите бойца в резерве";
 			m_LastMessageIsError = true;
@@ -442,12 +637,15 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			return;
 		}
 
-		UnitId unitId = UnitPersistentId.EnsureFor(root);
-		if (unitId.IsEmpty)
-			return;
-
 		SquadOperationResult result = m_System.Commands.Execute(
-			SquadOperationRequest.AddUnitsToMission(new[] { unitId }));
+			SquadOperationRequest.AddUnitsToMission(units));
+
+		if (result.IsSuccess || result.Status == SquadOperationStatus.NoOp)
+		{
+			m_ReserveSelection.Clear();
+			m_ReserveAnchor = default;
+		}
+
 		ApplyResult(result);
 	}
 
