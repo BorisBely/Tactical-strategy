@@ -8155,7 +8155,6 @@ MonoBehaviour:
   m_CornerSmoothingNavMeshSampleRadius: 1.5
   m_EnableCornerSmoothingMovement: 0
   m_ContinuousRouteLookaheadDistance: 1.25
-  m_FacingTurnOverDistance: 5
   m_DrawRouteMovementDebug: 0
 --- !u!114 &6826918016596314260
 MonoBehaviour:
@@ -9588,6 +9587,7 @@ MonoBehaviour:
   m_StopVelocityEpsilon: 0.08
   m_LimitOneFootstepPerFrame: 1
   m_FootstepMinIntervalSeconds: 0.14
+  m_MinFootstepClipWeight: 0.25
 --- !u!114 &9123456789012345679
 MonoBehaviour:
   m_ObjectHideFlags: 0

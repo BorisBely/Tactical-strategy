@@ -153,6 +153,43 @@ public sealed class RoutePlanHoldTests
 	}
 
 	[UnityTest]
+	public IEnumerator ShiftAltFourthLeg_RunsWithoutWaitGroup()
+	{
+		RtsUnitSelectionManager manager = RtsUnitSelectionManager.Instance;
+		RtsUnitMember unit = SpawnUnit(new Vector3(0f, 0f, -10f));
+		yield return null;
+		yield return null;
+
+		manager.SetSelection(new List<RtsUnitMember> { unit });
+		var offsets = new List<Vector3> { Vector3.zero };
+		InvokeExecuteWalkOrder(manager, offsets, new Vector3(0f, 0f, -6f), -1, true);
+		InvokeExecuteWalkOrder(manager, offsets, new Vector3(0f, 0f, -2f), -1, true);
+		InvokeExecuteWalkOrder(manager, offsets, new Vector3(0f, 0f, 2f), -1, true);
+		InvokeExecuteWalkOrder(manager, offsets, new Vector3(0f, 0f, 6f), -1, true);
+		yield return null;
+		yield return WaitUntil(() => unit.ActiveWaitGroup == 1, "initial plan wait");
+
+		var descriptors = new List<RtsUnitMember.WaitPointDescriptor>();
+		unit.CollectWaitPointDescriptors(descriptors);
+		Assert.That(descriptors.Count, Is.EqualTo(3), "fourth plan leg must not add another wait icon");
+		Assert.That(unit.ActiveWaitGroup, Is.EqualTo(1), "plan must start on wait group 1");
+
+		Assert.That(unit.TryContinueRouteWaitGroup(1), Is.True);
+		yield return WaitUntil(() => unit.ActiveWaitGroup == 2, "group 2 after first leg");
+		Assert.That(unit.TryContinueRouteWaitGroup(2), Is.True);
+		yield return WaitUntil(() => unit.ActiveWaitGroup == 3, "group 3 after second leg");
+		Assert.That(unit.TryContinueRouteWaitGroup(3), Is.True);
+		yield return WaitUntil(
+			() => !unit.HasActiveDestination && !unit.HasQueuedCommands,
+			"route finish after capped wait plan",
+			k_TimeoutSeconds);
+		Assert.That(
+			PlanarDistance(unit.transform.position, new Vector3(0f, 0f, 6f)),
+			Is.LessThan(k_ArriveDistance),
+			"fourth leg did not run after the third wait group");
+	}
+
+	[UnityTest]
 	public IEnumerator PlanGroup_TwoUnitsWaitTogether_AndReleaseTogether()
 	{
 		RtsUnitSelectionManager manager = RtsUnitSelectionManager.Instance;

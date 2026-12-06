@@ -5017,12 +5017,40 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		    Time.unscaledTime - m_PathHoverStartTime >= m_PathHoverDelay)
 		{
 			// RMB click/drag on segment is handled by route menu pending gesture.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			TraceInput(
+				"CANCEL_PATH_HOVER",
+				$"unitIndex={m_HoveredUnitIndex} segment={m_HoveredSegmentIndex}");
+#endif
 			CancelMovePreview();
 			return true;
 		}
 
 		return false;
 	}
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+	private static string ModifiersDebug()
+	{
+		return
+			$"shift={(IsShiftHeld() ? 1 : 0)} alt={(IsAltHeld() ? 1 : 0)} " +
+			$"ctrl={(IsCtrlPressed() ? 1 : 0)} ctrlShift={(IsCtrlShiftHeld() ? 1 : 0)}";
+	}
+
+	private void TraceInput(string _event, string _detail = null)
+	{
+		if (!MovementTrace.ShouldWrite(UnitActionLog.RouteInput))
+			return;
+		string suffix = string.IsNullOrEmpty(_detail) ? string.Empty : " " + _detail;
+		MovementTrace.LogManager(
+			UnitActionLog.RouteInput,
+			$"INPUT {_event}{suffix} {ModifiersDebug()} " +
+			$"shiftLatch={(m_PreviewShiftEnqueueLatched ? 1 : 0)} " +
+			$"planLatch={(m_PreviewPlanLatched ? 1 : 0)} " +
+			$"ctrlFormationLatch={(m_PreviewCtrlFormationFacingLatched ? 1 : 0)} " +
+			$"preview={(m_IsPreviewingMove ? 1 : 0)} awaitingDouble={(m_IsAwaitingDoubleClick ? 1 : 0)}");
+	}
+#endif
 
 	private static bool IsShiftHeld()
 	{
@@ -5040,6 +5068,9 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	private void HandleRightMouseDown()
 	{
 		Vector2 mousePosition = Mouse.current.position.ReadValue();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		TraceInput("RMB_DOWN", $"mouse={mousePosition.ToString("F0")}");
+#endif
 		FallenUnitInteractionMenuController menu = FallenUnitInteractionMenuController.Instance;
 		if (menu != null && menu.IsVisible && menu.IsScreenPointOverMenu(mousePosition))
 			return;
@@ -5060,6 +5091,12 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 		if (m_IsAwaitingDoubleClick)
 		{
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			TraceInput(
+				"DOUBLE_CLICK_PROMOTE",
+				$"prevOffsets={m_PreviewOffsets?.Count ?? 0} prevCenter={m_PreviewCenterPoint} " +
+				$"prevTier={m_PreviewMoveTier}");
+#endif
 			BeginRunPreviewAfterDoubleClick(mousePosition);
 			return;
 		}
@@ -5241,6 +5278,11 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		}
 
 		List<RtsUnitMember> validUnits = GetValidSelectedUnits();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		TraceInput(
+			"COMMIT_PREVIEW",
+			$"units={validUnits.Count} center={center} offsets={offsets.Count} tier={m_PreviewMoveTier}");
+#endif
 		bool isGroup = validUnits.Count >= 2;
 		bool hasGroupFormationFacing = isGroup
 		                                 && (m_PreviewFormationForwardOverride.HasValue || m_HasFormationFacingSet);
@@ -5304,6 +5346,15 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 		ClearNotReadyFormationFacingForUnits(validUnits);
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		TraceInput(
+			"COMMIT_BRANCH",
+			$"shiftEnqueue={(shiftEnqueue ? 1 : 0)} planEnqueue={(planEnqueue ? 1 : 0)} " +
+			$"isGroup={(isGroup ? 1 : 0)} tier={moveTier} facingMode={facingMode} " +
+			$"facingAngles={facingAngles?.Count ?? 0} formationFacing={formationFacingAngles?.Count ?? 0} " +
+			$"groupCtrlFacing={(isGroupCtrlFormationSector ? 1 : 0)}");
+#endif
+
 		ExecuteWalkOrder(
 			offsets,
 			center,
@@ -5359,6 +5410,12 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		m_IsPreviewingMove = true;
 		m_PreviewCenterPoint = _centerPoint;
 		m_RmbDownMousePos = _mouseDownScreen;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		TraceInput(
+			"PREVIEW_START",
+			$"units={validUnits.Count} center={_centerPoint} tier={_moveTier} " +
+			$"startedOnSelected={(_rmbStartedOnSelectedUnit ? 1 : 0)}");
+#endif
 
 		if (validUnits.Count >= 2 && m_CurrentFormationSpacing <= 0f)
 			m_CurrentFormationSpacing = m_FormationLineSpacing;
@@ -6218,6 +6275,12 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 	private void HandleRightMouseUp()
 	{
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		TraceInput(
+			"RMB_UP",
+			$"previewing={(m_IsPreviewingMove ? 1 : 0)} cancelled={(m_PreviewCancelled ? 1 : 0)} " +
+			$"offsets={m_PreviewOffsets?.Count ?? 0} tier={m_PreviewMoveTier}");
+#endif
 		if (!m_IsPreviewingMove)
 		{
 			m_LastRightClickTime = Time.unscaledTime;
@@ -6242,6 +6305,9 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 		if (m_PreviewPlanLatched || IsAltHeld())
 		{
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			TraceInput("COMMIT_ALT");
+#endif
 			PreserveFormationFacingSetFromQuickRotate();
 			CommitMovePreviewOrder();
 			return;
@@ -6249,6 +6315,9 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 		if (m_PreviewMoveTier == UnitClickToMove.MoveTier.Run)
 		{
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			TraceInput("COMMIT_RUN");
+#endif
 			PreserveFormationFacingSetFromQuickRotate();
 			CommitMovePreviewOrder();
 			return;
@@ -6257,12 +6326,18 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		if (m_IsQuickRotateFacing && m_RmbStartedOnSelectedUnit &&
 		    (GetValidSelectedUnits().Count == 1 || m_IsInPlaceFacingPreview))
 		{
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			TraceInput("COMMIT_INPLACE_FACING");
+#endif
 			CommitMovePreviewOrder();
 			return;
 		}
 
 		PreserveFormationFacingSetFromQuickRotate();
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		TraceInput("AWAIT_DOUBLE_CLICK");
+#endif
 		BeginAwaitingDoubleClickForRun();
 	}
 
@@ -6544,7 +6619,15 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		{
 			Vector3 dest = ResolveFormationDestination(_center, _offsets[i]);
 			if (_tier == UnitClickToMove.MoveTier.Run && _waitGroup >= 0 && _units[i].TryUpgradeMoveTargetToRun(dest))
+			{
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+				MovementTrace.Log(
+					_units[i],
+					UnitActionLog.RouteQueue,
+					$"SHIFT_RUN_UPGRADE_CONSUME dest={dest} wait={_waitGroup}");
+#endif
 				continue;
+			}
 
 			int waitGroup = _waitGroup;
 			bool waitAtSegmentStart = false;
@@ -6552,6 +6635,15 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			{
 				waitGroup = _units[i].GetNextPlanWaitGroup();
 				waitAtSegmentStart = waitGroup >= 1;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+				if (waitGroup == 0)
+				{
+					MovementTrace.Log(
+						_units[i],
+						UnitActionLog.RouteWait,
+						$"WAIT_CAP planEnqueue=1 action=noneWaitGroup dest={dest}");
+				}
+#endif
 			}
 
 			float? facing = (_facingAngles != null && i < _facingAngles.Count)
@@ -6598,11 +6690,24 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 				useGroupStagger ? ResolveUnitGroupCommandStaggerDelay(_units[i]) : 0f,
 				formationSlotYaw,
 				waitAtSegmentStart);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			MovementTrace.Log(
+				_units[i],
+				UnitActionLog.RouteInput,
+				$"SHIFT_ENQUEUE dest={dest} tier={_tier} wait={waitGroup} waitAtStart={(waitAtSegmentStart ? 1 : 0)} " +
+				$"facing={(facing.HasValue ? facing.Value.ToString("F1") : "none")} mode={facingMode} " +
+				$"activateAtStart={(activateAtSegmentStart ? 1 : 0)} " +
+				$"slotYaw={(formationSlotYaw.HasValue ? formationSlotYaw.Value.ToString("F1") : "none")} " +
+				$"groupStagger={(useGroupStagger ? 1 : 0)}");
+#endif
 		}
 	}
 
 	private void CancelMovePreview()
 	{
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		TraceInput("CANCEL_PREVIEW");
+#endif
 		if (!m_IsPreviewingMove && !m_PreviewPending && !m_IsAwaitingDoubleClick)
 			return;
 

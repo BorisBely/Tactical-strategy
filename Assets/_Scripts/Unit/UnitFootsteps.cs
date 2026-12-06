@@ -60,6 +60,8 @@ public sealed class UnitFootsteps : MonoBehaviour
 	[SerializeField] private bool m_LimitOneFootstepPerFrame = true;
 	[Tooltip("Минимальный интервал между звуками шагов (сек). 0 — отключить. Полезно, когда два Animation Event прилетают почти одновременно.")]
 	[SerializeField, Min(0f)] private float m_FootstepMinIntervalSeconds = 0.14f;
+	[Tooltip("Игнорировать Animation Event от клипов с весом ниже порога. В blend tree диагональные направления дают слабый вес, но их события всё равно приходят.")]
+	[SerializeField, Range(0f, 1f)] private float m_MinFootstepClipWeight = 0.25f;
 	#endregion
 
 	#region Private Fields
@@ -75,10 +77,16 @@ public sealed class UnitFootsteps : MonoBehaviour
 
 	private int m_LastFootstepFrame = -1;
 	private float m_LastFootstepTime = -999f;
+	private int m_DiagnosticAcceptedFootstepCount;
+	private int m_DiagnosticSuppressedWeightCount;
+	private string m_DiagnosticLastAcceptedFootstepClip;
 	#endregion
 
 	#region Public Properties
 	public bool RtsEconomyMode => m_RtsEconomyMode;
+	public int DiagnosticAcceptedFootstepCount => m_DiagnosticAcceptedFootstepCount;
+	public int DiagnosticSuppressedWeightCount => m_DiagnosticSuppressedWeightCount;
+	public string DiagnosticLastAcceptedFootstepClip => m_DiagnosticLastAcceptedFootstepClip;
 	#endregion
 
 	#region Unity Lifecycle
@@ -118,8 +126,33 @@ public sealed class UnitFootsteps : MonoBehaviour
 	#region Public Methods
 	/// <summary>
 	/// Animation Event (имя функции: <c>Footstep</c>) на объекте с Animator или через <see cref="UnitFootstepsAnimatorEvents"/>.
+	/// Слабые события blend tree (диагональ/соседнее направление) отбрасываются по весу клипа.
 	/// </summary>
-	public void Footstep()
+	public void Footstep(AnimationEvent _event)
+	{
+		if (_event != null &&
+		    _event.animatorClipInfo.clip != null &&
+		    _event.animatorClipInfo.weight < m_MinFootstepClipWeight)
+		{
+			m_DiagnosticSuppressedWeightCount++;
+			return;
+		}
+
+		FootstepInternal(_event != null && _event.animatorClipInfo.clip != null
+			? _event.animatorClipInfo.clip.name
+			: null);
+	}
+
+	public void ResetFootstepDiagnostics()
+	{
+		m_DiagnosticAcceptedFootstepCount = 0;
+		m_DiagnosticSuppressedWeightCount = 0;
+		m_DiagnosticLastAcceptedFootstepClip = null;
+	}
+	#endregion
+
+	#region Private Methods
+	private void FootstepInternal(string _eventClipName)
 	{
 		if (m_RequireNavAgentMoving)
 		{
@@ -138,12 +171,11 @@ public sealed class UnitFootsteps : MonoBehaviour
 
 		m_LastFootstepFrame = Time.frameCount;
 		m_LastFootstepTime = Time.time;
+		m_DiagnosticAcceptedFootstepCount++;
+		m_DiagnosticLastAcceptedFootstepClip = _eventClipName;
 
 		PlayFootstepInternal();
 	}
-	#endregion
-
-	#region Private Methods
 	private bool IsNavAgentMoving()
 	{
 		if (m_Agent == null)
@@ -387,10 +419,10 @@ public sealed class UnitFootstepsAnimatorEvents : MonoBehaviour
 			m_Footsteps = GetComponentInParent<UnitFootsteps>();
 	}
 
-	/// <summary>Имя в Animation Event: <c>Footstep</c> (без параметров).</summary>
-	public void Footstep()
+	/// <summary>Имя в Animation Event: <c>Footstep</c>. Передаёт событие в UnitFootsteps для фильтра по весу клипа.</summary>
+	public void Footstep(AnimationEvent _event)
 	{
 		if (m_Footsteps != null)
-			m_Footsteps.Footstep();
+			m_Footsteps.Footstep(_event);
 	}
 }

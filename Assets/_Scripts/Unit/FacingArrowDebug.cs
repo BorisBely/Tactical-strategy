@@ -34,20 +34,37 @@ public static class FacingArrowDebug
 	/// <summary>VISUAL_DRIFT when fixed AnchorWorld and logical polyline anchor diverge.</summary>
 	public static bool VisualDriftLoggingEnabled = false;
 	public static float VisualDriftLogMinMeters = 0.5f;
+
+	public static bool ActivationOutputActive =>
+		ActivationLoggingEnabled || MovementTrace.AnyFileOutput;
+	public static bool PendingOutputActive =>
+		PeriodicPendingLoggingEnabled || MovementTrace.AnyFileOutput;
+	public static bool MissedOutputActive =>
+		MissedArrowLoggingEnabled || MovementTrace.AnyFileOutput;
+	public static bool PhaseOutputActive =>
+		PhaseLoggingEnabled || MovementTrace.AnyFileOutput;
+	public static bool VisualSyncOutputActive =>
+		VisualSyncLoggingEnabled || MovementTrace.AnyFileOutput;
+	public static bool VisualTopologyOutputActive =>
+		VisualTopologyLoggingEnabled || MovementTrace.AnyFileOutput;
+	public static bool VisualDriftOutputActive =>
+		VisualDriftLoggingEnabled || MovementTrace.AnyFileOutput;
 	#endregion
 
 	#region Public Methods
 	public static void Log(RtsUnitMember _unit, string _message)
 	{
-		if (!LoggingEnabled || _unit == null)
+		if (_unit == null)
 			return;
 
-		Debug.Log($"[ArrowDbg:{_unit.name}] {_message}", _unit);
+		if (LoggingEnabled)
+			Debug.Log($"[ArrowDbg:{_unit.name}] {_message}", _unit);
+		MovementTrace.Mirror(_unit, UnitActionLog.RouteArrow, _message);
 	}
 
 	public static void LogThrottled(RtsUnitMember _unit, ref float _nextLogTime, string _message)
 	{
-		if (!PeriodicPendingLoggingEnabled || !LoggingEnabled || _unit == null)
+		if (!PendingOutputActive || _unit == null)
 			return;
 		if (Time.time < _nextLogTime)
 			return;

@@ -48,6 +48,7 @@ public struct FacingFrameContext
 	public bool HasVictimFacingOverride;
 	public bool HasManualOverride;
 	public bool ManualFacingAllowed;
+	public bool ArrowHoldActive;
 	public bool HasAlert;
 	public bool ArrivalSettleActive;
 	public bool CombatGraceActive;

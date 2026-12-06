@@ -254,8 +254,8 @@ public sealed class FacingContinuityTests
 				break;
 			}
 
-			yield return new WaitForSeconds(0.5f);
-			elapsed += 0.5f;
+			yield return null;
+			elapsed += Time.deltaTime;
 		}
 
 		Debug.Log(
@@ -611,6 +611,144 @@ public sealed class FacingContinuityTests
 			Mathf.Abs(spine.CurrentAbsorbedYawDegrees),
 			Is.LessThan(15f),
 			$"spine duplicated the root barrel yaw (absorbed={spine.CurrentAbsorbedYawDegrees:F1}°)");
+	}
+
+	[UnityTest]
+	public IEnumerator AimingWalk_NoTarget_KeepsBarrelForward()
+	{
+		GameObject shooter = SpawnArmed(Vector3.zero, Quaternion.identity);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands =
+			shooter.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		TargetSelector selector = shooter.GetComponentInChildren<TargetSelector>(true);
+		UnitNavLocomotionDriver driver =
+			shooter.GetComponentInChildren<UnitNavLocomotionDriver>(true);
+		UnitWeaponAiming aiming = shooter.GetComponentInChildren<UnitWeaponAiming>(true);
+		Animator animator = shooter.GetComponentInChildren<Animator>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(selector, Is.Not.Null, "armed unit has no TargetSelector");
+		Assert.That(driver, Is.Not.Null, "armed unit has no locomotion driver");
+		Assert.That(aiming, Is.Not.Null, "armed unit has no weapon aiming");
+		Assert.That(animator, Is.Not.Null, "armed unit has no animator");
+
+		selector.SetSelectedTargetForDiagnostics(null, Vector3.zero);
+		selector.enabled = false;
+
+		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		yield return WaitUntil(
+			() => hands.EffectivePoseState == WeaponPoseState.Aiming,
+			"aiming pose",
+			5f);
+
+		yield return new WaitForSeconds(2f);
+		float idleBarrelOffset = Mathf.DeltaAngle(
+			shooter.transform.eulerAngles.y,
+			GetBarrelYaw(shooter));
+
+		UnitEquipment idleEquipment = shooter.GetComponentInChildren<UnitEquipment>(true);
+		EquippedWeapon idleWeapon = idleEquipment != null ? idleEquipment.EquippedWeapon : null;
+		Transform idleBarrel = idleWeapon != null
+			? (idleWeapon.BarrelTransform != null ? idleWeapon.BarrelTransform : idleWeapon.FireOriginTransform)
+			: null;
+		Assert.That(
+			Mathf.Abs(idleBarrelOffset),
+			Is.LessThan(2f),
+			$"barrel is already sideways while standing in Aiming (offset={idleBarrelOffset:F1}°)");
+
+		Assert.That(
+			driver.IssueNavOrder(new Vector3(10f, 0f, 0f), UnitNavLocomotionDriver.MoveTier.Walk),
+			Is.True,
+			"walk order was rejected");
+
+		yield return WaitUntil(
+			() => shooter.transform.position.x > 1.5f &&
+			      animator.GetFloat("NavSpeed") >= 0.1f,
+			"aiming walk",
+			6f);
+		yield return new WaitForSeconds(0.75f);
+
+		float bodyYaw = shooter.transform.eulerAngles.y;
+		float barrelOffset = Mathf.DeltaAngle(bodyYaw, GetBarrelYaw(shooter));
+		int aimLayer = animator.GetLayerIndex("Aim_Point_U90-D90");
+		Assert.That(aimLayer, Is.GreaterThanOrEqualTo(0), "aim point layer not found");
+		float aimLayerWeight = animator.GetLayerWeight(aimLayer);
+
+		Debug.Log(
+			$"[AimWalkNoTarget] offset={barrelOffset:F1} idleOffset={idleBarrelOffset:F1} " +
+			$"aimW={aimLayerWeight:F2} nav={animator.GetFloat("NavSpeed"):F2} " +
+			$"pose={hands.EffectivePoseState} target={(selector.SelectedTarget != null ? 1 : 0)} " +
+			$"aimPitch={animator.GetFloat("AimPitch"):F2}");
+
+		Assert.That(
+			Mathf.Abs(barrelOffset),
+			Is.LessThan(3f),
+			$"barrel drifted sideways while aiming walk without a target (offset={barrelOffset:F1}°)");
+		Assert.That(
+			aimLayerWeight,
+			Is.GreaterThan(0.9f),
+			$"aim body layer did not hold during aiming walk (weight={aimLayerWeight:F2})");
+		Assert.That(
+			shooter.transform.position.x,
+			Is.GreaterThan(1.5f),
+			"aiming walk movement stopped");
+	}
+
+	[UnityTest]
+	public IEnumerator AimingWalk_NoTarget_FootstepsStayOnForwardClip()
+	{
+		GameObject shooter = SpawnArmed(Vector3.zero, Quaternion.identity);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands =
+			shooter.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		TargetSelector selector = shooter.GetComponentInChildren<TargetSelector>(true);
+		UnitNavLocomotionDriver driver =
+			shooter.GetComponentInChildren<UnitNavLocomotionDriver>(true);
+		UnitFootsteps footsteps = shooter.GetComponentInChildren<UnitFootsteps>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(selector, Is.Not.Null, "armed unit has no TargetSelector");
+		Assert.That(driver, Is.Not.Null, "armed unit has no locomotion driver");
+		Assert.That(footsteps, Is.Not.Null, "armed unit has no footsteps");
+
+		selector.SetSelectedTargetForDiagnostics(null, Vector3.zero);
+		selector.enabled = false;
+		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		yield return WaitUntil(
+			() => hands.EffectivePoseState == WeaponPoseState.Aiming,
+			"aiming pose",
+			5f);
+
+		Assert.That(
+			driver.IssueNavOrder(new Vector3(10f, 0f, 0f), UnitNavLocomotionDriver.MoveTier.Walk),
+			Is.True,
+			"walk order was rejected");
+		yield return WaitUntil(
+			() => shooter.transform.position.x > 1.5f,
+			"aiming walk",
+			6f);
+
+		footsteps.ResetFootstepDiagnostics();
+		yield return new WaitForSeconds(1.5f);
+
+		int accepted = footsteps.DiagnosticAcceptedFootstepCount;
+		int suppressed = footsteps.DiagnosticSuppressedWeightCount;
+		string lastClip = footsteps.DiagnosticLastAcceptedFootstepClip;
+		Debug.Log(
+			$"[AimWalkFootsteps] accepted={accepted} suppressedWeight={suppressed} " +
+			$"lastClip={lastClip ?? "null"}");
+
+		Assert.That(accepted, Is.GreaterThan(0), "no footsteps were accepted while walking");
+		Assert.That(
+			accepted,
+			Is.LessThanOrEqualTo(3),
+			$"too many footsteps in 1.5s - blend-tree duplicates (accepted={accepted})");
+		Assert.That(
+			lastClip,
+			Does.Contain("Walk_Aim_F"),
+			$"last accepted footstep came from a non-forward blend clip: {lastClip ?? "null"}");
 	}
 
 	[UnityTest]
@@ -1289,9 +1427,9 @@ public sealed class FacingContinuityTests
 
 		float yawAtStart = GetBarrelYaw(unit);
 		yield return WaitUntil(
-			() => unit.transform.position.z > -2f,
+			() => unit.transform.position.z > 0f,
 			"green tracking movement",
-			10f);
+			12f);
 		float yawAfterMove = GetBarrelYaw(unit);
 
 		Assert.That(
@@ -1301,7 +1439,7 @@ public sealed class FacingContinuityTests
 	}
 
 	[UnityTest]
-	public IEnumerator BlueHold_TracksSelectedTargetWhileHoldingRoute()
+	public IEnumerator BlueHold_IgnoresSelectedTargetWhileHoldingRoute()
 	{
 		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
 		DisableWeaponFire(unit);
@@ -1336,30 +1474,267 @@ public sealed class FacingContinuityTests
 			"blue tracking base heading",
 			8f);
 
-		m_Target = new GameObject("BlueHoldTrackTarget");
-		m_Target.transform.position = unit.transform.position + new Vector3(10f, 0f, 0f);
+		m_Target = new GameObject("BlueHoldIgnoredTarget");
+		m_Target.transform.position = unit.transform.position + new Vector3(-10f, 0f, 0f);
 		selector.SetSelectedTargetForDiagnostics(
 			m_Target.transform,
 			m_Target.transform.position + Vector3.up * 1.2f);
 		selector.enabled = false;
 
-		yield return WaitUntil(
-			() => Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), 90f)) <= 8f,
-			"blue tracking right-side target",
-			8f);
+		yield return new WaitForSeconds(0.75f);
+
+		Assert.That(
+			Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), 90f)),
+			Is.LessThan(8f),
+			"blue arrow yielded to a selected target on the left");
 
 		driver.HardStop();
-		yield return new WaitForSeconds(0.5f);
+		yield return new WaitForSeconds(0.25f);
 
-		m_Target.transform.position = unit.transform.position + new Vector3(-10f, 0f, 0f);
+		m_Target.transform.position = unit.transform.position + new Vector3(0f, 0f, 10f);
 		selector.SetSelectedTargetForDiagnostics(
 			m_Target.transform,
 			m_Target.transform.position + Vector3.up * 1.2f);
 
+		yield return new WaitForSeconds(0.75f);
+
+		Assert.That(
+			Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), 90f)),
+			Is.LessThan(8f),
+			"blue arrow lost its heading after the selected target moved");
+	}
+
+	[UnityTest]
+	public IEnumerator ShiftQueue_GreenArrows_TurnAtEachLeg()
+	{
+		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
+		DisableWeaponFire(unit);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		RtsUnitMember member = unit.GetComponentInChildren<RtsUnitMember>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
+
+		hands.SetPoseModeWanted(WeaponPoseMode.HighReady, true);
+		yield return WaitUntil(() => hands.WantsCombatTargetFacing(), "green shift queue ready pose", 5f);
+
+		member.EnqueueWaypoint(
+			new Vector3(0f, 0f, 0f),
+			UnitClickToMove.MoveTier.Walk,
+			0f,
+			RtsUnitMember.FacingArrowMode.LookAtPoint,
+			_lookPoint: new Vector3(10f, 0f, 0f));
+		member.EnqueueWaypoint(
+			new Vector3(6f, 0f, 0f),
+			UnitClickToMove.MoveTier.Walk,
+			0f,
+			RtsUnitMember.FacingArrowMode.LookAtPoint,
+			_lookPoint: new Vector3(6f, 0f, 10f));
+		member.EnqueueWaypoint(
+			new Vector3(6f, 0f, 6f),
+			UnitClickToMove.MoveTier.Walk,
+			0f,
+			RtsUnitMember.FacingArrowMode.LookAtPoint,
+			_lookPoint: new Vector3(0f, 0f, 6f));
+
 		yield return WaitUntil(
-			() => Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), -90f)) <= 8f,
-			"blue tracking left-side target",
+			() => !member.HasActiveDestination && !member.HasQueuedCommands,
+			"green shift queue route finish",
+			30f);
+
+		Assert.That(
+			member.GreenHoldStartCount,
+			Is.GreaterThanOrEqualTo(3),
+			$"green hold started only {member.GreenHoldStartCount} times for 3 legs");
+		Assert.That(
+			PlanarDistance(unit.transform.position, new Vector3(6f, 0f, 6f)),
+			Is.LessThan(1.5f),
+			"unit did not follow all green queued legs");
+	}
+
+	[UnityTest]
+	public IEnumerator GreenHold_IgnoresSelectedTargetInsideCone()
+	{
+		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
+		DisableWeaponFire(unit);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		TargetSelector selector = unit.GetComponentInChildren<TargetSelector>(true);
+		RtsUnitMember member = unit.GetComponentInChildren<RtsUnitMember>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(selector, Is.Not.Null, "armed unit has no TargetSelector");
+		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
+
+		hands.SetPoseModeWanted(WeaponPoseMode.HighReady, true);
+		yield return WaitUntil(() => hands.WantsCombatTargetFacing(), "green ignore ready pose", 5f);
+
+		member.EnqueueWaypoint(
+			new Vector3(0f, 0f, 10f),
+			UnitClickToMove.MoveTier.Walk,
+			0f,
+			RtsUnitMember.FacingArrowMode.LookAtPoint,
+			_lookPoint: new Vector3(1000f, 0f, -6f),
+			_activateAtSegmentStart: true);
+
+		yield return WaitUntil(
+			() => member.CurrentArrowPriorityPhase == RtsUnitMember.ArrowPriorityPhase.GreenHold,
+			"green ignore hold",
+			12f);
+		yield return WaitUntil(
+			() => Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), 90f)) <= 4f,
+			"green ignore alignment",
 			8f);
+
+		m_Target = new GameObject("GreenHoldIgnoredTarget");
+		m_Target.transform.position = unit.transform.position + new Vector3(10f, 0f, 10f);
+		selector.SetSelectedTargetForDiagnostics(
+			m_Target.transform,
+			m_Target.transform.position + Vector3.up * 1.2f);
+		selector.enabled = false;
+
+		yield return new WaitForSeconds(0.75f);
+
+		Assert.That(
+			Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), 90f)),
+			Is.LessThan(4f),
+			"green arrow yielded to a selected target inside the view cone");
+	}
+
+	[UnityTest]
+	public IEnumerator BlueMidSegment_CrossingActivatesWhileRunning()
+	{
+		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
+		DisableWeaponFire(unit);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		RtsUnitMember member = unit.GetComponentInChildren<RtsUnitMember>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
+
+		hands.SetPoseModeWanted(WeaponPoseMode.HighReady, true);
+		yield return WaitUntil(() => hands.WantsCombatTargetFacing(), "mid-segment ready pose", 5f);
+
+		member.EnqueueWaypoint(
+			new Vector3(0f, 0f, 14f),
+			UnitClickToMove.MoveTier.Run,
+			null);
+		yield return WaitUntil(() => member.HasActiveDestination, "mid-segment route activation", 3f);
+
+		member.SetWaypointFacing(
+			0,
+			90f,
+			new Vector3(0f, 0f, 4f),
+			RtsUnitMember.FacingArrowMode.HoldToEnd);
+
+		yield return WaitUntil(
+			() => member.CurrentArrowPriorityPhase == RtsUnitMember.ArrowPriorityPhase.BlueHold,
+			"mid-segment blue crossing",
+			15f);
+
+		Assert.That(
+			unit.transform.position.z,
+			Is.GreaterThan(0f),
+			"unit did not reach the mid-segment arrow while running");
+		Assert.That(
+			Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), 90f)),
+			Is.LessThan(8f),
+			"mid-segment blue arrow did not hold its heading after crossing");
+	}
+
+	[UnityTest]
+	public IEnumerator BlueMidSegment_CrossingActivatesWhileSprinting()
+	{
+		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
+		DisableWeaponFire(unit);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		RtsUnitMember member = unit.GetComponentInChildren<RtsUnitMember>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
+
+		hands.SetPoseModeWanted(WeaponPoseMode.HighReady, true);
+		yield return WaitUntil(() => hands.WantsCombatTargetFacing(), "sprint crossing ready pose", 5f);
+
+		member.EnqueueWaypoint(
+			new Vector3(0f, 0f, 14f),
+			UnitClickToMove.MoveTier.Sprint,
+			null);
+		yield return WaitUntil(() => member.HasActiveDestination, "sprint crossing route activation", 3f);
+
+		member.SetWaypointFacing(
+			0,
+			90f,
+			new Vector3(0f, 0f, 4f),
+			RtsUnitMember.FacingArrowMode.HoldToEnd);
+
+		yield return WaitUntil(
+			() => member.CurrentArrowPriorityPhase == RtsUnitMember.ArrowPriorityPhase.BlueHold,
+			"sprint crossing blue hold",
+			15f);
+
+		Assert.That(
+			unit.transform.position.z,
+			Is.GreaterThan(0f),
+			"unit did not reach the mid-segment arrow while sprinting");
+		Assert.That(
+			Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), 90f)),
+			Is.LessThan(8f),
+			"sprint crossing blue arrow did not hold its heading");
+	}
+
+	[UnityTest]
+	public IEnumerator ShiftQueue_BlueArrows_TurnAtEachLeg()
+	{
+		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
+		DisableWeaponFire(unit);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		RtsUnitMember member = unit.GetComponentInChildren<RtsUnitMember>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
+
+		hands.SetPoseModeWanted(WeaponPoseMode.HighReady, true);
+		yield return WaitUntil(() => hands.WantsCombatTargetFacing(), "shift queue ready pose", 5f);
+
+		member.EnqueueWaypoint(
+			new Vector3(0f, 0f, 0f),
+			UnitClickToMove.MoveTier.Walk,
+			90f,
+			RtsUnitMember.FacingArrowMode.HoldToEnd);
+		member.EnqueueWaypoint(
+			new Vector3(6f, 0f, 0f),
+			UnitClickToMove.MoveTier.Walk,
+			180f,
+			RtsUnitMember.FacingArrowMode.HoldToEnd);
+		member.EnqueueWaypoint(
+			new Vector3(6f, 0f, 6f),
+			UnitClickToMove.MoveTier.Walk,
+			270f,
+			RtsUnitMember.FacingArrowMode.HoldToEnd);
+
+		yield return WaitUntil(
+			() => !member.HasActiveDestination && !member.HasQueuedCommands,
+			"shift queue route finish",
+			30f);
+
+		Assert.That(
+			member.BlueHoldStartCount,
+			Is.GreaterThanOrEqualTo(3),
+			$"blue hold started only {member.BlueHoldStartCount} times for 3 legs");
+		Assert.That(
+			PlanarDistance(unit.transform.position, new Vector3(6f, 0f, 6f)),
+			Is.LessThan(1.5f),
+			"unit did not follow all queued legs");
 	}
 
 	[UnityTest]

@@ -1992,15 +1992,28 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		              (m_UnitEquipment == null || !m_UnitEquipment.IsOperatingVehicleTurret);
 		Transform target = active && m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
 		active = active && target != null;
-		m_DebugWeaponVisualAimActive = active;
-		if (!active)
+
+		// Aiming without a target must still point the model along the body.
+		// The aim-body layer fixes the torso/head, but the animated hand/socket can
+		// still hold the weapon visibly off the bore.
+		bool noTargetAim = !active &&
+		                   pose == WeaponPoseState.Aiming &&
+		                   m_ReadyHands != null &&
+		                   m_ReadyHands.IsWeaponEquippedAndReady() &&
+		                   !IsAimBlockedByStanceOrReload() &&
+		                   !IsRunOrSprintMoveNow();
+
+		m_DebugWeaponVisualAimActive = active || noTargetAim;
+		if (!active && !noTargetAim)
 		{
 			m_DebugWeaponVisualAimAngleDegrees = 0f;
 			RestoreWeaponVisualAim();
 			return;
 		}
 
-		Vector3 aimPoint = GetCachedTargetAimPointWorld(target);
+		Vector3 aimPoint = active
+			? GetCachedTargetAimPointWorld(target)
+			: m_BarrelTransform.position + transform.forward * 10f;
 		if (aimPoint == Vector3.zero)
 		{
 			m_DebugWeaponVisualAimActive = false;
@@ -2127,6 +2140,13 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		// (keepAimPitchDuringStance). Coupling them caused +0.18 → 0 → +0.18 after stand↔crouch.
 		bool aimLayerHoldForCombat = m_RequireReadyAndTarget && hasTarget && m_AimAtVisibleTarget && poseWantsAimPoint
 		                             && !stanceBlocks && !magazineLoadingBlocks && !throwBlocks;
+		// Aiming pose without a selected target still needs the aim body/head pose.
+		// Otherwise the base Walk_Aim_* torso pivot is used while WeaponHold keeps
+		// the aim-idle right arm, which leaves the barrel slightly off the body.
+		bool aimBodyHoldForPose = m_RequireReadyAndTarget && logicalReady && poseWantsAimPoint && !hasTarget
+		                          && !stanceBlocks && !magazineLoadingBlocks && !throwBlocks
+		                          && !reloadNeedsAimLayerClips && !rocketLauncherNeedsAimLayer
+		                          && !IsRunOrSprintMoveNow();
 		bool poseBlendDrivesAimLayer = m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsPoseBlendAnimating;
 		float targetLayer = 0f;
 		if (canUseAimLayerForStance)
@@ -2135,6 +2155,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 				targetLayer = 1f;
 			else if (aimLayerHoldForCombat)
 				targetLayer = ResolveAimPointLayerWeight();
+			else if (aimBodyHoldForPose)
+				targetLayer = 1f;
 		}
 
 		if (reloadNeedsAimLayerClips || throwNeedsAimLayerClips || rocketLauncherNeedsAimLayer)
@@ -2237,6 +2259,9 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		{
 			m_SmoothedPitch01 = SmoothExp(m_SmoothedPitch01, targetPitch01, pitchSmoothUse);
 		}
+
+		if (aimBodyHoldForPose)
+			m_SmoothedPitch01 = 0f;
 
 		m_Animator.SetFloat(s_AimPitch, m_SmoothedPitch01);
 		if (m_AimTorsoLayerIndex >= 0)

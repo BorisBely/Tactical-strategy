@@ -45,6 +45,14 @@ public static class UnitActionLog
 	public const string CoverCacheSummary = "COVER_CACHE_SUMMARY";
 	public const string Projectile = "PROJECTILE";
 	public const string Move = "MOVE";
+	public const string RouteInput = "ROUTE_INPUT";
+	public const string RouteQueue = "ROUTE_QUEUE";
+	public const string RouteWait = "ROUTE_WAIT";
+	public const string RouteAdvance = "ROUTE_ADV";
+	public const string RouteArrow = "ROUTE_ARROW";
+	public const string RouteHold = "ROUTE_HOLD";
+	public const string RouteAnim = "ROUTE_ANIM";
+	public const string RouteTrace = "ROUTE_TRACE";
 	public const string Ai = "AI";
 	public const string Cmd = "CMD";
 	public const string GameCmd = "GAMECMD";

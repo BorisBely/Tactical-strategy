@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -147,6 +148,52 @@ public sealed class SquadMoveTests
 	}
 
 	[UnityTest]
+	public IEnumerator WaitPoint_SettlesNavSpeedAnimatorParam()
+	{
+		RtsUnitMember unit = SpawnUnit(new Vector3(0f, 0f, -15f));
+		yield return null;
+		yield return null;
+
+		Vector3 waitPoint = new Vector3(0f, 0f, -5f);
+		Vector3 finalTarget = new Vector3(0f, 0f, 10f);
+		unit.EnqueueWaypoint(
+			waitPoint,
+			UnitClickToMove.MoveTier.Walk,
+			null,
+			RtsUnitMember.FacingArrowMode.TurnOverDistance,
+			_waitGroup: 1);
+		unit.EnqueueWaypoint(finalTarget, UnitClickToMove.MoveTier.Walk, null);
+
+		yield return WaitUntil(() => unit.IsWaitingAtRouteGate, "intermediate wait gate");
+
+		NavMeshAgent agent = unit.GetComponent<NavMeshAgent>();
+		Animator animator = unit.GetComponentInChildren<Animator>(true);
+		Assert.That(agent, Is.Not.Null, "Unit.prefab has no NavMeshAgent");
+		Assert.That(animator, Is.Not.Null, "Unit.prefab has no Animator");
+
+		yield return new WaitForSeconds(0.75f);
+
+		Assert.That(unit.IsWaitingAtRouteGate, Is.True, "wait gate closed by itself");
+		Assert.That(
+			animator.GetFloat(UnitClickToMove.ParamNavSpeed),
+			Is.LessThan(0.055f),
+			"NavSpeed stayed high at the intermediate wait point: movement clip loops in place");
+		Assert.That(
+			new Vector3(agent.velocity.x, 0f, agent.velocity.z).magnitude,
+			Is.LessThan(0.05f),
+			"agent still moves while waiting at the route gate");
+		Assert.That(
+			PlanarDistance(unit.transform.position, waitPoint),
+			Is.LessThan(1f),
+			"unit did not stop at the intermediate wait point");
+
+		Assert.That(unit.TryContinueRouteWaitGroup(1), Is.True, "wait group 1 did not continue");
+		yield return WaitUntil(
+			() => unit.transform.position.z > -2f,
+			"movement resumes after the wait point");
+	}
+
+	[UnityTest]
 	public IEnumerator HardStop_StopsUnitMidRoute()
 	{
 		RtsUnitMember unit = SpawnUnit(new Vector3(0f, 0f, -15f));
@@ -168,6 +215,35 @@ public sealed class SquadMoveTests
 
 		Assert.That(Vector3.Distance(unit.transform.position, stopPos), Is.LessThan(0.5f));
 		Assert.That(PlanarDistance(unit.transform.position, farTarget), Is.GreaterThan(2f), "unit reached target despite HardStop");
+	}
+
+	[UnityTest]
+	public IEnumerator HardStop_SettlesNavSpeedAnimatorParam()
+	{
+		RtsUnitMember unit = SpawnUnit(new Vector3(0f, 0f, -15f));
+		yield return null;
+		yield return null;
+
+		Vector3 farTarget = new Vector3(0f, 0f, 20f);
+		unit.SetDestinationDirect(farTarget, UnitClickToMove.MoveTier.Walk);
+		unit.IssueMoveOrder(farTarget, UnitClickToMove.MoveTier.Walk);
+		yield return WaitUntil(() => AgentRemaining(unit) > 5f, "order activation", 5f);
+		yield return new WaitForSeconds(1.5f);
+
+		Animator animator = unit.GetComponentInChildren<Animator>(true);
+		Assert.That(animator, Is.Not.Null, "Unit.prefab has no Animator");
+		Assert.That(
+			animator.GetFloat(UnitClickToMove.ParamNavSpeed),
+			Is.GreaterThan(0.055f),
+			"unit never animated movement");
+
+		unit.HardStop();
+		yield return new WaitForSeconds(1f);
+
+		Assert.That(
+			animator.GetFloat(UnitClickToMove.ParamNavSpeed),
+			Is.LessThan(0.055f),
+			"NavSpeed stayed high after hard stop: movement clip loops in place");
 	}
 
 	private static GameObject FindInActiveScene(string _name)

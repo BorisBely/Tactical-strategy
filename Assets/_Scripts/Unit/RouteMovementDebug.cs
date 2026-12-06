@@ -29,47 +29,56 @@ public static class RouteMovementDebug
 	#region Public Methods
 	public static void LogManager(string _message)
 	{
-		if (!LoggingEnabled)
-			return;
-
-		Debug.Log($"[RouteDbg:Manager] {_message}");
+		if (LoggingEnabled)
+			Debug.Log($"[RouteDbg:Manager] {_message}");
+		MovementTrace.MirrorManager(UnitActionLog.RouteTrace, _message);
 	}
 
 	public static void Log(RtsUnitMember _unit, string _message)
 	{
-		if (!LoggingEnabled || _unit == null)
+		if (_unit == null)
 			return;
 
-		Debug.Log($"[RouteDbg:{_unit.name}] {_message}", _unit);
+		if (LoggingEnabled)
+			Debug.Log($"[RouteDbg:{_unit.name}] {_message}", _unit);
+		MovementTrace.Mirror(_unit, UnitActionLog.RouteTrace, _message);
 	}
 
 	public static void LogOrder(RtsUnitMember _unit, string _message)
 	{
-		if (!LoggingEnabled || !OrderLoggingEnabled || _unit == null)
+		if (_unit == null)
 			return;
 
-		Debug.Log($"[RouteOrder:{_unit.name}] {_message}", _unit);
+		if (LoggingEnabled && OrderLoggingEnabled)
+			Debug.Log($"[RouteOrder:{_unit.name}] {_message}", _unit);
+		MovementTrace.Mirror(_unit, UnitActionLog.RouteQueue, _message);
 	}
 
 	public static void LogWait(RtsUnitMember _unit, string _message)
 	{
-		if (!LoggingEnabled || !WaitLoggingEnabled || _unit == null)
+		if (_unit == null)
 			return;
 
-		Debug.Log($"[RouteWait:{_unit.name}] {_message}", _unit);
+		if (LoggingEnabled && WaitLoggingEnabled)
+			Debug.Log($"[RouteWait:{_unit.name}] {_message}", _unit);
+		MovementTrace.Mirror(_unit, UnitActionLog.RouteWait, _message);
 	}
 
 	public static void LogMove(RtsUnitMember _unit, string _message)
 	{
-		if (!LoggingEnabled || !MoveLoggingEnabled || _unit == null)
+		if (_unit == null)
 			return;
 
-		Debug.Log($"[RouteMove:{_unit.name}] {_message}", _unit);
+		if (LoggingEnabled && MoveLoggingEnabled)
+			Debug.Log($"[RouteMove:{_unit.name}] {_message}", _unit);
+		MovementTrace.Mirror(_unit, UnitActionLog.RouteAdvance, _message);
 	}
 
 	public static void LogThrottled(RtsUnitMember _unit, ref float _nextLogTime, string _message)
 	{
-		if (!PeriodicStateLoggingEnabled || !LoggingEnabled || _unit == null)
+		if (!PeriodicStateLoggingEnabled || _unit == null)
+			return;
+		if (!LoggingEnabled && !MovementTrace.AnyFileOutput)
 			return;
 		if (Time.time < _nextLogTime)
 			return;

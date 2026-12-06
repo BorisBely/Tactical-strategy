@@ -199,6 +199,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	private LocomotionStance m_LastStance = LocomotionStance.Standing;
 	private float m_SmoothSpeed01;
 	private float m_SmoothSpeedVel;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+	private float m_LastPushedNavSpeed = -1f;
+#endif
 	private Vector2 m_SmoothDir;
 	private Vector2 m_SmoothDirVel;
 	private float m_EngageYawVelocity;
@@ -232,6 +235,14 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	private float m_AlertFacingAngle;
 	private float m_AlertFacingUntilTime;
 	private const float c_AlertFacingMinDurationSeconds = 0.05f;
+
+	/// <summary>
+	/// Ниже этого порога сглаженный NavSpeed считается осевшим, а сам параметр —
+	/// равным нулю. Пуш аниматора продолжается, пока сглаженная скорость не осядет,
+	/// иначе при резком стопе NavSpeed замирает на последнем значении и клип
+	/// движения крутится на месте.
+	/// </summary>
+	private const float c_NavSpeedSettleEpsilon = 0.01f;
 	/// <summary>В high ready — world yaw линии огня (ствол); иначе yaw корня.</summary>
 	public bool SuppressEarlyArrivalStop { get; set; }
 	private bool m_StanceMovementWasBlocked;
@@ -290,6 +301,23 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	public int FacingRotationWriteCount => m_FacingRotationWriteCount;
 	/// <summary>Множитель скорости проигрывания клипов (1 = без подстройки). См. <see cref="RtsUnitMember"/>.</summary>
 	public float AnimatorPlaybackSpeedMultiplier { get; private set; } = 1f;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+	public float DebugSmoothedNavSpeed => m_SmoothSpeed01;
+	public float DebugLastPushedNavSpeed => m_LastPushedNavSpeed;
+	public string DebugFacingMode => m_FacingLogMode;
+	public string DebugFacingDetail => m_FacingLogDetail;
+	public bool DebugShouldRunAnimatorPush => ShouldRunAnimatorPush();
+	public float DebugAnimatorNavSpeed
+	{
+		get
+		{
+			if (m_Animator == null)
+				return -1f;
+			return m_Animator.GetFloat(s_NavSpeed);
+		}
+	}
+#endif
 	#endregion
 
 	private bool IsSprintActive()
@@ -930,7 +958,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (m_PresentationDirty.AnimatorDirty)
 			return true;
 		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
-		return nav.PlanarSpeed > m_StopVelocityEpsilon || nav.HasMoveIntent;
+		return nav.PlanarSpeed > m_StopVelocityEpsilon ||
+		       nav.HasMoveIntent ||
+		       m_SmoothSpeed01 > c_NavSpeedSettleEpsilon;
 	}
 
 	private bool ObserveContinuousPresentationDirty()
@@ -1978,6 +2008,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		UnitStabilizeOtherController stabilize = ResolveComponent(ref m_StabilizeOther);
 		context.HasVictimFacingOverride = stabilize != null && stabilize.HasVictimFacingOverride;
 		context.HasManualOverride = OverrideFacingAngle.HasValue;
+		context.ArrowHoldActive = m_CachedRtsMember != null &&
+		                          (m_CachedRtsMember.CurrentArrowPriorityPhase == RtsUnitMember.ArrowPriorityPhase.BlueHold ||
+		                           m_CachedRtsMember.CurrentArrowPriorityPhase == RtsUnitMember.ArrowPriorityPhase.GreenHold);
 		context.ManualFacingAllowed = ShouldApplyManualFacingOverride(
 			context.IsPlanarMoving,
 			context.Engaging,
@@ -2000,6 +2033,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			StabilizingOther = _context.StabilizingOther,
 			HasVictimFacingOverride = _context.HasVictimFacingOverride,
 			ManualFacingAllowed = _context.ManualFacingAllowed,
+			ArrowHoldActive = _context.ArrowHoldActive,
 			RunSprintActive = _context.RunActive || _context.SprintActive,
 			CombatGraceActive = _context.CombatGraceActive,
 			Engaging = _context.Engaging,
@@ -2756,6 +2790,12 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			Mathf.Infinity,
 			Time.deltaTime);
 
+		if (target01 <= 0f && m_SmoothSpeed01 < c_NavSpeedSettleEpsilon * 2f)
+		{
+			m_SmoothSpeed01 = 0f;
+			m_SmoothSpeedVel = 0f;
+		}
+
 		Vector2 targetDir = new Vector2(localDirection.x, localDirection.z);
 		if (targetDir.sqrMagnitude > 1e-6f)
 			targetDir.Normalize();
@@ -2832,6 +2872,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		m_Animator.SetFloat(s_NavSpeed, _navSpeedOut);
 		m_Animator.SetFloat(s_NavStrafe, _navStrafe);
 		m_Animator.SetFloat(s_NavForward, _navForward);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		m_LastPushedNavSpeed = _navSpeedOut;
+#endif
 		SetAnimatorLocomotionTier(_locomotionTier);
 		AnimatorPlaybackSpeedMultiplier = playbackSpeed;
 		ApplyAnimatorPlaybackSpeedDirect(playbackSpeed);

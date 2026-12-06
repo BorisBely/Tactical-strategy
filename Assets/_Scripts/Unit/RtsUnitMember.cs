@@ -102,6 +102,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private float m_RouteDebugNextStateLogTime;
 	private bool m_RouteDebugLastSuppressEarlyStop;
 	private float m_FacingArrowDebugNextPendingLogTime;
+	private float m_RouteDebugNextAnimLingerTime;
+	private float m_WaitGateEnterTime;
 	private readonly HashSet<int> m_FacingArrowMissReportedKeys = new HashSet<int>();
 	private readonly HashSet<int> m_FacingArrowVisualDriftReportedKeys = new HashSet<int>();
 #endif
@@ -198,6 +200,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 	#region Private Types
 	private struct QueuedCommand
 	{
+		public int CommandId;
 		public Vector3 Destination;
 		public UnitClickToMove.MoveTier MoveTier;
 		public LocomotionStance RouteStance;
@@ -213,6 +216,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	private struct FacingArrow
 	{
+		public int ArrowId;
 		public float Angle;
 		public FacingArrowMode Mode;
 		public bool ForceReadyOnActivation;
@@ -223,6 +227,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 		public Vector3 LookOffsetFromAnchor;
 		public Vector3 LookPointWorld;
 		public Vector3 AnchorWorld;
+		public float LastScanUnitT;
+		public bool HasLastScanUnitT;
 	}
 
 	private struct FacingArrowVisualSource
@@ -237,6 +243,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 	#region Public Properties
 
 	private readonly List<QueuedCommand> m_CommandQueue = new List<QueuedCommand>();
+	private int m_NextCommandId;
+	private static int s_NextArrowId;
 
 	private static readonly Color s_FacingArrowColor = new Color(1f, 0.85f, 0.2f, 0.95f);
 	private static readonly Color s_FacingArrowHoldColor = new Color(0.2f, 0.7f, 1f, 0.95f);
@@ -252,6 +260,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 	internal int TestWaypointMaintenanceTicks { get; private set; }
 #endif
 	private List<FacingArrow> m_ActiveFacingArrows;
+	private int m_LastFacingArrowScanFrame = -1;
+	private bool m_DeferredAdvanceAfterArrowTurn;
+	private float m_DeferredAdvanceStartTime;
 	private int m_ActiveWaitGroup;
 	private bool m_IsWaitingAtRouteGate;
 	/// <summary>Wait group to enter after arriving at the current active destination (not before walking there).</summary>
@@ -263,6 +274,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private const float c_WaitBindingReachRadius = 0.35f;
 	/// <summary>Anchor reach tolerance (0 m + nav mesh slop). Arrows activate only at the waypoint, not early.</summary>
 	private const float c_FacingArrowActivationReachRadius = c_WaitBindingReachRadius;
+	/// <summary>Safety net: never let an unfinished blue/green turn block the route forever.</summary>
+	private const float c_DeferredAdvanceTimeoutSeconds = 3f;
 	private const float c_FacingArrowShaftStartOffset = 0.15f;
 	private const float c_FacingArrowFixedLength = 2f;
 	/// <summary>Screen-space min gap between facing-arrow anchors (camera-distance independent).</summary>
@@ -302,6 +315,10 @@ public sealed class RtsUnitMember : MonoBehaviour
 	public bool IsPlayerSelectable => m_Team != null && m_Team.Team == UnitTeamId.Player;
 	public bool WantsReady => m_ReadyHands != null && m_ReadyHands.WantsReady;
 	public bool HasQueuedCommands => m_CommandQueue.Count > 0;
+	/// <summary>Diagnostics/tests: how many times the blue hold phase started.</summary>
+	public int BlueHoldStartCount { get; private set; }
+	/// <summary>Diagnostics/tests: how many times the green hold phase started.</summary>
+	public int GreenHoldStartCount { get; private set; }
 	public bool HasActiveDestination => m_HasActiveDestination;
 	public bool HasWantedFacing => m_HasWantedFacing;
 	/// <summary>Отложенная RTS-команда (reaction delay / group stagger) ещё не выполнена.</summary>
@@ -858,6 +875,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 			try
 			{
 				PerfDiagWork.RtsRouteEvaluations++;
+				TryResolveDeferredArrowTurnTimeout();
 				UpdateContinuousRouteLocomotionFlags();
 				UpdateRouteMarchEngaged();
 				UpdateActiveRouteOrders();
@@ -1036,6 +1054,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 			return;
 		if (m_IsRotatingToFacing)
 			return;
+		if (m_ArrowPriorityPhase == ArrowPriorityPhase.Turning)
+			return;
 		if (m_IsWaitingAtRouteGate)
 			return;
 		// Wait points must be reached fully — no early cutover into the gate.
@@ -1059,6 +1079,10 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		PerfDiagWork.NoteNavPathQuery();
 
+		// Crossing must be evaluated before a look-ahead cut removes the leg.
+		if (TryActivateClosestFacingArrowInRange())
+			return;
+
 		NavMeshAgent agent = GetComponent<NavMeshAgent>();
 		if (agent == null || !agent.isOnNavMesh || agent.pathPending)
 			return;
@@ -1070,6 +1094,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 			return;
 
 		if (HasPendingFacingArrowAtActiveWaypoint())
+			return;
+
+		if (HasPendingFacingArrowAheadInLookahead(m_ContinuousRouteLookaheadDistance))
 			return;
 
 		if (m_EnableRouteCornerSmoothing && m_Waypoints.Count >= 2)
@@ -1089,7 +1116,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 		LogRouteDebugEvent($"EARLY_ADVANCE rem={agent.remainingDistance:F2} intermediate={isIntermediate} {BuildRouteDebugSnapshot()}");
 #endif
-		TryAdvanceRouteQueue();
+		TryAdvanceRouteQueue("earlyAdvance");
 	}
 
 	/// <summary>
@@ -1108,9 +1135,11 @@ public sealed class RtsUnitMember : MonoBehaviour
 		for (int i = 0; i < m_ActiveFacingArrows.Count; i++)
 		{
 			FacingArrow arrow = m_ActiveFacingArrows[i];
-			if (arrow.Mode == FacingArrowMode.TurnOnArrival || arrow.ActivateAtSegmentStart)
-				continue;
 			if (arrow.RouteSegmentIndex != 0)
+				continue;
+			if (arrow.Mode == FacingArrowMode.TurnOnArrival)
+				return true;
+			if (arrow.ActivateAtSegmentStart)
 				continue;
 			if (!TryResolveFacingArrowAnchorForActivation(arrow, out Vector3 anchor))
 				continue;
@@ -1119,6 +1148,75 @@ public sealed class RtsUnitMember : MonoBehaviour
 		}
 
 		return false;
+	}
+
+	/// <summary>
+	/// Look-ahead cut must not swallow an arrow that is still ahead of the unit.
+	/// The unit keeps walking until the arrow is crossed, then the normal turn runs.
+	/// </summary>
+	private bool HasPendingFacingArrowAheadInLookahead(float _lookahead)
+	{
+		if (m_ActiveFacingArrows == null || m_ActiveFacingArrows.Count == 0)
+			return false;
+
+		Vector3 unitPos = transform.position;
+		float reach = Mathf.Max(0f, _lookahead) + c_FacingArrowActivationReachRadius;
+		for (int i = 0; i < m_ActiveFacingArrows.Count; i++)
+		{
+			FacingArrow arrow = m_ActiveFacingArrows[i];
+			if (arrow.Mode == FacingArrowMode.TurnOnArrival)
+				continue;
+			if (!TryResolveFacingArrowAnchorForActivation(arrow, out Vector3 anchor))
+				continue;
+			if (!TryGetRouteSegmentProgressForUnit(arrow.RouteSegmentIndex, unitPos, out float unitT))
+				continue;
+			if (arrow.RouteSegmentT <= unitT + 0.001f)
+				continue;
+			if (IsNearDestination(unitPos, anchor, reach))
+				return true;
+		}
+
+		return false;
+	}
+
+	private void TryResolveDeferredArrowTurnTimeout()
+	{
+		if (!m_DeferredAdvanceAfterArrowTurn)
+			return;
+		if (Time.time - m_DeferredAdvanceStartTime < c_DeferredAdvanceTimeoutSeconds)
+			return;
+
+		m_DeferredAdvanceAfterArrowTurn = false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		MovementTrace.Log(
+			this,
+			UnitActionLog.RouteArrow,
+			$"ARROW_TURN_TIMEOUT mode={m_ActiveArrowPriorityMode} phase={m_ArrowPriorityPhase} " +
+			$"elapsed={Time.time - m_DeferredAdvanceStartTime:F2} advancingQueue=1 {BuildRouteDebugSnapshot()}",
+			_timeline: true);
+#endif
+		TryAdvanceRouteQueue("arrowTurnTimeout");
+	}
+
+	private void DropUnactivatedActiveFacingArrows(string _reason)
+	{
+		if (m_ActiveFacingArrows == null || m_ActiveFacingArrows.Count == 0)
+			return;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		for (int i = 0; i < m_ActiveFacingArrows.Count; i++)
+		{
+			FacingArrow arrow = m_ActiveFacingArrows[i];
+			MovementTrace.Log(
+				this,
+				UnitActionLog.RouteArrow,
+				$"ARROW_DROP reason={_reason} arrowId={arrow.ArrowId} {FormatFacingArrowShort(arrow)} " +
+				$"anchor={FormatRoutePoint(arrow.AnchorWorld)}");
+		}
+#endif
+
+		m_ActiveFacingArrows.Clear();
+		MarkFacingArrowsDirty();
 	}
 
 	private void AdvanceSmoothingArc()
@@ -1147,7 +1245,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		LogRouteDebugEvent($"ARC_COMPLETE {BuildRouteDebugSnapshot()}");
 #endif
 
-		TryAdvanceRouteQueue();
+		TryAdvanceRouteQueue("smoothingArc");
 	}
 
 	private void ClearSmoothingArcState()
@@ -1209,7 +1307,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 				m_FacingAutoRestoreReady = false;
 			}
 
-			TryAdvanceRouteQueue();
+			TryAdvanceRouteQueue("facingDone");
 		}
 	}
 
@@ -1272,13 +1370,32 @@ public sealed class RtsUnitMember : MonoBehaviour
 		// The 5 Hz maintenance tick can miss the small activation window on the
 		// arrival frame. Activate a pending waypoint facing arrow here before the
 		// waypoint is removed and its arrow binding is shifted.
-		TryActivateClosestFacingArrowInRange();
+		TryActivateClosestFacingArrowInRange(_force: true);
 
 		if (TryActivateFormationSlotArrivalFacing())
 			return;
 
 		if (TryActivateTurnOnArrivalFacing())
 			return;
+
+		if (m_ArrowPriorityPhase == ArrowPriorityPhase.Turning &&
+		    (m_ActiveArrowPriorityMode == FacingArrowMode.HoldToEnd ||
+		     m_ActiveArrowPriorityMode == FacingArrowMode.LookAtPoint))
+		{
+			if (!m_DeferredAdvanceAfterArrowTurn)
+			{
+				m_DeferredAdvanceAfterArrowTurn = true;
+				m_DeferredAdvanceStartTime = Time.time;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+				MovementTrace.Log(
+					this,
+					UnitActionLog.RouteArrow,
+					$"ARROW_TURN_DEFER mode={m_ActiveArrowPriorityMode} wp={FormatRoutePoint(m_Waypoints.Count > 0 ? m_Waypoints[0] : transform.position)}");
+#endif
+			}
+
+			return;
+		}
 
 		if (ShouldClearFacingOnLegArrival())
 		{
@@ -1305,7 +1422,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 			LogRouteDebugEvent($"ARRIVED fullStop intermediate={isIntermediate} {BuildRouteDebugSnapshot()}");
 #endif
-			TryAdvanceRouteQueue();
+			TryAdvanceRouteQueue("fullArrival");
 		}
 
 		if (!m_HasActiveDestination && m_Waypoints.Count == 0 && m_CommandQueue.Count == 0)
@@ -1597,6 +1714,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		var cmd = new QueuedCommand
 		{
+			CommandId = AllocateCommandId(),
 			Destination = _dest,
 			MoveTier = _tier,
 			RouteStance = ResolveDefaultRouteStance(_tier),
@@ -1625,6 +1743,13 @@ public sealed class RtsUnitMember : MonoBehaviour
 			BindWaitHoldToRoute(ref cmd, 0, 0f);
 			m_CommandQueue[0] = cmd;
 		}
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		MovementTrace.Log(
+			this,
+			UnitActionLog.RouteQueue,
+			$"ENQUEUE_DIRECT {FormatCommandDebug(m_CommandQueue[m_CommandQueue.Count - 1])}",
+			_timeline: true);
+#endif
 		RebuildPathLine();
 		MarkFacingArrowsDirty();
 		TryStartNextQueuedCommand(_groupStaggerDelaySeconds);
@@ -1655,6 +1780,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		int commandIndex = m_CommandQueue.Count;
 		var cmd = new QueuedCommand
 		{
+			CommandId = AllocateCommandId(),
 			Destination = _dest,
 			MoveTier = _tier,
 			RouteStance = ResolveDefaultRouteStance(_tier),
@@ -1687,6 +1813,13 @@ public sealed class RtsUnitMember : MonoBehaviour
 			BindWaitHoldToRoute(ref cmd, commandIndex, bindT);
 			m_CommandQueue[commandIndex] = cmd;
 		}
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		MovementTrace.Log(
+			this,
+			UnitActionLog.RouteQueue,
+			$"ENQUEUE {FormatCommandDebug(m_CommandQueue[commandIndex])}",
+			_timeline: true);
+#endif
 
 		if (m_IsMovePreviewVisualActive)
 			RefreshMovePreviewPathLine();
@@ -2417,7 +2550,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 	private void LogFacingArrowVisualAnchorDriftIfAny(in FacingArrow _arrow, bool _isActiveSegment)
 	{
-		if (!FacingArrowDebug.VisualDriftLoggingEnabled || _arrow.AnchorWorld == Vector3.zero)
+		if (!FacingArrowDebug.VisualDriftOutputActive || _arrow.AnchorWorld == Vector3.zero)
 			return;
 
 		int driftKey = BuildFacingArrowVisualDriftKey(_arrow);
@@ -2498,6 +2631,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 		return Mathf.Clamp01(Vector3.Dot(toPoint, segment) / segment.sqrMagnitude);
 	}
 
+	private static int AllocateArrowId() => ++s_NextArrowId;
+	private int AllocateCommandId() => ++m_NextCommandId;
+
 	private FacingArrow BindFacingArrowToRouteSegment(
 		FacingArrow _arrow,
 		int _segmentIndex,
@@ -2505,6 +2641,10 @@ public sealed class RtsUnitMember : MonoBehaviour
 		Vector3? _lookPointWorld = null,
 		bool _useActiveSegmentStart = false)
 	{
+		if (_arrow.ArrowId == 0)
+			_arrow.ArrowId = AllocateArrowId();
+		_arrow.HasLastScanUnitT = false;
+		_arrow.LastScanUnitT = 0f;
 		_arrow.RouteSegmentIndex = _segmentIndex;
 		_arrow.AnchorWorld = _anchorWorld;
 		if (CollectRouteSegmentPolyline(_segmentIndex, m_RouteSegmentPolylineBuffer, _useLiveAgentPathForActiveLeg: false) &&
@@ -2521,6 +2661,14 @@ public sealed class RtsUnitMember : MonoBehaviour
 			_arrow.LookPointWorld = _lookPointWorld.Value;
 			_arrow.LookOffsetFromAnchor = _lookPointWorld.Value - anchor;
 		}
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		MovementTrace.Log(
+			this,
+			UnitActionLog.RouteArrow,
+			$"ARROW_CREATE arrowId={_arrow.ArrowId} {FormatFacingArrowShort(_arrow)} " +
+			$"anchor={FormatRoutePoint(_arrow.AnchorWorld)} activateAtStart={(_arrow.ActivateAtSegmentStart ? 1 : 0)}");
+#endif
 
 		return _arrow;
 	}
@@ -2881,7 +3029,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 			LogRouteMoveEvent($"MOVE_RESUME_ADVANCE afterOrder={_reason}");
 #endif
-			TryAdvanceRouteQueue();
+			TryAdvanceRouteQueue("afterOrder");
 		}
 	}
 
@@ -3707,6 +3855,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		var holdCommand = new QueuedCommand
 		{
+			CommandId = AllocateCommandId(),
 			Destination = routeStart,
 			MoveTier = tier,
 			RouteStance = m_CommandQueue.Count > 0 ? m_CommandQueue[0].RouteStance : ResolveDefaultRouteStance(tier),
@@ -3780,6 +3929,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 			var promoteCommand = new QueuedCommand
 			{
+				CommandId = AllocateCommandId(),
 				Destination = previousActiveDestination,
 				MoveTier = m_ActiveMoveTier,
 				RouteStance = m_ActiveRouteStance,
@@ -3822,6 +3972,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		var insertCommand = new QueuedCommand
 		{
+			CommandId = AllocateCommandId(),
 			Destination = sampledPoint,
 			MoveTier = tier,
 			RouteStance = ResolveRouteStanceForWaypointInsert(_segmentIndex),
@@ -4060,6 +4211,16 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (!IsNearDestination(transform.position, m_Waypoints[0], 0.75f))
 			return;
 
+		TryActivateClosestFacingArrowInRange(_force: true);
+		if (m_ArrowPriorityPhase == ArrowPriorityPhase.Turning &&
+		    (m_ActiveArrowPriorityMode == FacingArrowMode.HoldToEnd ||
+		     m_ActiveArrowPriorityMode == FacingArrowMode.LookAtPoint))
+		{
+			m_DeferredAdvanceAfterArrowTurn = true;
+			m_DeferredAdvanceStartTime = Time.time;
+			return;
+		}
+
 		if (TryActivateFormationSlotArrivalFacing())
 			return;
 
@@ -4079,7 +4240,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		}
 
 		if (!m_IsRotatingToFacing)
-			TryAdvanceRouteQueue();
+			TryAdvanceRouteQueue("finalizeIdle");
 
 		if (!m_HasActiveDestination && m_Waypoints.Count == 0 && m_CommandQueue.Count == 0)
 		{
@@ -4820,6 +4981,16 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 		LogRouteDebugEvent($"DEQUEUE tier={cmd.MoveTier} dest={FormatRoutePoint(cmd.Destination)} wait={cmd.WaitGroup} {BuildRouteDebugSnapshot()}");
+		if (m_ActiveFacingArrows != null && m_ActiveFacingArrows.Count > 0)
+		{
+			string active = FormatFacingArrowListDebug(m_ActiveFacingArrows);
+			MovementTrace.Log(
+				this,
+				UnitActionLog.RouteArrow,
+				$"DEQUEUE_OVERWRITE_ACTIVE count={m_ActiveFacingArrows.Count} {active}");
+		}
+
+		MovementTrace.Log(this, UnitActionLog.RouteQueue, $"DEQUEUE {FormatCommandDebug(cmd)}", _timeline: true);
 #endif
 
 		m_ActiveFacingArrows = cmd.FacingArrows != null && cmd.FacingArrows.Count > 0
@@ -4921,7 +5092,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 			rebound.ActivateAtSegmentStart = false;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-			if (FacingArrowDebug.ActivationLoggingEnabled)
+			if (FacingArrowDebug.ActivationOutputActive)
 			{
 				FacingArrowDebug.Log(
 					this,
@@ -5302,15 +5473,23 @@ public sealed class RtsUnitMember : MonoBehaviour
 		}
 	}
 
-	private bool TryActivateClosestFacingArrowInRange()
+	private bool TryActivateClosestFacingArrowInRange(bool _force = false)
 	{
 		if (!m_HasActiveDestination || m_ActiveFacingArrows == null || m_ActiveFacingArrows.Count == 0)
 			return false;
+		if (m_ArrowPriorityPhase == ArrowPriorityPhase.Turning || m_IsRotatingToFacing)
+			return false;
+		if (!_force && m_LastFacingArrowScanFrame == Time.frameCount)
+			return false;
 
+		m_LastFacingArrowScanFrame = Time.frameCount;
 		Vector3 unitPos = transform.position;
 		int bestIndex = -1;
 		int bestSegmentIndex = int.MaxValue;
 		float bestSegmentT = float.MaxValue;
+		bool bestCrossed = false;
+		float bestPrevT = 0f;
+		bool bestHadPrevT = false;
 
 		for (int i = 0; i < m_ActiveFacingArrows.Count; i++)
 		{
@@ -5318,7 +5497,46 @@ public sealed class RtsUnitMember : MonoBehaviour
 			if (arrow.Mode == FacingArrowMode.TurnOnArrival)
 				continue;
 
-			if (!HasReachedFacingArrowAnchor(arrow, unitPos, out _))
+			float arrowT = Mathf.Clamp01(arrow.RouteSegmentT);
+			bool hasUnitT = TryGetRouteSegmentProgressForUnit(arrow.RouteSegmentIndex, unitPos, out float unitT);
+			bool hadPrevT = arrow.HasLastScanUnitT;
+			float prevT = arrow.LastScanUnitT;
+			bool crossed = false;
+			if (hasUnitT)
+			{
+				crossed = hadPrevT
+					? prevT < arrowT && unitT >= arrowT
+					: unitT >= arrowT;
+				arrow.LastScanUnitT = unitT;
+				arrow.HasLastScanUnitT = true;
+				m_ActiveFacingArrows[i] = arrow;
+			}
+
+			bool reached = EvaluateFacingArrowReach(
+				arrow,
+				unitPos,
+				out Vector3 scanAnchor,
+				out float scanDist,
+				out float _,
+				out _,
+				out string scanReason);
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			if (MovementTrace.ShouldWrite(UnitActionLog.RouteArrow) &&
+			    (crossed || scanDist <= 1f))
+			{
+				MovementTrace.Log(
+					this,
+					UnitActionLog.RouteArrow,
+					$"ARROW_SCAN #{i} arrowId={arrow.ArrowId} {FormatFacingArrowShort(arrow)} " +
+					$"unitT={(hasUnitT ? unitT.ToString("F3") : "n/a")} " +
+					$"prevT={(hadPrevT ? prevT.ToString("F3") : "n/a")} crossed={crossed} " +
+					$"reached={reached} dist={scanDist:F2} anchor={FormatRoutePoint(scanAnchor)} " +
+					$"reason={scanReason}");
+			}
+#endif
+
+			if (!reached && !crossed)
 				continue;
 
 			int segmentIndex = arrow.RouteSegmentIndex;
@@ -5330,6 +5548,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 				bestIndex = i;
 				bestSegmentIndex = segmentIndex;
 				bestSegmentT = segmentT;
+				bestCrossed = crossed;
+				bestPrevT = prevT;
+				bestHadPrevT = hadPrevT;
 			}
 		}
 
@@ -5347,12 +5568,13 @@ public sealed class RtsUnitMember : MonoBehaviour
 			out float activatedUnitT,
 			out bool activatedHasUnitT,
 			out string activatedReachReason);
-		if (FacingArrowDebug.ActivationLoggingEnabled)
+		if (FacingArrowDebug.ActivationOutputActive)
 		{
 			FacingArrowDebug.Log(
 				this,
-				$"ACTIVATED #{bestIndex} {FormatFacingArrowShort(activatedArrow)} " +
-				$"reach={activatedReachReason} dist={activatedDist:F2} " +
+				$"ACTIVATED #{bestIndex} arrowId={activatedArrow.ArrowId} {FormatFacingArrowShort(activatedArrow)} " +
+				$"reach={activatedReachReason} dist={activatedDist:F2} crossed={bestCrossed} " +
+				$"prevT={(bestHadPrevT ? bestPrevT.ToString("F3") : "n/a")} " +
 				$"unitT={(activatedHasUnitT ? activatedUnitT.ToString("F3") : "n/a")} " +
 				$"anchor={FormatRoutePoint(activatedAnchor)} pos={FormatRoutePoint(unitPos)} " +
 				$"priorPhase={m_ArrowPriorityPhase}");
@@ -5447,6 +5669,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 		bool _isActiveSegment = false,
 		bool _logActivation = true)
 	{
+		if (_arrow.ArrowId == 0)
+			_arrow.ArrowId = AllocateArrowId();
 		bool preserveYellowTargetMemory = _arrow.Mode == FacingArrowMode.TurnOverDistance;
 		ResetActiveArrowFacingHold(_clearYellowTargetMemory: !preserveYellowTargetMemory);
 		m_ArrowHoldBoundToRoute =
@@ -5490,7 +5714,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		m_YellowDeferredActive = false;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-		if (_logActivation && FacingArrowDebug.ActivationLoggingEnabled)
+		if (_logActivation && FacingArrowDebug.ActivationOutputActive)
 		{
 			FacingArrowDebug.Log(
 				this,
@@ -5600,7 +5824,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 	{
 		if (m_IsRotatingToFacing || m_HasWantedFacing)
 			return false;
-		if (!IsFinalRouteStopForArrivalFacing())
+		if (!IsCurrentSegmentStopForArrivalFacing())
 			return false;
 		if (IsPhysicallyMoving())
 			return false;
@@ -5704,19 +5928,51 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 			case FacingArrowMode.HoldToEnd:
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-				if (FacingArrowDebug.PhaseLoggingEnabled)
+				if (FacingArrowDebug.PhaseOutputActive)
 					FacingArrowDebug.Log(this, $"PHASE Turning->BlueHold angle={m_FacingTurnTargetAngle:F1}");
+				if (MovementTrace.ShouldWrite(UnitActionLog.RouteHold))
+				{
+					MovementTrace.Log(
+						this,
+						UnitActionLog.RouteHold,
+						$"HOLD_START mode=blue angle={m_FacingTurnTargetAngle:F1} " +
+						$"target={TargetSelectorDebugName()} ignoredTarget=1");
+				}
 #endif
+				BlueHoldStartCount++;
 				m_ArrowPriorityPhase = ArrowPriorityPhase.BlueHold;
 				break;
 
 			case FacingArrowMode.LookAtPoint:
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-				if (FacingArrowDebug.PhaseLoggingEnabled)
+				if (FacingArrowDebug.PhaseOutputActive)
 					FacingArrowDebug.Log(this, $"PHASE Turning->GreenHold look={FormatRoutePoint(m_FacingLookPoint)}");
+				if (MovementTrace.ShouldWrite(UnitActionLog.RouteHold))
+				{
+					MovementTrace.Log(
+						this,
+						UnitActionLog.RouteHold,
+						$"HOLD_START mode=green look={FormatRoutePoint(m_FacingLookPoint)} " +
+						$"target={TargetSelectorDebugName()} ignoredTarget=1");
+				}
 #endif
+				GreenHoldStartCount++;
 				m_ArrowPriorityPhase = ArrowPriorityPhase.GreenHold;
 				break;
+		}
+
+		if (m_DeferredAdvanceAfterArrowTurn &&
+		    (m_ArrowPriorityPhase == ArrowPriorityPhase.BlueHold ||
+		     m_ArrowPriorityPhase == ArrowPriorityPhase.GreenHold))
+		{
+			m_DeferredAdvanceAfterArrowTurn = false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			MovementTrace.Log(
+				this,
+				UnitActionLog.RouteArrow,
+				$"ARROW_TURN_DONE mode={m_ActiveArrowPriorityMode} advancingQueue=1");
+#endif
+			TryAdvanceRouteQueue("arrowTurnDone");
 		}
 	}
 
@@ -5853,26 +6109,13 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	private void UpdateBlueHoldPhase()
 	{
-		float centerAngle = m_FacingTurnTargetAngle;
-		ResolveCachedTargetSelector();
-
-		if (m_CachedTargetSelector != null && m_CachedTargetSelector.SelectedTarget != null)
-		{
-			Vector3 toTarget = m_CachedTargetSelector.SelectedTarget.position - transform.position;
-			toTarget.y = 0f;
-			if (toTarget.sqrMagnitude > 0.01f)
-			{
-				float targetAngle = Mathf.Atan2(toTarget.x, toTarget.z) * Mathf.Rad2Deg;
-				ApplyLocomotionFacingOverride(targetAngle, "BlueHold.lookTarget");
-				return;
-			}
-		}
-
-		ApplyLocomotionFacingOverride(centerAngle, "BlueHold.lookCenter");
+		// Blue arrow is an explicit order: a selected combat target must not steal it.
+		ApplyLocomotionFacingOverride(m_FacingTurnTargetAngle, "BlueHold.lookCenter");
 	}
 
 	private void UpdateGreenHoldPhase()
 	{
+		// Green arrow is an explicit order: a selected combat target must not steal it.
 		Vector3 unitPos = transform.position;
 		Vector3 toLook = m_FacingLookPoint - unitPos;
 		toLook.y = 0f;
@@ -5883,29 +6126,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 		}
 
 		float centerAngle = Mathf.Atan2(toLook.x, toLook.z) * Mathf.Rad2Deg;
-		ResolveCachedVision();
-		ResolveCachedTargetSelector();
-		float halfFov = m_CachedVision != null
-			? m_CachedVision.ResolveHalfFovDegreesForScan()
-			: 60f;
-
-		if (m_CachedTargetSelector != null && m_CachedTargetSelector.SelectedTarget != null)
-		{
-			Vector3 toTarget = m_CachedTargetSelector.SelectedTarget.position - unitPos;
-			toTarget.y = 0f;
-			if (toTarget.sqrMagnitude > 0.01f)
-			{
-				float targetAngle = Mathf.Atan2(toTarget.x, toTarget.z) * Mathf.Rad2Deg;
-				float delta = Mathf.DeltaAngle(centerAngle, targetAngle);
-
-				if (Mathf.Abs(delta) <= halfFov)
-				{
-					ApplyLocomotionFacingOverride(targetAngle, "GreenHold.lookTarget");
-					return;
-				}
-			}
-		}
-
 		ApplyLocomotionFacingOverride(centerAngle, "GreenHold.lookCenter");
 	}
 
@@ -5925,6 +6145,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 	/// </summary>
 	private void ResetActiveArrowFacingHold(bool _clearYellowTargetMemory = true)
 	{
+		m_DeferredAdvanceAfterArrowTurn = false;
 		ClearArrowPriorityState();
 		if (_clearYellowTargetMemory)
 			ClearOldTargetAngle("reset.hold");
@@ -6198,7 +6419,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		}
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-		if (FacingArrowDebug.VisualSyncLoggingEnabled &&
+		if (FacingArrowDebug.VisualSyncOutputActive &&
 		    (activeCount > 0 || queuedCount > 0 || m_PersistentFacingIndicator.HasValue))
 		{
 			FacingArrowDebug.Log(
@@ -6790,10 +7011,20 @@ public sealed class RtsUnitMember : MonoBehaviour
 		return true;
 	}
 
-	private void TryAdvanceRouteQueue()
+	private void TryAdvanceRouteQueue(string _reason = "unspecified")
 	{
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-		LogRouteDebugEvent($"ADVANCE_QUEUE {BuildRouteDebugSnapshot()}");
+		float advanceDistance = m_Waypoints.Count > 0
+			? PlanarDistance(transform.position, m_Waypoints[0])
+			: -1f;
+		MovementTrace.Log(
+			this,
+			UnitActionLog.RouteAdvance,
+			$"LEG_ADVANCE reason={_reason} dist={advanceDistance:F2} " +
+			$"wp={FormatRoutePoint(m_Waypoints.Count > 0 ? m_Waypoints[0] : transform.position)} " +
+			$"activeArrows={m_ActiveFacingArrows?.Count ?? 0} {BuildRouteDebugSnapshot()}",
+			_timeline: true);
+		LogRouteDebugEvent($"ADVANCE_QUEUE reason={_reason} {BuildRouteDebugSnapshot()}");
 #endif
 		// Early-advance can skip the last meters of a leg — flush orders already passed on seg 0.
 		FlushPassedRouteOrdersBeforeSegmentAdvance();
@@ -6811,6 +7042,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		if (m_Waypoints.Count > 0)
 		{
+			DropUnactivatedActiveFacingArrows("legAdvance");
 			ShiftFacingArrowSegmentsAfterWaypointRemoved(0);
 			ShiftWaitHoldSegmentsAfterWaypointRemoved(0);
 			m_Waypoints.RemoveAt(0);
@@ -6958,7 +7190,16 @@ public sealed class RtsUnitMember : MonoBehaviour
 				m_ActiveFacingArrows[i] = RemapFacingArrowSegmentForRemove(before, _removedWaypointIndex);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 				if (before.RouteSegmentIndex != m_ActiveFacingArrows[i].RouteSegmentIndex)
+				{
 					remappedCount++;
+					MovementTrace.Log(
+						this,
+						UnitActionLog.RouteArrow,
+						$"ARROW_REMAP remove removedWaypoint={_removedWaypointIndex} arrowId={before.ArrowId} " +
+						$"seg {before.RouteSegmentIndex}->{m_ActiveFacingArrows[i].RouteSegmentIndex} " +
+						$"t {before.RouteSegmentT:F3}->{m_ActiveFacingArrows[i].RouteSegmentT:F3} " +
+						$"anchor={FormatRoutePoint(before.AnchorWorld)}");
+				}
 #endif
 			}
 		}
@@ -6975,7 +7216,16 @@ public sealed class RtsUnitMember : MonoBehaviour
 				cmd.FacingArrows[arrowIndex] = RemapFacingArrowSegmentForRemove(before, _removedWaypointIndex);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 				if (before.RouteSegmentIndex != cmd.FacingArrows[arrowIndex].RouteSegmentIndex)
+				{
 					remappedCount++;
+					MovementTrace.Log(
+						this,
+						UnitActionLog.RouteArrow,
+						$"ARROW_REMAP remove removedWaypoint={_removedWaypointIndex} arrowId={before.ArrowId} " +
+						$"cmd={cmd.CommandId} seg {before.RouteSegmentIndex}->{cmd.FacingArrows[arrowIndex].RouteSegmentIndex} " +
+						$"t {before.RouteSegmentT:F3}->{cmd.FacingArrows[arrowIndex].RouteSegmentT:F3} " +
+						$"anchor={FormatRoutePoint(before.AnchorWorld)}");
+				}
 #endif
 			}
 
@@ -6983,7 +7233,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		}
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-		if (FacingArrowDebug.VisualTopologyLoggingEnabled && remappedCount > 0)
+		if (FacingArrowDebug.VisualTopologyOutputActive && remappedCount > 0)
 		{
 			FacingArrowDebug.Log(
 				this,
@@ -7140,12 +7390,13 @@ public sealed class RtsUnitMember : MonoBehaviour
 		}
 
 		_arrow.AnchorWorld = anchorWorld;
-
+		_arrow.HasLastScanUnitT = false;
+		_arrow.LastScanUnitT = 0f;
 		if (_arrow.HasLookPoint && _arrow.LookPointWorld != Vector3.zero)
 			_arrow.LookOffsetFromAnchor = _arrow.LookPointWorld - anchorWorld;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-		if (FacingArrowDebug.VisualTopologyLoggingEnabled &&
+		if (FacingArrowDebug.VisualTopologyOutputActive &&
 		    anchorWorld != Vector3.zero &&
 		    Mathf.Abs(previousSegmentT - _arrow.RouteSegmentT) > 0.01f)
 		{
@@ -7156,7 +7407,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 				$"hasDest={m_HasActiveDestination} legStart={FormatRoutePoint(ResolveRouteSegmentStartForPolyline())}");
 		}
 
-		if (FacingArrowDebug.VisualDriftLoggingEnabled && anchorWorld != Vector3.zero)
+		if (FacingArrowDebug.VisualDriftOutputActive && anchorWorld != Vector3.zero)
 			LogFacingArrowVisualAnchorDriftIfAny(_arrow, _useActiveSegmentStart);
 #endif
 	}
@@ -7185,6 +7436,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 #endif
 		EndRouteRunForBlockingOrder("waitAfterArrival");
 		m_IsWaitingAtRouteGate = true;
+		m_WaitGateEnterTime = Time.time;
 		m_ActiveWaitGroup = NormalizeWaitGroup(_waitGroup);
 		m_WaitGateWorldPosition = _iconWorldPosition;
 		m_HasActiveDestination = false;
@@ -7198,6 +7450,11 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 		LogRouteMoveEvent($"STOP reason=waitAfterArrival group={_waitGroup}");
+		MovementTrace.Log(
+			this,
+			UnitActionLog.RouteAnim,
+			$"WAIT_STOP mode=afterArrival group={_waitGroup} {BuildRouteDebugSnapshot()}");
+		ScheduleWaitAnimTrace(_waitGroup, "afterArrival");
 #endif
 		MarkFacingArrowsDirty();
 		NotifyRouteLifecycleChanged();
@@ -7213,6 +7470,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 #endif
 		EndRouteRunForBlockingOrder("waitRouteBinding");
 		m_IsWaitingAtRouteGate = true;
+		m_WaitGateEnterTime = Time.time;
 		m_ActiveWaitGroup = NormalizeWaitGroup(_waitGroup);
 		m_WaitGateWorldPosition = _worldPosition;
 		m_ActiveDestinationWaitGroup = 0;
@@ -7225,6 +7483,11 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 		LogRouteMoveEvent($"STOP reason=waitRouteBinding group={_waitGroup}");
+		MovementTrace.Log(
+			this,
+			UnitActionLog.RouteAnim,
+			$"WAIT_STOP mode=routeBinding group={_waitGroup} {BuildRouteDebugSnapshot()}");
+		ScheduleWaitAnimTrace(_waitGroup, "routeBinding");
 #endif
 		MarkFacingArrowsDirty();
 		NotifyRouteLifecycleChanged();
@@ -7846,6 +8109,36 @@ public sealed class RtsUnitMember : MonoBehaviour
 			$"execG={m_IsExecutingGrenadeOrder} execO={m_IsExecutingRouteOrder}]";
 	}
 
+	private static string FormatFacingArrowListDebug(List<FacingArrow> _arrows)
+	{
+		if (_arrows == null || _arrows.Count == 0)
+			return "none";
+
+		var parts = new List<string>(_arrows.Count);
+		for (int i = 0; i < _arrows.Count; i++)
+			parts.Add(FormatFacingArrowShort(_arrows[i]));
+		return string.Join(" | ", parts);
+	}
+
+	private string FormatCommandDebug(in QueuedCommand _cmd)
+	{
+		string arrows = "none";
+		if (_cmd.FacingArrows != null && _cmd.FacingArrows.Count > 0)
+		{
+			var parts = new List<string>(_cmd.FacingArrows.Count);
+			for (int i = 0; i < _cmd.FacingArrows.Count; i++)
+				parts.Add(FormatFacingArrowShort(_cmd.FacingArrows[i]));
+			arrows = string.Join(" | ", parts);
+		}
+
+		return
+			$"cmd={_cmd.CommandId} tier={_cmd.MoveTier} dest={FormatRoutePoint(_cmd.Destination)} " +
+			$"wait={_cmd.WaitGroup} waitBind={_cmd.HasWaitRouteBinding} " +
+			$"waitSeg={_cmd.WaitRouteSegmentIndex} waitT={_cmd.WaitRouteSegmentT:F3} " +
+			$"slotYaw={(_cmd.HasPendingFormationSlotArrivalYaw ? _cmd.PendingFormationSlotArrivalYaw.ToString("F1") : "none")} " +
+			$"arrows=[{arrows}]";
+	}
+
 	internal void NotifyRouteDebugEarlyStop(float _remainingDistance)
 	{
 		LogRouteDebugEvent($"EARLY_STOP rem={_remainingDistance:F2} {BuildRouteDebugSnapshot()}");
@@ -7854,6 +8147,25 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private void LogRouteDebugEvent(string _event)
 	{
 		RouteMovementDebug.Log(this, _event);
+	}
+
+	private void ScheduleWaitAnimTrace(int _waitGroup, string _mode)
+	{
+		if (!MovementTrace.ShouldWrite(UnitActionLog.RouteAnim) || !isActiveAndEnabled)
+			return;
+		StartCoroutine(CoLogWaitAnimAfterDelay(_waitGroup, _mode));
+	}
+
+	private System.Collections.IEnumerator CoLogWaitAnimAfterDelay(int _waitGroup, string _mode)
+	{
+		yield return new WaitForSecondsRealtime(0.35f);
+		if (!m_IsWaitingAtRouteGate || !MovementTrace.ShouldWrite(UnitActionLog.RouteAnim))
+			yield break;
+
+		MovementTrace.Log(
+			this,
+			UnitActionLog.RouteAnim,
+			$"WAIT_ANIM_350MS mode={_mode} group={_waitGroup} {BuildRouteDebugSnapshot()}");
 	}
 
 	private void UpdateRouteDebugPeriodicState()
@@ -7878,7 +8190,22 @@ public sealed class RtsUnitMember : MonoBehaviour
 		                      !agent.hasPath &&
 		                      speed < 0.15f;
 
-		string prefix = stuckCandidate ? "STUCK?" : "STATE";
+		bool animLinger =
+			m_IsWaitingAtRouteGate &&
+			Time.time - m_WaitGateEnterTime >= 0.5f &&
+			speed < 0.05f &&
+			m_LocomotionDriver != null &&
+			m_LocomotionDriver.DebugAnimatorNavSpeed > 0.05f;
+		if (animLinger && Time.time >= m_RouteDebugNextAnimLingerTime)
+		{
+			m_RouteDebugNextAnimLingerTime = Time.time + 1f;
+			MovementTrace.Log(
+				this,
+				UnitActionLog.RouteAnim,
+				$"ANIM_LINGER gate={m_IsWaitingAtRouteGate} {BuildRouteDebugSnapshot()}");
+		}
+
+		string prefix = animLinger ? "ANIM?" : stuckCandidate ? "STUCK?" : "STATE";
 		RouteMovementDebug.LogThrottled(
 			this,
 			ref m_RouteDebugNextStateLogTime,
@@ -7914,8 +8241,30 @@ public sealed class RtsUnitMember : MonoBehaviour
 		string wp0 = m_Waypoints.Count > 0 ? FormatRoutePoint(m_Waypoints[0]) : "none";
 		string wp1 = m_Waypoints.Count > 1 ? FormatRoutePoint(m_Waypoints[1]) : "none";
 		string arrowInfo = m_ActiveFacingArrows != null && m_ActiveFacingArrows.Count > 0
-			? $" pendingArrows={m_ActiveFacingArrows.Count} arrowPhase={m_ArrowPriorityPhase}"
+			? $" pendingArrows={m_ActiveFacingArrows.Count} arrowPhase={m_ArrowPriorityPhase} " +
+			  $"pending=[{FormatFacingArrowListDebug(m_ActiveFacingArrows)}]"
 			: $" arrowPhase={m_ArrowPriorityPhase}";
+
+		float bodyYaw = transform.eulerAngles.y;
+		float moveYaw = float.NaN;
+		if (agent != null && speed > 0.05f)
+		{
+			Vector3 velocity = agent.velocity;
+			velocity.y = 0f;
+			moveYaw = Mathf.Atan2(velocity.x, velocity.z) * Mathf.Rad2Deg;
+		}
+
+		string driverInfo = "driver=none";
+		if (m_LocomotionDriver != null)
+		{
+			driverInfo =
+				$"driverFace={m_LocomotionDriver.DebugFacingMode} " +
+				$"faceDetail={m_LocomotionDriver.DebugFacingDetail} " +
+				$"smooth={m_LocomotionDriver.DebugSmoothedNavSpeed:F2} " +
+				$"pushed={m_LocomotionDriver.DebugLastPushedNavSpeed:F2} " +
+				$"animNav={m_LocomotionDriver.DebugAnimatorNavSpeed:F2} " +
+				$"shouldPush={(m_LocomotionDriver.DebugShouldRunAnimatorPush ? 1 : 0)}";
+		}
 
 		return
 			$"wp={m_Waypoints.Count} q={m_CommandQueue.Count} active={m_HasActiveDestination} " +
@@ -7923,12 +8272,13 @@ public sealed class RtsUnitMember : MonoBehaviour
 			$"{BuildRouteOrderQueueSnapshot()} " +
 			$"intermediate={IsIntermediateRouteSegment()} suppressEarly={suppressEarly} " +
 			$"{syncInfo}{arrowInfo} rem={remaining:F2} spd={speed:F2} hasPath={hasPath} stopped={isStopped} pending={pathPending} " +
+			$"yaw={bodyYaw:F1} moveYaw={(float.IsNaN(moveYaw) ? "-" : moveYaw.ToString("F1"))} {driverInfo} " +
 			$"arc={m_IsExecutingSmoothingArc} rotate={m_IsRotatingToFacing} wp0={wp0} wp1={wp1}";
 	}
 
 	private void LogPendingFacingArrowsThrottled()
 	{
-		if (!FacingArrowDebug.PeriodicPendingLoggingEnabled ||
+		if (!FacingArrowDebug.PendingOutputActive ||
 		    m_ActiveFacingArrows == null ||
 		    m_ActiveFacingArrows.Count == 0)
 			return;
@@ -7971,8 +8321,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	private void LogMissedFacingArrowsIfAny()
 	{
-		if (!FacingArrowDebug.LoggingEnabled ||
-		    !FacingArrowDebug.MissedArrowLoggingEnabled ||
+		if (!FacingArrowDebug.MissedOutputActive ||
 		    m_ActiveFacingArrows == null ||
 		    m_ActiveFacingArrows.Count == 0)
 			return;
@@ -8043,6 +8392,14 @@ public sealed class RtsUnitMember : MonoBehaviour
 		       + Mathf.RoundToInt(_arrow.AnchorWorld.z * 10f) * 1000;
 	}
 
+	private string TargetSelectorDebugName()
+	{
+		ResolveCachedTargetSelector();
+		return m_CachedTargetSelector != null && m_CachedTargetSelector.SelectedTarget != null
+			? m_CachedTargetSelector.SelectedTarget.name
+			: "none";
+	}
+
 	private static string FormatFacingArrowShort(in FacingArrow _arrow)
 	{
 		string mode = _arrow.Mode switch
@@ -8062,7 +8419,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	private void OnGUI()
 	{
-		if (!m_DrawRouteMovementDebug || !m_IsSelected)
+		if ((!m_DrawRouteMovementDebug && !MovementTrace.DrawOnGuiForSelected) || !m_IsSelected)
 			return;
 
 		DrawRouteMovementDebugPanel();
@@ -8074,7 +8431,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 		for (int i = 0; i < s_Instances.Count; i++)
 		{
 			RtsUnitMember member = s_Instances[i];
-			if (member == null || !member.m_DrawRouteMovementDebug || !member.m_IsSelected)
+			if (member == null ||
+			    (!member.m_DrawRouteMovementDebug && !MovementTrace.DrawOnGuiForSelected) ||
+			    !member.m_IsSelected)
 				continue;
 			if (member == this)
 				break;

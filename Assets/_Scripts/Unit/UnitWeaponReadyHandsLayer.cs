@@ -1209,6 +1209,9 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			m_Vision?.NotifyWeaponReadyChanged(m_EffectivePose.CanFireFromPose());
 		}
 
+		if (poseChanged || modeChanged)
+			MarkAimPresentationDirty();
+
 		if ((modeChanged || poseChanged) && m_PoseLogSilence == 0)
 		{
 			string conflict = HasPendingReadyRestore
@@ -1226,6 +1229,16 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	{
 		m_EquippedWeaponPose?.OnWeaponReadyStateChanged();
 		m_LeftHandIk?.OnWeaponReadyStateChanged();
+	}
+
+	private void MarkAimPresentationDirty()
+	{
+		UnitWeaponAiming aiming = GetComponentInParent<UnitWeaponAiming>();
+		GameObject root = aiming != null ? aiming.gameObject : gameObject;
+		UnitPresentationHub hub = root.GetComponent<UnitPresentationHub>();
+		if (hub == null)
+			hub = UnitPresentationHub.Ensure(root);
+		hub?.Mark(PresentationDirtyKind.Aim | PresentationDirtyKind.Weapon);
 	}
 
 	private void ApplyVisualRefreshAfterReadyToggle()

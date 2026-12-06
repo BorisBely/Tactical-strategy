@@ -28,6 +28,7 @@ public struct FacingArbiterInput
 	public bool StabilizingOther;
 	public bool HasVictimFacingOverride;
 	public bool ManualFacingAllowed;
+	public bool ArrowHoldActive;
 	public bool RunSprintActive;
 	public bool CombatGraceActive;
 	public bool Engaging;
@@ -99,6 +100,15 @@ public static class FacingArbiter
 			result.Mode = _input.HasMovementDirection
 				? (_input.RunSprintActive ? NavFacingMode.RunMovement : NavFacingMode.PathMovement)
 				: NavFacingMode.Idle;
+			return result;
+		}
+
+		// An explicit blue/green arrow is a persistent route order and outranks
+		// the short combat-release grace after a target is lost.
+		if (_input.ArrowHoldActive && _input.ManualFacingAllowed)
+		{
+			result.Mode = NavFacingMode.Manual;
+			result.CancelArrivalSettle = true;
 			return result;
 		}
 
