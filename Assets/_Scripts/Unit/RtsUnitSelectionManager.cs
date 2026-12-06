@@ -71,8 +71,34 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	[SerializeField, Range(0.1f, 1f)] private float m_FormationSyncMinSpeedMultiplier = 0.35f;
 	[Tooltip("Интервал пересчёта FormationSpeedMultiplier для активных групп (сек).")]
 	[SerializeField, Range(0.05f, 1f)] private float m_FormationSyncUpdateInterval = 0.25f;
-	[Tooltip("Радиус поиска ближайшей точки NavMesh для слотов формации.")]
-	[SerializeField, Min(0.5f)] private float m_FormationNavMeshSampleRadius = 3f;
+	[Tooltip("Базовый радиус NavMesh-поиска для одного слота формации.")]
+	[SerializeField, Min(0.05f)] private float m_FormationSlotSampleRadius = 0.5f;
+	[Tooltip("Запас между диаметром агентов при расчёте минимального интервала.")]
+	[SerializeField, Min(0f)] private float m_FormationSpacingSafetyMargin = 0.2f;
+	[Tooltip("Сколько раз можно уменьшить фронт, если строй не помещается на NavMesh.")]
+	[SerializeField, Range(0, 8)] private int m_FormationMaxFrontageReduction = 3;
+	[Tooltip("Порог мёртвой зоны синхронизации темпа, метры.")]
+	[SerializeField, Min(0f)] private float m_GroupSyncDeadzoneMeters = 0.75f;
+	[Tooltip("Период в начале марша, когда синхронизация скорости не применяется.")]
+	[SerializeField, Min(0f)] private float m_GroupSyncStartGraceSeconds = 1.5f;
+	[Tooltip("Дистанция до слота, с которой синхронизация отключается и включается обычное торможение.")]
+	[SerializeField, Min(0.25f)] private float m_GroupSyncFinishDistanceMeters = 3f;
+	[Tooltip("Максимальное боковое отклонение от референсного пути для участия в синхронизации.")]
+	[SerializeField, Min(0.5f)] private float m_GroupSyncMaxLateralDistanceMeters = 4f;
+	[Tooltip("Насколько сильно опережение уменьшает скорость (на метр сверх мёртвой зоны).")]
+	[SerializeField, Range(0f, 1f)] private float m_GroupSyncProgressGain = 0.15f;
+	[Tooltip("Скорость сглаживания множителя темпа, 1/с.")]
+	[SerializeField, Min(0.01f)] private float m_GroupSyncBlendPerSecond = 2f;
+	[Tooltip("Сколько секунд без прогресса считать юнита застрявшим.")]
+	[SerializeField, Min(0.5f)] private float m_GroupSyncStuckSeconds = 3f;
+	[Tooltip("Пауза перед повтором запроса пути.")]
+	[SerializeField, Min(0.25f)] private float m_GroupSyncRecoveryRetrySeconds = 1f;
+	[Tooltip("Сколько повторов запроса пути делать перед отсоединением юнита от группы.")]
+	[SerializeField, Range(0, 5)] private int m_GroupSyncMaxRecoveryAttempts = 2;
+	[Tooltip("Порог сдвига курсора, ниже которого предпросмотр не пересчитывается.")]
+	[SerializeField, Min(0.01f)] private float m_GroupPreviewAnchorThreshold = 0.15f;
+	[Tooltip("Порог угла фронта для пересчёта предпросмотра.")]
+	[SerializeField, Min(0.01f)] private float m_GroupPreviewForwardThresholdDegrees = 5f;
 
 	[Header("Destination Markers")]
 	[SerializeField] private GameObject m_DestinationMarkerPrefab;
@@ -124,22 +150,21 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	private GroupFormationFacingMode m_PreviewGroupFormationFacingMode = GroupFormationFacingMode.TurnOnArrival;
 	private float m_PreviewFormationManualFacingAngle;
 	private Vector3? m_PreviewFormationManualLookPoint;
-	private FormationLayoutUtility.FormationUnitSlotBinding[] m_FormationPreviewBindings;
-	private FormationType m_CachedFormationType = FormationType.TacticalColumn;
-	private float m_CachedFormationSpacing;
-	private Vector3 m_CachedFormationForward = Vector3.forward;
-	private bool m_HasCachedFormationForward;
 	private float m_CurrentFormationSpacing;
+	private int m_CurrentFormationFrontage;
+	private int m_NextGroupMoveOrderId = 1;
+	private readonly GroupMovePreview m_GroupMovePreview = new GroupMovePreview();
+	private readonly List<Vector3> m_FormationLocalSlotScratch = new List<Vector3>(16);
+	private readonly List<Vector3> m_FormationWorldSlotScratch = new List<Vector3>(16);
+	private readonly List<GroupSlotResolveStatus> m_FormationStatusScratch = new List<GroupSlotResolveStatus>(16);
+	private readonly List<Vector3> m_FormationUnitPositionScratch = new List<Vector3>(16);
+	private readonly List<Vector3> m_FormationPreviousSlotScratch = new List<Vector3>(16);
+	private readonly List<int> m_FormationPreviousUnitToSlotScratch = new List<int>(16);
+	private int[] m_FormationUnitToSlotScratch = new int[16];
 	private Coroutine m_PendingWalkCoroutine;
 	private readonly List<GameObject> m_DirectionMarkers = new List<GameObject>();
 	private readonly List<GameObject> m_PreviewDestinationMarkers = new List<GameObject>();
 	private GameObject m_MovePreviewFacingArrow;
-	private bool m_IsFormationPickerKeyHeld;
-	private float m_FormationPickerKeyDownTime;
-	private bool m_FormationDigitSelectedWhileHeld;
-	private const float c_FormationTapMaxSeconds = 0.22f;
-	// Phase 6: was 0.25° — rebuilt bindings on every mouse pixel during drags.
-	private const float c_FormationForwardRebuildAngleDegrees = 5f;
 	private bool m_IsHoveringPathSegment;
 	private float m_PathHoverStartTime;
 	private int m_HoveredUnitIndex = -1;
@@ -183,13 +208,10 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	private RtsUnitMember m_PendingExchangePlayerUnit;
 	private RtsUnitMember m_PendingExchangePartnerUnit;
 	private static RtsUnitSelectionManager s_Instance;
-	private static GUIStyle s_FormationPickerGuiStyle;
 	private static GUIStyle s_RtsHintsGuiStyle;
 	private static GUIStyle s_TransientMessageGuiStyle;
 	private static string s_TransientMessage;
 	private static float s_TransientMessageUntilUnscaledTime = -1f;
-	private static readonly HashSet<RtsUnitMember.FormationSyncGroup> s_ProcessedFormationSyncGroups =
-		new HashSet<RtsUnitMember.FormationSyncGroup>();
 
 	private bool m_IsGrenadeThrowMode;
 	private bool m_IsRouteGrenadePlanning;
@@ -418,9 +440,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		UpdatePreviewCtrlFormationLatch();
 		UpdatePreviewShiftEnqueueLatch();
 		UpdatePreviewPlanLatch();
-		HandleFormationKeyInput();
 		HandleKeyboardCommands();
-		UpdateFormationSyncSpeeds();
+		UpdateGroupMoveSessions();
 		UpdateGrenadeOrderHover();
 		UpdatePriorityTargetMarkerIfNeeded();
 	}
@@ -437,7 +458,6 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			DrawScreenRectBorder(rect, 1f, new Color(0.2f, 0.7f, 1f, 0.95f));
 		}
 
-		DrawFormationPickerIfAny();
 		DrawArrowDeleteButtonIfAny();
 		DrawWaitPointIconsIfAny();
 		DrawRouteOrderMarkersIfAny();
@@ -479,7 +499,9 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	public int IssueGroupMove(
 		List<RtsUnitMember> _units,
 		Vector3 _point,
-		UnitClickToMove.MoveTier _tier = UnitClickToMove.MoveTier.Walk)
+		UnitClickToMove.MoveTier _tier = UnitClickToMove.MoveTier.Walk,
+		bool _enqueue = false,
+		int _waitGroup = 0)
 	{
 		if (_units == null)
 			return 0;
@@ -498,18 +520,71 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		FormationLayoutUtility.FormationBuildResult built =
 			BuildFormationLayout(valid, _point, null, _forceRebuildBindings: true);
 
+		List<Vector3> offsets = built.Offsets != null
+			? new List<Vector3>(built.Offsets)
+			: new List<Vector3>();
+		List<Vector3> resolved = new List<Vector3>(valid.Count);
+		for (int i = 0; i < valid.Count; i++)
+		{
+			if (m_GroupMovePreview.IsBuilt && i < m_GroupMovePreview.SlotWorldDestinations.Count)
+			{
+				resolved.Add(m_GroupMovePreview.SlotWorldDestinations[i]);
+				continue;
+			}
+
+			Vector3 offset = i < offsets.Count ? offsets[i] : Vector3.zero;
+			resolved.Add(ResolveFormationDestination(_point, offset));
+		}
+
+		GroupMoveOrder? order = BuildGroupMoveOrderForCommit(valid, _point, _tier, null);
+		if (_enqueue && order.HasValue)
+		{
+			ShiftEnqueueMoveOrders(
+				valid,
+				offsets,
+				_point,
+				null,
+				_tier,
+				_waitGroup,
+				RtsUnitMember.FacingArrowMode.TurnOverDistance,
+				null,
+				false,
+				null,
+				false,
+				resolved,
+				order);
+			return valid.Count;
+		}
+
 		int issued = 0;
 		for (int i = 0; i < valid.Count; i++)
 		{
-			Vector3 offset = built.Offsets != null && i < built.Offsets.Count
-				? built.Offsets[i]
-				: Vector3.zero;
+			Vector3 dest = i < resolved.Count
+				? resolved[i]
+				: _point;
 			// Same two-call sequence as ExecuteWalkOrder: route metadata first,
 			// then the driver order.
-			Vector3 dest = ResolveFormationDestination(_point, offset);
 			valid[i].SetDestinationDirect(dest, _tier);
 			valid[i].IssueMoveOrder(dest, _tier);
 			issued++;
+		}
+
+		if (order.HasValue)
+		{
+			Vector3 forward = FormationLayoutUtility.ResolveFormationForward(valid, _point, null);
+			int frontage = m_GroupMovePreview.EffectiveFrontage > 0
+				? m_GroupMovePreview.EffectiveFrontage
+				: GroupFormationLayout.ResolveCompactFrontage(valid.Count);
+			StartGroupMoveSession(
+				valid,
+				_point,
+				forward,
+				frontage,
+				ResolveCurrentFormationSpacing(valid),
+				_tier,
+				offsets,
+				resolved,
+				order);
 		}
 
 		return issued;
@@ -1910,14 +1985,6 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			TryEnterGrenadeThrowMode();
 	}
 
-	public void CycleSelectedFormation()
-	{
-		if (m_SelectedUnits.Count < 2)
-			return;
-		FormationType current = GetDominantFormation(m_SelectedUnits);
-		FormationType next = FormationLayoutUtility.CycleFormation(current);
-		SetSelectedFormation(next, true);
-	}
 	#endregion
 
 	#region Private Methods - Route Interaction Menu
@@ -5300,6 +5367,23 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			m_PreviewOffsets = offsets;
 			hasRebuiltFormation = true;
 		}
+		else if (isGroup && (!m_GroupMovePreview.IsBuilt || m_GroupMovePreview.UnitCount != validUnits.Count))
+		{
+			rebuiltFormation = BuildFormationLayout(validUnits, center, m_PreviewFormationForwardOverride);
+			offsets = rebuiltFormation.Offsets;
+			m_PreviewOffsets = offsets;
+		}
+
+		if (isGroup && m_GroupMovePreview.IsBuilt && !m_GroupMovePreview.AreAllSlotsResolved())
+		{
+			ShowTransientMessage("Формация недоступна: часть точек вне NavMesh");
+			ClearPreviewMarkers();
+			return;
+		}
+
+		List<Vector3> resolvedDestinations = null;
+		if (isGroup && m_GroupMovePreview.IsBuilt && m_GroupMovePreview.UnitCount == validUnits.Count)
+			resolvedDestinations = new List<Vector3>(m_GroupMovePreview.SlotWorldDestinations);
 
 		bool allowArrivalFormationFacing = hasRebuiltFormation
 		                                   && rebuiltFormation.FacingAngles != null
@@ -5355,6 +5439,12 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			$"groupCtrlFacing={(isGroupCtrlFormationSector ? 1 : 0)}");
 #endif
 
+		GroupMoveOrder? groupOrder = BuildGroupMoveOrderForCommit(
+			validUnits,
+			center,
+			moveTier,
+			formationForwardOverride);
+
 		ExecuteWalkOrder(
 			offsets,
 			center,
@@ -5368,7 +5458,44 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			isGroupCtrlFormationSector,
 			formationCtrlBaseYaw,
 			allowArrivalFormationFacing,
-			shiftEnqueue || planEnqueue);
+			shiftEnqueue || planEnqueue,
+			resolvedDestinations,
+			groupOrder);
+
+		if (isGroup && !shiftEnqueue && !planEnqueue && !m_IsInPlaceFacingPreview && m_GroupMovePreview.IsBuilt)
+		{
+			bool anyActiveRoute = false;
+			for (int i = 0; i < validUnits.Count; i++)
+			{
+				RtsUnitMember unit = validUnits[i];
+				if (unit != null && (unit.HasGroupMoveTarget || unit.HasActiveDestination || unit.WaypointCount > 0))
+				{
+					anyActiveRoute = true;
+					break;
+				}
+			}
+
+			if (anyActiveRoute)
+			{
+				Vector3 sessionForward = FormationLayoutUtility.ResolveFormationForward(
+					validUnits,
+					center,
+					m_PreviewFormationForwardOverride.HasValue ? m_PreviewFormationForwardOverride : (Vector3?)null);
+				int frontage = m_GroupMovePreview.EffectiveFrontage > 0
+					? m_GroupMovePreview.EffectiveFrontage
+					: GroupFormationLayout.ResolveCompactFrontage(validUnits.Count);
+				StartGroupMoveSession(
+					validUnits,
+					center,
+					sessionForward,
+					frontage,
+					m_GroupMovePreview.Spacing,
+					moveTier,
+					m_GroupMovePreview.LocalOffsets,
+					resolvedDestinations ?? m_GroupMovePreview.SlotWorldDestinations,
+					groupOrder);
+			}
+		}
 
 		ClearPreviewMarkers(_clearFormationFacing: false);
 	}
@@ -5428,6 +5555,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		}
 		else if (validUnits.Count == 1)
 		{
+			m_GroupMovePreview.Reset();
 			m_PreviewOffsets = new List<Vector3> { Vector3.zero };
 		}
 		else if (_rmbStartedOnSelectedUnit && IsGroupIdleForInPlaceFacing(validUnits))
@@ -5436,7 +5564,6 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		}
 		else
 		{
-			EnsureSelectedGroupFormation(validUnits);
 			FormationLayoutUtility.FormationBuildResult built =
 				BuildFormationLayout(validUnits, _centerPoint, null, _forceRebuildBindings: true);
 			m_PreviewOffsets = built.Offsets;
@@ -5479,7 +5606,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		{
 			validUnits[i].SetPreviewAppendToExistingRoute(appendToExistingRoute);
 			validUnits[i].SetPreviewMoveTier(m_PreviewMoveTier);
-			validUnits[i].SetPreviewLine(ResolveFormationDestination(m_PreviewCenterPoint, m_PreviewOffsets[i]));
+			validUnits[i].SetPreviewLine(ResolvePreviewDestination(validUnits, i));
 		}
 
 		UpdateMovePreviewVisuals();
@@ -5507,18 +5634,28 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 		Vector3 delta = hit.point - m_PreviewCenterPoint;
 		delta.y = 0f;
-		if (delta.sqrMagnitude < 0.01f)
+		float anchorThreshold = Mathf.Max(0.01f, m_GroupPreviewAnchorThreshold);
+		if (delta.sqrMagnitude < anchorThreshold * anchorThreshold * 0.25f)
 			return;
 
 		m_PreviewCenterPoint = hit.point;
 
 		List<RtsUnitMember> validUnits = GetValidSelectedUnits();
-		bool appendToExistingRoute = m_PreviewShiftEnqueueLatched || IsShiftHeld() || m_PreviewPlanLatched || IsAltHeld();
-		for (int i = 0; i < validUnits.Count && i < m_PreviewOffsets.Count; i++)
+		bool isGroupPreview = validUnits.Count >= 2;
+		int revisionBefore = m_GroupMovePreview.Revision;
+		FormationLayoutUtility.FormationBuildResult built =
+			BuildFormationLayout(validUnits, m_PreviewCenterPoint, null);
+		m_PreviewOffsets = built.Offsets;
+
+		if (!isGroupPreview || m_GroupMovePreview.Revision != revisionBefore)
 		{
-			validUnits[i].SetPreviewAppendToExistingRoute(appendToExistingRoute);
-			validUnits[i].SetPreviewMoveTier(m_PreviewMoveTier);
-			validUnits[i].SetPreviewLine(ResolveFormationDestination(m_PreviewCenterPoint, m_PreviewOffsets[i]));
+			bool appendToExistingRoute = m_PreviewShiftEnqueueLatched || IsShiftHeld() || m_PreviewPlanLatched || IsAltHeld();
+			for (int i = 0; i < validUnits.Count && i < m_PreviewOffsets.Count; i++)
+			{
+				validUnits[i].SetPreviewAppendToExistingRoute(appendToExistingRoute);
+				validUnits[i].SetPreviewMoveTier(m_PreviewMoveTier);
+				validUnits[i].SetPreviewLine(ResolvePreviewDestination(validUnits, i));
+			}
 		}
 
 		UpdateMovePreviewVisuals(validUnits);
@@ -5539,9 +5676,12 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 		for (int i = 0; i < validUnits.Count && i < m_PreviewOffsets.Count; i++)
 		{
-			Vector3 dest = ResolveFormationDestination(m_PreviewCenterPoint, m_PreviewOffsets[i]);
+			Vector3 dest = ResolvePreviewDestination(validUnits, i);
 			if (i < m_PreviewDestinationMarkers.Count && m_PreviewDestinationMarkers[i] != null)
+			{
 				m_PreviewDestinationMarkers[i].transform.position = dest;
+				ApplyPreviewMarkerValidity(i);
+			}
 		}
 
 		for (int i = validUnits.Count; i < m_PreviewDestinationMarkers.Count; i++)
@@ -5574,8 +5714,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		if (validUnits.Count == 1 || m_IsInPlaceFacingPreview)
 		{
 			Vector3 dest = m_IsInPlaceFacingPreview
-				? FormationLayoutUtility.SnapDestinationToNavMesh(m_PreviewCenterPoint, m_FormationNavMeshSampleRadius)
-				: ResolveFormationDestination(m_PreviewCenterPoint, m_PreviewOffsets[0]);
+				? ResolveFormationDestination(m_PreviewCenterPoint, Vector3.zero)
+				: ResolvePreviewDestination(validUnits, 0);
 			float angle = m_PreviewFacingAngles != null && m_PreviewFacingAngles.Count > 0
 				? m_PreviewFacingAngles[0]
 				: 0f;
@@ -5617,6 +5757,41 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			m_PreviewCenterPoint,
 			null);
 		SetMovePreviewFacingArrow(m_PreviewCenterPoint, forward, true);
+	}
+
+	private Vector3 ResolvePreviewDestination(List<RtsUnitMember> _validUnits, int _index)
+	{
+		if (m_GroupMovePreview.IsBuilt &&
+		    _index >= 0 &&
+		    _index < m_GroupMovePreview.SlotWorldDestinations.Count)
+			return m_GroupMovePreview.SlotWorldDestinations[_index];
+
+		if (m_PreviewOffsets != null && _index >= 0 && _index < m_PreviewOffsets.Count)
+			return ResolveFormationDestination(m_PreviewCenterPoint, m_PreviewOffsets[_index]);
+
+		return m_PreviewCenterPoint;
+	}
+
+	private void ApplyPreviewMarkerValidity(int _index)
+	{
+		if (_index < 0 || _index >= m_PreviewDestinationMarkers.Count)
+			return;
+
+		GameObject marker = m_PreviewDestinationMarkers[_index];
+		if (marker == null)
+			return;
+
+		bool valid = true;
+		if (m_GroupMovePreview.TryGetSlotStatus(_index, out GroupSlotResolveStatus status))
+			valid = status != GroupSlotResolveStatus.Failed;
+
+		Renderer markerRenderer = marker.GetComponentInChildren<Renderer>();
+		if (markerRenderer == null)
+			return;
+
+		markerRenderer.material.color = valid
+			? new Color(0.2f, 0.85f, 1f, 0.55f)
+			: new Color(1f, 0.25f, 0.2f, 0.8f);
 	}
 
 	private void EnsurePreviewDestinationMarkers(int _count)
@@ -5753,16 +5928,36 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			return false;
 
 		float scrollStep = Mathf.Abs(scroll.y) > 1f ? Mathf.Sign(scroll.y) : scroll.y;
-		float step = m_FormationLineSpacingStep;
-		m_CurrentFormationSpacing = Mathf.Clamp(
-			m_CurrentFormationSpacing + scrollStep * step,
-			m_FormationLineSpacingMin,
-			m_FormationLineSpacingMax);
+		bool spacingMode = Keyboard.current != null && Keyboard.current.wKey.isPressed;
+
+		if (spacingMode)
+		{
+			float minimum = ResolveMinimumFormationSpacing(validUnits);
+			float maximum = Mathf.Max(minimum, m_FormationLineSpacingMax);
+			m_CurrentFormationSpacing = Mathf.Clamp(
+				m_CurrentFormationSpacing + scrollStep * m_FormationLineSpacingStep,
+				minimum,
+				maximum);
+		}
+		else
+		{
+			int count = validUnits.Count;
+			int current = ResolveCurrentFormationFrontage(count);
+			int next = Mathf.Clamp(current + (scrollStep > 0f ? 1 : -1), 1, count);
+			m_CurrentFormationFrontage = next;
+		}
 
 		FormationLayoutUtility.FormationBuildResult built =
-			BuildFormationLayout(validUnits, m_PreviewCenterPoint, m_PreviewFormationForwardOverride, _forceRebuildBindings: true);
+			BuildFormationLayout(validUnits, m_PreviewCenterPoint, m_PreviewFormationForwardOverride);
 		m_PreviewOffsets = built.Offsets;
 		ApplyPreviewPathLines();
+
+		int effectiveFrontage = m_GroupMovePreview.EffectiveFrontage > 0
+			? m_GroupMovePreview.EffectiveFrontage
+			: m_CurrentFormationFrontage;
+		int rows = GroupFormationLayout.ResolveRowCount(validUnits.Count, effectiveFrontage);
+		ShowTransientMessage(
+			$"Фронт: {effectiveFrontage}   Рядов: {rows}   Интервал: {ResolveCurrentFormationSpacing(validUnits):F2} м");
 		return true;
 	}
 
@@ -6152,125 +6347,128 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		ClearAllPathInteractions();
 	}
 
-	private void EnsureFormationSyncGroup(List<RtsUnitMember> _units, List<Vector3> _offsets, Vector3 _center)
+	private void UpdateGroupMoveSessions()
 	{
-		if (_units.Count < 2)
-			return;
-		if (!FormationLayoutUtility.IsGroupFormation(GetDominantFormation(_units), _units.Count))
-			return;
-
-		RtsUnitMember.FormationSyncGroup group = null;
-		for (int i = 0; i < _units.Count; i++)
-		{
-			if (_units[i] != null)
-			{
-				group = _units[i].ActiveFormationSync;
-				if (group != null)
-					break;
-			}
-		}
-
-		RecalcSyncSpeeds(_units, _offsets, _center, group);
+		GroupMoveSessionRegistry.TickAll(Time.time, BuildGroupMoveSyncConfig());
 	}
 
-	private void RecalcSyncSpeeds(List<RtsUnitMember> _units, List<Vector3> _offsets, Vector3 _center,
-		RtsUnitMember.FormationSyncGroup _existingGroup)
+	private GroupMoveSyncConfig BuildGroupMoveSyncConfig()
 	{
-		RtsUnitMember.FormationSyncGroup syncGroup = _existingGroup
-			?? new RtsUnitMember.FormationSyncGroup();
-
-		syncGroup.Members.Clear();
-
-		for (int i = 0; i < _units.Count; i++)
+		return new GroupMoveSyncConfig
 		{
-			if (_units[i] == null)
-				continue;
-			_units[i].AssignFormationSyncGroup(syncGroup);
-		}
+			UpdateInterval = Mathf.Max(0.05f, m_FormationSyncUpdateInterval),
+			MinSpeedMultiplier = Mathf.Clamp01(m_FormationSyncMinSpeedMultiplier),
+			DeadzoneMeters = Mathf.Max(0f, m_GroupSyncDeadzoneMeters),
+			StartGraceSeconds = Mathf.Max(0f, m_GroupSyncStartGraceSeconds),
+			FinishDistanceMeters = Mathf.Max(0.25f, m_GroupSyncFinishDistanceMeters),
+			MaxLateralDistanceMeters = Mathf.Max(0.5f, m_GroupSyncMaxLateralDistanceMeters),
+			ProgressGainPerMeter = Mathf.Max(0f, m_GroupSyncProgressGain),
+			MultiplierBlendPerSecond = Mathf.Max(0.01f, m_GroupSyncBlendPerSecond),
+			StuckSeconds = Mathf.Max(0.5f, m_GroupSyncStuckSeconds),
+			RecoveryRetrySeconds = Mathf.Max(0.25f, m_GroupSyncRecoveryRetrySeconds),
+			MaxRecoveryAttempts = Mathf.Max(0, m_GroupSyncMaxRecoveryAttempts),
+		};
+	}
 
-		if (syncGroup.Members.Count < 2)
+	private GroupMoveOrder? BuildGroupMoveOrderForCommit(
+		List<RtsUnitMember> _units,
+		Vector3 _center,
+		UnitClickToMove.MoveTier _moveTier,
+		Vector3? _formationForwardOverride)
+	{
+		if (_units == null || _units.Count < 2)
+			return null;
+		if (!m_GroupMovePreview.IsBuilt || m_GroupMovePreview.UnitCount != _units.Count)
+			return null;
+
+		int count = _units.Count;
+		var memberIds = new int[count];
+		for (int i = 0; i < count; i++)
+			memberIds[i] = ResolveSessionUnitId(_units[i]);
+
+		Vector3 forward = FormationLayoutUtility.ResolveFormationForward(
+			_units,
+			_center,
+			_formationForwardOverride);
+		int frontage = m_GroupMovePreview.EffectiveFrontage > 0
+			? m_GroupMovePreview.EffectiveFrontage
+			: GroupFormationLayout.ResolveCompactFrontage(count);
+
+		return new GroupMoveOrder(
+			m_NextGroupMoveOrderId++,
+			_center,
+			forward,
+			count,
+			frontage,
+			m_GroupMovePreview.Spacing,
+			_moveTier,
+			memberIds);
+	}
+
+	private void StartGroupMoveSession(
+		List<RtsUnitMember> _units,
+		Vector3 _center,
+		Vector3 _forward,
+		int _frontage,
+		float _spacing,
+		UnitClickToMove.MoveTier _moveTier,
+		IReadOnlyList<Vector3> _localOffsets,
+		IReadOnlyList<Vector3> _resolvedDestinations,
+		GroupMoveOrder? _order = null)
+	{
+		if (_units == null || _units.Count < 2)
+			return;
+		if (_localOffsets == null || _resolvedDestinations == null)
 			return;
 
-		syncGroup.LastSpeedUpdateTime = Time.time;
-		RecalcFormationSyncGroupSpeeds(syncGroup);
-	}
+		int count = Mathf.Min(_units.Count, Mathf.Min(_localOffsets.Count, _resolvedDestinations.Count));
+		if (count < 2)
+			return;
 
-	private void ApplyFormationSyncSpeeds(List<RtsUnitMember> _units, List<Vector3> _offsets, Vector3 _center)
-	{
-		RecalcSyncSpeeds(_units, _offsets, _center, null);
-	}
-
-	private void UpdateFormationSyncSpeeds()
-	{
-		s_ProcessedFormationSyncGroups.Clear();
-		float now = Time.time;
-		float updateInterval = Mathf.Max(0.05f, m_FormationSyncUpdateInterval);
-
-		IReadOnlyList<RtsUnitMember> instances = RtsUnitMember.Instances;
-		for (int i = 0; i < instances.Count; i++)
+		Vector3 centroid = Vector3.zero;
+		int memberCount = 0;
+		for (int i = 0; i < count; i++)
 		{
-			RtsUnitMember unit = instances[i];
+			RtsUnitMember unit = _units[i];
 			if (unit == null)
 				continue;
 
-			RtsUnitMember.FormationSyncGroup group = unit.ActiveFormationSync;
-			if (group == null || group.Members.Count < 2)
-				continue;
-			if (!s_ProcessedFormationSyncGroups.Add(group))
-				continue;
-			if (now - group.LastSpeedUpdateTime < updateInterval)
-				continue;
-
-			group.LastSpeedUpdateTime = now;
-			RecalcFormationSyncGroupSpeeds(group);
-		}
-	}
-
-	private void RecalcFormationSyncGroupSpeeds(RtsUnitMember.FormationSyncGroup _group)
-	{
-		List<RtsUnitMember> members = _group.Members;
-		float maxRemaining = 0f;
-		int activeMembers = 0;
-
-		for (int i = 0; i < members.Count; i++)
-		{
-			RtsUnitMember member = members[i];
-			if (member == null)
-				continue;
-			if (!member.HasActiveDestination && member.WaypointCount == 0)
-			{
-				member.AssignFormationSpeedMultiplier(1f);
-				continue;
-			}
-
-			float remaining = member.GetTotalRouteRemainingDistance();
-			if (remaining > maxRemaining)
-				maxRemaining = remaining;
-			activeMembers++;
+			centroid += unit.transform.position;
+			memberCount++;
 		}
 
-		if (maxRemaining < 0.1f || activeMembers < 2)
+		if (memberCount < 2)
+			return;
+
+		centroid /= memberCount;
+		GroupMoveOrder order = _order ?? new GroupMoveOrder(
+			m_NextGroupMoveOrderId++,
+			_center,
+			_forward,
+			count,
+			_frontage,
+			_spacing,
+			_moveTier,
+			new int[0]);
+
+		var session = new GroupMoveSession(order, centroid, GetGroupAreaMask(_units), Time.time);
+		for (int i = 0; i < count; i++)
 		{
-			for (int i = 0; i < members.Count; i++)
-				members[i]?.AssignFormationSpeedMultiplier(1f);
+			RtsUnitMember unit = _units[i];
+			if (unit == null)
+				continue;
+
+			int slot = m_GroupMovePreview.UnitToSlot.Count > i ? m_GroupMovePreview.UnitToSlot[i] : i;
+			session.AddMember(unit, slot, _localOffsets[i], _resolvedDestinations[i]);
+		}
+
+		if (session.Members.Count < 2)
+		{
+			session.Complete();
 			return;
 		}
 
-		for (int i = 0; i < members.Count; i++)
-		{
-			RtsUnitMember member = members[i];
-			if (member == null)
-				continue;
-			if (!member.HasActiveDestination && member.WaypointCount == 0)
-				continue;
-
-			float remaining = member.GetTotalRouteRemainingDistance();
-			float multiplier = Mathf.Clamp(
-				remaining / maxRemaining,
-				m_FormationSyncMinSpeedMultiplier,
-				1f);
-			member.AssignFormationSpeedMultiplier(multiplier);
-		}
+		GroupMoveSessionRegistry.Register(session);
 	}
 
 	private void HandleRightMouseUp()
@@ -6373,7 +6571,9 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		bool _isGroupCtrlFormationFacing = false,
 		float? _formationCtrlBaseYaw = null,
 		bool _allowNotReadyArrivalFormationFacing = false,
-		bool _shiftEnqueue = false)
+		bool _shiftEnqueue = false,
+		List<Vector3> _resolvedDestinations = null,
+		GroupMoveOrder? _groupOrder = null)
 	{
 		List<RtsUnitMember> validUnits = GetValidSelectedUnits();
 		if (validUnits.Count == 0)
@@ -6410,13 +6610,14 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 				null,
 				holdFacingForEntireSegment,
 				formationFacingAngles,
-				allowArrivalFormationFacing);
+				allowArrivalFormationFacing,
+				_resolvedDestinations,
+				_groupOrder);
 			ApplyFormationFacingStateAfterMoveOrderSetup(
 				validUnits,
 				_isGroupCtrlFormationFacing,
 				facingMode,
 				isRunTier);
-			EnsureFormationSyncGroup(validUnits, _offsets, _center);
 			return;
 		}
 
@@ -6425,7 +6626,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			for (int i = 0; i < validUnits.Count && i < _offsets.Count; i++)
 			{
 				int waitGroup = _waitGroup > 0 ? _waitGroup : 1;
-				Vector3 dest = ResolveFormationDestination(_center, _offsets[i]);
+				Vector3 dest = ResolveOrderDestination(_resolvedDestinations, i, _center, _offsets[i]);
 				float? facing = (facingAngles != null && i < facingAngles.Count)
 					? facingAngles[i]
 					: (float?)null;
@@ -6451,7 +6652,9 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 					waitFacingMode = RtsUnitMember.FacingArrowMode.TurnOnArrival;
 				}
 
-				float stagger = isGroup ? ResolveUnitGroupCommandStaggerDelay(validUnits[i]) : 0f;
+				float stagger = isGroup && validUnits.Count > 6
+					? ResolveUnitGroupCommandStaggerDelay(validUnits[i])
+					: 0f;
 				validUnits[i].IssueDirectMoveOrderWithWait(
 					dest,
 					_moveTier,
@@ -6468,7 +6671,6 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 				_isGroupCtrlFormationFacing,
 				facingMode,
 				isRunTier);
-			ApplyFormationSyncSpeeds(validUnits, _offsets, _center);
 			ApplyFormationSlotArrivalYawToUnits(validUnits, formationFacingAngles, allowArrivalFormationFacing);
 			return;
 		}
@@ -6479,8 +6681,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			for (int i = 0; i < validUnits.Count; i++)
 			{
 				Vector3 dest = i < _offsets.Count
-					? ResolveFormationDestination(_center, _offsets[i])
-					: FormationLayoutUtility.SnapDestinationToNavMesh(_center, m_FormationNavMeshSampleRadius);
+					? ResolveOrderDestination(_resolvedDestinations, i, _center, _offsets[i])
+					: ResolveFormationDestination(_center, Vector3.zero);
 				if (!validUnits[i].TryUpgradeMoveTargetToRun(dest))
 				{
 					allUpgraded = false;
@@ -6490,14 +6692,13 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 			if (allUpgraded)
 			{
-				ApplyFormationSyncSpeeds(validUnits, _offsets, _center);
 				return;
 			}
 		}
 
 		if (isRunTier && !isGroup && validUnits.Count == 1 && _offsets.Count > 0)
 		{
-			Vector3 dest = ResolveFormationDestination(_center, _offsets[0]);
+			Vector3 dest = ResolveOrderDestination(_resolvedDestinations, 0, _center, _offsets[0]);
 			if (validUnits[0].TryUpgradeMoveTargetToRun(dest))
 				return;
 		}
@@ -6513,7 +6714,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			                    : IsGroupIdleForInPlaceFacing(validUnits));
 		for (int i = 0; i < validUnits.Count && i < _offsets.Count; i++)
 		{
-			Vector3 dest = ResolveFormationDestination(_center, _offsets[i]);
+			Vector3 dest = ResolveOrderDestination(_resolvedDestinations, i, _center, _offsets[i]);
 			bool hasFacing = facingAngles != null && i < facingAngles.Count;
 			hasFormationSlotArrivalYaw[i] = allowArrivalFormationFacing &&
 			                                formationFacingAngles != null &&
@@ -6523,7 +6724,9 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 			if (inPlaceFacing[i])
 			{
-				float stagger = isGroup ? ResolveUnitGroupCommandStaggerDelay(validUnits[i]) : 0f;
+				float stagger = isGroup && validUnits.Count > 6
+					? ResolveUnitGroupCommandStaggerDelay(validUnits[i])
+					: 0f;
 				Vector3? inPlaceLookPoint = facingMode == RtsUnitMember.FacingArrowMode.LookAtPoint
 					? m_PreviewFormationManualLookPoint
 					: null;
@@ -6548,16 +6751,16 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			facingMode,
 			isRunTier);
 
-		ApplyFormationSyncSpeeds(validUnits, _offsets, _center);
-
 		for (int i = 0; i < validUnits.Count && i < _offsets.Count; i++)
 		{
 			if (inPlaceFacing[i])
 				continue;
 
-			Vector3 dest = ResolveFormationDestination(_center, _offsets[i]);
+			Vector3 dest = ResolveOrderDestination(_resolvedDestinations, i, _center, _offsets[i]);
 			bool hasFacing = facingAngles != null && i < facingAngles.Count;
-			float moveStagger = isGroup ? ResolveUnitGroupCommandStaggerDelay(validUnits[i]) : 0f;
+			float moveStagger = isGroup && validUnits.Count > 6
+				? ResolveUnitGroupCommandStaggerDelay(validUnits[i])
+				: 0f;
 
 			if (hasFacing || hasFormationSlotArrivalYaw[i])
 			{
@@ -6612,12 +6815,14 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		Vector3? _lookPoint = null,
 		bool _activateAtSegmentStart = false,
 		List<float> _formationFacingAngles = null,
-		bool _allowArrivalFormationFacing = false)
+		bool _allowArrivalFormationFacing = false,
+		List<Vector3> _resolvedDestinations = null,
+		GroupMoveOrder? _groupOrder = null)
 	{
-		bool useGroupStagger = _units.Count >= 2;
+		bool useGroupStagger = _units.Count > 6;
 		for (int i = 0; i < _units.Count && i < _offsets.Count; i++)
 		{
-			Vector3 dest = ResolveFormationDestination(_center, _offsets[i]);
+			Vector3 dest = ResolveOrderDestination(_resolvedDestinations, i, _center, _offsets[i]);
 			if (_tier == UnitClickToMove.MoveTier.Run && _waitGroup >= 0 && _units[i].TryUpgradeMoveTargetToRun(dest))
 			{
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -6679,6 +6884,18 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			    && i < _formationFacingAngles.Count)
 				formationSlotYaw = _formationFacingAngles[i];
 
+			GroupMoveQueuedContext groupContext = default;
+			if (_groupOrder.HasValue && m_GroupMovePreview.IsBuilt)
+			{
+				Vector3 localOffset = i < m_GroupMovePreview.LocalOffsets.Count
+					? m_GroupMovePreview.LocalOffsets[i]
+					: _offsets[i];
+				int slot = i < m_GroupMovePreview.UnitToSlot.Count
+					? m_GroupMovePreview.UnitToSlot[i]
+					: i;
+				groupContext = new GroupMoveQueuedContext(_groupOrder.Value, slot, localOffset, dest);
+			}
+
 			_units[i].EnqueueWaypoint(
 				dest,
 				_tier,
@@ -6689,7 +6906,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 				activateAtSegmentStart,
 				useGroupStagger ? ResolveUnitGroupCommandStaggerDelay(_units[i]) : 0f,
 				formationSlotYaw,
-				waitAtSegmentStart);
+				waitAtSegmentStart,
+				groupContext);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 			MovementTrace.Log(
 				_units[i],
@@ -6923,34 +7141,6 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			CommandSelectedCycleWeaponFireMode();
 	}
 
-	private void HandleFormationKeyInput()
-	{
-		if (Keyboard.current == null || m_SelectedUnits.Count < 2)
-			return;
-
-		// Stage 2.1c: X/digits must not fire while typing in a UI field.
-		if (GameInputGate.ShouldBlockGameplayInput())
-			return;
-
-		if (Keyboard.current.xKey.wasPressedThisFrame)
-		{
-			m_IsFormationPickerKeyHeld = true;
-			m_FormationPickerKeyDownTime = Time.unscaledTime;
-			m_FormationDigitSelectedWhileHeld = false;
-		}
-
-		if (m_IsFormationPickerKeyHeld && Keyboard.current.xKey.isPressed)
-			TrySelectFormationByDigitWhileHeld();
-
-		if (m_IsFormationPickerKeyHeld && Keyboard.current.xKey.wasReleasedThisFrame)
-		{
-			m_IsFormationPickerKeyHeld = false;
-			if (!m_FormationDigitSelectedWhileHeld &&
-			    Time.unscaledTime - m_FormationPickerKeyDownTime <= c_FormationTapMaxSeconds)
-				CycleSelectedFormation();
-		}
-	}
-
 	private void CommandSelectedStance(LocomotionStance _stance)
 	{
 		if (_stance == LocomotionStance.Prone && !LocomotionProneFeature.Enabled)
@@ -7044,92 +7234,34 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		return combatStats != null ? combatStats.GetCommandVisionStaggerDelaySeconds() : 0f;
 	}
 
-	private bool TrySelectFormationByDigitWhileHeld()
-	{
-		if (Keyboard.current == null || m_SelectedUnits.Count < 2)
-			return false;
-
-		for (int digit = 1; digit <= 7; digit++)
-		{
-			if (!IsDigitKeyPressed(digit))
-				continue;
-
-			SetSelectedFormation(FormationLayoutUtility.FormationFromHotkeyIndex(digit), true);
-			m_FormationDigitSelectedWhileHeld = true;
-			return true;
-		}
-
-		return false;
-	}
-
-	private static bool IsDigitKeyPressed(int _digit)
-	{
-		if (Keyboard.current == null || _digit < 1 || _digit > 9)
-			return false;
-
-		return _digit switch
-		{
-			1 => Keyboard.current.digit1Key.wasPressedThisFrame,
-			2 => Keyboard.current.digit2Key.wasPressedThisFrame,
-			3 => Keyboard.current.digit3Key.wasPressedThisFrame,
-			4 => Keyboard.current.digit4Key.wasPressedThisFrame,
-			5 => Keyboard.current.digit5Key.wasPressedThisFrame,
-			6 => Keyboard.current.digit6Key.wasPressedThisFrame,
-			7 => Keyboard.current.digit7Key.wasPressedThisFrame,
-			8 => Keyboard.current.digit8Key.wasPressedThisFrame,
-			9 => Keyboard.current.digit9Key.wasPressedThisFrame,
-			_ => false,
-		};
-	}
-
-	private void SetSelectedFormation(FormationType _formation, bool _showMessage)
-	{
-		for (int i = 0; i < m_SelectedUnits.Count; i++)
-		{
-			RtsUnitMember unit = m_SelectedUnits[i];
-			if (unit == null)
-				continue;
-			unit.CurrentFormation = _formation;
-		}
-
-		if (m_CurrentFormationSpacing <= 0f)
-			m_CurrentFormationSpacing = m_FormationLineSpacing;
-
-		if (_showMessage)
-			ShowTransientMessage($"Формация: {FormationLayoutUtility.GetDisplayName(_formation)}");
-
-		if (m_IsPreviewingMove)
-		{
-			List<RtsUnitMember> validUnits = GetValidSelectedUnits();
-			if (validUnits.Count >= 2)
-			{
-				FormationLayoutUtility.FormationBuildResult built =
-					BuildFormationLayout(validUnits, m_PreviewCenterPoint, m_PreviewFormationForwardOverride, _forceRebuildBindings: true);
-				m_PreviewOffsets = built.Offsets;
-				ApplyPreviewPathLines();
-			}
-		}
-	}
-
-	private void EnsureSelectedGroupFormation(List<RtsUnitMember> _units)
-	{
-		if (_units == null || _units.Count < 2)
-			return;
-
-		FormationType dominant = GetDominantFormation(_units);
-		dominant = FormationLayoutUtility.NormalizeGroupFormation(dominant);
-		for (int i = 0; i < _units.Count; i++)
-		{
-			if (_units[i] != null)
-				_units[i].CurrentFormation = dominant;
-		}
-	}
-
 	private Vector3 ResolveFormationDestination(Vector3 _center, Vector3 _offset)
 	{
-		return FormationLayoutUtility.SnapDestinationToNavMesh(
-			_center + _offset,
-			m_FormationNavMeshSampleRadius);
+		int areaMask = GetGroupAreaMask(null);
+		if (GroupDestinationResolver.TryResolveSlot(
+			    _center + _offset,
+			    areaMask,
+			    m_FormationSlotSampleRadius,
+			    0f,
+			    null,
+			    Vector3.right,
+			    Vector3.forward,
+			    out Vector3 resolved,
+			    out _))
+			return resolved;
+
+		return _center + _offset;
+	}
+
+	private Vector3 ResolveOrderDestination(
+		List<Vector3> _resolvedDestinations,
+		int _index,
+		Vector3 _center,
+		Vector3 _offset)
+	{
+		if (_resolvedDestinations != null && _index >= 0 && _index < _resolvedDestinations.Count)
+			return _resolvedDestinations[_index];
+
+		return ResolveFormationDestination(_center, _offset);
 	}
 
 	private FormationLayoutUtility.FormationBuildResult BuildFormationLayout(
@@ -7142,43 +7274,256 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			return new FormationLayoutUtility.FormationBuildResult(new List<Vector3>(), new List<float>());
 
 		if (_units.Count == 1)
-			return new FormationLayoutUtility.FormationBuildResult(new List<Vector3> { Vector3.zero }, new List<float>());
-
-		EnsureSelectedGroupFormation(_units);
-		FormationType formation = GetDominantFormation(_units);
-		float spacing = m_CurrentFormationSpacing > 0f ? m_CurrentFormationSpacing : m_FormationLineSpacing;
-		Vector3 forward = FormationLayoutUtility.ResolveFormationForward(_units, _centerPoint, _formationForwardOverride);
-		bool forwardChanged = !m_HasCachedFormationForward
-		                      || Vector3.Angle(forward, m_CachedFormationForward) > c_FormationForwardRebuildAngleDegrees;
-
-		bool needsRebuild = _forceRebuildBindings
-		                    || m_FormationPreviewBindings == null
-		                    || m_FormationPreviewBindings.Length != _units.Count
-		                    || m_CachedFormationType != formation
-		                    || !Mathf.Approximately(m_CachedFormationSpacing, spacing)
-		                    || forwardChanged;
-
-		if (needsRebuild)
 		{
-			m_FormationPreviewBindings = FormationLayoutUtility.CreateStableBindings(
-				formation,
-				_units,
-				_centerPoint,
-				spacing,
-				_formationForwardOverride);
-			m_CachedFormationType = formation;
-			m_CachedFormationSpacing = spacing;
-			m_CachedFormationForward = forward;
-			m_HasCachedFormationForward = true;
+			m_GroupMovePreview.Reset();
+			return new FormationLayoutUtility.FormationBuildResult(new List<Vector3> { Vector3.zero }, new List<float>());
 		}
 
-		return FormationLayoutUtility.ApplyBindings(m_FormationPreviewBindings, forward);
+		float spacing = ResolveCurrentFormationSpacing(_units);
+		Vector3 forward = FormationLayoutUtility.ResolveFormationForward(_units, _centerPoint, _formationForwardOverride);
+
+		return BuildFrontageFormationLayout(
+			_units,
+			_centerPoint,
+			forward,
+			spacing,
+			_forceRebuildBindings);
+	}
+
+	private FormationLayoutUtility.FormationBuildResult BuildFrontageFormationLayout(
+		List<RtsUnitMember> _units,
+		Vector3 _centerPoint,
+		Vector3 _forward,
+		float _spacing,
+		bool _forceRebuild)
+	{
+		int count = _units.Count;
+		int frontage = ResolveCurrentFormationFrontage(count);
+		bool cacheMatches = !_forceRebuild &&
+		                    m_GroupMovePreview.Matches(
+			                    count,
+			                    frontage,
+			                    _spacing,
+			                    _centerPoint,
+			                    _forward,
+			                    false,
+			                    m_GroupPreviewAnchorThreshold,
+			                    m_GroupPreviewForwardThresholdDegrees);
+		if (cacheMatches)
+		{
+			return new FormationLayoutUtility.FormationBuildResult(
+				m_GroupMovePreview.LocalOffsets,
+				m_GroupMovePreview.FacingAngles);
+		}
+
+		bool hadPreview = m_GroupMovePreview.IsBuilt;
+		int oldFrontage = m_GroupMovePreview.Frontage;
+		bool sameMembers = hadPreview && m_GroupMovePreview.UnitCount == count && HasSamePreviewMembers(_units);
+
+		m_FormationPreviousSlotScratch.Clear();
+		m_FormationPreviousUnitToSlotScratch.Clear();
+		if (sameMembers)
+		{
+			m_FormationPreviousSlotScratch.AddRange(m_GroupMovePreview.SlotWorldDestinations);
+			m_FormationPreviousUnitToSlotScratch.AddRange(m_GroupMovePreview.UnitToSlot);
+		}
+
+		float sampleRadius = Mathf.Clamp(_spacing * 0.25f, 0.25f, 0.75f);
+		GroupLayoutResolution resolution = GroupDestinationResolver.ResolveLayout(
+			count,
+			frontage,
+			_spacing,
+			_centerPoint,
+			_forward,
+			GetGroupAreaMask(_units),
+			sampleRadius,
+			m_FormationMaxFrontageReduction,
+			m_FormationLocalSlotScratch,
+			m_FormationWorldSlotScratch,
+			m_FormationStatusScratch);
+
+		EnsureUnitToSlotScratch(count);
+		bool frontageChanged = oldFrontage != frontage ||
+		                       resolution.EffectiveFrontage != frontage;
+		if (sameMembers &&
+		    frontageChanged &&
+		    m_FormationWorldSlotScratch.Count > 0 &&
+		    m_FormationPreviousSlotScratch.Count == count)
+		{
+			GroupSlotAssignment.ReassignToNewSlots(
+				m_FormationPreviousSlotScratch,
+				m_FormationWorldSlotScratch,
+				m_FormationPreviousUnitToSlotScratch,
+				_forward,
+				m_FormationUnitToSlotScratch);
+		}
+		else if (sameMembers && HasValidPreviousMapping(m_FormationWorldSlotScratch.Count, count))
+		{
+			for (int i = 0; i < count; i++)
+				m_FormationUnitToSlotScratch[i] = m_FormationPreviousUnitToSlotScratch[i];
+		}
+		else
+		{
+			m_FormationUnitPositionScratch.Clear();
+			for (int i = 0; i < count; i++)
+				m_FormationUnitPositionScratch.Add(_units[i] != null ? _units[i].transform.position : _centerPoint);
+
+			GroupSlotAssignment.AssignInitial(
+				m_FormationUnitPositionScratch,
+				m_FormationWorldSlotScratch,
+				_forward,
+				m_FormationUnitToSlotScratch);
+		}
+
+		m_GroupMovePreview.Reset();
+		m_GroupMovePreview.IsBuilt = true;
+		m_GroupMovePreview.UseLegacyLayout = false;
+		m_GroupMovePreview.UnitCount = count;
+		m_GroupMovePreview.Frontage = frontage;
+		m_GroupMovePreview.EffectiveFrontage = resolution.EffectiveFrontage;
+		m_GroupMovePreview.Spacing = _spacing;
+		m_GroupMovePreview.Anchor = _centerPoint;
+		m_GroupMovePreview.Forward = _forward;
+		m_GroupMovePreview.HasUnresolvedSlots = resolution.HasFailures;
+		m_GroupMovePreview.Revision++;
+
+		float facingAngle = FormationLayoutUtility.ResolveFormationForwardYawDegrees(_forward);
+		for (int i = 0; i < count; i++)
+		{
+			int slot = ResolveAssignedSlot(m_FormationUnitToSlotScratch[i], m_FormationLocalSlotScratch.Count);
+			Vector3 local = slot < m_FormationLocalSlotScratch.Count
+				? m_FormationLocalSlotScratch[slot]
+				: Vector3.zero;
+			Vector3 world = slot < m_FormationWorldSlotScratch.Count
+				? m_FormationWorldSlotScratch[slot]
+				: _centerPoint + local;
+			GroupSlotResolveStatus status = slot < m_FormationStatusScratch.Count
+				? m_FormationStatusScratch[slot]
+				: GroupSlotResolveStatus.Failed;
+
+			m_GroupMovePreview.LocalOffsets.Add(local);
+			m_GroupMovePreview.SlotWorldDestinations.Add(world);
+			m_GroupMovePreview.SlotStatuses.Add(status);
+			m_GroupMovePreview.FacingAngles.Add(facingAngle);
+			m_GroupMovePreview.UnitToSlot.Add(slot);
+			m_GroupMovePreview.MemberIds.Add(ResolveSessionUnitId(_units[i]));
+		}
+
+		return new FormationLayoutUtility.FormationBuildResult(
+			m_GroupMovePreview.LocalOffsets,
+			m_GroupMovePreview.FacingAngles);
+	}
+
+	private static int ResolveSessionUnitId(RtsUnitMember _unit)
+	{
+		return _unit != null ? _unit.GetEntityId().GetHashCode() : 0;
+	}
+
+	private bool HasSamePreviewMembers(List<RtsUnitMember> _units)
+	{
+		if (m_GroupMovePreview.MemberIds.Count != _units.Count)
+			return false;
+
+		for (int i = 0; i < _units.Count; i++)
+		{
+			int id = ResolveSessionUnitId(_units[i]);
+			if (m_GroupMovePreview.MemberIds[i] != id)
+				return false;
+		}
+
+		return true;
+	}
+
+	private bool HasValidPreviousMapping(int _slotCount, int _unitCount)
+	{
+		if (m_FormationPreviousUnitToSlotScratch.Count < _unitCount)
+			return false;
+
+		for (int i = 0; i < _unitCount; i++)
+		{
+			int slot = m_FormationPreviousUnitToSlotScratch[i];
+			if (slot < 0 || slot >= _slotCount)
+				return false;
+		}
+
+		return true;
+	}
+
+	private void EnsureUnitToSlotScratch(int _count)
+	{
+		if (m_FormationUnitToSlotScratch.Length < _count)
+			m_FormationUnitToSlotScratch = new int[Mathf.NextPowerOfTwo(_count)];
+	}
+
+	private static int ResolveAssignedSlot(int _slot, int _slotCount)
+	{
+		if (_slotCount <= 0)
+			return 0;
+		if (_slot < 0)
+			return 0;
+		return _slot < _slotCount ? _slot : _slotCount - 1;
+	}
+
+	private float ResolveCurrentFormationSpacing(List<RtsUnitMember> _units)
+	{
+		float spacing = m_CurrentFormationSpacing > 0f ? m_CurrentFormationSpacing : m_FormationLineSpacing;
+		float minimum = ResolveMinimumFormationSpacing(_units);
+		float maximum = Mathf.Max(minimum, m_FormationLineSpacingMax);
+		spacing = Mathf.Clamp(spacing, minimum, maximum);
+		m_CurrentFormationSpacing = spacing;
+		return spacing;
+	}
+
+	private float ResolveMinimumFormationSpacing(List<RtsUnitMember> _units)
+	{
+		float maxRadius = 0.5f;
+		if (_units != null)
+		{
+			for (int i = 0; i < _units.Count; i++)
+			{
+				if (_units[i] != null)
+					maxRadius = Mathf.Max(maxRadius, _units[i].AgentRadius);
+			}
+		}
+
+		return Mathf.Max(
+			m_FormationLineSpacingMin,
+			2f * maxRadius + Mathf.Max(0f, m_FormationSpacingSafetyMargin));
+	}
+
+	private int ResolveCurrentFormationFrontage(int _unitCount)
+	{
+		int frontage = m_CurrentFormationFrontage;
+		if (frontage <= 0 || frontage > _unitCount)
+			frontage = GroupFormationLayout.ResolveCompactFrontage(_unitCount);
+
+		m_CurrentFormationFrontage = Mathf.Clamp(frontage, 1, Mathf.Max(1, _unitCount));
+		return m_CurrentFormationFrontage;
+	}
+
+	private int GetGroupAreaMask(List<RtsUnitMember> _units)
+	{
+		if (_units != null)
+		{
+			for (int i = 0; i < _units.Count; i++)
+			{
+				if (_units[i] != null)
+					return _units[i].AgentAreaMask;
+			}
+		}
+
+		for (int i = 0; i < m_SelectedUnits.Count; i++)
+		{
+			if (m_SelectedUnits[i] != null)
+				return m_SelectedUnits[i].AgentAreaMask;
+		}
+
+		return UnityEngine.AI.NavMesh.AllAreas;
 	}
 
 	private void InvalidateFormationPreviewBindings()
 	{
-		m_FormationPreviewBindings = null;
-		m_HasCachedFormationForward = false;
+		m_GroupMovePreview.Reset();
 	}
 
 	private static void ApplyFormationSlotArrivalYawToUnits(
@@ -7335,53 +7680,6 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		return true;
 	}
 
-	private void SyncFormationToSelection()
-	{
-		if (m_SelectedUnits.Count < 2)
-			return;
-
-		FormationType dominant = FormationLayoutUtility.NormalizeGroupFormation(GetDominantFormation(m_SelectedUnits));
-		for (int i = 0; i < m_SelectedUnits.Count; i++)
-		{
-			RtsUnitMember unit = m_SelectedUnits[i];
-			if (unit == null)
-				continue;
-			unit.CurrentFormation = dominant;
-		}
-	}
-
-	private FormationType GetDominantFormation(List<RtsUnitMember> _units)
-	{
-		int bestCount = 0;
-		FormationType bestType = FormationType.TacticalColumn;
-
-		for (int typeIndex = (int)FormationType.SingleFile; typeIndex <= (int)FormationType.Diamond; typeIndex++)
-		{
-			FormationType candidate = (FormationType)typeIndex;
-			int count = 0;
-			for (int i = 0; i < _units.Count; i++)
-			{
-				RtsUnitMember unit = _units[i];
-				if (unit == null)
-					continue;
-
-				FormationType unitFormation = unit.CurrentFormation == FormationType.None
-					? FormationType.TacticalColumn
-					: unit.CurrentFormation;
-				if (unitFormation == candidate)
-					count++;
-			}
-
-			if (count > bestCount)
-			{
-				bestCount = count;
-				bestType = candidate;
-			}
-		}
-
-		return bestType;
-	}
-
 	private LocomotionStance GetNextZTargetStance()
 	{
 		for (int i = 0; i < m_SelectedUnits.Count; i++)
@@ -7478,7 +7776,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		m_SelectedUnits.RemoveAll(_unit =>
 			_unit == null || !UnitFallenStateUtility.IsRtsControllable(_unit));
 
-		SyncFormationToSelection();
+		m_CurrentFormationFrontage = 0;
+		InvalidateFormationPreviewBindings();
 		PrepareSoloSelectedUnitState();
 		SyncActiveInventoryToSelection();
 		SelectionChanged?.Invoke();
@@ -8157,46 +8456,6 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		return IsCtrlPressed() && IsShiftHeld();
 	}
 
-	private void DrawFormationPickerIfAny()
-	{
-		if (PauseMenuController.IsPaused)
-			return;
-		if (m_SelectedUnits == null || m_SelectedUnits.Count < 2)
-			return;
-		if (Keyboard.current == null || !Keyboard.current.xKey.isPressed)
-			return;
-
-		if (s_FormationPickerGuiStyle == null)
-		{
-			s_FormationPickerGuiStyle = new GUIStyle(GUI.skin.box)
-			{
-				fontSize = 13,
-				alignment = TextAnchor.UpperLeft,
-				wordWrap = false,
-				richText = true
-			};
-			s_FormationPickerGuiStyle.normal.textColor = new Color(0.92f, 0.92f, 0.98f, 1f);
-		}
-
-		FormationType current = GetDominantFormation(m_SelectedUnits);
-		var lines = new System.Text.StringBuilder(256);
-		for (int i = 1; i <= 7; i++)
-		{
-			FormationType type = FormationLayoutUtility.FormationFromHotkeyIndex(i);
-			bool selected = type == current;
-			string prefix = selected ? "<b>" : string.Empty;
-			string suffix = selected ? "</b>" : string.Empty;
-			lines.Append(prefix).Append(i).Append(". ").Append(FormationLayoutUtility.GetDisplayName(type)).Append(suffix);
-			if (i < 7)
-				lines.Append("   ");
-		}
-
-		const float pad = 10f;
-		const float height = 52f;
-		float width = Mathf.Min(980f, Screen.width - pad * 2f);
-		float y = Screen.height - height - pad - 40f;
-		GUI.Box(new Rect(pad, y, width, height), lines.ToString(), s_FormationPickerGuiStyle);
-	}
 
 	private static void ShowTransientMessage(string _message, float _durationSeconds = 3f)
 	{

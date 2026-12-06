@@ -86,10 +86,6 @@ public sealed class SquadMoveTests
 
 		Vector3 target = new Vector3(0f, 0f, 12f);
 		RtsUnitSelectionManager.Instance.SetSelection(new List<RtsUnitMember>(units));
-		// Anchor formation type: dominant-formation resolution varies, Line has
-		// zero depth so every slot sits at the target (spread only in X).
-		for (int i = 0; i < units.Count; i++)
-			units[i].CurrentFormation = FormationType.Line;
 		int issued = RtsUnitSelectionManager.Instance.IssueGroupMove(
 			new List<RtsUnitMember>(units), target, UnitClickToMove.MoveTier.Walk);
 
@@ -124,7 +120,7 @@ public sealed class SquadMoveTests
 			return stillPolls >= 4;
 		}, "squad full stop");
 
-		// Line formation: slots share the target Z, spread in X.
+		// Compact frontage: every slot stays within plausible formation depth.
 		Vector3 centroid = Vector3.zero;
 		for (int i = 0; i < units.Count; i++)
 		{
@@ -134,7 +130,7 @@ public sealed class SquadMoveTests
 			UnityEngine.AI.NavMeshAgent agent = units[i].GetComponent<UnityEngine.AI.NavMeshAgent>();
 			Debug.Log($"[SQUAD] unit{i} final pos={p} travelled={travelled:F1}m dest={agent.destination} hasPath={agent.hasPath} stopped={agent.isStopped} rem={agent.remainingDistance:F2}");
 			Assert.That(travelled, Is.GreaterThan(10f), "unit never marched");
-			Assert.That(PlanarDistance(p, target), Is.LessThan(5f), "unit off its line slot");
+			Assert.That(PlanarDistance(p, target), Is.LessThan(5f), "unit off its slot");
 		}
 		centroid /= units.Count;
 		Assert.That(PlanarDistance(centroid, target), Is.LessThan(3f), "squad centroid off target");

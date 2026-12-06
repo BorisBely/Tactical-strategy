@@ -8,7 +8,7 @@ public enum TacticalGroupRole
 	Leader = 1
 }
 
-/// <summary>#16.0 formation as data/intent. Not RTS <see cref="FormationType"/>. Not Transform-follow.</summary>
+/// <summary>#16.0 formation as data/intent. Separate from RTS frontage layout. Not Transform-follow.</summary>
 public enum TacticalGroupFormationKind
 {
 	Column = 0,

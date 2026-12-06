@@ -3056,7 +3056,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 				// With an active spine aim the live body↔barrel offset contains
 				// spine rotation. Compensating it would make the root chase the
 				// spine; aim the root at the requested world yaw instead.
-				_context.DesiredBodyYaw = _context.SpineActive
+				bool bodyFacingArrow = m_CachedRtsMember != null && m_CachedRtsMember.IsBodyFacingArrowTurn;
+				_context.DesiredBodyYaw = (_context.SpineActive || bodyFacingArrow)
 					? OverrideFacingAngle.Value
 					: ResolveHorizontalFacingBodyYaw(OverrideFacingAngle.Value);
 				_context.HasDesiredBodyYaw = true;

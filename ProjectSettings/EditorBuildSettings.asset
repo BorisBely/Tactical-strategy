@@ -11,5 +11,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Tests/TestArena.unity
     guid: cf37df1237f4efa4093f950f5a19c21a
+  - enabled: 1
+    path: Assets/Scenes/Tests/FormationTestArena.unity
+    guid: ae3281dcc5f8c134bbee28b13def8664
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

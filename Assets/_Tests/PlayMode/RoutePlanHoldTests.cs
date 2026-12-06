@@ -269,7 +269,9 @@ public sealed class RoutePlanHoldTests
 			false,
 			(float?)null,
 			false,
-			_shiftEnqueue
+			_shiftEnqueue,
+			null,
+			null
 		});
 	}
 

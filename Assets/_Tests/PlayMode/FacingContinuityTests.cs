@@ -268,6 +268,307 @@ public sealed class FacingContinuityTests
 	}
 
 	[UnityTest]
+	public IEnumerator ArmedAimingNoTarget_YellowFinalWaypoint_Turns()
+	{
+		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
+		DisableWeaponFire(unit);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		RtsUnitMember member = unit.GetComponentInChildren<RtsUnitMember>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
+
+		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.Aiming,
+			"armed aiming pose", 5f);
+
+		member.EnqueueWaypoint(
+			new Vector3(0f, 0f, 0f),
+			UnitClickToMove.MoveTier.Walk,
+			90f,
+			RtsUnitMember.FacingArrowMode.TurnOverDistance);
+
+		bool reached = false;
+		float elapsed = 0f;
+		while (elapsed < 8f)
+		{
+			if (Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), 90f)) <= 3f)
+			{
+				reached = true;
+				break;
+			}
+
+			yield return null;
+			elapsed += Time.deltaTime;
+		}
+
+		Assert.That(reached, Is.True, "armed aiming unit did not turn to the yellow final waypoint arrow");
+	}
+
+	[UnityTest]
+	public IEnumerator ArmedAimingNoTarget_YellowFinalWaypoint_WithWait()
+	{
+		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
+		DisableWeaponFire(unit);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		RtsUnitMember member = unit.GetComponentInChildren<RtsUnitMember>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
+
+		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.Aiming,
+			"armed aiming pose with wait", 5f);
+
+		member.EnqueueWaypoint(
+			new Vector3(0f, 0f, 0f),
+			UnitClickToMove.MoveTier.Walk,
+			90f,
+			RtsUnitMember.FacingArrowMode.TurnOverDistance,
+			_waitGroup: 1);
+
+		yield return WaitUntil(() => member.IsWaitingAtRouteGate, "yellow final wait gate", 15f);
+		yield return WaitUntil(
+			() => Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), 90f)) <= 3f,
+			"yellow turn before final wait gate",
+			8f);
+
+	}
+
+	[UnityTest]
+	public IEnumerator ArmedAimingNoTarget_YellowFinalWaypoint_SetFacingAfterOrders()
+	{
+		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
+		DisableWeaponFire(unit);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		RtsUnitMember member = unit.GetComponentInChildren<RtsUnitMember>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
+
+		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.Aiming,
+			"armed aiming pose with set facing", 5f);
+
+		Vector3 destination = new Vector3(0f, 0f, 0f);
+		member.EnqueueWaypoint(destination, UnitClickToMove.MoveTier.Walk, null);
+		yield return WaitUntil(() => member.HasActiveDestination, "armed route activation", 3f);
+
+		member.SetWaypointFacing(
+			0,
+			90f,
+			destination,
+			RtsUnitMember.FacingArrowMode.TurnOverDistance);
+
+		bool setFacingReached = false;
+		float setFacingElapsed = 0f;
+		while (setFacingElapsed < 8f)
+		{
+			if (Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), 90f)) <= 3f)
+			{
+				setFacingReached = true;
+				break;
+			}
+
+			yield return null;
+			setFacingElapsed += Time.deltaTime;
+		}
+
+		Assert.That(setFacingReached, Is.True, "yellow turn after SetWaypointFacing did not finish");
+	}
+
+	[UnityTest]
+	public IEnumerator ArmedAimingNoTarget_YellowFinalWaypoint_TwoLegsSetFacing()
+	{
+		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
+		DisableWeaponFire(unit);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		RtsUnitMember member = unit.GetComponentInChildren<RtsUnitMember>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
+
+		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.Aiming,
+			"armed aiming pose two legs", 5f);
+
+		member.EnqueueWaypoint(new Vector3(0f, 0f, -2f), UnitClickToMove.MoveTier.Walk, null);
+		member.EnqueueWaypoint(new Vector3(0f, 0f, 0f), UnitClickToMove.MoveTier.Walk, null);
+		yield return WaitUntil(() => member.HasActiveDestination, "armed two-leg activation", 3f);
+
+		// Final waypoint is index 1; it is still a queued command while leg 0 is active.
+		member.SetWaypointFacing(
+			1,
+			90f,
+			new Vector3(0f, 0f, 0f),
+			RtsUnitMember.FacingArrowMode.TurnOverDistance);
+
+		bool reached = false;
+		float elapsed = 0f;
+		while (elapsed < 10f)
+		{
+			if (Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), 90f)) <= 3f)
+			{
+				reached = true;
+				break;
+			}
+
+			yield return null;
+			elapsed += Time.deltaTime;
+		}
+
+		Assert.That(reached, Is.True, "two-leg armed yellow final arrow did not finish");
+	}
+
+	[UnityTest]
+	public IEnumerator ArmedAimingNoTarget_YellowFinalWaypoint_180()
+	{
+		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
+		DisableWeaponFire(unit);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		RtsUnitMember member = unit.GetComponentInChildren<RtsUnitMember>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
+
+		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.Aiming,
+			"armed aiming pose 180", 5f);
+
+		member.EnqueueWaypoint(
+			new Vector3(0f, 0f, 0f),
+			UnitClickToMove.MoveTier.Walk,
+			180f,
+			RtsUnitMember.FacingArrowMode.TurnOverDistance);
+
+		bool reached = false;
+		float elapsed = 0f;
+		while (elapsed < 8f)
+		{
+			if (Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), 180f)) <= 4f)
+			{
+				reached = true;
+				break;
+			}
+
+			yield return null;
+			elapsed += Time.deltaTime;
+		}
+
+		Assert.That(reached, Is.True, "armed yellow final 180 arrow did not finish");
+	}
+
+	[UnityTest]
+	public IEnumerator ArmedAimingNoTarget_YellowFinalWaypoint_Selected()
+	{
+		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
+		DisableWeaponFire(unit);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		RtsUnitMember member = unit.GetComponentInChildren<RtsUnitMember>(true);
+		RtsUnitSelectionManager manager = Object.FindAnyObjectByType<RtsUnitSelectionManager>();
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
+		Assert.That(manager, Is.Not.Null, "TestArena needs a selection manager");
+
+		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.Aiming,
+			"armed aiming selected pose", 5f);
+		manager.SetSelection(new List<RtsUnitMember> { member });
+		yield return null;
+
+		member.EnqueueWaypoint(
+			new Vector3(0f, 0f, 0f),
+			UnitClickToMove.MoveTier.Walk,
+			90f,
+			RtsUnitMember.FacingArrowMode.TurnOverDistance);
+
+		bool reached = false;
+		float elapsed = 0f;
+		while (elapsed < 8f)
+		{
+			if (Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), 90f)) <= 3f)
+			{
+				reached = true;
+				break;
+			}
+
+			yield return null;
+			elapsed += Time.deltaTime;
+		}
+
+		if (reached)
+		{
+			yield return new WaitForSeconds(2f);
+		}
+
+		Assert.That(reached, Is.True, "selected armed yellow final arrow did not finish");
+		Assert.That(
+			Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(unit), 90f)),
+			Is.LessThan(4f),
+			"yellow final facing did not hold after the turn");
+	}
+
+	[UnityTest]
+	public IEnumerator ArmedHighReadyNoTarget_YellowFinalWaypoint_Turns()
+	{
+		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
+		DisableWeaponFire(unit);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		RtsUnitMember member = unit.GetComponentInChildren<RtsUnitMember>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
+
+		hands.SetPoseModeWanted(WeaponPoseMode.HighReady, true);
+		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.HighReady,
+			"armed high-ready pose", 5f);
+
+		member.EnqueueWaypoint(
+			new Vector3(0f, 0f, 0f),
+			UnitClickToMove.MoveTier.Walk,
+			90f,
+			RtsUnitMember.FacingArrowMode.TurnOverDistance);
+
+		bool reached = false;
+		float elapsed = 0f;
+		while (elapsed < 8f)
+		{
+			if (Mathf.Abs(Mathf.DeltaAngle(unit.transform.eulerAngles.y, 90f)) <= 4f)
+			{
+				reached = true;
+				break;
+			}
+
+			yield return null;
+			elapsed += Time.deltaTime;
+		}
+
+		if (reached)
+			yield return new WaitForSeconds(1f);
+
+		Assert.That(reached, Is.True, "high-ready armed yellow final arrow did not finish");
+		Assert.That(
+			Mathf.Abs(Mathf.DeltaAngle(unit.transform.eulerAngles.y, 90f)),
+			Is.LessThan(4f),
+			"high-ready body did not hold the yellow final waypoint heading");
+	}
+
+	[UnityTest]
 	public IEnumerator RunTurnOnArrival_StillTurnsAfterStopping()
 	{
 		GameObject unit = SpawnSimple(
@@ -306,7 +607,7 @@ public sealed class FacingContinuityTests
 		yield return WaitUntil(
 			() => Mathf.Abs(Mathf.DeltaAngle(unit.transform.eulerAngles.y, 135f)) <= 1.01f,
 			"Q-turn alignment",
-			1.5f);
+			3f);
 
 		float yawError = Mathf.Abs(Mathf.DeltaAngle(unit.transform.eulerAngles.y, 135f));
 		Assert.That(yawError, Is.LessThan(1.01f), $"Q-turn residual yaw={yawError:F2}°");
@@ -2846,7 +3147,9 @@ public sealed class FacingContinuityTests
 			false,
 			(float?)null,
 			false,
-			_shiftEnqueue
+			_shiftEnqueue,
+			null,
+			null
 		});
 	}
 

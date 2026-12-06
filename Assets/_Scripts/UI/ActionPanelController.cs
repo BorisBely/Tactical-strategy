@@ -56,19 +56,18 @@ public sealed class ActionPanelController : MonoBehaviour
 	private const int c_ReloadButtonIndex = 6;
 	private const int c_AimModeButtonIndex = 7;
 	private const int c_FireModeButtonIndex = 8;
-	private const int c_FormationButtonIndex = 10;
-	private const int c_InventoryButtonIndex = 11;
-	private const int c_GunnerButtonIndex = 12;
-	private const int c_GunnerStanceButtonIndex = 13;
-	private const int c_VehicleReadyButtonIndex = 14;
-	private const int c_DisembarkButtonIndex = 15;
-	private const int c_LoadWoundedButtonIndex = 16;
-	private const int c_EngineButtonIndex = 17;
-	private const int c_SpeedButtonIndex = 18;
-	private const int c_LastUnitButtonIndex = 11;
-	private const int c_FirstDebugPoseButtonIndex = 19;
-	private const int c_LeanLeftButtonIndex = 25;
-	private const int c_LeanRightButtonIndex = 26;
+	private const int c_InventoryButtonIndex = 10;
+	private const int c_GunnerButtonIndex = 11;
+	private const int c_GunnerStanceButtonIndex = 12;
+	private const int c_VehicleReadyButtonIndex = 13;
+	private const int c_DisembarkButtonIndex = 14;
+	private const int c_LoadWoundedButtonIndex = 15;
+	private const int c_EngineButtonIndex = 16;
+	private const int c_SpeedButtonIndex = 17;
+	private const int c_LastUnitButtonIndex = 10;
+	private const int c_FirstDebugPoseButtonIndex = 18;
+	private const int c_LeanLeftButtonIndex = 24;
+	private const int c_LeanRightButtonIndex = 25;
 	#endregion
 
 	#region Entries
@@ -424,7 +423,6 @@ public sealed class ActionPanelController : MonoBehaviour
 			new Entry { Label = "Реж.прицел", KeyDisplay = "B", OnClick = OnClickAimMode },
 			new Entry { Label = "Реж.огня",   KeyDisplay = "V", OnClick = OnClickFireMode },
 			new Entry { Label = "Наведение",  KeyDisplay = "Q", OnClick = OnClickRotate },
-			new Entry { Label = "Построение", KeyDisplay = "X", OnClick = OnClickFormation },
 			new Entry { Label = "Инвентарь",  KeyDisplay = "I", OnClick = OnClickInventory },
 			new Entry { Label = "На турель", KeyDisplay = "P", OnClick = OnClickGunner },
 			new Entry { Label = "За щитом", KeyDisplay = "", OnClick = OnClickGunnerStance },
@@ -559,9 +557,6 @@ public sealed class ActionPanelController : MonoBehaviour
 			label.fontSize = showReloadLabel ? 11f : c_LabelFontSize;
 		}
 
-		if (m_ButtonObjects.Length > c_FormationButtonIndex && m_ButtonObjects[c_FormationButtonIndex] != null)
-			m_ButtonObjects[c_FormationButtonIndex].SetActive(showUnitActions && count > 1);
-
 		if (m_ButtonObjects.Length > c_InventoryButtonIndex && m_ButtonObjects[c_InventoryButtonIndex] != null)
 			m_ButtonObjects[c_InventoryButtonIndex].SetActive(showUnitActions && count == 1);
 
@@ -576,7 +571,6 @@ public sealed class ActionPanelController : MonoBehaviour
 		for (int i = 0; i <= c_LastUnitButtonIndex; i++)
 		{
 			if (i == c_RocketLauncherButtonIndex ||
-			    i == c_FormationButtonIndex ||
 			    i == c_InventoryButtonIndex)
 				continue;
 
@@ -985,14 +979,6 @@ public sealed class ActionPanelController : MonoBehaviour
 			manager.CommandSelectedVehicleCycleTurretFireMode();
 		else
 			manager.CommandSelectedCycleWeaponFireMode();
-	}
-
-	private static void OnClickFormation()
-	{
-		RtsUnitSelectionManager manager = RtsUnitSelectionManager.Instance;
-		if (manager == null)
-			return;
-		manager.CycleSelectedFormation();
 	}
 
 	private static void OnClickRotate()

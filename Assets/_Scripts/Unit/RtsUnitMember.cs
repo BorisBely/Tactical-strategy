@@ -45,7 +45,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 	[SerializeField, Range(0.85f, 1.15f)] private float m_MoveAnimatorSpeedMax = 1.03f;
 	[SerializeField] private float m_RuntimeMoveAnimatorSpeed = 1f;
 	[SerializeField] 	private bool m_IsSelected;
-	private FormationType m_CurrentFormation;
 	[Header("Route Corner Smoothing")]
 	[SerializeField] private bool m_EnableRouteCornerSmoothing = true;
 	[SerializeField, Min(0.1f)] private float m_CornerSmoothingMaxRadius = 2.5f;
@@ -91,7 +90,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private FacingArrowMode m_FacingTurnMode;
 	private float m_FacingTurnTargetAngle;
 	private Vector3 m_FacingLookPoint;
-	private FormationSyncGroup m_FormationSyncGroup;
+	private GroupMoveSession m_GroupMoveSession;
+	private NavMeshAgent m_CachedNavAgent;
 	private bool m_HasPendingFormationSlotArrivalYaw;
 	private float m_PendingFormationSlotArrivalYaw;
 	private bool m_RouteMarchEngaged;
@@ -212,6 +212,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		public float WaitRouteSegmentT;
 		public bool HasPendingFormationSlotArrivalYaw;
 		public float PendingFormationSlotArrivalYaw;
+		public GroupMoveQueuedContext GroupMoveContext;
 	}
 
 	private struct FacingArrow
@@ -261,6 +262,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 #endif
 	private List<FacingArrow> m_ActiveFacingArrows;
 	private int m_LastFacingArrowScanFrame = -1;
+	private bool m_YellowBodyFacingHold;
 	private int m_FacingArrowAheadScanFrame = -1;
 	private bool m_FacingArrowAheadInLookahead;
 	private float m_FacingArrowAheadLookahead;
@@ -399,8 +401,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 	}
 	public bool IsWaitingAtRouteGate => m_IsWaitingAtRouteGate;
 	public int ActiveWaitGroup => m_ActiveWaitGroup;
-	public FormationType CurrentFormation { get => m_CurrentFormation; set => m_CurrentFormation = value; }
-	public float FormationSpacing { get; set; } = 2f;
 
 	/// <summary>Количество приказов на бросок гранаты на маршруте.</summary>
 	public int GrenadeOrderCount => m_GrenadeOrders.Count;
@@ -744,16 +744,16 @@ public sealed class RtsUnitMember : MonoBehaviour
 				Vector3 previewStart = m_PreviewAppendsToExistingRoute && m_Waypoints.Count > 0
 					? m_Waypoints[m_Waypoints.Count - 1]
 					: transform.position;
-				if (TryBuildRouteSegmentPolyline(previewStart, m_MovePreviewDestination.Value, m_RouteSegmentPolylineBuffer))
-				{
-					LocomotionStance previewStance = ResolveDefaultRouteStance(m_PreviewMoveTier);
-					ApplyPathSegmentLine(
-						lineIndex++,
-						m_RouteSegmentPolylineBuffer,
-						m_PreviewMoveTier,
-						previewStance,
-						_preview: true);
-				}
+				m_RouteSegmentPolylineBuffer.Clear();
+				m_RouteSegmentPolylineBuffer.Add(previewStart);
+				m_RouteSegmentPolylineBuffer.Add(m_MovePreviewDestination.Value);
+				LocomotionStance previewStance = ResolveDefaultRouteStance(m_PreviewMoveTier);
+				ApplyPathSegmentLine(
+					lineIndex++,
+					m_RouteSegmentPolylineBuffer,
+					m_PreviewMoveTier,
+					previewStance,
+					_preview: true);
 			}
 
 			HideUnusedPathSegmentLines(lineIndex);
@@ -817,8 +817,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 		RtsRouteMaintenanceScheduler.UnregisterRoute(this);
 		RtsRouteMaintenanceScheduler.UnregisterSelected(this);
 		UnsubscribeFallenStateListeners();
-		if (m_FormationSyncGroup != null)
-			m_FormationSyncGroup.Members.Remove(this);
+		if (m_GroupMoveSession != null)
+			m_GroupMoveSession.RemoveMember(this);
 		CancelPendingCommand();
 		ClearWaypoints();
 		ResetAnimatorSpeed();
@@ -1437,7 +1437,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 			// before the arrow-priority turn has had a chance to finish.
 			bool facingTurnActive =
 				m_ArrowPriorityPhase == ArrowPriorityPhase.Turning ||
-				m_YellowDeferredActive;
+				m_YellowDeferredActive ||
+				IsBodyFacingArrowTurn;
 			if (!facingTurnActive)
 				ResetActiveArrowFacingHold();
 			ResetActiveMoveTierWhenIdle();
@@ -1772,7 +1773,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 		bool _activateAtSegmentStart = false,
 		float _groupStaggerDelaySeconds = 0f,
 		float? _formationSlotArrivalYaw = null,
-		bool _waitAtSegmentStart = false)
+		bool _waitAtSegmentStart = false,
+		GroupMoveQueuedContext _groupMoveContext = default)
 	{
 		if (_facing.HasValue && !float.IsNaN(_facing.Value))
 			ResetArrowHoldForNewRouteArrow("EnqueueWaypoint.facing");
@@ -1793,6 +1795,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 			FacingArrows = new List<FacingArrow>(),
 			HasPendingFormationSlotArrivalYaw = _formationSlotArrivalYaw.HasValue,
 			PendingFormationSlotArrivalYaw = _formationSlotArrivalYaw ?? 0f,
+			GroupMoveContext = _groupMoveContext,
 		};
 		
 		if (_facing.HasValue && !float.IsNaN(_facing.Value))
@@ -4183,7 +4186,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		m_HasActiveDestination = false;
 		m_SuppressLiveAgentRoutePathVisual = false;
 		m_RouteEditDragWaypointIndex = -1;
-		ClearFormationSync();
+		ClearGroupMoveSession();
 		ClearPendingFormationSlotArrivalYaw();
 		m_RouteMarchEngaged = false;
 		ClearAllRouteOrders();
@@ -4252,7 +4255,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 		{
 			bool facingTurnActive =
 				m_ArrowPriorityPhase == ArrowPriorityPhase.Turning ||
-				m_YellowDeferredActive;
+				m_YellowDeferredActive ||
+				IsBodyFacingArrowTurn;
 			if (!facingTurnActive)
 				ResetActiveArrowFacingHold();
 			ResetActiveMoveTierWhenIdle();
@@ -4379,6 +4383,13 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	public ArrowPriorityPhase CurrentArrowPriorityPhase => m_ArrowPriorityPhase;
 
+	/// <summary>
+	/// A yellow TurnOverDistance route arrow is an explicit body-facing order. During its
+	/// turn and while its final heading is held, the arrow angle is the root/body yaw,
+	/// not the compensated barrel yaw.
+	/// </summary>
+	public bool IsBodyFacingArrowTurn => m_YellowBodyFacingHold;
+
 	public bool IsReturningToSavedTarget => m_ArrowPriorityPhase == ArrowPriorityPhase.YellowReturning;
 
 	/// <summary>Ручной facing (стрелки, override, wanted facing) — ствол должен совпадать с заданным yaw.</summary>
@@ -4479,6 +4490,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	private void ClearFacingOverride(string _reason = "unspecified")
 	{
+		m_YellowBodyFacingHold = false;
 		if (m_ClickToMove != null)
 			m_ClickToMove.OverrideFacingAngle = null;
 		if (m_LocomotionDriver != null)
@@ -5044,6 +5056,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 		m_DestinationSetTime = Time.time;
 		ApplyFormationSlotPendingFromCommand(cmd);
 
+		if (cmd.GroupMoveContext.HasValue)
+			QueuedGroupMoveCoordinator.Activate(this, cmd.GroupMoveContext);
+
 		if (TryEnterActiveDestinationSegmentStartWaitImmediate())
 		{
 			TryActivateSegmentStartFacingArrows();
@@ -5425,7 +5440,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (!m_EnableCornerSmoothingMovement || !m_EnableRouteCornerSmoothing || m_Waypoints.Count < 2)
 			return false;
 
-		if (m_FormationSyncGroup != null && m_FormationSyncGroup.Members.Count > 1)
+		if (m_GroupMoveSession != null && m_GroupMoveSession.Members.Count > 1)
 			return false;
 
 		Vector3 previousPoint = transform.position;
@@ -5714,6 +5729,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 			_arrow.ArrowId = AllocateArrowId();
 		bool preserveYellowTargetMemory = _arrow.Mode == FacingArrowMode.TurnOverDistance;
 		ResetActiveArrowFacingHold(_clearYellowTargetMemory: !preserveYellowTargetMemory);
+		m_YellowBodyFacingHold =
+			_arrow.Mode == FacingArrowMode.TurnOverDistance &&
+			(m_HasActiveDestination || m_Waypoints.Count > 0);
 		m_ArrowHoldBoundToRoute =
 			m_HasActiveDestination || m_CommandQueue.Count > 0 || m_Waypoints.Count > 0;
 
@@ -5845,7 +5863,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 			return false;
 		if (HasManualRouteFacingActive())
 			return false;
-		if (m_FormationSyncGroup == null || m_FormationSyncGroup.Members.Count < 2)
+		if (m_GroupMoveSession == null || m_GroupMoveSession.Members.Count < 2)
 			return false;
 
 		float yaw = m_PendingFormationSlotArrivalYaw;
@@ -5949,7 +5967,27 @@ public sealed class RtsUnitMember : MonoBehaviour
 		float centerAngle = GetArrowCenterAngle();
 		ApplyLocomotionFacingOverride(centerAngle, "ArrowPriority.turning");
 
-		if (!IsFacingAngleReached(centerAngle))
+		bool turnReached = IsBodyFacingArrowTurn
+			? Mathf.Abs(Mathf.DeltaAngle(transform.eulerAngles.y, centerAngle)) <= c_ArrowFullTurnThresholdDegrees
+			: IsFacingAngleReached(centerAngle);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		if (MovementTrace.ShouldWrite(UnitActionLog.RouteArrow))
+		{
+			string dbgBarrel = UnitHorizontalFacingUtility.TryGetBodyBarrelYawOffset(
+				transform,
+				m_UnitEquipment,
+				out float dbgOff)
+				? (transform.eulerAngles.y + dbgOff).ToString("F1")
+				: "n/a";
+			MovementTrace.Log(
+				this,
+				UnitActionLog.RouteArrow,
+				$"ARROW_TURN_TICK mode={m_ActiveArrowPriorityMode} center={centerAngle:F1} " +
+				$"body={transform.eulerAngles.y:F1} barrel={dbgBarrel} " +
+				$"bodyFacing={IsBodyFacingArrowTurn} reached={turnReached}");
+		}
+#endif
+		if (!turnReached)
 			return;
 
 		NotifyFacingTurnReachedIfPending();
@@ -6053,16 +6091,24 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		if (m_HasOldTargetAngle)
 		{
+			m_YellowBodyFacingHold = false;
 			m_ArrowPriorityPhase = ArrowPriorityPhase.YellowReturning;
 			ApplyLocomotionFacingOverride(m_OldTargetAngle, "Yellow.returnOldTarget");
 			RefreshRouteMaintenanceRegistration();
 			return;
 		}
 
-		if (HasActiveMovementIntent)
+		bool atRouteEnd =
+			(!m_HasActiveDestination &&
+			 m_Waypoints.Count == 0 &&
+			 m_CommandQueue.Count == 0) ||
+			IsFinalRouteStopForArrivalFacing();
+		if (HasActiveMovementIntent && !atRouteEnd)
 			ClearFacingOverride("Yellow.movingNoTarget");
 		else
-			ApplyLocomotionFacingOverride(m_YellowArrowAngle, "Yellow.standingHold");
+			ApplyLocomotionFacingOverride(
+				m_YellowArrowAngle,
+				atRouteEnd ? "Yellow.routeEndHold" : "Yellow.standingHold");
 
 		ClearOldTargetAngle("postScan.fallback");
 		FinishArrowPriorityTurning(_clearOverride: false);
@@ -6187,6 +6233,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private void ResetActiveArrowFacingHold(bool _clearYellowTargetMemory = true)
 	{
 		m_DeferredAdvanceAfterArrowTurn = false;
+		m_YellowBodyFacingHold = false;
 		ClearArrowPriorityState();
 		if (_clearYellowTargetMemory)
 			ClearOldTargetAngle("reset.hold");
@@ -8058,51 +8105,40 @@ public sealed class RtsUnitMember : MonoBehaviour
 	#endregion
 	#endregion
 
-	public sealed class FormationSyncGroup
+	public GroupMoveSession ActiveGroupMoveSession => m_GroupMoveSession;
+
+	internal void AttachGroupMoveSession(GroupMoveSession _session)
 	{
-		public float LastSpeedUpdateTime;
-		public readonly List<RtsUnitMember> Members = new List<RtsUnitMember>(8);
-
-		private int m_CentroidFrame = -1;
-		private Vector3 m_CentroidWorld;
-
-		public Vector3 GetCentroidWorld()
-		{
-			int frame = Time.frameCount;
-			if (m_CentroidFrame == frame)
-				return m_CentroidWorld;
-
-			m_CentroidFrame = frame;
-			Vector3 sum = Vector3.zero;
-			int count = 0;
-			for (int i = 0; i < Members.Count; i++)
-			{
-				RtsUnitMember member = Members[i];
-				if (member == null)
-					continue;
-
-				Vector3 pos = member.transform.position;
-				pos.y = 0f;
-				sum += pos;
-				count++;
-			}
-
-			m_CentroidWorld = count > 0 ? sum / count : Vector3.zero;
-			return m_CentroidWorld;
-		}
+		m_GroupMoveSession = _session;
 	}
 
-	public FormationSyncGroup ActiveFormationSync => m_FormationSyncGroup;
-
-	public void AssignFormationSyncGroup(FormationSyncGroup _group)
+	internal void DetachGroupMoveSession()
 	{
-		if (m_FormationSyncGroup != null && m_FormationSyncGroup != _group)
-			m_FormationSyncGroup.Members.Remove(this);
+		if (m_GroupMoveSession != null)
+		{
+			GroupMoveSession session = m_GroupMoveSession;
+			m_GroupMoveSession = null;
+			session.RemoveMember(this);
+		}
 
-		m_FormationSyncGroup = _group;
+		AssignFormationSpeedMultiplier(1f);
+	}
 
-		if (_group != null && !_group.Members.Contains(this))
-			_group.Members.Add(this);
+	public void ClearGroupMoveSession()
+	{
+		if (m_GroupMoveSession != null)
+		{
+			GroupMoveSession session = m_GroupMoveSession;
+			m_GroupMoveSession = null;
+			session.RemoveMember(this);
+		}
+
+		AssignFormationSpeedMultiplier(1f);
+	}
+
+	public void ClearFormationSync()
+	{
+		ClearGroupMoveSession();
 	}
 
 	public void AssignFormationSpeedMultiplier(float _multiplier)
@@ -8114,14 +8150,69 @@ public sealed class RtsUnitMember : MonoBehaviour
 			m_LocomotionDriver.FormationSpeedMultiplier = clamped;
 	}
 
-	public void ClearFormationSync()
+	public NavMeshAgent CachedNavAgent
 	{
-		if (m_FormationSyncGroup != null)
-			m_FormationSyncGroup.Members.Remove(this);
-
-		m_FormationSyncGroup = null;
-		AssignFormationSpeedMultiplier(1f);
+		get
+		{
+			if (m_CachedNavAgent == null)
+				m_CachedNavAgent = GetComponent<NavMeshAgent>();
+			return m_CachedNavAgent;
+		}
 	}
+
+	public bool HasGroupNavAgent => CachedNavAgent != null;
+	public bool GroupNavPathPending => CachedNavAgent != null && CachedNavAgent.pathPending;
+	public bool GroupNavPathInvalid => CachedNavAgent != null && CachedNavAgent.pathStatus == NavMeshPathStatus.PathInvalid;
+	public bool GroupNavPathPartial => CachedNavAgent != null && CachedNavAgent.pathStatus == NavMeshPathStatus.PathPartial;
+	public bool GroupNavOnOffMeshLink => CachedNavAgent != null && CachedNavAgent.isOnOffMeshLink;
+	public bool GroupNavHasPath => CachedNavAgent != null && CachedNavAgent.hasPath;
+
+	public bool HasGroupMoveTarget
+	{
+		get
+		{
+			NavMeshAgent agent = CachedNavAgent;
+			return agent != null && !agent.isStopped && (agent.hasPath || agent.pathPending);
+		}
+	}
+
+	public float GroupNavPlanarSpeed
+	{
+		get
+		{
+			NavMeshAgent agent = CachedNavAgent;
+			if (agent == null)
+				return 0f;
+			Vector3 velocity = agent.velocity;
+			velocity.y = 0f;
+			return velocity.magnitude;
+		}
+	}
+
+	public Vector3 GroupNavDestination => CachedNavAgent != null ? CachedNavAgent.destination : transform.position;
+
+	public float GroupNavRemainingDistance
+	{
+		get
+		{
+			NavMeshAgent agent = CachedNavAgent;
+			if (agent == null || !agent.hasPath || float.IsPositiveInfinity(agent.remainingDistance))
+				return float.PositiveInfinity;
+			return agent.remainingDistance;
+		}
+	}
+
+	public int AgentAreaMask => CachedNavAgent != null ? CachedNavAgent.areaMask : NavMesh.AllAreas;
+	public float AgentRadius => CachedNavAgent != null ? CachedNavAgent.radius : 0.5f;
+
+	public void ReissueGroupMove(Vector3 _destination, UnitClickToMove.MoveTier _moveTier)
+	{
+		if (UnitFallenStateUtility.IsFallenOrDead(this))
+			return;
+
+		IssueRouteMoveOrder(_destination, _moveTier, _continuous: true);
+	}
+
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 	[Header("Route Movement Debug")]
@@ -8285,8 +8376,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 			? m_ClickToMove.SuppressEarlyArrivalStop
 			: m_LocomotionDriver != null && m_LocomotionDriver.SuppressEarlyArrivalStop;
 
-		string syncInfo = m_FormationSyncGroup != null
-			? $"syncMembers={m_FormationSyncGroup.Members.Count}"
+		string syncInfo = m_GroupMoveSession != null
+			? $"syncMembers={m_GroupMoveSession.Members.Count}"
 			: "sync=none";
 
 		string wp0 = m_Waypoints.Count > 0 ? FormatRoutePoint(m_Waypoints[0]) : "none";
