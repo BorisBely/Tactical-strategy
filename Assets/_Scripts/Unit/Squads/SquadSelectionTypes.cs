@@ -32,3 +32,8 @@ public interface ISquadOrderRecipientProvider
 {
 	void CopyOrderRecipients(List<RtsUnitMember> _buffer);
 }
+
+public interface ISquadVehicleSelectionAdapter
+{
+	bool TrySelectVehicle(VehicleId _vehicleId);
+}

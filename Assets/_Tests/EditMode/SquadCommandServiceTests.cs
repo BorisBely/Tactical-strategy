@@ -618,6 +618,95 @@ public sealed class SquadCommandServiceTests
 		Assert.That(after.Subgroups[2].Id, Is.EqualTo(originalOrder[2]));
 	}
 
+	[Test]
+	public void AssignAndUnassignVehicle_WorkAndUndo()
+	{
+		SquadFixture squad = CreateSquad(1);
+		VehicleId vehicleId = VehicleId.New();
+
+		SquadOperationResult assigned = m_Service.Execute(
+			SquadOperationRequest.AssignVehicle(squad.Squad.Id, vehicleId));
+		Assert.That(assigned.IsSuccess, Is.True);
+		Assert.That(m_Repository.TryGetSquadForVehicle(vehicleId, out SquadId owner), Is.True);
+		Assert.That(owner, Is.EqualTo(squad.Squad.Id));
+
+		SquadOperationResult unassigned = m_Service.Execute(
+			SquadOperationRequest.UnassignVehicle(squad.Squad.Id));
+		Assert.That(unassigned.IsSuccess, Is.True);
+		Assert.That(m_Repository.TryGetSquadForVehicle(vehicleId, out _), Is.False);
+
+		Assert.That(m_Service.Undo().IsSuccess, Is.True);
+		Assert.That(m_Repository.TryGetSquadForVehicle(vehicleId, out _), Is.True);
+
+		Assert.That(m_Service.Undo().IsSuccess, Is.True);
+		Assert.That(m_Repository.TryGetSquadForVehicle(vehicleId, out _), Is.False);
+	}
+
+	[Test]
+	public void AssignVehicle_RejectsVehicleOwnedByAnotherSquad()
+	{
+		SquadFixture first = CreateSquad(1);
+		SquadFixture second = CreateSquad(1);
+		VehicleId vehicleId = VehicleId.New();
+
+		Assert.That(m_Service.Execute(
+			SquadOperationRequest.AssignVehicle(first.Squad.Id, vehicleId)).IsSuccess, Is.True);
+
+		SquadOperationResult result = m_Service.Execute(
+			SquadOperationRequest.AssignVehicle(second.Squad.Id, vehicleId));
+
+		Assert.That(result.Status, Is.EqualTo(SquadOperationStatus.Rejected));
+		Assert.That(result.Validation.HasCode(SquadValidationCode.VehicleReassignmentBlocked), Is.True);
+		Assert.That(m_Repository.TryGetSquadForVehicle(vehicleId, out SquadId owner), Is.True);
+		Assert.That(owner, Is.EqualTo(first.Squad.Id));
+	}
+
+	[Test]
+	public void AssignVehicle_BlockedWhenUnitInVehicle()
+	{
+		SquadFixture squad = CreateSquad(1);
+		VehicleId vehicleId = VehicleId.New();
+		m_Editability.Set(squad.Units[0], SquadUnitEditability.InVehicle);
+
+		SquadOperationResult result = m_Service.Execute(
+			SquadOperationRequest.AssignVehicle(squad.Squad.Id, vehicleId));
+
+		Assert.That(result.Status, Is.EqualTo(SquadOperationStatus.Rejected));
+		Assert.That(result.Validation.HasCode(SquadValidationCode.UnitIsInVehicle), Is.True);
+		Assert.That(m_Repository.TryGetSquadForVehicle(vehicleId, out _), Is.False);
+	}
+
+	[Test]
+	public void SetDeployment_WithVehicle_ChangesModeAndUndoRestores()
+	{
+		SquadFixture squad = CreateSquad(1);
+		VehicleId vehicleId = VehicleId.New();
+		Assert.That(m_Service.Execute(
+			SquadOperationRequest.AssignVehicle(squad.Squad.Id, vehicleId)).IsSuccess, Is.True);
+
+		SquadOperationResult result = m_Service.Execute(
+			SquadOperationRequest.SetDeployment(squad.Squad.Id, DeploymentMode.NearVehicle));
+
+		Assert.That(result.IsSuccess, Is.True);
+		Assert.That(squad.Squad.Deployment, Is.EqualTo(DeploymentMode.NearVehicle));
+
+		Assert.That(m_Service.Undo().IsSuccess, Is.True);
+		Assert.That(m_Repository.TryGetSquad(squad.Squad.Id, out SquadDefinition after), Is.True);
+		Assert.That(after.Deployment, Is.EqualTo(DeploymentMode.MissionDefault));
+	}
+
+	[Test]
+	public void SetDeployment_EmbarkedWithoutVehicle_Rejected()
+	{
+		SquadFixture squad = CreateSquad(1);
+
+		SquadOperationResult result = m_Service.Execute(
+			SquadOperationRequest.SetDeployment(squad.Squad.Id, DeploymentMode.Embarked));
+
+		Assert.That(result.Status, Is.EqualTo(SquadOperationStatus.Rejected));
+		Assert.That(result.Validation.HasCode(SquadValidationCode.DeploymentRequiresVehicle), Is.True);
+		Assert.That(squad.Squad.Deployment, Is.EqualTo(DeploymentMode.MissionDefault));
+	}
 	private SquadFixture CreateSquad(params int[] _subgroupSizes)
 	{
 		SquadFixture fixture = new SquadFixture

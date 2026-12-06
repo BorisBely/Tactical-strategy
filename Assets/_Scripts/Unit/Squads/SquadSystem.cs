@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -27,13 +28,15 @@ public sealed class SquadSystem : MonoBehaviour
 		s_Instance = this;
 		Rules = m_Rules != null ? m_Rules : SquadRulesConfig.Default;
 		Repository = new SquadRepository();
-		Validation = new SquadValidationService(Rules);
-		Commands = new SquadCommandService(Repository, Rules, Validation, new EditabilityProvider());
+		EditabilityProvider editability = new EditabilityProvider();
+		Validation = new SquadValidationService(Rules, new VehicleCapacityProvider());
+		Commands = new SquadCommandService(Repository, Rules, Validation, editability);
 		Selection = new SquadSelectionService(
 			Repository,
 			Rules,
 			new RtsSquadSelectionAdapter(RtsUnitSelectionManager.Instance),
-			new AvailabilityProvider());
+			new AvailabilityProvider(),
+			editability);
 
 		SquadCombatOverlayController.EnsureExists();
 	}
@@ -68,6 +71,12 @@ public sealed class SquadSystem : MonoBehaviour
 			: UnitId.Empty;
 	}
 
+	public void NotifyVehicleLinkLost(VehicleId _vehicleId)
+	{
+		if (Repository.TryGetSquadForVehicle(_vehicleId, out SquadId squadId))
+			Repository.TryUnassignVehicle(squadId);
+	}
+
 	private sealed class AvailabilityProvider : ISquadUnitAvailabilityProvider
 	{
 		public bool IsAvailable(UnitId _unitId)
@@ -77,6 +86,28 @@ public sealed class SquadSystem : MonoBehaviour
 
 			RtsUnitMember unit = gameObject.GetComponentInChildren<RtsUnitMember>(true);
 			return unit != null && UnitFallenStateUtility.IsRtsControllable(unit);
+		}
+	}
+
+	private sealed class VehicleCapacityProvider : IVehicleCapacityProvider
+	{
+		private readonly List<VehicleSeatLayout.SeatBinding> m_Seats =
+			new List<VehicleSeatLayout.SeatBinding>(8);
+
+		public bool TryGetCapacity(VehicleId _vehicleId, out int _capacity)
+		{
+			_capacity = 0;
+			if (!VehiclePersistentId.TryResolve(_vehicleId, out VehicleController vehicle) || vehicle == null)
+				return false;
+
+			VehicleSeatLayout layout = vehicle.GetComponentInChildren<VehicleSeatLayout>(true);
+			if (layout == null)
+				return false;
+
+			m_Seats.Clear();
+			layout.CollectConfiguredSeats(m_Seats);
+			_capacity = m_Seats.Count;
+			return true;
 		}
 	}
 

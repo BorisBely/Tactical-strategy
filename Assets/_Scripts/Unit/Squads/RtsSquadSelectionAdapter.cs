@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public sealed class RtsSquadSelectionAdapter : ISquadSelectionAdapter, ISquadOrderRecipientProvider, IDisposable
+public sealed class RtsSquadSelectionAdapter : ISquadSelectionAdapter, ISquadOrderRecipientProvider, ISquadVehicleSelectionAdapter, IDisposable
 {
 	private readonly List<RtsUnitMember> m_Buffer = new List<RtsUnitMember>(32);
 	private RtsUnitSelectionManager m_Manager;
@@ -56,6 +56,19 @@ public sealed class RtsSquadSelectionAdapter : ISquadSelectionAdapter, ISquadOrd
 		}
 
 		m_Manager.SetSelection(units);
+	}
+
+	public bool TrySelectVehicle(VehicleId _vehicleId)
+	{
+		EnsureManager();
+		if (m_Manager == null)
+			return false;
+
+		if (!VehiclePersistentId.TryResolve(_vehicleId, out VehicleController vehicle) || vehicle == null)
+			return false;
+
+		m_Manager.SelectVehicle(vehicle);
+		return true;
 	}
 
 	public void CopyOrderRecipients(List<RtsUnitMember> _buffer)

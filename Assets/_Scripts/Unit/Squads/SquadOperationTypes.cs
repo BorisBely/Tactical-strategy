@@ -17,7 +17,10 @@ public enum SquadOperationKind
 	MergeSquads,
 	DisbandSquad,
 	RemoveUnits,
-	ReorderSubgroup
+	ReorderSubgroup,
+	AssignVehicle,
+	UnassignVehicle,
+	SetDeployment
 }
 
 public enum SquadOperationStatus
@@ -37,6 +40,8 @@ public enum SquadChangeKind
 	SquadDisbanded,
 	UnitsRemoved,
 	SubgroupReordered,
+	VehicleAssignmentChanged,
+	DeploymentChanged,
 	Undo,
 	Redo
 }
@@ -105,6 +110,8 @@ public sealed class SquadOperationRequest
 	public int InsertIndex { get; private set; }
 	public int DisplayNumber { get; private set; }
 	public bool ReleaseSourceVehicle { get; private set; }
+	public VehicleId VehicleId { get; private set; }
+	public DeploymentMode Deployment { get; private set; }
 
 	public static SquadOperationRequest CreateSquad(IReadOnlyList<UnitId> _units, int _displayNumber = 0)
 	{
@@ -187,6 +194,29 @@ public sealed class SquadOperationRequest
 		request.SquadId = _squadId;
 		request.SubgroupId = _subgroupId;
 		request.InsertIndex = _targetIndex;
+		return request;
+	}
+
+	public static SquadOperationRequest AssignVehicle(SquadId _squadId, VehicleId _vehicleId)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.AssignVehicle);
+		request.SquadId = _squadId;
+		request.VehicleId = _vehicleId;
+		return request;
+	}
+
+	public static SquadOperationRequest UnassignVehicle(SquadId _squadId)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.UnassignVehicle);
+		request.SquadId = _squadId;
+		return request;
+	}
+
+	public static SquadOperationRequest SetDeployment(SquadId _squadId, DeploymentMode _mode)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.SetDeployment);
+		request.SquadId = _squadId;
+		request.Deployment = _mode;
 		return request;
 	}
 

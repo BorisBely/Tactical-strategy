@@ -7,17 +7,20 @@ public sealed class SquadSelectionService : IDisposable
 	private readonly SquadRulesConfig m_Rules;
 	private readonly ISquadSelectionAdapter m_Adapter;
 	private readonly ISquadUnitAvailabilityProvider m_Availability;
+	private readonly ISquadUnitEditabilityProvider m_Editability;
 
 	public SquadSelectionService(
 		SquadRepository _repository,
 		SquadRulesConfig _rules,
 		ISquadSelectionAdapter _adapter,
-		ISquadUnitAvailabilityProvider _availability)
+		ISquadUnitAvailabilityProvider _availability,
+		ISquadUnitEditabilityProvider _editability = null)
 	{
 		m_Repository = _repository ?? throw new ArgumentNullException(nameof(_repository));
 		m_Rules = _rules != null ? _rules : SquadRulesConfig.Default;
 		m_Adapter = _adapter ?? throw new ArgumentNullException(nameof(_adapter));
 		m_Availability = _availability;
+		m_Editability = _editability;
 
 		m_Adapter.SelectionChanged += HandleAdapterSelectionChanged;
 	}
@@ -49,6 +52,30 @@ public sealed class SquadSelectionService : IDisposable
 
 		List<UnitId> scope = CollectSquadUnits(squad);
 		ApplyScope(scope, _mode);
+	}
+
+	public bool SelectSquadOrVehicle(SquadId _squadId, SquadSelectionMode _mode = SquadSelectionMode.Replace)
+	{
+		SquadDefinition squad = m_Repository.GetSquad(_squadId);
+		if (squad == null)
+			return false;
+
+		if (_mode == SquadSelectionMode.Replace
+		    && squad.AssignedVehicle.HasValue
+		    && IsFullyBoarded(squad)
+		    && m_Adapter is ISquadVehicleSelectionAdapter vehicleAdapter)
+		{
+			return vehicleAdapter.TrySelectVehicle(squad.AssignedVehicle.Value);
+		}
+
+		SelectSquad(_squadId, _mode);
+		return false;
+	}
+
+	public bool SelectVehicle(VehicleId _vehicleId)
+	{
+		return m_Adapter is ISquadVehicleSelectionAdapter vehicleAdapter
+		       && vehicleAdapter.TrySelectVehicle(_vehicleId);
 	}
 
 	public void SelectRow(SquadId _squadId, int _rowIndex, SquadSelectionMode _mode = SquadSelectionMode.Replace)
@@ -187,6 +214,24 @@ public sealed class SquadSelectionService : IDisposable
 		}
 
 		m_Adapter.SetSelectedUnitIds(selection);
+	}
+
+	private bool IsFullyBoarded(SquadDefinition _squad)
+	{
+		if (m_Editability == null || _squad.UnitCount == 0)
+			return false;
+
+		for (int i = 0; i < _squad.Subgroups.Count; i++)
+		{
+			SubgroupDefinition subgroup = _squad.Subgroups[i];
+			for (int j = 0; j < subgroup.UnitIds.Count; j++)
+			{
+				if (m_Editability.GetEditability(subgroup.UnitIds[j]) != SquadUnitEditability.InVehicle)
+					return false;
+			}
+		}
+
+		return true;
 	}
 
 	private SquadSelectionState ResolveState(IReadOnlyList<UnitId> _scope)

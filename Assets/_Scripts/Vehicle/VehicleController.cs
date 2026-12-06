@@ -190,6 +190,7 @@ public sealed class VehicleController : MonoBehaviour, CombatVehicleSystem.IVehi
 	{
 		if (!s_Instances.Contains(this))
 			s_Instances.Add(this);
+		VehiclePersistentId.EnsureFor(gameObject);
 		if (m_Brain != null)
 			m_Brain.EngineStateChanged += OnBrainEngineStateChanged;
 		if (m_VehicleInventory != null)

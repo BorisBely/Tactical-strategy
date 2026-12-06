@@ -253,6 +253,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 	{
 		CardView view = new CardView();
 		view.SquadId = _squad.Id;
+		view.HasVehicle = _squad.AssignedVehicle.HasValue;
 
 		GameObject card = CreateBackground("SquadCard", m_ScrollContent, new Color(0.13f, 0.13f, 0.13f, 0.96f));
 		view.CardImage = card.GetComponent<Image>();
@@ -295,6 +296,19 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		count.raycastTarget = false;
 
 		bool collapsed = m_Collapsed.TryGetValue(_squad.Id, out bool state) && state;
+		if (_squad.AssignedVehicle.HasValue)
+		{
+			VehicleId vehicleId = _squad.AssignedVehicle.Value;
+			Button vehicleButton = CreateButton(
+				header,
+				ResolveVehicleShortName(vehicleId),
+				() => m_System.Selection.SelectVehicle(vehicleId),
+				42f,
+				18f,
+				InventoryUiTheme.UnitCellAssigned);
+			vehicleButton.GetComponentInChildren<TMP_Text>(true).fontSize = 9f;
+		}
+
 		Button collapse = CreateButton(
 			header,
 			collapsed ? "▸" : "▾",
@@ -444,7 +458,13 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		{
 			CardView card = m_Cards[i];
 			SquadSelectionState squadState = selection.GetSquadState(card.SquadId);
-			ApplyState(card.SquadImage, card.SquadOutline, card.SquadBaseColor, squadState, card.SquadButton);
+			bool vehicleSelectable = squadState == SquadSelectionState.Unavailable && card.HasVehicle;
+			ApplyState(
+				card.SquadImage,
+				card.SquadOutline,
+				card.SquadBaseColor,
+				vehicleSelectable ? SquadSelectionState.None : squadState,
+				card.SquadButton);
 
 			if (card.CardImage != null)
 			{
@@ -539,7 +559,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 
 	private void SelectSquadFromUi(SquadId _squadId)
 	{
-		m_System.Selection.SelectSquad(_squadId, ResolveSelectionMode());
+		m_System.Selection.SelectSquadOrVehicle(_squadId, ResolveSelectionMode());
 	}
 
 	private void SelectRowFromUi(SquadId _squadId, int _rowIndex)
@@ -611,7 +631,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		if (m_LastDigit == digit && now - m_LastDigitTime <= 0.35f)
 			FocusSquad(squad.Id);
 		else
-			m_System.Selection.SelectSquad(squad.Id, SquadSelectionMode.Replace);
+			m_System.Selection.SelectSquadOrVehicle(squad.Id, SquadSelectionMode.Replace);
 
 		m_LastDigit = digit;
 		m_LastDigitTime = now;
@@ -744,6 +764,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			InventoryUiTheme.TitleBar);
 		SquadMarkerView view = new SquadMarkerView();
 		view.SquadId = _squad.Id;
+		view.HasVehicle = _squad.AssignedVehicle.HasValue;
 		view.Button = button;
 		view.Image = button.GetComponent<Image>();
 		view.BaseColor = view.Image.color;
@@ -852,11 +873,15 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		for (int i = 0; i < m_SquadMarkers.Count; i++)
 		{
 			SquadMarkerView marker = m_SquadMarkers[i];
+			SquadSelectionState state = selection.GetSquadState(marker.SquadId);
+			if (state == SquadSelectionState.Unavailable && marker.HasVehicle)
+				state = SquadSelectionState.None;
+
 			ApplyState(
 				marker.Image,
 				marker.Outline,
 				marker.BaseColor,
-				selection.GetSquadState(marker.SquadId),
+				state,
 				marker.Button);
 		}
 
@@ -908,6 +933,20 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 
 		_position = gameObject.transform.position;
 		return true;
+	}
+
+	private string ResolveVehicleShortName(VehicleId _vehicleId)
+	{
+		if (!VehiclePersistentId.TryResolve(_vehicleId, out VehicleController vehicle) || vehicle == null)
+			return "M";
+
+		string name = VehicleCellDisplayBinder.ResolveVehicleName(vehicle);
+		if (string.IsNullOrWhiteSpace(name))
+			name = vehicle.name;
+		if (string.IsNullOrWhiteSpace(name))
+			return "M";
+
+		return name.Length > 5 ? name.Substring(0, 5) : name;
 	}
 
 	private string ResolveUnitInitial(UnitId _unitId)
@@ -1128,6 +1167,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 	private sealed class CardView
 	{
 		public SquadId SquadId;
+		public bool HasVehicle;
 		public RectTransform Rect;
 		public GameObject Content;
 		public Image CardImage;
@@ -1170,6 +1210,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 	private sealed class SquadMarkerView
 	{
 		public SquadId SquadId;
+		public bool HasVehicle;
 		public Button Button;
 		public Image Image;
 		public Color BaseColor;

@@ -37,6 +37,16 @@ public sealed partial class RtsUnitSelectionManager
 
 	public bool HasSelectedVehicle => m_SelectedVehicle != null;
 
+	public void SelectVehicle(VehicleController _vehicle)
+	{
+		if (_vehicle == null || !_vehicle.IsPlayerSelectable)
+			return;
+
+		m_PendingBoardUnits.Clear();
+		SetSelection(new List<RtsUnitMember>(0));
+		SetSelectedVehicle(_vehicle);
+	}
+
 	public void CommandSelectedVehicleDisembarkExceptDriver()
 	{
 		m_SelectedVehicle?.DisembarkAllExceptDriver();

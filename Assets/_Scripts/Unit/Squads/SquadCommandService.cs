@@ -282,6 +282,18 @@ public sealed class SquadCommandService
 			case SquadOperationKind.ReorderSubgroup:
 				ValidateReorderSubgroup(_repository, _request, result, ref _noOp);
 				break;
+
+			case SquadOperationKind.AssignVehicle:
+				ValidateAssignVehicle(_repository, _request, result, ref _noOp);
+				break;
+
+			case SquadOperationKind.UnassignVehicle:
+				ValidateUnassignVehicle(_repository, _request, result, ref _noOp);
+				break;
+
+			case SquadOperationKind.SetDeployment:
+				ValidateSetDeployment(_repository, _request, result, ref _noOp);
+				break;
 		}
 
 		return result;
@@ -578,6 +590,18 @@ public sealed class SquadCommandService
 
 			case SquadOperationKind.ReorderSubgroup:
 				ExecuteReorderSubgroup(_repository, _request, _report);
+				break;
+
+			case SquadOperationKind.AssignVehicle:
+				ExecuteAssignVehicle(_repository, _request, _report);
+				break;
+
+			case SquadOperationKind.UnassignVehicle:
+				ExecuteUnassignVehicle(_repository, _request, _report);
+				break;
+
+			case SquadOperationKind.SetDeployment:
+				ExecuteSetDeployment(_repository, _request, _report);
 				break;
 
 			default:
@@ -1080,6 +1104,148 @@ public sealed class SquadCommandService
 		_report.Touch(squad.Id);
 	}
 
+	private void ValidateAssignVehicle(
+		SquadRepository _repository,
+		SquadOperationRequest _request,
+		SquadValidationResult _result,
+		ref bool _noOp)
+	{
+		if (!_repository.TryGetSquad(_request.SquadId, out SquadDefinition squad))
+		{
+			AddError(_result, SquadValidationCode.TargetSquadMissing, _squadId: _request.SquadId);
+			return;
+		}
+
+		if (_request.VehicleId.IsEmpty)
+		{
+			AddError(_result, SquadValidationCode.InvalidRequest, squad.Id);
+			return;
+		}
+
+		if (_repository.TryGetSquadForVehicle(_request.VehicleId, out SquadId owner) && owner != squad.Id)
+		{
+			AddError(
+				_result,
+				SquadValidationCode.VehicleReassignmentBlocked,
+				squad.Id,
+				_vehicleId: _request.VehicleId);
+			return;
+		}
+
+		if (squad.AssignedVehicle.HasValue && squad.AssignedVehicle.Value == _request.VehicleId)
+		{
+			_noOp = true;
+			return;
+		}
+
+		for (int i = 0; i < squad.Subgroups.Count; i++)
+		{
+			SubgroupDefinition subgroup = squad.Subgroups[i];
+			for (int j = 0; j < subgroup.UnitIds.Count; j++)
+				CheckUnitEditability(subgroup.UnitIds[j], _result);
+		}
+	}
+
+	private void ValidateUnassignVehicle(
+		SquadRepository _repository,
+		SquadOperationRequest _request,
+		SquadValidationResult _result,
+		ref bool _noOp)
+	{
+		if (!_repository.TryGetSquad(_request.SquadId, out SquadDefinition squad))
+		{
+			AddError(_result, SquadValidationCode.TargetSquadMissing, _squadId: _request.SquadId);
+			return;
+		}
+
+		if (!squad.AssignedVehicle.HasValue)
+		{
+			_noOp = true;
+			return;
+		}
+
+		for (int i = 0; i < squad.Subgroups.Count; i++)
+		{
+			SubgroupDefinition subgroup = squad.Subgroups[i];
+			for (int j = 0; j < subgroup.UnitIds.Count; j++)
+				CheckUnitEditability(subgroup.UnitIds[j], _result);
+		}
+	}
+
+	private void ValidateSetDeployment(
+		SquadRepository _repository,
+		SquadOperationRequest _request,
+		SquadValidationResult _result,
+		ref bool _noOp)
+	{
+		if (!_repository.TryGetSquad(_request.SquadId, out SquadDefinition squad))
+		{
+			AddError(_result, SquadValidationCode.TargetSquadMissing, _squadId: _request.SquadId);
+			return;
+		}
+
+		if (squad.Deployment == _request.Deployment)
+			_noOp = true;
+	}
+
+	private void ExecuteAssignVehicle(
+		SquadRepository _repository,
+		SquadOperationRequest _request,
+		SquadExecutionReport _report)
+	{
+		if (!_repository.TryGetSquad(_request.SquadId, out SquadDefinition squad))
+		{
+			_report.Fail(SquadValidationCode.TargetSquadMissing, _request.SquadId);
+			return;
+		}
+
+		if (!_repository.TryAssignVehicle(squad.Id, _request.VehicleId))
+		{
+			_report.Fail(
+				SquadValidationCode.VehicleReassignmentBlocked,
+				squad.Id,
+				_vehicleId: _request.VehicleId);
+			return;
+		}
+
+		_report.Touch(squad.Id);
+	}
+
+	private void ExecuteUnassignVehicle(
+		SquadRepository _repository,
+		SquadOperationRequest _request,
+		SquadExecutionReport _report)
+	{
+		if (!_repository.TryGetSquad(_request.SquadId, out SquadDefinition squad))
+		{
+			_report.Fail(SquadValidationCode.TargetSquadMissing, _request.SquadId);
+			return;
+		}
+
+		if (!_repository.TryUnassignVehicle(squad.Id))
+		{
+			_report.NoOp = true;
+			return;
+		}
+
+		_report.Touch(squad.Id);
+	}
+
+	private void ExecuteSetDeployment(
+		SquadRepository _repository,
+		SquadOperationRequest _request,
+		SquadExecutionReport _report)
+	{
+		if (!_repository.TryGetSquad(_request.SquadId, out SquadDefinition squad))
+		{
+			_report.Fail(SquadValidationCode.TargetSquadMissing, _request.SquadId);
+			return;
+		}
+
+		squad.Deployment = _request.Deployment;
+		_report.Touch(squad.Id);
+	}
+
 	private PlacementPlan BuildPlacementPlan(
 		SquadRepository _repository,
 		IReadOnlyList<UnitId> _units,
@@ -1494,6 +1660,13 @@ public sealed class SquadCommandService
 
 			case SquadOperationKind.ReorderSubgroup:
 				return SquadChangeKind.SubgroupReordered;
+
+			case SquadOperationKind.AssignVehicle:
+			case SquadOperationKind.UnassignVehicle:
+				return SquadChangeKind.VehicleAssignmentChanged;
+
+			case SquadOperationKind.SetDeployment:
+				return SquadChangeKind.DeploymentChanged;
 
 			default:
 				return SquadChangeKind.None;

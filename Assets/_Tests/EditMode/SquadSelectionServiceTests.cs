@@ -10,6 +10,7 @@ public sealed class SquadSelectionServiceTests
 	private SquadCommandService m_Commands;
 	private FakeSelectionAdapter m_Adapter;
 	private FakeAvailabilityProvider m_Availability;
+	private FakeEditabilityProvider m_Editability;
 	private SquadSelectionService m_Selection;
 
 	[SetUp]
@@ -20,7 +21,8 @@ public sealed class SquadSelectionServiceTests
 		m_Commands = new SquadCommandService(m_Repository, m_Rules);
 		m_Adapter = new FakeSelectionAdapter();
 		m_Availability = new FakeAvailabilityProvider();
-		m_Selection = new SquadSelectionService(m_Repository, m_Rules, m_Adapter, m_Availability);
+		m_Editability = new FakeEditabilityProvider();
+		m_Selection = new SquadSelectionService(m_Repository, m_Rules, m_Adapter, m_Availability, m_Editability);
 	}
 
 	[TearDown]
@@ -231,6 +233,37 @@ public sealed class SquadSelectionServiceTests
 		Assert.That(m_Selection.GetSquadState(squad.Id), Is.EqualTo(SquadSelectionState.Unavailable));
 	}
 
+	[Test]
+	public void SelectSquadOrVehicle_FullyBoarded_SelectsVehicle()
+	{
+		SquadFixture squad = CreateSquad(2);
+		VehicleId vehicleId = VehicleId.New();
+		m_Repository.TryAssignVehicle(squad.Squad.Id, vehicleId);
+		m_Editability.Set(squad.Units[0], SquadUnitEditability.InVehicle);
+		m_Editability.Set(squad.Units[1], SquadUnitEditability.InVehicle);
+
+		bool selectedVehicle = m_Selection.SelectSquadOrVehicle(squad.Squad.Id);
+
+		Assert.That(selectedVehicle, Is.True);
+		Assert.That(m_Adapter.LastSelectedVehicle, Is.EqualTo(vehicleId));
+		Assert.That(m_Adapter.GetSelectedUnitIds(), Is.Empty);
+	}
+
+	[Test]
+	public void SelectSquadOrVehicle_PartiallyBoarded_SelectsAvailableUnits()
+	{
+		SquadFixture squad = CreateSquad(2);
+		VehicleId vehicleId = VehicleId.New();
+		m_Repository.TryAssignVehicle(squad.Squad.Id, vehicleId);
+		m_Editability.Set(squad.Units[0], SquadUnitEditability.InVehicle);
+		m_Availability.SetUnavailable(squad.Units[0]);
+
+		bool selectedVehicle = m_Selection.SelectSquadOrVehicle(squad.Squad.Id);
+
+		Assert.That(selectedVehicle, Is.False);
+		Assert.That(m_Adapter.LastSelectedVehicle.IsEmpty, Is.True);
+		Assert.That(m_Adapter.GetSelectedUnitIds(), Is.EqualTo(new[] { squad.Units[1] }));
+	}
 	private SquadFixture CreateSquad(params int[] _subgroupSizes)
 	{
 		SquadFixture fixture = new SquadFixture
@@ -266,8 +299,10 @@ public sealed class SquadSelectionServiceTests
 		public List<UnitId>[] UnitsBySubgroup;
 	}
 
-	private sealed class FakeSelectionAdapter : ISquadSelectionAdapter
+	private sealed class FakeSelectionAdapter : ISquadSelectionAdapter, ISquadVehicleSelectionAdapter
 	{
+		public VehicleId LastSelectedVehicle { get; private set; }
+
 		private readonly List<UnitId> m_Selected = new List<UnitId>();
 
 		public event Action SelectionChanged;
@@ -275,6 +310,12 @@ public sealed class SquadSelectionServiceTests
 		public IReadOnlyList<UnitId> GetSelectedUnitIds()
 		{
 			return m_Selected;
+		}
+
+		public bool TrySelectVehicle(VehicleId _vehicleId)
+		{
+			LastSelectedVehicle = _vehicleId;
+			return true;
 		}
 
 		public void SetSelectedUnitIds(IReadOnlyList<UnitId> _unitIds)
@@ -290,6 +331,24 @@ public sealed class SquadSelectionServiceTests
 			}
 
 			SelectionChanged?.Invoke();
+		}
+	}
+
+	private sealed class FakeEditabilityProvider : ISquadUnitEditabilityProvider
+	{
+		private readonly Dictionary<UnitId, SquadUnitEditability> m_States =
+			new Dictionary<UnitId, SquadUnitEditability>();
+
+		public void Set(UnitId _unitId, SquadUnitEditability _state)
+		{
+			m_States[_unitId] = _state;
+		}
+
+		public SquadUnitEditability GetEditability(UnitId _unitId)
+		{
+			return m_States.TryGetValue(_unitId, out SquadUnitEditability state)
+				? state
+				: SquadUnitEditability.Editable;
 		}
 	}
 

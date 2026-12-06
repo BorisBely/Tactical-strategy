@@ -23,6 +23,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	private TMP_Text m_StatusText;
 	private TMP_Text m_InspectorText;
 	private Button m_ActionButton;
+	private Button m_DeploymentButton;
 	private Button m_UndoButton;
 	private Button m_RedoButton;
 	private int m_BuiltCardCount;
@@ -248,6 +249,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		m_InspectorText = CreateText(inspectorRow, string.Empty, 12f, TextAlignmentOptions.MidlineLeft, InventoryUiTheme.PrimaryText, true);
 		m_InspectorText.enableWordWrapping = false;
 		m_InspectorText.overflowMode = TextOverflowModes.Ellipsis;
+		m_DeploymentButton = CreateButton(inspectorRow, "Старт", HandleDeploymentClicked, 118f, 22f);
+		m_DeploymentButton.gameObject.SetActive(false);
 		m_ActionButton = CreateButton(inspectorRow, "Расформировать", HandleActionClicked, 126f, 22f);
 		m_ActionButton.gameObject.SetActive(false);
 
@@ -321,6 +324,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			false,
 			62f);
 
+		BuildVehicleBadge(header.transform, _squad);
 		CreateButton(header.transform, "×", () => HandleDisbandSquad(squadId), 22f, 22f);
 
 		MissionPrepSquadBoardDropZone headerZone = header.AddComponent<MissionPrepSquadBoardDropZone>();
@@ -519,18 +523,27 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	private bool TryDropCellToSquad(MissionPrepUnitCellView _cell, SquadId _squadId)
 	{
+		if (_cell != null && _cell.BoundVehicle != null)
+			return TryDropCellToSquadVehicle(_cell, _squadId);
+
 		UnitId unitId = ResolveCellUnitId(_cell);
 		return !unitId.IsEmpty && TryDropUnitToSquad(unitId, _squadId);
 	}
 
 	private bool TryDropCellToSubgroup(MissionPrepUnitCellView _cell, SquadId _squadId, SubgroupId _subgroupId)
 	{
+		if (_cell == null || _cell.BoundVehicle != null)
+			return false;
+
 		UnitId unitId = ResolveCellUnitId(_cell);
 		return !unitId.IsEmpty && TryDropUnitToSubgroup(unitId, _squadId, _subgroupId);
 	}
 
 	private bool TryDropCellToNewSubgroup(MissionPrepUnitCellView _cell, SquadId _squadId)
 	{
+		if (_cell == null || _cell.BoundVehicle != null)
+			return false;
+
 		UnitId unitId = ResolveCellUnitId(_cell);
 		return !unitId.IsEmpty && TryDropUnitToNewSubgroup(unitId, _squadId);
 	}
@@ -539,6 +552,135 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	{
 		UnitId unitId = ResolveCellUnitId(_cell);
 		return !unitId.IsEmpty && HandleDropUnitToReserve(unitId);
+	}
+
+	private void BuildVehicleBadge(Transform _parent, SquadDefinition _squad)
+	{
+		if (_squad.AssignedVehicle.HasValue)
+		{
+			VehicleId vehicleId = _squad.AssignedVehicle.Value;
+			GameObject badge = CreateBackground("VehicleBadge", _parent, InventoryUiTheme.UnitCellAssigned);
+			SetLayout(badge, 54f, 22f, false, false);
+			CreateTextStretch(
+				badge.transform,
+				ResolveVehicleShortName(vehicleId),
+				10f,
+				TextAlignmentOptions.Midline,
+				InventoryUiTheme.PrimaryText);
+
+			CreateButton(
+				_parent,
+				"×",
+				() => HandleUnassignVehicle(_squad.Id),
+				16f,
+				22f);
+			return;
+		}
+
+		GameObject drop = CreateDropArea("VehicleDrop", _parent, "машина", 22f);
+		LayoutElement layout = drop.GetComponent<LayoutElement>();
+		if (layout != null)
+		{
+			layout.preferredWidth = 58f;
+			layout.minWidth = 58f;
+			layout.flexibleWidth = 0f;
+		}
+
+		MissionPrepSquadBoardDropZone zone = drop.AddComponent<MissionPrepSquadBoardDropZone>();
+		zone.Configure(_cell => TryDropCellToSquadVehicle(_cell, _squad.Id));
+	}
+
+	private bool TryDropCellToSquadVehicle(MissionPrepUnitCellView _cell, SquadId _squadId)
+	{
+		if (_cell == null || _cell.BoundVehicle == null || m_System == null)
+			return false;
+
+		VehicleId vehicleId = VehiclePersistentId.EnsureFor(_cell.BoundVehicle.gameObject);
+		if (vehicleId.IsEmpty)
+			return false;
+
+		SquadOperationResult result = m_System.Commands.Execute(
+			SquadOperationRequest.AssignVehicle(_squadId, vehicleId));
+
+		ApplyResult(result);
+		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
+	}
+
+	private void HandleUnassignVehicle(SquadId _squadId)
+	{
+		if (m_System == null)
+			return;
+
+		SquadOperationResult result = m_System.Commands.Execute(
+			SquadOperationRequest.UnassignVehicle(_squadId));
+
+		ApplyResult(result);
+	}
+
+	private void HandleDeploymentClicked()
+	{
+		if (m_System == null || m_EditorKind != EditorSelectionKind.Squad)
+			return;
+
+		SquadDefinition squad = m_System.Repository.GetSquad(m_EditorSquad);
+		if (squad == null)
+			return;
+
+		DeploymentMode next = NextDeploymentMode(squad.Deployment);
+		SquadOperationResult result = m_System.Commands.Execute(
+			SquadOperationRequest.SetDeployment(squad.Id, next));
+
+		ApplyResult(result);
+	}
+
+	private static DeploymentMode NextDeploymentMode(DeploymentMode _mode)
+	{
+		switch (_mode)
+		{
+			case DeploymentMode.MissionDefault:
+				return DeploymentMode.NearVehicle;
+
+			case DeploymentMode.NearVehicle:
+				return DeploymentMode.Embarked;
+
+			case DeploymentMode.Embarked:
+				return DeploymentMode.DeploymentPoint;
+
+			default:
+				return DeploymentMode.MissionDefault;
+		}
+	}
+
+	private static string ResolveDeploymentLabel(DeploymentMode _mode)
+	{
+		switch (_mode)
+		{
+			case DeploymentMode.NearVehicle:
+				return "Старт: у машины";
+
+			case DeploymentMode.Embarked:
+				return "Старт: в машине";
+
+			case DeploymentMode.DeploymentPoint:
+				return "Старт: точка";
+
+			default:
+				return "Старт: по миссии";
+		}
+	}
+
+	private string ResolveVehicleShortName(VehicleId _vehicleId)
+	{
+		if (!VehiclePersistentId.TryResolve(_vehicleId, out VehicleController vehicle) || vehicle == null)
+			return "машина";
+
+		string name = VehicleCellDisplayBinder.ResolveVehicleName(vehicle);
+		if (string.IsNullOrWhiteSpace(name))
+			name = vehicle.name;
+		if (string.IsNullOrWhiteSpace(name))
+			return "машина";
+
+		return name.Length > 7 ? name.Substring(0, 7) : name;
 	}
 
 	private bool TryDropUnitToSquad(UnitId _unitId, SquadId _squadId)
@@ -733,6 +875,9 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 		ValidateEditorSelection();
 
+		if (m_DeploymentButton != null)
+			m_DeploymentButton.gameObject.SetActive(false);
+
 		switch (m_EditorKind)
 		{
 			case EditorSelectionKind.None:
@@ -748,6 +893,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 					? $"Отряд {squad.DisplayNumber}: {squad.UnitCount} бойцов, {squad.SubgroupCount} подгрупп"
 					: string.Empty;
 				SetActionButton("Расформировать", true);
+				SetDeploymentButton(squad);
 				break;
 			}
 
@@ -790,6 +936,17 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 				break;
 			}
 		}
+	}
+
+	private void SetDeploymentButton(SquadDefinition _squad)
+	{
+		if (m_DeploymentButton == null || _squad == null)
+			return;
+
+		m_DeploymentButton.gameObject.SetActive(true);
+		TMP_Text label = m_DeploymentButton.GetComponentInChildren<TMP_Text>(true);
+		if (label != null)
+			label.text = ResolveDeploymentLabel(_squad.Deployment);
 	}
 
 	private void SetActionButton(string _label, bool _visible)
