@@ -43,6 +43,17 @@ public sealed class UnitPersistentId : MonoBehaviour
 	}
 #endif
 
+	public static UnitId EnsureFor(GameObject _gameObject)
+	{
+		if (_gameObject == null)
+			return UnitId.Empty;
+
+		if (!_gameObject.TryGetComponent(out UnitPersistentId identity))
+			identity = _gameObject.AddComponent<UnitPersistentId>();
+
+		return identity != null ? identity.Id : UnitId.Empty;
+	}
+
 	public UnitId EnsureId()
 	{
 		if (Guid.TryParse(m_PersistentId, out Guid existing) && existing != Guid.Empty)

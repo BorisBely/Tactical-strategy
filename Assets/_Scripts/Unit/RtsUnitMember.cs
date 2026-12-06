@@ -805,6 +805,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 	{
 		if (!s_Instances.Contains(this))
 			s_Instances.Add(this);
+		UnitPersistentId.EnsureFor(gameObject);
 		SetSelected(false);
 		ApplyAnimatorSpeedVariation();
 		SubscribeFallenStateListeners();
