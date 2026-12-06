@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using TMPro;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -597,6 +598,36 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 		return visualRt;
 	}
 
+	private void AddDragCountLabel(GameObject _visual)
+	{
+		if (_visual == null || m_Cell == null || m_Cell.BoundUnitRoot == null)
+			return;
+
+		IMissionPrepUnitDragPayload payload = m_Cell.GetComponent<IMissionPrepUnitDragPayload>();
+		if (payload == null)
+			return;
+
+		UnitId cellUnitId = UnitPersistentId.EnsureFor(m_Cell.BoundUnitRoot);
+		int count = payload.ResolveCount(cellUnitId);
+		if (count <= 1)
+			return;
+
+		GameObject labelGo = new GameObject("DragCount", typeof(RectTransform));
+		labelGo.transform.SetParent(_visual.transform, false);
+		RectTransform rect = labelGo.transform as RectTransform;
+		rect.anchorMin = new Vector2(1f, 0f);
+		rect.anchorMax = new Vector2(1f, 0f);
+		rect.pivot = new Vector2(1f, 0f);
+		rect.anchoredPosition = new Vector2(-4f, 4f);
+		rect.sizeDelta = new Vector2(28f, 20f);
+
+		TextMeshProUGUI text = labelGo.AddComponent<TextMeshProUGUI>();
+		text.text = count.ToString();
+		text.fontSize = 14f;
+		text.alignment = TextAlignmentOptions.Midline;
+		text.color = Color.white;
+		text.raycastTarget = false;
+	}
 	private static void StripCloneBehaviours(GameObject _clone)
 	{
 		MissionPrepVehicleRosterBlock[] blocks = _clone.GetComponentsInChildren<MissionPrepVehicleRosterBlock>(true);
