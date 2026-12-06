@@ -34,7 +34,7 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 	private bool m_VisualSourceBlocksRaycasts = true;
 	private MissionPrepVehicleSeatSlotView m_HighlightedSeat;
 	private MissionPrepVehicleRosterBlock m_HighlightedVehicle;
-	private MissionPrepRosterColumnDropZone m_HighlightedColumn;
+	private IMissionPrepRosterDropTarget m_HighlightedColumn;
 	private static readonly List<RaycastResult> s_RaycastBuffer = new List<RaycastResult>(32);
 	#endregion
 
@@ -345,28 +345,25 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 
 	private void UpdateColumnDropHighlight(PointerEventData eventData)
 	{
-		MissionPrepRosterColumnDropZone column = ResolveColumnUnderPointer(eventData);
+		IMissionPrepRosterDropTarget column = ResolveColumnUnderPointer(eventData);
 		if (column == m_HighlightedColumn)
 			return;
 
-		if (m_HighlightedColumn != null)
-			m_HighlightedColumn.OnPointerExit(eventData);
-
+		m_HighlightedColumn?.SetDragHighlight(false);
 		m_HighlightedColumn = column;
-		if (m_HighlightedColumn != null)
-			m_HighlightedColumn.OnPointerEnter(eventData);
+		m_HighlightedColumn?.SetDragHighlight(true);
 	}
 
 	private void ClearColumnDropHighlight()
 	{
 		if (m_HighlightedColumn != null)
 		{
-			m_HighlightedColumn.OnPointerExit(null);
+			m_HighlightedColumn.SetDragHighlight(false);
 			m_HighlightedColumn = null;
 		}
 	}
 
-	private MissionPrepRosterColumnDropZone ResolveColumnUnderPointer(PointerEventData eventData)
+	private IMissionPrepRosterDropTarget ResolveColumnUnderPointer(PointerEventData eventData)
 	{
 		if (eventData == null || EventSystem.current == null || m_Cell == null || m_Cell.IsInsideSeatSlot)
 			return null;
@@ -393,6 +390,14 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 				continue;
 			if (m_Cell != null && hit.transform.IsChildOf(m_Cell.transform))
 				continue;
+
+			MissionPrepSquadBoardDropZone boardZone = hit.GetComponentInParent<MissionPrepSquadBoardDropZone>();
+			if (boardZone != null)
+			{
+				if (!boardZone.OwnsCell(m_Cell))
+					return boardZone;
+				continue;
+			}
 
 			MissionPrepRosterColumnDropZone column = hit.GetComponentInParent<MissionPrepRosterColumnDropZone>();
 			if (column == null || column.OwnsCell(m_Cell))
@@ -525,6 +530,13 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 				}
 
 				continue;
+			}
+
+			MissionPrepSquadBoardDropZone boardZone = hit.GetComponentInParent<MissionPrepSquadBoardDropZone>();
+			if (boardZone != null && boardZone.TryAccept(m_Cell))
+			{
+				m_DropHandled = true;
+				return;
 			}
 
 			MissionPrepRosterColumnDropZone column = hit.GetComponentInParent<MissionPrepRosterColumnDropZone>();

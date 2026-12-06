@@ -45,6 +45,7 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 	{
 		EnsureLoadoutCoordinator();
 		WireLoadoutCoordinator();
+		EnsureSquadBoard();
 	}
 
 	private void OnEnable()
@@ -180,6 +181,26 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 	{
 		return m_LoadoutCoordinator != null ? m_LoadoutCoordinator.GetEditingPresetSnapshot() : null;
 	}
+
+	public void SelectUnitForEditing(GameObject _unitRoot)
+	{
+		MissionPrepUnitCellView cell = m_SquadSpawner != null
+			? m_SquadSpawner.FindRosterUnitCell(_unitRoot)
+			: null;
+
+		if (cell != null)
+		{
+			HandleUnitSelected(cell);
+			return;
+		}
+
+		if (_unitRoot == null || m_EquipmentPanel == null)
+			return;
+
+		m_EquipmentPanel.SetVisible(true);
+		m_EquipmentPanel.BindToUnit(_unitRoot);
+		OnInventoryUnitBindingChanged(true);
+	}
 	#endregion
 
 	#region Private Methods
@@ -189,6 +210,12 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 			m_SquadSpawner = GetComponentInChildren<MissionPrepSquadSpawner>(true);
 
 		m_SquadSpawner?.SpawnAndBind();
+	}
+
+	private void EnsureSquadBoard()
+	{
+		if (GetComponent<MissionPrepSquadBoardController>() == null)
+			gameObject.AddComponent<MissionPrepSquadBoardController>();
 	}
 
 	private void EnsureLoadoutCoordinator()

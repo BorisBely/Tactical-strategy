@@ -7,6 +7,7 @@ using UnityEngine.UI;
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class MissionPrepRosterColumnDropZone : MonoBehaviour,
+	IMissionPrepRosterDropTarget,
 	IDropHandler,
 	IPointerEnterHandler,
 	IPointerExitHandler
@@ -51,6 +52,13 @@ public sealed class MissionPrepRosterColumnDropZone : MonoBehaviour,
 
 		Transform root = _cell.transform;
 		return root.IsChildOf(m_Content);
+	}
+
+	public void SetDragHighlight(bool _active)
+	{
+		EnsureHighlightGraphic();
+		if (m_Highlight != null)
+			m_Highlight.color = _active ? m_ActiveColor : m_NormalColor;
 	}
 
 	public static void ClearAllHighlights()

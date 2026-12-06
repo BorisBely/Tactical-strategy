@@ -71,6 +71,7 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 
 	#region Public Properties
 	public MissionPrepVehicleAssignmentStore VehicleAssignments => m_VehicleAssignments;
+	public IReadOnlyList<MissionPrepUnitCellView> UnitCells => m_UnitOnlyCells;
 	public IReadOnlyList<VehicleController> SpawnedVehicles => m_SpawnedVehicles;
 	/// <summary>Первая колонка: доступные на базе юниты и техника.</summary>
 	private RectTransform BaseRosterContent =>
@@ -677,8 +678,11 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 
 			bool assigned = cell.BoundUnitRoot != null &&
 			                m_VehicleAssignments.TryGetUnitAssignment(cell.BoundUnitRoot, out _, out _);
-			if (cell.gameObject.activeSelf == assigned)
-				cell.gameObject.SetActive(!assigned);
+			MissionPrepSquadReserveState reserveState = cell.GetComponent<MissionPrepSquadReserveState>();
+			bool hiddenBySquad = reserveState != null && reserveState.Hidden;
+			bool shouldShow = !assigned && !hiddenBySquad;
+			if (cell.gameObject.activeSelf != shouldShow)
+				cell.gameObject.SetActive(shouldShow);
 		}
 
 		if (BaseRosterContent != null)
@@ -710,7 +714,7 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 		NormalizeUnitListContentLayout(MissionRosterContent);
 	}
 
-	private MissionPrepUnitCellView FindRosterUnitCell(GameObject _unitRoot)
+	public MissionPrepUnitCellView FindRosterUnitCell(GameObject _unitRoot)
 	{
 		if (_unitRoot == null)
 			return null;
