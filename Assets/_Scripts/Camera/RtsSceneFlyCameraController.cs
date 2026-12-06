@@ -68,6 +68,13 @@ public sealed class RtsSceneFlyCameraController : MonoBehaviour
 		if (m_Pitch > 180f)
 			m_Pitch -= 360f;
 	}
+
+	public void FocusOn(Vector3 _worldPoint)
+	{
+		Vector3 delta = _worldPoint - transform.position;
+		delta.y = 0f;
+		transform.position += delta;
+	}
 	#endregion
 
 	#region Private Methods

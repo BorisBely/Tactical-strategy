@@ -34,6 +34,8 @@ public sealed class SquadSystem : MonoBehaviour
 			Rules,
 			new RtsSquadSelectionAdapter(RtsUnitSelectionManager.Instance),
 			new AvailabilityProvider());
+
+		SquadCombatOverlayController.EnsureExists();
 	}
 
 	private void OnDestroy()
