@@ -1,0 +1,36 @@
+using System;
+using System.Collections.Generic;
+
+[Serializable]
+public sealed class SquadSaveData
+{
+	public int schemaVersion = 1;
+	public List<SquadSaveSquadData> squads = new List<SquadSaveSquadData>();
+}
+
+[Serializable]
+public sealed class SquadSaveSquadData
+{
+	public string id;
+	public int displayNumber;
+	public string displayName;
+	public string hotkey;
+	public string vehicleId;
+	public int deployment;
+	public string deploymentPointId;
+	public int lifecycle;
+	public int colorR;
+	public int colorG;
+	public int colorB;
+	public int colorA;
+	public int iconId;
+	public List<SquadSaveSubgroupData> subgroups = new List<SquadSaveSubgroupData>();
+}
+
+[Serializable]
+public sealed class SquadSaveSubgroupData
+{
+	public string id;
+	public string displayName;
+	public List<string> unitIds = new List<string>();
+}

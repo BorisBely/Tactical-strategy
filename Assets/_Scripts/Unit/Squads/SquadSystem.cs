@@ -14,6 +14,7 @@ public sealed class SquadSystem : MonoBehaviour
 	public SquadRulesConfig Rules { get; private set; }
 	public SquadRepository Repository { get; private set; }
 	public SquadValidationService Validation { get; private set; }
+	public SquadRuntimeStateRepository RuntimeStates { get; private set; }
 	public SquadCommandService Commands { get; private set; }
 	public SquadSelectionService Selection { get; private set; }
 
@@ -28,6 +29,7 @@ public sealed class SquadSystem : MonoBehaviour
 		s_Instance = this;
 		Rules = m_Rules != null ? m_Rules : SquadRulesConfig.Default;
 		Repository = new SquadRepository();
+		RuntimeStates = new SquadRuntimeStateRepository();
 		EditabilityProvider editability = new EditabilityProvider();
 		Validation = new SquadValidationService(Rules, new VehicleCapacityProvider());
 		Commands = new SquadCommandService(Repository, Rules, Validation, editability);
@@ -39,6 +41,7 @@ public sealed class SquadSystem : MonoBehaviour
 			editability);
 
 		SquadCombatOverlayController.EnsureExists();
+		gameObject.AddComponent<SquadCasualtyMonitor>().Configure(this);
 	}
 
 	private void OnDestroy()
@@ -122,9 +125,13 @@ public sealed class SquadSystem : MonoBehaviour
 			if (unit == null)
 				return SquadUnitEditability.Editable;
 
-			return UnitVehicleMountState.IsUnitMounted(unit)
-				? SquadUnitEditability.InVehicle
-				: SquadUnitEditability.Editable;
+			if (UnitVehicleMountState.IsUnitMounted(unit))
+				return SquadUnitEditability.InVehicle;
+
+			if (UnitFallenStateUtility.IsFallenOrDead(unit))
+				return SquadUnitEditability.Unavailable;
+
+			return SquadUnitEditability.Editable;
 		}
 	}
 }

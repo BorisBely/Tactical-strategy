@@ -1018,19 +1018,29 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 				cell.BoundUnitRoot,
 				out _,
 				out _);
+			bool dead = IsUnitDead(cell.BoundUnitRoot);
 
 			MissionPrepSquadReserveState state = cell.GetComponent<MissionPrepSquadReserveState>();
 			if (state == null)
 				state = cell.gameObject.AddComponent<MissionPrepSquadReserveState>();
-			state.Hidden = inSquad;
+			state.Hidden = inSquad || dead;
 
-			bool shouldShow = !inSquad && !assigned;
+			bool shouldShow = !inSquad && !assigned && !dead;
 			if (cell.gameObject.activeSelf != shouldShow)
 				cell.gameObject.SetActive(shouldShow);
 		}
 
 		if (m_BaseContent != null)
 			LayoutRebuilder.ForceRebuildLayoutImmediate(m_BaseContent);
+	}
+
+	private static bool IsUnitDead(GameObject _unitRoot)
+	{
+		if (_unitRoot == null)
+			return false;
+
+		UnitHealth health = _unitRoot.GetComponentInChildren<UnitHealth>(true);
+		return health != null && health.IsDead;
 	}
 
 	private static UnitId ResolveCellUnitId(MissionPrepUnitCellView _cell)

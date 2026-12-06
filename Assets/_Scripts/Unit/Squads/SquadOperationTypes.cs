@@ -42,6 +42,7 @@ public enum SquadChangeKind
 	SubgroupReordered,
 	VehicleAssignmentChanged,
 	DeploymentChanged,
+	Casualties,
 	Undo,
 	Redo
 }

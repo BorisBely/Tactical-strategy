@@ -1,0 +1,642 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+public enum SquadPersistenceCode
+{
+	None,
+	InvalidJson,
+	IoError,
+	UnsupportedVersion,
+	InvalidSquadId,
+	InvalidSubgroupId,
+	InvalidUnitId,
+	InvalidVehicleId,
+	InvalidDeploymentPointId,
+	DuplicateSquadId,
+	DuplicateSubgroupId,
+	DuplicateUnitId,
+	DuplicateDisplayNumber,
+	DuplicateVehicleAssignment,
+	SubgroupLimitExceeded,
+	SquadUnitLimitExceeded,
+	SquadLimitExceeded,
+	MissingUnitReference,
+	MissingVehicleReference
+}
+
+public readonly struct SquadPersistenceIssue
+{
+	public SquadPersistenceIssue(
+		SquadPersistenceCode _code,
+		string _message,
+		SquadId _squadId = default,
+		SubgroupId _subgroupId = default,
+		UnitId _unitId = default,
+		VehicleId _vehicleId = default)
+	{
+		Code = _code;
+		Message = _message;
+		SquadId = _squadId;
+		SubgroupId = _subgroupId;
+		UnitId = _unitId;
+		VehicleId = _vehicleId;
+	}
+
+	public SquadPersistenceCode Code { get; }
+	public string Message { get; }
+	public SquadId SquadId { get; }
+	public SubgroupId SubgroupId { get; }
+	public UnitId UnitId { get; }
+	public VehicleId VehicleId { get; }
+}
+
+public sealed class SquadLoadResult
+{
+	private readonly List<SquadPersistenceIssue> m_Issues = new List<SquadPersistenceIssue>(8);
+
+	public bool Success { get; internal set; }
+	public SquadModelSnapshot Snapshot { get; internal set; }
+	public IReadOnlyList<SquadPersistenceIssue> Issues => m_Issues;
+	public int IssueCount => m_Issues.Count;
+
+	public bool HasErrors
+	{
+		get
+		{
+			for (int i = 0; i < m_Issues.Count; i++)
+			{
+				if (IsError(m_Issues[i].Code))
+					return true;
+			}
+
+			return false;
+		}
+	}
+
+	public bool HasCode(SquadPersistenceCode _code)
+	{
+		for (int i = 0; i < m_Issues.Count; i++)
+		{
+			if (m_Issues[i].Code == _code)
+				return true;
+		}
+
+		return false;
+	}
+
+	internal void Add(SquadPersistenceIssue _issue)
+	{
+		m_Issues.Add(_issue);
+		if (IsError(_issue.Code))
+			Success = false;
+	}
+
+	private static bool IsError(SquadPersistenceCode _code)
+	{
+		return _code != SquadPersistenceCode.None
+		       && _code != SquadPersistenceCode.MissingUnitReference
+		       && _code != SquadPersistenceCode.MissingVehicleReference;
+	}
+}
+
+public sealed class SquadPersistenceService
+{
+	public const int CurrentSchemaVersion = 1;
+
+	private readonly SquadRulesConfig m_Rules;
+	private readonly Func<UnitId, bool> m_UnitExists;
+	private readonly Func<VehicleId, bool> m_VehicleExists;
+
+	public SquadPersistenceService(
+		SquadRulesConfig _rules = null,
+		Func<UnitId, bool> _unitExists = null,
+		Func<VehicleId, bool> _vehicleExists = null)
+	{
+		m_Rules = _rules != null ? _rules : SquadRulesConfig.Default;
+		m_UnitExists = _unitExists;
+		m_VehicleExists = _vehicleExists;
+	}
+
+	public SquadSaveData Capture(SquadRepository _repository)
+	{
+		SquadSaveData data = new SquadSaveData();
+		if (_repository == null)
+			return data;
+
+		for (int i = 0; i < _repository.Order.Count; i++)
+		{
+			SquadDefinition squad = _repository.GetSquad(_repository.Order[i]);
+			if (squad == null)
+				continue;
+
+			SquadSaveSquadData squadData = new SquadSaveSquadData
+			{
+				id = squad.Id.ToString(),
+				displayNumber = squad.DisplayNumber,
+				displayName = squad.DisplayName,
+				hotkey = squad.Hotkey,
+				vehicleId = squad.AssignedVehicle.HasValue ? squad.AssignedVehicle.Value.ToString() : string.Empty,
+				deployment = (int)squad.Deployment,
+				deploymentPointId = squad.DeploymentPoint.HasValue ? squad.DeploymentPoint.Value.ToString() : string.Empty,
+				lifecycle = (int)squad.Lifecycle,
+				colorR = squad.Visuals.Color.r,
+				colorG = squad.Visuals.Color.g,
+				colorB = squad.Visuals.Color.b,
+				colorA = squad.Visuals.Color.a,
+				iconId = squad.Visuals.IconId
+			};
+
+			for (int j = 0; j < squad.Subgroups.Count; j++)
+			{
+				SubgroupDefinition subgroup = squad.Subgroups[j];
+				if (subgroup.UnitCount == 0)
+					continue;
+
+				SquadSaveSubgroupData subgroupData = new SquadSaveSubgroupData
+				{
+					id = subgroup.Id.ToString(),
+					displayName = subgroup.DisplayName
+				};
+
+				for (int k = 0; k < subgroup.UnitIds.Count; k++)
+					subgroupData.unitIds.Add(subgroup.UnitIds[k].ToString());
+
+				squadData.subgroups.Add(subgroupData);
+			}
+
+			data.squads.Add(squadData);
+		}
+
+		return data;
+	}
+
+	public string ToJson(SquadRepository _repository)
+	{
+		return JsonUtility.ToJson(Capture(_repository), true);
+	}
+
+	public SquadLoadResult LoadFromJson(string _json)
+	{
+		SquadLoadResult result = new SquadLoadResult();
+		if (string.IsNullOrWhiteSpace(_json))
+		{
+			result.Add(new SquadPersistenceIssue(SquadPersistenceCode.InvalidJson, "JSON is empty."));
+			return result;
+		}
+
+		SquadSaveData data;
+		try
+		{
+			data = JsonUtility.FromJson<SquadSaveData>(_json);
+		}
+		catch (Exception exception)
+		{
+			result.Add(new SquadPersistenceIssue(
+				SquadPersistenceCode.InvalidJson,
+				exception.Message));
+			return result;
+		}
+
+		if (data == null)
+		{
+			result.Add(new SquadPersistenceIssue(SquadPersistenceCode.InvalidJson, "JSON payload is null."));
+			return result;
+		}
+
+		return Load(data);
+	}
+
+	public SquadLoadResult Load(SquadSaveData _data)
+	{
+		SquadLoadResult result = new SquadLoadResult();
+		if (_data == null)
+		{
+			result.Add(new SquadPersistenceIssue(SquadPersistenceCode.InvalidJson, "Save data is null."));
+			return result;
+		}
+
+		if (_data.schemaVersion != CurrentSchemaVersion)
+		{
+			result.Add(new SquadPersistenceIssue(
+				SquadPersistenceCode.UnsupportedVersion,
+				$"Schema {_data.schemaVersion} is not supported."));
+			return result;
+		}
+
+		if (_data.squads == null)
+		{
+			result.Add(new SquadPersistenceIssue(SquadPersistenceCode.InvalidJson, "Squad list is null."));
+			return result;
+		}
+
+		if (m_Rules.MaxSquads > 0 && _data.squads.Count > m_Rules.MaxSquads)
+		{
+			result.Add(new SquadPersistenceIssue(
+				SquadPersistenceCode.SquadLimitExceeded,
+				$"Squad limit {_data.squads.Count} of {m_Rules.MaxSquads}."));
+		}
+
+		SquadModelSnapshot snapshot = new SquadModelSnapshot();
+		HashSet<SquadId> squadIds = new HashSet<SquadId>();
+		HashSet<SubgroupId> subgroupIds = new HashSet<SubgroupId>();
+		HashSet<UnitId> unitIds = new HashSet<UnitId>();
+		HashSet<int> displayNumbers = new HashSet<int>();
+		HashSet<VehicleId> vehicleIds = new HashSet<VehicleId>();
+		bool hasHardError = false;
+
+		for (int i = 0; i < _data.squads.Count; i++)
+		{
+			SquadSaveSquadData squadData = _data.squads[i];
+			if (squadData == null)
+				continue;
+
+			if (!TryParseSquadId(squadData.id, out SquadId squadId))
+			{
+				result.Add(new SquadPersistenceIssue(
+					SquadPersistenceCode.InvalidSquadId,
+					$"Invalid squad id '{squadData.id}'."));
+				hasHardError = true;
+				continue;
+			}
+
+			if (!squadIds.Add(squadId))
+			{
+				result.Add(new SquadPersistenceIssue(
+					SquadPersistenceCode.DuplicateSquadId,
+					$"Duplicate squad id {squadId}.",
+					squadId));
+				hasHardError = true;
+				continue;
+			}
+
+			if (squadData.displayNumber > 0 && !displayNumbers.Add(squadData.displayNumber))
+			{
+				result.Add(new SquadPersistenceIssue(
+					SquadPersistenceCode.DuplicateDisplayNumber,
+					$"Duplicate display number {squadData.displayNumber}.",
+					squadId));
+				hasHardError = true;
+			}
+
+			SquadSnapshot squadSnapshot = new SquadSnapshot
+			{
+				Id = squadId,
+				DisplayNumber = squadData.displayNumber,
+				DisplayName = squadData.displayName,
+				Hotkey = squadData.hotkey,
+				Deployment = (DeploymentMode)Mathf.Clamp(
+					squadData.deployment,
+					(int)DeploymentMode.MissionDefault,
+					(int)DeploymentMode.DeploymentPoint),
+				Lifecycle = (SquadLifecycleState)Mathf.Clamp(
+					squadData.lifecycle,
+					(int)SquadLifecycleState.Draft,
+					(int)SquadLifecycleState.Disbanded),
+				Color = new Color32(
+					(byte)Mathf.Clamp(squadData.colorR, 0, 255),
+					(byte)Mathf.Clamp(squadData.colorG, 0, 255),
+					(byte)Mathf.Clamp(squadData.colorB, 0, 255),
+					(byte)Mathf.Clamp(squadData.colorA, 0, 255)),
+				IconId = squadData.iconId
+			};
+
+			if (!string.IsNullOrWhiteSpace(squadData.vehicleId))
+			{
+				if (!TryParseVehicleId(squadData.vehicleId, out VehicleId vehicleId))
+				{
+					result.Add(new SquadPersistenceIssue(
+						SquadPersistenceCode.InvalidVehicleId,
+						$"Invalid vehicle id '{squadData.vehicleId}'.",
+						squadId));
+					hasHardError = true;
+				}
+				else
+				{
+					if (!vehicleIds.Add(vehicleId))
+					{
+						result.Add(new SquadPersistenceIssue(
+							SquadPersistenceCode.DuplicateVehicleAssignment,
+							$"Vehicle {vehicleId} is assigned more than once.",
+							squadId,
+							_vehicleId: vehicleId));
+						hasHardError = true;
+					}
+
+					squadSnapshot.AssignedVehicle = vehicleId;
+
+					if (m_VehicleExists != null && !m_VehicleExists(vehicleId))
+					{
+						result.Add(new SquadPersistenceIssue(
+							SquadPersistenceCode.MissingVehicleReference,
+							$"Vehicle {vehicleId} is missing.",
+							squadId,
+							_vehicleId: vehicleId));
+					}
+				}
+			}
+
+			if (!string.IsNullOrWhiteSpace(squadData.deploymentPointId))
+			{
+				if (TryParseDeploymentPointId(squadData.deploymentPointId, out DeploymentPointId pointId))
+					squadSnapshot.DeploymentPoint = pointId;
+				else
+				{
+					result.Add(new SquadPersistenceIssue(
+						SquadPersistenceCode.InvalidDeploymentPointId,
+						$"Invalid deployment point id '{squadData.deploymentPointId}'.",
+						squadId));
+					hasHardError = true;
+				}
+			}
+
+			if (squadData.subgroups != null)
+			{
+				if (squadData.subgroups.Count > m_Rules.MaxSubgroupsPerSquad)
+				{
+					result.Add(new SquadPersistenceIssue(
+						SquadPersistenceCode.SubgroupLimitExceeded,
+						$"Squad {squadId} has {squadData.subgroups.Count} subgroups of {m_Rules.MaxSubgroupsPerSquad}.",
+						squadId));
+					hasHardError = true;
+				}
+
+				for (int j = 0; j < squadData.subgroups.Count; j++)
+				{
+					SquadSaveSubgroupData subgroupData = squadData.subgroups[j];
+					if (subgroupData == null || subgroupData.unitIds == null || subgroupData.unitIds.Count == 0)
+						continue;
+
+					if (!TryParseSubgroupId(subgroupData.id, out SubgroupId subgroupId))
+					{
+						result.Add(new SquadPersistenceIssue(
+							SquadPersistenceCode.InvalidSubgroupId,
+							$"Invalid subgroup id '{subgroupData.id}'.",
+							squadId));
+						hasHardError = true;
+						continue;
+					}
+
+					if (!subgroupIds.Add(subgroupId))
+					{
+						result.Add(new SquadPersistenceIssue(
+							SquadPersistenceCode.DuplicateSubgroupId,
+							$"Duplicate subgroup id {subgroupId}.",
+							squadId,
+							subgroupId));
+						hasHardError = true;
+						continue;
+					}
+
+					SubgroupSnapshot subgroupSnapshot = new SubgroupSnapshot
+					{
+						Id = subgroupId,
+						DisplayName = subgroupData.displayName
+					};
+
+					for (int k = 0; k < subgroupData.unitIds.Count; k++)
+					{
+						if (!TryParseUnitId(subgroupData.unitIds[k], out UnitId unitId))
+						{
+							result.Add(new SquadPersistenceIssue(
+								SquadPersistenceCode.InvalidUnitId,
+								$"Invalid unit id '{subgroupData.unitIds[k]}'.",
+								squadId,
+								subgroupId));
+							hasHardError = true;
+							continue;
+						}
+
+						if (!unitIds.Add(unitId))
+						{
+							result.Add(new SquadPersistenceIssue(
+								SquadPersistenceCode.DuplicateUnitId,
+								$"Unit {unitId} is listed more than once.",
+								squadId,
+								subgroupId,
+								_unitId: unitId));
+							hasHardError = true;
+							continue;
+						}
+
+						subgroupSnapshot.UnitIds.Add(unitId);
+
+						if (m_UnitExists != null && !m_UnitExists(unitId))
+						{
+							result.Add(new SquadPersistenceIssue(
+								SquadPersistenceCode.MissingUnitReference,
+								$"Unit {unitId} is missing.",
+								squadId,
+								subgroupId,
+								unitId));
+						}
+					}
+
+					if (subgroupSnapshot.UnitIds.Count > m_Rules.MaxUnitsPerSubgroup)
+					{
+						result.Add(new SquadPersistenceIssue(
+							SquadPersistenceCode.SubgroupLimitExceeded,
+							$"Subgroup {subgroupId} has {subgroupSnapshot.UnitIds.Count} units of {m_Rules.MaxUnitsPerSubgroup}.",
+							squadId,
+							subgroupId));
+						hasHardError = true;
+					}
+
+					if (subgroupSnapshot.UnitIds.Count > 0)
+						squadSnapshot.Subgroups.Add(subgroupSnapshot);
+				}
+			}
+
+			int squadUnitCount = 0;
+			for (int j = 0; j < squadSnapshot.Subgroups.Count; j++)
+				squadUnitCount += squadSnapshot.Subgroups[j].UnitIds.Count;
+
+			if (squadUnitCount > m_Rules.MaxUnitsPerSquad)
+			{
+				result.Add(new SquadPersistenceIssue(
+					SquadPersistenceCode.SquadUnitLimitExceeded,
+					$"Squad {squadId} has {squadUnitCount} units of {m_Rules.MaxUnitsPerSquad}.",
+					squadId));
+				hasHardError = true;
+			}
+
+			snapshot.Squads.Add(squadSnapshot);
+		}
+
+		if (!hasHardError
+		    && (result.HasErrors
+		        || snapshot.Squads.Count > 0 && !ValidateSnapshotIntegrity(snapshot, result)))
+		{
+			hasHardError = true;
+		}
+
+		if (hasHardError || result.HasErrors)
+		{
+			result.Success = false;
+			return result;
+		}
+
+		SquadRepository temp = new SquadRepository();
+		try
+		{
+			temp.RestoreSnapshot(snapshot);
+		}
+		catch (Exception exception)
+		{
+			result.Add(new SquadPersistenceIssue(SquadPersistenceCode.InvalidJson, exception.Message));
+			result.Success = false;
+			return result;
+		}
+
+		result.Snapshot = snapshot;
+		result.Success = true;
+		return result;
+	}
+
+	public bool SaveToFile(SquadRepository _repository, string _path, out string _error)
+	{
+		_error = string.Empty;
+		if (string.IsNullOrWhiteSpace(_path))
+		{
+			_error = "Path is empty.";
+			return false;
+		}
+
+		try
+		{
+			string directory = Path.GetDirectoryName(_path);
+			if (!string.IsNullOrWhiteSpace(directory) && !Directory.Exists(directory))
+				Directory.CreateDirectory(directory);
+
+			File.WriteAllText(_path, ToJson(_repository));
+			return true;
+		}
+		catch (Exception exception)
+		{
+			_error = exception.Message;
+			return false;
+		}
+	}
+
+	public SquadLoadResult LoadFromFile(string _path)
+	{
+		if (string.IsNullOrWhiteSpace(_path) || !File.Exists(_path))
+		{
+			SquadLoadResult missing = new SquadLoadResult();
+			missing.Add(new SquadPersistenceIssue(
+				SquadPersistenceCode.IoError,
+				$"File not found: {_path}"));
+			return missing;
+		}
+
+		try
+		{
+			return LoadFromJson(File.ReadAllText(_path));
+		}
+		catch (Exception exception)
+		{
+			SquadLoadResult result = new SquadLoadResult();
+			result.Add(new SquadPersistenceIssue(SquadPersistenceCode.IoError, exception.Message));
+			return result;
+		}
+	}
+
+	public static void Apply(SquadRepository _repository, SquadLoadResult _result)
+	{
+		if (_repository == null || _result == null || !_result.Success || _result.Snapshot == null)
+			return;
+
+		_repository.RestoreSnapshot(_result.Snapshot);
+	}
+
+	private static bool ValidateSnapshotIntegrity(SquadModelSnapshot _snapshot, SquadLoadResult _result)
+	{
+		HashSet<UnitId> units = new HashSet<UnitId>();
+		HashSet<VehicleId> vehicles = new HashSet<VehicleId>();
+
+		for (int i = 0; i < _snapshot.Squads.Count; i++)
+		{
+			SquadSnapshot squad = _snapshot.Squads[i];
+			for (int j = 0; j < squad.Subgroups.Count; j++)
+			{
+				SubgroupSnapshot subgroup = squad.Subgroups[j];
+				for (int k = 0; k < subgroup.UnitIds.Count; k++)
+				{
+					if (!units.Add(subgroup.UnitIds[k]))
+					{
+						_result.Add(new SquadPersistenceIssue(
+							SquadPersistenceCode.DuplicateUnitId,
+							$"Unit {subgroup.UnitIds[k]} is listed more than once.",
+							squad.Id,
+							subgroup.Id,
+							subgroup.UnitIds[k]));
+						return false;
+					}
+				}
+			}
+
+			if (squad.AssignedVehicle.HasValue && !vehicles.Add(squad.AssignedVehicle.Value))
+			{
+				_result.Add(new SquadPersistenceIssue(
+					SquadPersistenceCode.DuplicateVehicleAssignment,
+					$"Vehicle {squad.AssignedVehicle.Value} is assigned more than once.",
+					squad.Id,
+					_vehicleId: squad.AssignedVehicle.Value));
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	private static bool TryParseSquadId(string _value, out SquadId _id)
+	{
+		_id = default;
+		if (!Guid.TryParse(_value, out Guid guid) || guid == Guid.Empty)
+			return false;
+
+		_id = SquadId.FromGuid(guid);
+		return true;
+	}
+
+	private static bool TryParseSubgroupId(string _value, out SubgroupId _id)
+	{
+		_id = default;
+		if (!Guid.TryParse(_value, out Guid guid) || guid == Guid.Empty)
+			return false;
+
+		_id = SubgroupId.FromGuid(guid);
+		return true;
+	}
+
+	private static bool TryParseUnitId(string _value, out UnitId _id)
+	{
+		_id = default;
+		if (!Guid.TryParse(_value, out Guid guid) || guid == Guid.Empty)
+			return false;
+
+		_id = UnitId.FromGuid(guid);
+		return true;
+	}
+
+	private static bool TryParseVehicleId(string _value, out VehicleId _id)
+	{
+		_id = default;
+		if (!Guid.TryParse(_value, out Guid guid) || guid == Guid.Empty)
+			return false;
+
+		_id = VehicleId.FromGuid(guid);
+		return true;
+	}
+
+	private static bool TryParseDeploymentPointId(string _value, out DeploymentPointId _id)
+	{
+		_id = default;
+		if (!Guid.TryParse(_value, out Guid guid) || guid == Guid.Empty)
+			return false;
+
+		_id = DeploymentPointId.FromGuid(guid);
+		return true;
+	}
+}

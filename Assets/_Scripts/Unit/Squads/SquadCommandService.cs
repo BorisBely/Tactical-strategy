@@ -193,6 +193,77 @@ public sealed class SquadCommandService
 		return result;
 	}
 
+	public void ClearHistory()
+	{
+		m_UndoHistory.Clear();
+		m_RedoHistory.Clear();
+	}
+
+	public SquadOperationResult ApplyCasualties(
+		IReadOnlyList<UnitId> _deadUnits,
+		SquadRuntimeStateRepository _runtimeStates)
+	{
+		SquadOperationResult result = new SquadOperationResult();
+		if (_deadUnits == null || _deadUnits.Count == 0)
+		{
+			result.Status = SquadOperationStatus.NoOp;
+			return result;
+		}
+
+		List<UnitId> unique = NormalizeUnits(_deadUnits);
+		List<SquadId> affected = new List<SquadId>(4);
+		HashSet<SquadId> affectedSet = new HashSet<SquadId>();
+
+		for (int i = 0; i < unique.Count; i++)
+		{
+			UnitId unitId = unique[i];
+			if (!m_Repository.TryGetMembership(unitId, out SquadMembership membership))
+				continue;
+
+			SquadDefinition squad = m_Repository.GetSquad(membership.SquadId);
+			if (squad == null)
+				continue;
+
+			m_Repository.TryRemoveUnit(unitId);
+
+			SquadRuntimeState state = _runtimeStates?.GetOrCreate(squad.Id);
+			state?.AddCasualty(unitId);
+
+			for (int j = squad.Subgroups.Count - 1; j >= 0; j--)
+			{
+				SubgroupDefinition subgroup = squad.Subgroups[j];
+				if (subgroup.UnitCount == 0)
+					m_Repository.RemoveSubgroup(squad.Id, subgroup.Id);
+			}
+
+			if (squad.UnitCount == 0)
+			{
+				squad.Lifecycle = SquadLifecycleState.Wiped;
+				if (state != null)
+					state.Lifecycle = SquadLifecycleState.Wiped;
+			}
+			else if (state != null)
+			{
+				state.Lifecycle = squad.Lifecycle;
+			}
+
+			if (affectedSet.Add(squad.Id))
+				affected.Add(squad.Id);
+		}
+
+		if (affected.Count == 0)
+		{
+			result.Status = SquadOperationStatus.NoOp;
+			return result;
+		}
+
+		ClearHistory();
+		result.Status = SquadOperationStatus.Success;
+		result.AffectedSquads = affected.ToArray();
+		FireEvent(SquadChangeKind.Casualties, result.AffectedSquads as SquadId[], false);
+		return result;
+	}
+
 	public SquadOperationResult Undo()
 	{
 		SquadOperationResult result = new SquadOperationResult();
