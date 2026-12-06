@@ -24,6 +24,13 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	private RectTransform m_FreeGrid;
 	private TMP_Text m_FreeCountText;
 	private TMP_Text m_AddSelectedLabel;
+	private TMP_InputField m_ReserveSearch;
+	private Button m_UnitsFilterButton;
+	private Button m_VehiclesFilterButton;
+	private Button m_SortFilterButton;
+	private bool m_ShowUnitsInReserve = true;
+	private bool m_ShowVehiclesInReserve = true;
+	private int m_ReserveSortMode;
 	private readonly HashSet<UnitId> m_ReserveSelection = new HashSet<UnitId>();
 	private readonly List<MissionPrepUnitCellView> m_SubscribedCells = new List<MissionPrepUnitCellView>(24);
 	private UnitId m_ReserveAnchor;
@@ -49,6 +56,15 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	public bool IsInitialized { get; private set; }
 	public int BuiltCardCount => m_BuiltCardCount;
 	public int ReserveSelectionCount => m_ReserveSelection.Count;
+
+	public void SetReserveSearch(string _text)
+	{
+		if (m_ReserveSearch == null)
+			return;
+
+		m_ReserveSearch.SetTextWithoutNotify(_text ?? string.Empty);
+		SyncReserveCells();
+	}
 
 	private void Start()
 	{
@@ -248,7 +264,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		headerLayout.childControlHeight = false;
 		headerLayout.childForceExpandWidth = true;
 		headerLayout.childForceExpandHeight = false;
-		SetLayout(header, -1f, 88f, true, false);
+		SetLayout(header, -1f, 116f, true, false);
 
 		RectTransform topRow = CreateRow("TopRow", header.transform, 28f);
 		CreateButton(topRow, "＋ Отряд", CreateSquadDraft, 78f, 24f);
@@ -267,6 +283,15 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		m_DeploymentButton.gameObject.SetActive(false);
 		m_ActionButton = CreateButton(inspectorRow, "Расформировать", HandleActionClicked, 126f, 22f);
 		m_ActionButton.gameObject.SetActive(false);
+
+		RectTransform filterRow = CreateRow("ReserveTools", header.transform, 24f);
+		m_ReserveSearch = CreateInputField(filterRow, "Поиск резерва", 132f);
+		m_ReserveSearch.onValueChanged.AddListener(_value => SyncReserveCells());
+		m_UnitsFilterButton = CreateButton(filterRow, "Бойцы", ToggleUnitsFilter, 54f, 22f);
+		m_VehiclesFilterButton = CreateButton(filterRow, "Техника", ToggleVehiclesFilter, 58f, 22f);
+		m_SortFilterButton = CreateButton(filterRow, "Имя", ToggleReserveSort, 46f, 22f);
+		CreateButton(filterRow, "×", ResetReserveFilters, 20f, 22f);
+		RefreshReserveFilterButtons();
 
 		BuildFreeMissionSection();
 
@@ -1574,18 +1599,165 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 				out _);
 			bool dead = IsUnitDead(cell.BoundUnitRoot);
 
+			bool matchesFilter = MatchesReserveFilter(cell);
 			MissionPrepSquadReserveState state = cell.GetComponent<MissionPrepSquadReserveState>();
 			if (state == null)
 				state = cell.gameObject.AddComponent<MissionPrepSquadReserveState>();
-			state.Hidden = inMission || dead;
+			state.Hidden = inMission || dead || !matchesFilter;
 
-			bool shouldShow = !inMission && !assigned && !dead;
+			bool shouldShow = !inMission && !assigned && !dead && matchesFilter;
 			if (cell.gameObject.activeSelf != shouldShow)
 				cell.gameObject.SetActive(shouldShow);
 		}
 
+		ApplyVehicleReserveFilter();
+		ApplyReserveSort();
+
 		if (m_BaseContent != null)
 			LayoutRebuilder.ForceRebuildLayoutImmediate(m_BaseContent);
+	}
+
+	private bool MatchesReserveFilter(MissionPrepUnitCellView _cell)
+	{
+		if (_cell == null)
+			return false;
+
+		if (_cell.IsVehicleCell && !m_ShowVehiclesInReserve)
+			return false;
+		if (!_cell.IsVehicleCell && !m_ShowUnitsInReserve)
+			return false;
+
+		string search = m_ReserveSearch != null ? m_ReserveSearch.text : null;
+		if (string.IsNullOrWhiteSpace(search))
+			return true;
+
+		string name = _cell.UnitNameText != null ? _cell.UnitNameText.text : string.Empty;
+		if (string.IsNullOrWhiteSpace(name))
+			name = _cell.name;
+
+		return name.IndexOf(search.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
+	}
+
+	private void ApplyVehicleReserveFilter()
+	{
+		if (m_Spawner == null)
+			return;
+
+		IReadOnlyList<MissionPrepUnitCellView> vehicles = m_Spawner.VehicleCells;
+		for (int i = 0; i < vehicles.Count; i++)
+		{
+			MissionPrepUnitCellView cell = vehicles[i];
+			if (cell == null)
+				continue;
+
+			bool inMission = false;
+			if (cell.BoundVehicle != null && m_System != null)
+			{
+				VehicleId vehicleId = VehiclePersistentId.EnsureFor(cell.BoundVehicle.gameObject);
+				inMission = m_System.MissionRoster.ContainsVehicle(vehicleId);
+			}
+
+			bool show = !inMission && MatchesReserveFilter(cell);
+			MissionPrepVehicleRosterBlock block = cell.GetComponent<MissionPrepVehicleRosterBlock>();
+			if (block == null)
+				block = cell.GetComponentInParent<MissionPrepVehicleRosterBlock>();
+
+			GameObject target = block != null ? block.gameObject : cell.gameObject;
+			if (target.activeSelf != show)
+				target.SetActive(show);
+		}
+	}
+
+	private void ApplyReserveSort()
+	{
+		if (m_BaseContent == null || m_ReserveSortMode == 0)
+			return;
+
+		List<Transform> cells = new List<Transform>(24);
+		List<int> indices = new List<int>(24);
+
+		for (int i = 0; i < m_BaseContent.childCount; i++)
+		{
+			Transform child = m_BaseContent.GetChild(i);
+			if (child == null)
+				continue;
+
+			MissionPrepUnitCellView cell = child.GetComponent<MissionPrepUnitCellView>();
+			if (cell == null || cell.IsVehicleCell || cell.IsInsideSeatSlot)
+				continue;
+
+			cells.Add(child);
+			indices.Add(i);
+		}
+
+		cells.Sort((_a, _b) =>
+		{
+			MissionPrepUnitCellView a = _a.GetComponent<MissionPrepUnitCellView>();
+			MissionPrepUnitCellView b = _b.GetComponent<MissionPrepUnitCellView>();
+			string aName = a != null && a.UnitNameText != null ? a.UnitNameText.text : string.Empty;
+			string bName = b != null && b.UnitNameText != null ? b.UnitNameText.text : string.Empty;
+			return string.Compare(aName, bName, StringComparison.OrdinalIgnoreCase);
+		});
+
+		for (int i = 0; i < cells.Count; i++)
+			cells[i].SetSiblingIndex(indices[i]);
+	}
+
+	private void ToggleUnitsFilter()
+	{
+		m_ShowUnitsInReserve = !m_ShowUnitsInReserve;
+		RefreshReserveFilterButtons();
+		SyncReserveCells();
+	}
+
+	private void ToggleVehiclesFilter()
+	{
+		m_ShowVehiclesInReserve = !m_ShowVehiclesInReserve;
+		RefreshReserveFilterButtons();
+		SyncReserveCells();
+	}
+
+	private void ToggleReserveSort()
+	{
+		m_ReserveSortMode = m_ReserveSortMode == 0 ? 1 : 0;
+		RefreshReserveFilterButtons();
+		SyncReserveCells();
+	}
+
+	private void ResetReserveFilters()
+	{
+		if (m_ReserveSearch != null)
+			m_ReserveSearch.SetTextWithoutNotify(string.Empty);
+
+		m_ShowUnitsInReserve = true;
+		m_ShowVehiclesInReserve = true;
+		m_ReserveSortMode = 0;
+		RefreshReserveFilterButtons();
+		SyncReserveCells();
+	}
+
+	private void RefreshReserveFilterButtons()
+	{
+		ApplyFilterButtonState(m_UnitsFilterButton, m_ShowUnitsInReserve);
+		ApplyFilterButtonState(m_VehiclesFilterButton, m_ShowVehiclesInReserve);
+		ApplyFilterButtonState(m_SortFilterButton, m_ReserveSortMode != 0);
+
+		if (m_SortFilterButton != null)
+		{
+			TMP_Text label = m_SortFilterButton.GetComponentInChildren<TMP_Text>(true);
+			if (label != null)
+				label.text = m_ReserveSortMode == 0 ? "Имя" : "Имя ↓";
+		}
+	}
+
+	private static void ApplyFilterButtonState(Button _button, bool _active)
+	{
+		if (_button == null)
+			return;
+
+		Image image = _button.GetComponent<Image>();
+		if (image != null)
+			image.color = _active ? InventoryUiTheme.UnitCellSelected : InventoryUiTheme.CellBackground;
 	}
 
 	private static bool IsUnitDead(GameObject _unitRoot)
@@ -1826,6 +1998,54 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		return button;
 	}
 
+	private static TMP_InputField CreateInputField(
+		Transform _parent,
+		string _placeholder,
+		float _width)
+	{
+		GameObject root = CreateBackground("ReserveSearch", _parent, InventoryUiTheme.ScrollInset);
+		SetLayout(root, _width, 22f, false, false);
+
+		TMP_InputField input = root.AddComponent<TMP_InputField>();
+		input.targetGraphic = root.GetComponent<Image>();
+		input.lineType = TMP_InputField.LineType.SingleLine;
+		input.characterLimit = 32;
+
+		GameObject textGo = new GameObject("Text", typeof(RectTransform));
+		textGo.transform.SetParent(root.transform, false);
+		RectTransform textRect = textGo.transform as RectTransform;
+		textRect.anchorMin = Vector2.zero;
+		textRect.anchorMax = Vector2.one;
+		textRect.offsetMin = new Vector2(4f, 1f);
+		textRect.offsetMax = new Vector2(-4f, -1f);
+
+		TextMeshProUGUI text = textGo.AddComponent<TextMeshProUGUI>();
+		text.fontSize = 10f;
+		text.color = InventoryUiTheme.PrimaryText;
+		text.raycastTarget = false;
+		text.enableWordWrapping = false;
+		text.overflowMode = TextOverflowModes.Ellipsis;
+
+		GameObject placeholderGo = new GameObject("Placeholder", typeof(RectTransform));
+		placeholderGo.transform.SetParent(root.transform, false);
+		RectTransform placeholderRect = placeholderGo.transform as RectTransform;
+		placeholderRect.anchorMin = Vector2.zero;
+		placeholderRect.anchorMax = Vector2.one;
+		placeholderRect.offsetMin = new Vector2(4f, 1f);
+		placeholderRect.offsetMax = new Vector2(-4f, -1f);
+
+		TextMeshProUGUI placeholder = placeholderGo.AddComponent<TextMeshProUGUI>();
+		placeholder.text = _placeholder;
+		placeholder.fontSize = 10f;
+		placeholder.color = InventoryUiTheme.SectionHeaderText;
+		placeholder.raycastTarget = false;
+		placeholder.enableWordWrapping = false;
+
+		input.textViewport = root.transform as RectTransform;
+		input.textComponent = text;
+		input.placeholder = placeholder;
+		return input;
+	}
 	private static TMP_Text CreateText(
 		Transform _parent,
 		string _text,

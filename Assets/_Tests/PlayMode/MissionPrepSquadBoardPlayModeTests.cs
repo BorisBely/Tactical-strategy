@@ -106,6 +106,54 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 	}
 
 	[UnityTest]
+	public IEnumerator ReserveSearch_HidesNonMatchingUnits()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 60 && spawner.UnitCells.Count == 0; i++)
+			yield return null;
+
+		int initiallyVisible = 0;
+		for (int i = 0; i < spawner.UnitCells.Count; i++)
+		{
+			if (spawner.UnitCells[i] != null && spawner.UnitCells[i].gameObject.activeSelf)
+				initiallyVisible++;
+		}
+
+		Assert.That(initiallyVisible, Is.GreaterThan(0));
+
+		board.SetReserveSearch("__no_such_unit__");
+		yield return null;
+
+		for (int i = 0; i < spawner.UnitCells.Count; i++)
+		{
+			MissionPrepUnitCellView cell = spawner.UnitCells[i];
+			if (cell != null && !cell.IsInsideSeatSlot)
+				Assert.That(cell.gameObject.activeSelf, Is.False);
+		}
+
+		board.SetReserveSearch(string.Empty);
+		yield return null;
+
+		int visibleAfterReset = 0;
+		for (int i = 0; i < spawner.UnitCells.Count; i++)
+		{
+			if (spawner.UnitCells[i] != null && spawner.UnitCells[i].gameObject.activeSelf)
+				visibleAfterReset++;
+		}
+
+		Assert.That(visibleAfterReset, Is.EqualTo(initiallyVisible));
+	}
+	[UnityTest]
 	public IEnumerator ReserveClickAndAddButton_MovesUnitToMission()
 	{
 		MissionPrepSquadBoardController board =

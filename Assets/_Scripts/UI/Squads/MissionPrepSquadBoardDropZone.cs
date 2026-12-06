@@ -20,6 +20,7 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 	private Color m_ActiveColor = new Color(0.3f, 0.55f, 0.38f, 1f);
 	private Color m_InvalidColor = new Color(0.8f, 0.25f, 0.2f, 1f);
 	private bool m_Highlighted;
+	private Image m_InsertionLine;
 
 	public void Configure(
 		Func<MissionPrepUnitCellView, bool> _acceptCell,
@@ -33,6 +34,7 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 		m_OwnsCell = _ownsCell;
 		m_PreviewCell = _previewCell;
 		m_PreviewUnit = _previewUnit;
+		EnsureInsertionLine();
 		m_Background = GetComponent<Image>();
 		if (m_Background != null)
 			m_NormalColor = m_Background.color;
@@ -72,6 +74,42 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 		m_Background.color = _active
 			? (_valid ? m_ActiveColor : m_InvalidColor)
 			: m_NormalColor;
+
+		if (m_InsertionLine != null)
+		{
+			m_InsertionLine.gameObject.SetActive(_active && _valid);
+			m_InsertionLine.color = new Color(0.42f, 0.85f, 0.5f, 0.95f);
+		}
+	}
+
+	private void EnsureInsertionLine()
+	{
+		if (m_InsertionLine != null)
+			return;
+
+		Transform existing = transform.Find("SquadInsertionLine");
+		GameObject lineGo = existing != null
+			? existing.gameObject
+			: new GameObject("SquadInsertionLine", typeof(RectTransform), typeof(Image));
+
+		if (existing == null)
+			lineGo.transform.SetParent(transform, false);
+
+		RectTransform rect = lineGo.transform as RectTransform;
+		rect.anchorMin = new Vector2(0f, 1f);
+		rect.anchorMax = new Vector2(1f, 1f);
+		rect.pivot = new Vector2(0.5f, 1f);
+		rect.anchoredPosition = Vector2.zero;
+		rect.sizeDelta = new Vector2(0f, 2f);
+
+		m_InsertionLine = lineGo.GetComponent<Image>();
+		if (m_InsertionLine == null)
+			m_InsertionLine = lineGo.AddComponent<Image>();
+
+		InventorySlotUiUtility.EnsureImageCanRenderSolidColor(m_InsertionLine);
+		m_InsertionLine.color = new Color(0.42f, 0.85f, 0.5f, 0.95f);
+		m_InsertionLine.raycastTarget = false;
+		lineGo.SetActive(false);
 	}
 
 	public void OnDrop(PointerEventData _eventData)

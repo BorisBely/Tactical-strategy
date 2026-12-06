@@ -24,7 +24,10 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 	private RectTransform m_MarkerRoot;
 	private int m_BuiltCardCount;
 	private bool m_Initialized;
+	private bool m_HideDestroyed;
+	private SquadId m_HoveredSquad;
 	private Vector2 m_LastScreenSize;
+	private Button m_DestroyedFilterButton;
 	private int m_LastDigit;
 	private float m_LastDigitTime = -1f;
 
@@ -151,13 +154,44 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		background.color = new Color(0.07f, 0.07f, 0.07f, 0.88f);
 		background.raycastTarget = true;
 
+		GameObject toolbar = new GameObject("Toolbar", typeof(RectTransform));
+		toolbar.transform.SetParent(panel.transform, false);
+		RectTransform toolbarRect = toolbar.transform as RectTransform;
+		toolbarRect.anchorMin = new Vector2(0f, 1f);
+		toolbarRect.anchorMax = new Vector2(1f, 1f);
+		toolbarRect.pivot = new Vector2(0.5f, 1f);
+		toolbarRect.anchoredPosition = Vector2.zero;
+		toolbarRect.sizeDelta = new Vector2(0f, 24f);
+		Image toolbarImage = toolbar.AddComponent<Image>();
+		InventorySlotUiUtility.EnsureImageCanRenderSolidColor(toolbarImage);
+		toolbarImage.color = InventoryUiTheme.TitleBar;
+		toolbarImage.raycastTarget = true;
+		HorizontalLayoutGroup toolbarLayout = toolbar.AddComponent<HorizontalLayoutGroup>();
+		toolbarLayout.spacing = 3f;
+		toolbarLayout.padding = new RectOffset(3, 3, 3, 3);
+		toolbarLayout.childControlWidth = true;
+		toolbarLayout.childControlHeight = true;
+		toolbarLayout.childForceExpandWidth = false;
+		toolbarLayout.childForceExpandHeight = false;
+		toolbarLayout.childAlignment = TextAnchor.MiddleLeft;
+
+		CreateButton(toolbar.transform, "+ Отряд", CreateSquadFromSelection, 64f, 18f, InventoryUiTheme.CellBackground);
+		m_DestroyedFilterButton = CreateButton(
+			toolbar.transform,
+			"Все",
+			ToggleDestroyedFilter,
+			42f,
+			18f,
+			InventoryUiTheme.CellBackground);
+		CreateText(toolbar.transform, "Отряды", 10f, TextAlignmentOptions.MidlineRight, InventoryUiTheme.SectionHeaderText, true);
+
 		GameObject viewport = new GameObject("Viewport", typeof(RectTransform));
 		viewport.transform.SetParent(panel.transform, false);
 		RectTransform viewportRect = viewport.transform as RectTransform;
 		viewportRect.anchorMin = Vector2.zero;
 		viewportRect.anchorMax = Vector2.one;
 		viewportRect.offsetMin = new Vector2(3f, 3f);
-		viewportRect.offsetMax = new Vector2(-3f, -3f);
+		viewportRect.offsetMax = new Vector2(-3f, -29f);
 		viewport.AddComponent<RectMask2D>();
 		Image viewportImage = viewport.AddComponent<Image>();
 		InventorySlotUiUtility.EnsureImageCanRenderSolidColor(viewportImage);
@@ -195,6 +229,36 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		m_Scroll.scrollSensitivity = 30f;
 	}
 
+	private void CreateSquadFromSelection()
+	{
+		if (m_System == null)
+			return;
+
+		IReadOnlyList<UnitId> selected = m_System.Selection.GetSelectedUnitIds();
+		if (selected.Count == 0)
+			return;
+
+		List<UnitId> units = new List<UnitId>(selected.Count);
+		for (int i = 0; i < selected.Count; i++)
+			units.Add(selected[i]);
+
+		m_System.Commands.Execute(SquadOperationRequest.CreateSquad(units));
+	}
+
+	private void ToggleDestroyedFilter()
+	{
+		m_HideDestroyed = !m_HideDestroyed;
+		if (m_DestroyedFilterButton != null)
+		{
+			TMP_Text label = m_DestroyedFilterButton.GetComponentInChildren<TMP_Text>(true);
+			if (label != null)
+				label.text = m_HideDestroyed ? "Живые" : "Все";
+		}
+
+		RefreshCards();
+		UpdateCardVisuals();
+		RefreshMarkers();
+	}
 	private void UpdatePanelSize()
 	{
 		if (m_PanelRoot == null)
@@ -240,6 +304,9 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 				continue;
 
 			if (squad.Lifecycle == SquadLifecycleState.Draft && squad.UnitCount == 0)
+				continue;
+
+			if (m_HideDestroyed && squad.Lifecycle == SquadLifecycleState.Wiped)
 				continue;
 
 			BuildCard(squad);
@@ -716,7 +783,6 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			return;
 
 		SquadRepository repository = m_System.Repository;
-		bool alwaysShowUnits = m_System.Rules.ShowUnitMapMarkers == UnitMarkerVisibility.Always;
 
 		for (int i = 0; i < repository.Order.Count; i++)
 		{
@@ -727,21 +793,16 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			if (squad.Lifecycle == SquadLifecycleState.Draft && squad.UnitCount == 0)
 				continue;
 
-			CreateSquadMarker(squad);
-
-			SquadSelectionState state = m_System.Selection.GetSquadState(squad.Id);
-			if (!alwaysShowUnits
-			    && state != SquadSelectionState.Full
-			    && state != SquadSelectionState.Partial)
-			{
+			if (m_HideDestroyed && squad.Lifecycle == SquadLifecycleState.Wiped)
 				continue;
-			}
+
+			CreateSquadMarker(squad);
 
 			for (int j = 0; j < squad.Subgroups.Count; j++)
 			{
 				SubgroupDefinition subgroup = squad.Subgroups[j];
 				for (int k = 0; k < subgroup.UnitIds.Count; k++)
-					CreateUnitMarker(subgroup.UnitIds[k]);
+					CreateUnitMarker(squad.Id, subgroup.UnitIds[k]);
 			}
 		}
 	}
@@ -779,10 +840,25 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		view.Image = button.GetComponent<Image>();
 		view.BaseColor = view.Image.color;
 		view.Outline = EnsureOutline(view.Image);
+
+		SquadMarkerHover hover = button.gameObject.AddComponent<SquadMarkerHover>();
+		SquadId squadId = _squad.Id;
+		hover.HoverChanged = hovering =>
+		{
+			if (hovering)
+			{
+				m_HoveredSquad = squadId;
+			}
+			else if (m_HoveredSquad == squadId)
+			{
+				m_HoveredSquad = default;
+			}
+		};
+
 		m_SquadMarkers.Add(view);
 	}
 
-	private void CreateUnitMarker(UnitId _unitId)
+	private void CreateUnitMarker(SquadId _squadId, UnitId _unitId)
 	{
 		Button button = CreateMarkerButton(
 			ResolveUnitInitial(_unitId),
@@ -790,6 +866,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			() => SelectUnitFromUi(_unitId),
 			InventoryUiTheme.UnitCellNormal);
 		UnitMarkerView view = new UnitMarkerView();
+		view.SquadId = _squadId;
 		view.UnitId = _unitId;
 		view.Button = button;
 		view.Image = button.GetComponent<Image>();
@@ -846,7 +923,8 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		for (int i = 0; i < m_UnitMarkers.Count; i++)
 		{
 			UnitMarkerView marker = m_UnitMarkers[i];
-			if (!TryResolveUnitPosition(marker.UnitId, out Vector3 world))
+			if (!ShouldShowUnitMarker(marker.SquadId)
+			    || !TryResolveUnitPosition(marker.UnitId, out Vector3 world))
 			{
 				marker.Button.gameObject.SetActive(false);
 				continue;
@@ -1012,9 +1090,23 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 	private void HandleSelectionChanged()
 	{
 		UpdateCardVisuals();
-		RefreshMarkers();
 		UpdateMarkerVisuals();
 		EnsureSelectionVisible();
+	}
+
+	private bool ShouldShowUnitMarker(SquadId _squadId)
+	{
+		if (m_System == null)
+			return false;
+
+		if (m_System.Rules.ShowUnitMapMarkers == UnitMarkerVisibility.Always)
+			return true;
+
+		if (m_HoveredSquad == _squadId)
+			return true;
+
+		SquadSelectionState state = m_System.Selection.GetSquadState(_squadId);
+		return state == SquadSelectionState.Full || state == SquadSelectionState.Partial;
 	}
 
 	private static int ReadDigit(Keyboard _keyboard)
@@ -1229,6 +1321,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 
 	private sealed class UnitMarkerView
 	{
+		public SquadId SquadId;
 		public UnitId UnitId;
 		public Button Button;
 		public Image Image;
