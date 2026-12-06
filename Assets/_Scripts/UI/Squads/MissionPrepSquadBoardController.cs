@@ -39,6 +39,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	private SquadId m_EditorSquad;
 	private SubgroupId m_EditorSubgroup;
 	private UnitId m_EditorUnit;
+	private UnitId m_LastClickedUnit;
+	private float m_LastClickTime = -1f;
 
 	public bool IsInitialized { get; private set; }
 	public int BuiltCardCount => m_BuiltCardCount;
@@ -281,7 +283,20 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		SetLayout(reserve, -1f, 30f, true, false);
 		CreateTextStretch(reserve.transform, "Перетащите сюда, чтобы исключить из миссии", 11f, TextAlignmentOptions.Midline, InventoryUiTheme.SectionHeaderText);
 		MissionPrepSquadBoardDropZone reserveZone = reserve.AddComponent<MissionPrepSquadBoardDropZone>();
-		reserveZone.Configure(_cell => TryDropCellToReserve(_cell), HandleDropUnitToReserve);
+		reserveZone.Configure(
+			_cell => TryDropCellToReserve(_cell),
+			HandleDropUnitToReserve,
+			null,
+			_cell =>
+			{
+				UnitId unitId = ResolveCellUnitId(_cell);
+				return !unitId.IsEmpty && PreviewUnitRequest(
+					unitId,
+					SquadOperationRequest.RemoveUnitsFromMission(new[] { unitId }));
+			},
+			unitId => PreviewUnitRequest(
+				unitId,
+				SquadOperationRequest.RemoveUnitsFromMission(new[] { unitId })));
 	}
 
 	private void BuildFreeMissionSection()
@@ -303,6 +318,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		RectTransform header = CreateRow("FreeHeader", section.transform, 22f);
 		header.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
 		CreateText(header, "Свободные на миссии", 11f, TextAlignmentOptions.MidlineLeft, InventoryUiTheme.PrimaryText, true);
+		CreateButton(header, "+", HandleAddSelectedToMission, 20f, 20f);
 		m_FreeCountText = CreateText(header, "0", 11f, TextAlignmentOptions.MidlineRight, InventoryUiTheme.SectionHeaderText, false, 34f);
 
 		GameObject grid = new GameObject("FreeGrid", typeof(RectTransform));
@@ -320,7 +336,18 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		MissionPrepSquadBoardDropZone zone = section.AddComponent<MissionPrepSquadBoardDropZone>();
 		zone.Configure(
 			TryAddCellToMission,
-			TryRemoveUnitToMissionFree);
+			TryRemoveUnitToMissionFree,
+			null,
+			_cell =>
+			{
+				UnitId unitId = ResolveCellUnitId(_cell);
+				return !unitId.IsEmpty && PreviewUnitRequest(
+					unitId,
+					SquadOperationRequest.AddUnitsToMission(new[] { unitId }));
+			},
+			unitId => PreviewUnitRequest(
+				unitId,
+				SquadOperationRequest.RemoveUnits(new[] { unitId })));
 	}
 
 	private void RefreshFreeMissionSection()
@@ -374,14 +401,18 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			if (drag != null && drag.ConsumeSuppressedClick())
 				return;
 
-			HandleFreeUnitClicked(unitId);
+			bool doubleClick = unitId == m_LastClickedUnit
+			                   && Time.unscaledTime - m_LastClickTime <= 0.3f;
+			m_LastClickedUnit = unitId;
+			m_LastClickTime = doubleClick ? -1f : Time.unscaledTime;
+			HandleFreeUnitClicked(unitId, doubleClick);
 		});
 
 		SquadBoardUnitDrag unitDrag = buttonGo.AddComponent<SquadBoardUnitDrag>();
 		unitDrag.Configure(this, unitId);
 	}
 
-	private void HandleFreeUnitClicked(UnitId _unitId)
+	private void HandleFreeUnitClicked(UnitId _unitId, bool _openEquipment)
 	{
 		m_EditorKind = EditorSelectionKind.FreeUnit;
 		m_EditorSquad = default;
@@ -389,8 +420,35 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		m_EditorUnit = _unitId;
 		RefreshInspector();
 
-		if (UnitPersistentId.TryResolve(_unitId, out GameObject unitRoot) && unitRoot != null)
+		if (_openEquipment
+		    && UnitPersistentId.TryResolve(_unitId, out GameObject unitRoot)
+		    && unitRoot != null)
+		{
 			m_Screen?.SelectUnitForEditing(unitRoot);
+		}
+	}
+
+	private void HandleAddSelectedToMission()
+	{
+		if (m_Screen == null || m_System == null)
+			return;
+
+		GameObject root = m_Screen.CurrentUnitRoot;
+		if (root == null)
+		{
+			m_LastMessage = "Выберите бойца в резерве";
+			m_LastMessageIsError = true;
+			RefreshStatus();
+			return;
+		}
+
+		UnitId unitId = UnitPersistentId.EnsureFor(root);
+		if (unitId.IsEmpty)
+			return;
+
+		SquadOperationResult result = m_System.Commands.Execute(
+			SquadOperationRequest.AddUnitsToMission(new[] { unitId }));
+		ApplyResult(result);
 	}
 
 	private bool TryAddCellToMission(MissionPrepUnitCellView _cell)
@@ -471,7 +529,12 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		MissionPrepSquadBoardDropZone headerZone = header.AddComponent<MissionPrepSquadBoardDropZone>();
 		headerZone.Configure(
 			_cell => TryDropCellToSquad(_cell, squadId),
-			_unitId => TryDropUnitToSquad(_unitId, squadId));
+			_unitId => TryDropUnitToSquad(_unitId, squadId),
+			null,
+			_cell => PreviewCellToSquad(_cell, squadId),
+			_unitId => PreviewUnitRequest(
+				_unitId,
+				SquadOperationRequest.MoveUnits(new[] { _unitId }, squadId)));
 
 		SquadCardProjection projection = SquadLayoutProjector.Project(_squad, m_System.Rules);
 		if (projection.Rows.Count == 0)
@@ -484,7 +547,12 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			MissionPrepSquadBoardDropZone emptyZone = empty.AddComponent<MissionPrepSquadBoardDropZone>();
 			emptyZone.Configure(
 				_cell => TryDropCellToSquad(_cell, squadId),
-				_unitId => TryDropUnitToSquad(_unitId, squadId));
+				_unitId => TryDropUnitToSquad(_unitId, squadId),
+				null,
+				_cell => PreviewCellToSquad(_cell, squadId),
+				_unitId => PreviewUnitRequest(
+					_unitId,
+					SquadOperationRequest.MoveUnits(new[] { _unitId }, squadId)));
 		}
 
 		for (int i = 0; i < projection.Rows.Count; i++)
@@ -515,7 +583,12 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		MissionPrepSquadBoardDropZone addZone = add.AddComponent<MissionPrepSquadBoardDropZone>();
 		addZone.Configure(
 			_cell => TryDropCellToNewSubgroup(_cell, squadId),
-			_unitId => TryDropUnitToNewSubgroup(_unitId, squadId));
+			_unitId => TryDropUnitToNewSubgroup(_unitId, squadId),
+			null,
+			_cell => PreviewCellToNewSubgroup(_cell, squadId),
+			_unitId => PreviewUnitRequest(
+				_unitId,
+				SquadOperationRequest.MoveUnitsToNewSubgroup(new[] { _unitId }, squadId)));
 	}
 
 	private void BuildSubgroupBlock(Transform _parent, SquadDefinition _squad, SquadSubgroupProjection _subgroup)
@@ -538,7 +611,12 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		MissionPrepSquadBoardDropZone blockZone = block.AddComponent<MissionPrepSquadBoardDropZone>();
 		blockZone.Configure(
 			_cell => TryDropCellToSubgroup(_cell, squadId, subgroupId),
-			_unitId => TryDropUnitToSubgroup(_unitId, squadId, subgroupId));
+			_unitId => TryDropUnitToSubgroup(_unitId, squadId, subgroupId),
+			null,
+			_cell => PreviewCellToSubgroup(_cell, squadId, subgroupId),
+			_unitId => PreviewUnitRequest(
+				_unitId,
+				SquadOperationRequest.MoveUnits(new[] { _unitId }, squadId, subgroupId)));
 
 		RectTransform header = CreateRow("SubgroupHeader", block.transform, 18f);
 		header.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
@@ -614,7 +692,11 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			if (drag != null && drag.ConsumeSuppressedClick())
 				return;
 
-			HandleUnitClicked(unitId, squadId, subgroupId);
+			bool doubleClick = unitId == m_LastClickedUnit
+			                   && Time.unscaledTime - m_LastClickTime <= 0.3f;
+			m_LastClickedUnit = unitId;
+			m_LastClickTime = doubleClick ? -1f : Time.unscaledTime;
+			HandleUnitClicked(unitId, squadId, subgroupId, doubleClick);
 		});
 
 		SquadBoardUnitDrag unitDrag = buttonGo.AddComponent<SquadBoardUnitDrag>();
@@ -629,10 +711,19 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		MissionPrepSquadBoardDropZone zone = slot.AddComponent<MissionPrepSquadBoardDropZone>();
 		zone.Configure(
 			_cell => TryDropCellToSubgroup(_cell, squadId, subgroupId),
-			_unitId => TryDropUnitToSubgroup(_unitId, squadId, subgroupId));
+			_unitId => TryDropUnitToSubgroup(_unitId, squadId, subgroupId),
+			null,
+			_cell => PreviewCellToSubgroup(_cell, squadId, subgroupId),
+			_unitId => PreviewUnitRequest(
+				_unitId,
+				SquadOperationRequest.MoveUnits(new[] { _unitId }, squadId, subgroupId)));
 	}
 
-	private void HandleUnitClicked(UnitId _unitId, SquadId _squadId, SubgroupId _subgroupId)
+	private void HandleUnitClicked(
+		UnitId _unitId,
+		SquadId _squadId,
+		SubgroupId _subgroupId,
+		bool _openEquipment)
 	{
 		m_EditorKind = EditorSelectionKind.Unit;
 		m_EditorSquad = _squadId;
@@ -640,8 +731,12 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		m_EditorUnit = _unitId;
 		RefreshInspector();
 
-		if (UnitPersistentId.TryResolve(_unitId, out GameObject unitRoot) && unitRoot != null)
+		if (_openEquipment
+		    && UnitPersistentId.TryResolve(_unitId, out GameObject unitRoot)
+		    && unitRoot != null)
+		{
 			m_Screen?.SelectUnitForEditing(unitRoot);
+		}
 	}
 
 	private void SelectSquad(SquadId _squadId)
@@ -728,7 +823,11 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		}
 
 		MissionPrepSquadBoardDropZone zone = drop.AddComponent<MissionPrepSquadBoardDropZone>();
-		zone.Configure(_cell => TryDropCellToSquadVehicle(_cell, _squad.Id));
+		zone.Configure(
+			_cell => TryDropCellToSquadVehicle(_cell, _squad.Id),
+			null,
+			null,
+			_cell => PreviewCellVehicle(_cell, _squad.Id));
 	}
 
 	private bool TryDropCellToSquadVehicle(MissionPrepUnitCellView _cell, SquadId _squadId)
@@ -822,6 +921,60 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			return "машина";
 
 		return name.Length > 7 ? name.Substring(0, 7) : name;
+	}
+
+	private bool PreviewUnitRequest(UnitId _unitId, SquadOperationRequest _request)
+	{
+		if (m_System == null || _unitId.IsEmpty)
+			return false;
+
+		SquadOperationPreview preview = m_System.Commands.Preview(_request);
+		return preview.CanApply || preview.Status == SquadOperationStatus.NoOp;
+	}
+
+	private bool PreviewCellRequest(MissionPrepUnitCellView _cell, SquadOperationRequest _request)
+	{
+		UnitId unitId = ResolveCellUnitId(_cell);
+		return !unitId.IsEmpty && PreviewUnitRequest(unitId, _request);
+	}
+
+	private bool PreviewCellToSquad(MissionPrepUnitCellView _cell, SquadId _squadId)
+	{
+		UnitId unitId = ResolveCellUnitId(_cell);
+		return !unitId.IsEmpty
+		       && PreviewUnitRequest(unitId, SquadOperationRequest.MoveUnits(new[] { unitId }, _squadId));
+	}
+
+	private bool PreviewCellToSubgroup(MissionPrepUnitCellView _cell, SquadId _squadId, SubgroupId _subgroupId)
+	{
+		UnitId unitId = ResolveCellUnitId(_cell);
+		return !unitId.IsEmpty
+		       && PreviewUnitRequest(
+			       unitId,
+			       SquadOperationRequest.MoveUnits(new[] { unitId }, _squadId, _subgroupId));
+	}
+
+	private bool PreviewCellToNewSubgroup(MissionPrepUnitCellView _cell, SquadId _squadId)
+	{
+		UnitId unitId = ResolveCellUnitId(_cell);
+		return !unitId.IsEmpty
+		       && PreviewUnitRequest(
+			       unitId,
+			       SquadOperationRequest.MoveUnitsToNewSubgroup(new[] { unitId }, _squadId));
+	}
+
+	private bool PreviewCellVehicle(MissionPrepUnitCellView _cell, SquadId _squadId)
+	{
+		if (m_System == null || _cell == null || _cell.BoundVehicle == null)
+			return false;
+
+		VehicleId vehicleId = VehiclePersistentId.EnsureFor(_cell.BoundVehicle.gameObject);
+		if (vehicleId.IsEmpty)
+			return false;
+
+		SquadOperationPreview preview = m_System.Commands.Preview(
+			SquadOperationRequest.AssignVehicle(_squadId, vehicleId));
+		return preview.CanApply || preview.Status == SquadOperationStatus.NoOp;
 	}
 
 	private bool TryDropUnitToSquad(UnitId _unitId, SquadId _squadId)
@@ -1380,6 +1533,12 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 			case SquadValidationCode.VehicleReassignmentBlocked:
 				return "Сначала освободите машину";
+
+			case SquadValidationCode.VehicleAssignedToSquad:
+				return "Сначала открепите машину от отряда";
+
+			case SquadValidationCode.MissionInvariantViolation:
+				return "Нарушен состав миссии";
 
 			case SquadValidationCode.UndoUnavailable:
 				return "Нечего отменять";

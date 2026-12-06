@@ -180,16 +180,17 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		if (zone == m_HighlightedZone)
 			return;
 
-		m_HighlightedZone?.SetDragHighlight(false);
+		m_HighlightedZone?.SetDragHighlight(false, true);
 		m_HighlightedZone = zone;
-		m_HighlightedZone?.SetDragHighlight(true);
+		if (m_HighlightedZone != null)
+			m_HighlightedZone.SetDragHighlight(true, m_HighlightedZone.CanAcceptUnitPreview(m_UnitId));
 	}
 
 	private void ClearHighlight()
 	{
 		if (m_HighlightedZone != null)
 		{
-			m_HighlightedZone.SetDragHighlight(false);
+			m_HighlightedZone.SetDragHighlight(false, true);
 			m_HighlightedZone = null;
 		}
 	}

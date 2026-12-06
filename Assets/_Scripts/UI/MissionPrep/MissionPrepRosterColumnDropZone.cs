@@ -54,11 +54,26 @@ public sealed class MissionPrepRosterColumnDropZone : MonoBehaviour,
 		return root.IsChildOf(m_Content);
 	}
 
-	public void SetDragHighlight(bool _active)
+	public bool CanAcceptPreview(MissionPrepUnitCellView _cell)
+	{
+		return m_Content != null && _cell != null;
+	}
+
+	public void SetDragHighlight(bool _active, bool _valid)
 	{
 		EnsureHighlightGraphic();
-		if (m_Highlight != null)
-			m_Highlight.color = _active ? m_ActiveColor : m_NormalColor;
+		if (m_Highlight == null)
+			return;
+
+		if (!_active)
+		{
+			m_Highlight.color = m_NormalColor;
+			return;
+		}
+
+		m_Highlight.color = _valid
+			? m_ActiveColor
+			: new Color(0.8f, 0.25f, 0.2f, 0.28f);
 	}
 
 	public static void ClearAllHighlights()

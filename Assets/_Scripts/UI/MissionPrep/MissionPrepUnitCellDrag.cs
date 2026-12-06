@@ -349,16 +349,17 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 		if (column == m_HighlightedColumn)
 			return;
 
-		m_HighlightedColumn?.SetDragHighlight(false);
+		m_HighlightedColumn?.SetDragHighlight(false, true);
 		m_HighlightedColumn = column;
-		m_HighlightedColumn?.SetDragHighlight(true);
+		if (m_HighlightedColumn != null)
+			m_HighlightedColumn.SetDragHighlight(true, m_HighlightedColumn.CanAcceptPreview(m_Cell));
 	}
 
 	private void ClearColumnDropHighlight()
 	{
 		if (m_HighlightedColumn != null)
 		{
-			m_HighlightedColumn.SetDragHighlight(false);
+			m_HighlightedColumn.SetDragHighlight(false, true);
 			m_HighlightedColumn = null;
 		}
 	}

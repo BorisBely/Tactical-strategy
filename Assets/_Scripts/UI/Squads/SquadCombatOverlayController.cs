@@ -675,7 +675,8 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		for (int i = 0; i < m_Cards.Count; i++)
 		{
 			CardView card = m_Cards[i];
-			if (m_System.Selection.GetSquadState(card.SquadId) == SquadSelectionState.None)
+			SquadSelectionState state = m_System.Selection.GetSquadState(card.SquadId);
+			if (state != SquadSelectionState.Full && state != SquadSelectionState.Partial)
 				continue;
 
 			EnsureVisible(card.Rect);
