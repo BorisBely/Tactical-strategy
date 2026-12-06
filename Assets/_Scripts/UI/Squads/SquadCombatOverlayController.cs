@@ -8,10 +8,10 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public sealed class SquadCombatOverlayController : MonoBehaviour
 {
-	private const float c_PanelWidth = 226f;
+	private const float c_PanelWidth = 236f;
 	private const float c_PanelMaxHeight = 620f;
-	private const float c_UnitButtonSize = 22f;
-	private const float c_SubgroupWidth = 50f;
+	private const float c_UnitButtonSize = 24f;
+	private const float c_SubgroupWidth = 54f;
 	private const float c_RowLabelWidth = 16f;
 	private const float c_MarkerSizeSquad = 26f;
 	private const float c_MarkerSizeUnit = 14f;

@@ -76,7 +76,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		}
 
 		m_LastScreenOpen = open;
-		if (!open)
+		if (!open || GameInputGate.ShouldBlockGameplayInput())
 			return;
 
 		Keyboard keyboard = Keyboard.current;

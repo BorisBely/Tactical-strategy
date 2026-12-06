@@ -59,6 +59,52 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 	}
 
 	[UnityTest]
+	public IEnumerator Acceptance_NineUnitsInSquad_SplitIntoFourFourOne()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 60 && spawner.UnitCells.Count == 0; i++)
+			yield return null;
+
+		List<UnitId> units = new List<UnitId>();
+		for (int i = 0; i < spawner.UnitCells.Count && units.Count < 9; i++)
+		{
+			MissionPrepUnitCellView cell = spawner.UnitCells[i];
+			if (cell != null && cell.BoundUnitRoot != null)
+				units.Add(UnitPersistentId.EnsureFor(cell.BoundUnitRoot));
+		}
+
+		while (units.Count < 9)
+			units.Add(UnitId.New());
+
+		SquadSystem system = SquadSystem.Instance;
+		SquadOperationResult result = system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(units));
+
+		Assert.That(result.IsSuccess, Is.True);
+
+		SquadDefinition squad = system.Repository.GetSquadAt(0);
+		Assert.That(squad, Is.Not.Null);
+		Assert.That(squad.SubgroupCount, Is.EqualTo(3));
+		Assert.That(squad.Subgroups[0].UnitCount, Is.EqualTo(4));
+		Assert.That(squad.Subgroups[1].UnitCount, Is.EqualTo(4));
+		Assert.That(squad.Subgroups[2].UnitCount, Is.EqualTo(1));
+		Assert.That(board.BuiltCardCount, Is.EqualTo(1));
+	}
+
+	[UnityTest]
 	public IEnumerator Board_HidesUnitFromReserveAfterDrop()
 	{
 		MissionPrepSquadBoardController board =
