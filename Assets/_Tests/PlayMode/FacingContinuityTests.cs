@@ -614,6 +614,204 @@ public sealed class FacingContinuityTests
 	}
 
 	[UnityTest]
+	public IEnumerator HighReadyWalk_HoldsAimUpperBodyLayer_NoPitch()
+	{
+		GameObject shooter = SpawnArmed(Vector3.zero, Quaternion.identity);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands =
+			shooter.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		TargetSelector selector = shooter.GetComponentInChildren<TargetSelector>(true);
+		UnitNavLocomotionDriver driver =
+			shooter.GetComponentInChildren<UnitNavLocomotionDriver>(true);
+		UnitWeaponAiming aiming = shooter.GetComponentInChildren<UnitWeaponAiming>(true);
+		UnitEquippedWeaponPose equippedPose =
+			shooter.GetComponentInChildren<UnitEquippedWeaponPose>(true);
+		UnitSpineHorizontalAim spine =
+			shooter.GetComponentInChildren<UnitSpineHorizontalAim>(true);
+		Animator animator = shooter.GetComponentInChildren<Animator>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(selector, Is.Not.Null, "armed unit has no TargetSelector");
+		Assert.That(driver, Is.Not.Null, "armed unit has no locomotion driver");
+		Assert.That(aiming, Is.Not.Null, "armed unit has no weapon aiming");
+		Assert.That(equippedPose, Is.Not.Null, "armed unit has no equipped pose");
+		Assert.That(animator, Is.Not.Null, "armed unit has no animator");
+
+		ForceNearPresentation(shooter);
+		hands.SetPoseModeWanted(WeaponPoseMode.HighReady, true);
+		yield return WaitUntil(
+			() => hands.EffectivePoseState == WeaponPoseState.HighReady &&
+			      equippedPose.TargetPose == WeaponPoseState.HighReady,
+			"high ready pose", 5f);
+
+		m_Target = new GameObject("FacingHighReadyAimTarget");
+		Vector3 targetPosition = new Vector3(0f, 0f, 10f);
+		m_Target.transform.position = targetPosition;
+		selector.SetSelectedTargetForDiagnostics(
+			m_Target.transform,
+			targetPosition + Vector3.up * 1.2f);
+		selector.enabled = false;
+
+		Assert.That(
+			driver.IssueNavOrder(new Vector3(10f, 0f, 0f), UnitNavLocomotionDriver.MoveTier.Walk),
+			Is.True,
+			"walk order was rejected");
+		yield return WaitUntil(
+			() => shooter.transform.position.x > 1f && animator.GetFloat("NavSpeed") >= 0.1f,
+			"high ready walk", 6f);
+		yield return new WaitForSeconds(1f);
+
+		int aimLayer = animator.GetLayerIndex("Aim_Point_U90-D90");
+		Assert.That(aimLayer, Is.GreaterThanOrEqualTo(0), "aim point layer not found");
+		float aimWeight = animator.GetLayerWeight(aimLayer);
+		float aimPitch = animator.GetFloat("AimPitch");
+		Debug.Log(
+			$"[HighReadyWalkAimLayer] aimW={aimWeight:F2} aimPitch={aimPitch:F3} " +
+			$"torsoW={aiming.AimTorsoLayerWeight:F2} torsoPitch={aiming.AimTorsoPitch01:F2} " +
+			$"spinePitch={(spine != null && spine.CombatAimPitchActive)} " +
+			$"nav={animator.GetFloat("NavSpeed"):F2}");
+
+		Assert.That(aimWeight, Is.GreaterThan(0.9f), "HighReady walk must hold the aim upper-body layer");
+		Assert.That(Mathf.Abs(aimPitch), Is.LessThan(0.02f), "HighReady walk must not drive AimPitch");
+		Assert.That(aiming.AimTorsoLayerWeight, Is.LessThan(0.01f), "HighReady walk must not drive the torso pitch layer");
+		Assert.That(spine == null || !spine.CombatAimPitchActive, "HighReady walk must not drive spine aim pitch");
+		Assert.That(hands.IsWeaponReadyToFire(), Is.False, "HighReady walk must stay unable to fire");
+	}
+
+	[UnityTest]
+	public IEnumerator LowReadyWalk_NoTarget_HoldsAimUpperBodyLayer()
+	{
+		GameObject shooter = SpawnArmed(Vector3.zero, Quaternion.identity);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands =
+			shooter.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		TargetSelector selector = shooter.GetComponentInChildren<TargetSelector>(true);
+		UnitNavLocomotionDriver driver =
+			shooter.GetComponentInChildren<UnitNavLocomotionDriver>(true);
+		UnitWeaponAiming aiming = shooter.GetComponentInChildren<UnitWeaponAiming>(true);
+		UnitEquippedWeaponPose equippedPose =
+			shooter.GetComponentInChildren<UnitEquippedWeaponPose>(true);
+		UnitSpineHorizontalAim spine =
+			shooter.GetComponentInChildren<UnitSpineHorizontalAim>(true);
+		Animator animator = shooter.GetComponentInChildren<Animator>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(selector, Is.Not.Null, "armed unit has no TargetSelector");
+		Assert.That(driver, Is.Not.Null, "armed unit has no locomotion driver");
+		Assert.That(aiming, Is.Not.Null, "armed unit has no weapon aiming");
+		Assert.That(equippedPose, Is.Not.Null, "armed unit has no equipped pose");
+		Assert.That(animator, Is.Not.Null, "armed unit has no animator");
+
+		ForceNearPresentation(shooter);
+		selector.SetSelectedTargetForDiagnostics(null, Vector3.zero);
+		selector.enabled = false;
+
+		hands.SetPoseModeWanted(WeaponPoseMode.LowReady, true);
+		yield return WaitUntil(
+			() => hands.EffectivePoseState == WeaponPoseState.LowReady &&
+			      equippedPose.TargetPose == WeaponPoseState.LowReady,
+			"low ready pose", 5f);
+
+		Assert.That(
+			driver.IssueNavOrder(new Vector3(10f, 0f, 0f), UnitNavLocomotionDriver.MoveTier.Walk),
+			Is.True,
+			"walk order was rejected");
+		yield return WaitUntil(
+			() => shooter.transform.position.x > 1f && animator.GetFloat("NavSpeed") >= 0.1f,
+			"low ready walk", 6f);
+		yield return new WaitForSeconds(1f);
+
+		int aimLayer = animator.GetLayerIndex("Aim_Point_U90-D90");
+		Assert.That(aimLayer, Is.GreaterThanOrEqualTo(0), "aim point layer not found");
+		float aimWeight = animator.GetLayerWeight(aimLayer);
+		float aimPitch = animator.GetFloat("AimPitch");
+		Debug.Log(
+			$"[LowReadyWalkAimLayer] aimW={aimWeight:F2} aimPitch={aimPitch:F3} " +
+			$"torsoW={aiming.AimTorsoLayerWeight:F2} torsoPitch={aiming.AimTorsoPitch01:F2} " +
+			$"spinePitch={(spine != null && spine.CombatAimPitchActive)} " +
+			$"nav={animator.GetFloat("NavSpeed"):F2}");
+
+		Assert.That(aimWeight, Is.GreaterThan(0.9f), "LowReady walk must hold the aim upper-body layer without a target");
+		Assert.That(Mathf.Abs(aimPitch), Is.LessThan(0.02f), "LowReady walk must not drive AimPitch");
+		Assert.That(aiming.AimTorsoLayerWeight, Is.LessThan(0.01f), "LowReady walk must not drive the torso pitch layer");
+		Assert.That(spine == null || !spine.CombatAimPitchActive, "LowReady walk must not drive spine aim pitch");
+		Assert.That(hands.IsWeaponReadyToFire(), Is.False, "LowReady walk must stay unable to fire");
+	}
+
+	[UnityTest]
+	public IEnumerator HipFireWalk_UsesAimingPitch_OnElevatedTarget()
+	{
+		GameObject shooter = SpawnArmed(Vector3.zero, Quaternion.identity);
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands =
+			shooter.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		TargetSelector selector = shooter.GetComponentInChildren<TargetSelector>(true);
+		UnitNavLocomotionDriver driver =
+			shooter.GetComponentInChildren<UnitNavLocomotionDriver>(true);
+		UnitWeaponAiming aiming = shooter.GetComponentInChildren<UnitWeaponAiming>(true);
+		UnitEquippedWeaponPose equippedPose =
+			shooter.GetComponentInChildren<UnitEquippedWeaponPose>(true);
+		UnitSpineHorizontalAim spine =
+			shooter.GetComponentInChildren<UnitSpineHorizontalAim>(true);
+		Animator animator = shooter.GetComponentInChildren<Animator>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
+		Assert.That(selector, Is.Not.Null, "armed unit has no TargetSelector");
+		Assert.That(driver, Is.Not.Null, "armed unit has no locomotion driver");
+		Assert.That(aiming, Is.Not.Null, "armed unit has no weapon aiming");
+		Assert.That(equippedPose, Is.Not.Null, "armed unit has no equipped pose");
+		Assert.That(animator, Is.Not.Null, "armed unit has no animator");
+
+		hands.SetPoseModeWanted(WeaponPoseMode.HipFire, true);
+		yield return WaitUntil(
+			() => hands.EffectivePoseState == WeaponPoseState.HipFire &&
+			      equippedPose.TargetPose == WeaponPoseState.HipFire,
+			"hip fire pose", 5f);
+
+		ForceNearPresentation(shooter);
+
+		m_Target = new GameObject("FacingHipFireElevatedAimTarget");
+		Vector3 targetPosition = new Vector3(0f, 0f, 10f);
+		m_Target.transform.position = targetPosition;
+		selector.SetSelectedTargetForDiagnostics(
+			m_Target.transform,
+			targetPosition + Vector3.up * 25f);
+		selector.enabled = false;
+
+		Assert.That(
+			driver.IssueNavOrder(new Vector3(10f, 0f, 0f), UnitNavLocomotionDriver.MoveTier.Walk),
+			Is.True,
+			"walk order was rejected");
+		yield return WaitUntil(
+			() => shooter.transform.position.x > 1f && animator.GetFloat("NavSpeed") >= 0.1f,
+			"hip fire walk", 6f);
+		yield return new WaitForSeconds(1.5f);
+
+		int aimLayer = animator.GetLayerIndex("Aim_Point_U90-D90");
+		Assert.That(aimLayer, Is.GreaterThanOrEqualTo(0), "aim point layer not found");
+		float aimWeight = animator.GetLayerWeight(aimLayer);
+		float aimPitch = animator.GetFloat("AimPitch");
+		float torsoPitch = animator.GetFloat("AimTorsoPitch");
+		Debug.Log(
+			$"[HipFireWalkAimLayer] aimW={aimWeight:F2} aimPitch={aimPitch:F3} " +
+			$"torsoW={aiming.AimTorsoLayerWeight:F2} torsoPitch={torsoPitch:F2}/{aiming.AimTorsoPitch01:F2} " +
+			$"spinePitch={(spine != null && spine.CombatAimPitchActive)} " +
+			$"spineTarget={aiming.SpineAimTargetDegrees:F1} " +
+			$"nav={animator.GetFloat("NavSpeed"):F2}");
+
+		Assert.That(aimWeight, Is.GreaterThan(0.9f), "HipFire walk must hold the aim upper-body layer");
+		Assert.That(aiming.AimTorsoLayerWeight, Is.GreaterThan(0.5f), "HipFire walk torso pitch layer not active");
+		Assert.That(aiming.AimTorsoPitch01, Is.GreaterThan(0.1f), "HipFire walk U90/D90 torso tree did not engage");
+		Assert.That(torsoPitch, Is.GreaterThan(0.1f), "HipFire walk AimTorsoPitch did not reach the animator");
+		Assert.That(spine != null && spine.CombatAimPitchActive, "HipFire walk must drive spine aim pitch");
+		Assert.That(aiming.SpineAimTargetDegrees, Is.GreaterThan(0f), "HipFire walk spine pitch target is not positive");
+		Assert.That(Mathf.Abs(aimPitch), Is.LessThan(0.02f), "HipFire walk split torso must keep AimPitch neutral");
+	}
+
+	[UnityTest]
 	public IEnumerator AimingWalk_NoTarget_KeepsBarrelForward()
 	{
 		GameObject shooter = SpawnArmed(Vector3.zero, Quaternion.identity);
@@ -2525,6 +2723,25 @@ public sealed class FacingContinuityTests
 		m_Spawned.Add(go);
 		go.SetActive(true);
 		return go;
+	}
+
+	private static void ForceNearPresentation(GameObject _root)
+	{
+		UnitPresentationHub hub = _root.GetComponentInChildren<UnitPresentationHub>(true) ??
+		                          UnitPresentationHub.Ensure(_root);
+		hub.SetForcePresentation(true);
+		hub.SetLodOverride(PresentationLodBand.Near, true);
+		hub.RegisterWithScheduler();
+
+		AnimatorHandIk handIk = _root.GetComponentInChildren<AnimatorHandIk>(true);
+		if (handIk == null)
+			return;
+
+		UnitPresentationHub ikHub = handIk.GetComponent<UnitPresentationHub>() ??
+		                            UnitPresentationHub.Ensure(handIk.gameObject);
+		ikHub.SetForcePresentation(true);
+		ikHub.SetLodOverride(PresentationLodBand.Near, true);
+		ikHub.RegisterWithScheduler();
 	}
 
 	private GameObject SpawnArmed(Vector3 _position, Quaternion _rotation)

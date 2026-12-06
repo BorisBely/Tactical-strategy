@@ -9,7 +9,7 @@ public enum WeaponPoseState
 	HighReady = 2,
 	/// <summary>Sights / full aim. Base aim body, Aiming hands animation, aim layer + AimPitch.</summary>
 	Aiming = 3,
-	/// <summary>From the hip. Base aim body, HipFire hands animation, no aim layer / pitch.</summary>
+	/// <summary>From the hip. Base aim body, HipFire hands animation, aim layer active; vertical aim like Aiming.</summary>
 	HipFire = 4,
 }
 

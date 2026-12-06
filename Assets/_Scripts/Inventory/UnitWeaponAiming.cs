@@ -1,7 +1,11 @@
 using UnityEngine;
 
 /// <summary>
-/// Aim solver: desired aim direction, animator <c>AimPitch</c> / layer <c>Aim_Point_U90-D90</c>, residual and AimQuality.
+/// Aim solver: desired aim direction, animator <c>AimPitch</c> / layers <c>Aim_Point_U90-D90</c> and
+/// <c>AimPitchTorso</c>, residual and AimQuality.
+/// The upper-body aim layer is enabled for Aiming/HipFire (idle and movement) and for
+/// HighReady/LowReady while moving. Vertical aim is enabled only for Aiming and HipFire;
+/// HighReady/LowReady keep AimPitch at neutral.
 /// Horizontal facing is root + <see cref="UnitSpineHorizontalAim"/> (±35°, recenter at the limit).
 /// Does not write equipped weapon local TRS in gameplay — BASE is <see cref="UnitEquippedWeaponPose"/>.
 /// Direct <c>weaponRoot.localRotation</c> only if the pose component is missing.
@@ -449,6 +453,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	{
 		if (PerformanceIsolation.DisableAnimationIk)
 			return;
+		FadeStationaryAimOverlay();
 		UnitPresentationHub hub = UnitPresentationHub.Ensure(gameObject);
 		if (hub != null && !hub.TryBeginAim())
 			return;
@@ -501,6 +506,47 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		finally
 		{
 		}
+	}
+
+	/// <summary>
+	/// HighReady/LowReady keep the aim overlay only while moving. The presentation hub may
+	/// stop evaluating aim at idle, so fade the legacy weight here even when TryBeginAim skips.
+	/// Reload/bolt/throw/rocket keep the layer for their authored aim-layer clips.
+	/// </summary>
+	private void FadeStationaryAimOverlay()
+	{
+		if (m_Animator == null || IsMovingForAimOverlay())
+			return;
+		if (PoseUsesAimPitch(ResolveAimPointPose()))
+			return;
+		if (m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsPoseBlendAnimating)
+			return;
+		if (ShouldHoldAimLayerForAction())
+			return;
+		if (m_SmoothedLayerWeight <= 0.0001f && m_AimTorsoLayerWeight <= 0.0001f)
+			return;
+
+		if (m_AimLayerIndex < 0)
+			ResolveAimLayerIndices();
+
+		float step = Time.deltaTime / Mathf.Max(0.0001f, m_LayerWeightSmoothSeconds);
+		m_SmoothedLayerWeight = Mathf.MoveTowards(m_SmoothedLayerWeight, 0f, step);
+		SetAimLayerWeights(m_SmoothedLayerWeight);
+
+		if (m_AimTorsoLayerIndex >= 0 && m_AimTorsoLayerWeight > 0.0001f)
+		{
+			m_AimTorsoLayerWeight = Mathf.MoveTowards(m_AimTorsoLayerWeight, 0f, step);
+			m_Animator.SetLayerWeight(m_AimTorsoLayerIndex, m_AimTorsoLayerWeight);
+		}
+	}
+
+	private bool ShouldHoldAimLayerForAction()
+	{
+		if (m_ReloadController != null && m_ReloadController.IsReloadBusy)
+			return true;
+		if (m_GrenadeThrowController != null && m_GrenadeThrowController.IsThrowAnimPlaying)
+			return true;
+		return ShouldHoldAimLayerForRocketLauncher();
 	}
 
 	private void LateUpdate()
@@ -872,7 +918,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Combat aim overlay follows FireCapableBlend01 (0 in HighReady/LowReady/NotReady, 1 in HipFire/Aiming).
+	/// Vertical aim solver blend: 0 in HighReady/LowReady/NotReady, 1 in HipFire/Aiming.
+	/// The upper-body aim layer is gated separately by <see cref="PoseUsesAimLayerNow"/>.
 	/// </summary>
 	private float GetFireCapableAimBlend01()
 	{
@@ -957,11 +1004,11 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			WeaponPoseState pose = m_ReadyHands != null
 				? m_ReadyHands.EffectivePoseState
 				: WeaponPoseState.LowReady;
-			return PoseWantsAimPointOverlay(pose) ? 1f : 0f;
+			return PoseUsesAimPitch(pose) ? 1f : 0f;
 		}
 
-		float from = PoseWantsAimPointOverlay(m_EquippedWeaponPose.CurrentPose) ? 1f : 0f;
-		float to = PoseWantsAimPointOverlay(m_EquippedWeaponPose.TargetPose) ? 1f : 0f;
+		float from = PoseUsesAimPitch(m_EquippedWeaponPose.CurrentPose) ? 1f : 0f;
+		float to = PoseUsesAimPitch(m_EquippedWeaponPose.TargetPose) ? 1f : 0f;
 		if (!m_EquippedWeaponPose.IsPoseBlendAnimating)
 			return to;
 
@@ -1012,6 +1059,19 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	}
 
 	/// <summary>
+	/// Movement source for the movement-only HighReady/LowReady overlay. Nav animator speed
+	/// settles too slowly after HardStop; use the driver's presentation state when available.
+	/// </summary>
+	private bool IsMovingForAimOverlay()
+	{
+		if (m_LocomotionDriver != null && m_LocomotionDriver.isActiveAndEnabled)
+			return m_LocomotionDriver.IsMovingForPresentation;
+		if (m_ClickToMove != null && m_ClickToMove.isActiveAndEnabled)
+			return m_ClickToMove.HasMoveIntent || IsLocomotionMovingNow();
+		return IsLocomotionMovingNow();
+	}
+
+	/// <summary>
 	/// HipFire / Aiming walk keeps bodyAim (root barrel facing). Run/sprint still zeroes the gate.
 	/// Does not write weapon local.
 	/// </summary>
@@ -1055,8 +1115,31 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		return Mathf.Lerp(from, to, m_EquippedWeaponPose.PoseBlend01);
 	}
 
-	private static bool PoseWantsAimPointOverlay(WeaponPoseState _pose) =>
-		_pose == WeaponPoseState.Aiming;
+	/// <summary>All armed combat poses use the upper-body aim overlay (Aim_Point_U90-D90).</summary>
+	private static bool PoseUsesAimLayer(WeaponPoseState _pose) =>
+		_pose.IsArmedCombatPose();
+
+	/// <summary>Vertical aim solver: Aiming and HipFire. HighReady/LowReady keep AimPitch at 0.</summary>
+	private static bool PoseUsesAimPitch(WeaponPoseState _pose) =>
+		_pose == WeaponPoseState.Aiming || _pose == WeaponPoseState.HipFire;
+
+	/// <summary>
+	/// HighReady/LowReady hold the overlay only while moving: at idle the root-facing gate
+	/// expects the pose-specific barrel offset, and the aim body overlay would keep re-applying it.
+	/// HighReady additionally needs an aim point; without one the route/arrow facing must keep
+	/// the authored barrel offset. Aiming/HipFire keep the overlay in both idle and movement.
+	/// </summary>
+	private bool PoseUsesAimLayerNow(WeaponPoseState _pose)
+	{
+		if (!PoseUsesAimLayer(_pose))
+			return false;
+		if (PoseUsesAimPitch(_pose))
+			return true;
+		if (_pose == WeaponPoseState.HighReady &&
+		    (m_TargetSelector == null || !m_TargetSelector.HasSelectedAimPoint))
+			return false;
+		return IsMovingForAimOverlay();
+	}
 
 	private bool PoseWantsWeaponVisualAim(WeaponPoseState _pose)
 	{
@@ -1079,8 +1162,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		if (m_EquippedWeaponPose == null || !m_EquippedWeaponPose.IsPoseBlendAnimating)
 			return 1f;
 
-		bool fromWants = PoseWantsAimPointOverlay(m_EquippedWeaponPose.CurrentPose);
-		bool toWants = PoseWantsAimPointOverlay(m_EquippedWeaponPose.TargetPose);
+		bool fromWants = PoseUsesAimLayerNow(m_EquippedWeaponPose.CurrentPose);
+		bool toWants = PoseUsesAimLayerNow(m_EquippedWeaponPose.TargetPose);
 		return Mathf.Lerp(fromWants ? 1f : 0f, toWants ? 1f : 0f, m_EquippedWeaponPose.PoseBlend01);
 	}
 
@@ -2172,24 +2255,25 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		                                m_AimAtVisibleTarget &&
 		                                !throwBlocks &&
 		                                !magazineLoadingBlocks;
-		bool aimPitchPose = PoseWantsAimPointOverlay(ResolveAimPointPose());
+		bool aimPitchPose = PoseUsesAimPitch(ResolveAimPointPose());
 		bool aimPitchActive = aimPitchPose && (combatAim || keepAimPitchDuringReload || keepAimPitchDuringStance);
 		int currentStance = m_Animator != null ? m_Animator.GetInteger(s_Stance) : 0;
 
 		bool canUseAimLayerForStance = currentStance == (int)LocomotionStance.Standing || currentStance == (int)LocomotionStance.Crouch;
 		bool reloadNeedsAimLayerClips = m_ReloadController != null && m_ReloadController.IsReloadBusy;
 		bool throwNeedsAimLayerClips = m_GrenadeThrowController != null && m_GrenadeThrowController.IsThrowAnimPlaying;
-		bool poseWantsAimPoint = PoseWantsAimPointOverlay(ResolveAimPointPose());
+		bool poseWantsAimLayer = PoseUsesAimLayerNow(ResolveAimPointPose());
 		if (m_AnimatorWeaponMode == null)
 			m_AnimatorWeaponMode = GetComponent<UnitAnimatorWeaponMode>();
 		// Layer weight may drop during StanceTransition. DesiredAimPitch / AimPitch float must not
 		// (keepAimPitchDuringStance). Coupling them caused +0.18 → 0 → +0.18 after stand↔crouch.
-		bool aimLayerHoldForCombat = m_RequireReadyAndTarget && hasTarget && m_AimAtVisibleTarget && poseWantsAimPoint
-		                             && !stanceBlocks && !magazineLoadingBlocks && !throwBlocks;
-		// Aiming pose without a selected target still needs the aim body/head pose.
-		// Otherwise the base Walk_Aim_* torso pivot is used while WeaponHold keeps
-		// the aim-idle right arm, which leaves the barrel slightly off the body.
-		bool aimBodyHoldForPose = m_RequireReadyAndTarget && logicalReady && poseWantsAimPoint && !hasTarget
+		bool aimLayerHoldForCombat = m_RequireReadyAndTarget && hasTarget && m_AimAtVisibleTarget && poseWantsAimLayer
+		                             && !stanceBlocks && !magazineLoadingBlocks && !throwBlocks
+		                             && !IsRunOrSprintMoveNow();
+		// Any armed combat pose without a selected target still holds the aim body/head overlay.
+		// Otherwise the base Walk_Aim_* torso pivot is used while WeaponHold keeps the
+		// pose-specific right arm, which leaves the barrel slightly off the body.
+		bool aimBodyHoldForPose = m_RequireReadyAndTarget && poseWantsAimLayer && !hasTarget
 		                          && !stanceBlocks && !magazineLoadingBlocks && !throwBlocks
 		                          && !reloadNeedsAimLayerClips && !rocketLauncherNeedsAimLayer
 		                          && !IsRunOrSprintMoveNow();
@@ -2199,10 +2283,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		{
 			if (reloadNeedsAimLayerClips || throwNeedsAimLayerClips || rocketLauncherNeedsAimLayer)
 				targetLayer = 1f;
-			else if (aimLayerHoldForCombat)
+			else if (aimLayerHoldForCombat || aimBodyHoldForPose)
 				targetLayer = ResolveAimPointLayerWeight();
-			else if (aimBodyHoldForPose)
-				targetLayer = 1f;
 		}
 
 		if (reloadNeedsAimLayerClips || throwNeedsAimLayerClips || rocketLauncherNeedsAimLayer)

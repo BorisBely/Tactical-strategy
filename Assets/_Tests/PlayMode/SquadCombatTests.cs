@@ -375,6 +375,169 @@ public sealed class SquadCombatTests
 	}
 
 	[UnityTest]
+	public IEnumerator HighReady_Idle_DoesNotUseAimLayer()
+	{
+		EnemyPair pair = SpawnFaceoff();
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer readyHands =
+			pair.ShooterRoot.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		UnitEquippedWeaponPose equippedPose =
+			pair.ShooterRoot.GetComponentInChildren<UnitEquippedWeaponPose>(true);
+		UnitWeaponAiming aiming = pair.ShooterRoot.GetComponentInChildren<UnitWeaponAiming>(true);
+		UnitSpineHorizontalAim spine =
+			pair.ShooterRoot.GetComponentInChildren<UnitSpineHorizontalAim>(true);
+		Animator animator = pair.ShooterRoot.GetComponentInChildren<Animator>(true);
+		Assert.That(readyHands, Is.Not.Null, "no UnitWeaponReadyHandsLayer");
+		Assert.That(equippedPose, Is.Not.Null, "no UnitEquippedWeaponPose");
+		Assert.That(aiming, Is.Not.Null, "no UnitWeaponAiming");
+		Assert.That(animator, Is.Not.Null, "no Animator");
+
+		ForceNearPresentation(pair.ShooterRoot);
+
+		readyHands.SetPoseModeWanted(WeaponPoseMode.HighReady, false);
+		yield return WaitUntil(
+			() => readyHands.EffectivePoseState == WeaponPoseState.HighReady &&
+			      equippedPose.TargetPose == WeaponPoseState.HighReady &&
+			      !equippedPose.IsPoseBlendAnimating,
+			"high ready pose settle", 5f);
+		yield return new WaitForSeconds(1f);
+
+		int aimLayer = animator.GetLayerIndex("Aim_Point_U90-D90");
+		Assert.That(aimLayer, Is.GreaterThanOrEqualTo(0), "aim point layer not found");
+		float aimWeight = animator.GetLayerWeight(aimLayer);
+		float aimPitch = animator.GetFloat("AimPitch");
+		Debug.Log(
+			$"[HighReadyAimLayer] aimW={aimWeight:F2} aimPitch={aimPitch:F3} " +
+			$"torsoW={aiming.AimTorsoLayerWeight:F2} torsoPitch={aiming.AimTorsoPitch01:F2} " +
+			$"spinePitch={(spine != null && spine.CombatAimPitchActive)} " +
+			$"fireReady={readyHands.IsWeaponReadyToFire()}");
+
+		Assert.That(aimWeight, Is.LessThan(0.1f), "HighReady idle must not hold the aim upper-body layer");
+		Assert.That(Mathf.Abs(aimPitch), Is.LessThan(0.02f), "HighReady must not drive AimPitch");
+		Assert.That(aiming.AimTorsoLayerWeight, Is.LessThan(0.01f), "HighReady must not drive the torso pitch layer");
+		Assert.That(spine == null || !spine.CombatAimPitchActive, "HighReady must not drive spine aim pitch");
+		Assert.That(readyHands.IsWeaponReadyToFire(), Is.False, "HighReady must stay unable to fire");
+	}
+
+	[UnityTest]
+	public IEnumerator LowReady_Idle_NoTarget_DoesNotUseAimLayer()
+	{
+		EnemyPair pair = SpawnFaceoff();
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer readyHands =
+			pair.ShooterRoot.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		UnitEquippedWeaponPose equippedPose =
+			pair.ShooterRoot.GetComponentInChildren<UnitEquippedWeaponPose>(true);
+		UnitWeaponAiming aiming = pair.ShooterRoot.GetComponentInChildren<UnitWeaponAiming>(true);
+		UnitSpineHorizontalAim spine =
+			pair.ShooterRoot.GetComponentInChildren<UnitSpineHorizontalAim>(true);
+		Animator animator = pair.ShooterRoot.GetComponentInChildren<Animator>(true);
+		Assert.That(readyHands, Is.Not.Null, "no UnitWeaponReadyHandsLayer");
+		Assert.That(equippedPose, Is.Not.Null, "no UnitEquippedWeaponPose");
+		Assert.That(aiming, Is.Not.Null, "no UnitWeaponAiming");
+		Assert.That(animator, Is.Not.Null, "no Animator");
+
+		ForceNearPresentation(pair.ShooterRoot);
+
+		pair.Shooter.Selector.SetSelectedTargetForDiagnostics(null, Vector3.zero);
+		pair.Shooter.Selector.enabled = false;
+
+		readyHands.SetPoseModeWanted(WeaponPoseMode.LowReady, false);
+		yield return WaitUntil(
+			() => readyHands.EffectivePoseState == WeaponPoseState.LowReady &&
+			      equippedPose.TargetPose == WeaponPoseState.LowReady &&
+			      !equippedPose.IsPoseBlendAnimating,
+			"low ready pose settle", 5f);
+		yield return new WaitForSeconds(1f);
+
+		int aimLayer = animator.GetLayerIndex("Aim_Point_U90-D90");
+		Assert.That(aimLayer, Is.GreaterThanOrEqualTo(0), "aim point layer not found");
+		float aimWeight = animator.GetLayerWeight(aimLayer);
+		float aimPitch = animator.GetFloat("AimPitch");
+		Debug.Log(
+			$"[LowReadyAimLayer] aimW={aimWeight:F2} aimPitch={aimPitch:F3} " +
+			$"torsoW={aiming.AimTorsoLayerWeight:F2} torsoPitch={aiming.AimTorsoPitch01:F2} " +
+			$"spinePitch={(spine != null && spine.CombatAimPitchActive)} " +
+			$"fireReady={readyHands.IsWeaponReadyToFire()}");
+
+		Assert.That(aimWeight, Is.LessThan(0.1f), "LowReady idle must not hold the aim upper-body layer");
+		Assert.That(Mathf.Abs(aimPitch), Is.LessThan(0.02f), "LowReady must not drive AimPitch");
+		Assert.That(aiming.AimTorsoLayerWeight, Is.LessThan(0.01f), "LowReady must not drive the torso pitch layer");
+		Assert.That(spine == null || !spine.CombatAimPitchActive, "LowReady must not drive spine aim pitch");
+		Assert.That(readyHands.IsWeaponReadyToFire(), Is.False, "LowReady must stay unable to fire");
+	}
+
+	[UnityTest]
+	public IEnumerator HipFire_UsesAimingSplitTorsoPitch()
+	{
+		EnemyPair pair = SpawnFaceoff();
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer readyHands =
+			pair.ShooterRoot.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		UnitEquippedWeaponPose equippedPose =
+			pair.ShooterRoot.GetComponentInChildren<UnitEquippedWeaponPose>(true);
+		UnitWeaponAiming aiming = pair.ShooterRoot.GetComponentInChildren<UnitWeaponAiming>(true);
+		UnitSpineHorizontalAim spine =
+			pair.ShooterRoot.GetComponentInChildren<UnitSpineHorizontalAim>(true);
+		UnitEquipment equipment = pair.ShooterRoot.GetComponentInChildren<UnitEquipment>(true);
+		Animator animator = pair.ShooterRoot.GetComponentInChildren<Animator>(true);
+		Assert.That(readyHands, Is.Not.Null, "no UnitWeaponReadyHandsLayer");
+		Assert.That(equippedPose, Is.Not.Null, "no UnitEquippedWeaponPose");
+		Assert.That(aiming, Is.Not.Null, "no UnitWeaponAiming");
+		Assert.That(equipment, Is.Not.Null, "no UnitEquipment");
+		Assert.That(animator, Is.Not.Null, "no Animator");
+
+		ForceNearPresentation(pair.ShooterRoot);
+
+		readyHands.SetPoseModeWanted(WeaponPoseMode.HipFire, false);
+		yield return WaitUntil(
+			() => readyHands.EffectivePoseState == WeaponPoseState.HipFire &&
+			      equippedPose.TargetPose == WeaponPoseState.HipFire &&
+			      !equippedPose.IsPoseBlendAnimating,
+			"hip fire pose settle", 5f);
+
+		Vector3 highAimPoint = pair.EnemyRoot.transform.position + Vector3.up * 40f;
+		pair.Shooter.Selector.SetSelectedTargetForDiagnostics(pair.Enemy.transform, highAimPoint);
+		pair.Shooter.Selector.enabled = false;
+		for (int i = 0; i < 120; i++)
+			yield return null;
+
+		aiming.ApplyWeaponVisualAimCorrection(true);
+
+		int aimLayer = animator.GetLayerIndex("Aim_Point_U90-D90");
+		Assert.That(aimLayer, Is.GreaterThanOrEqualTo(0), "aim point layer not found");
+		float aimWeight = animator.GetLayerWeight(aimLayer);
+		float aimPitch = animator.GetFloat("AimPitch");
+		float torsoPitch = animator.GetFloat("AimTorsoPitch");
+		EquippedWeapon equipped = equipment.EquippedWeapon;
+		Assert.That(equipped, Is.Not.Null, "no equipped weapon");
+		Vector3 toTarget = highAimPoint - equipped.FireOriginTransform.position;
+		float barrelAngle = Vector3.Angle(equipped.AimForward, toTarget);
+		Debug.Log(
+			$"[HipFireAimLayer] aimW={aimWeight:F2} aimPitch={aimPitch:F3} " +
+			$"torsoW={aiming.AimTorsoLayerWeight:F2} torsoPitch={torsoPitch:F2} " +
+			$"spinePitch={(spine != null && spine.CombatAimPitchActive)} " +
+			$"spineTarget={aiming.SpineAimTargetDegrees:F1} " +
+			$"barrelAngle={barrelAngle:F1} residualPitch={aiming.ResidualPitchDegrees:F1}");
+
+		Assert.That(aimWeight, Is.GreaterThan(0.9f), "HipFire must hold the aim upper-body layer");
+		Assert.That(aiming.AimTorsoLayerWeight, Is.GreaterThan(0.5f), "HipFire torso pitch layer not active");
+		Assert.That(aiming.AimTorsoPitch01, Is.GreaterThan(0.1f), "HipFire U90/D90 torso tree did not engage");
+		Assert.That(torsoPitch, Is.GreaterThan(0.1f), "AimTorsoPitch parameter did not reach the animator");
+		Assert.That(spine != null && spine.CombatAimPitchActive, "HipFire must drive spine aim pitch");
+		Assert.That(aiming.SpineAimTargetDegrees, Is.GreaterThan(0f), "HipFire spine pitch target is not positive");
+		Assert.That(Mathf.Abs(aimPitch), Is.LessThan(0.02f), "HipFire split torso must keep AimPitch neutral");
+		Assert.That(barrelAngle, Is.LessThan(5f), "HipFire barrel did not converge to the elevated aim point");
+		Assert.That(Mathf.Abs(aiming.ResidualPitchDegrees), Is.LessThan(5f), "HipFire pitch residual");
+	}
+
+	[UnityTest]
 	public IEnumerator TacticalReload_RefillsMagazine()
 	{
 		EnemyPair pair = SpawnFaceoff();
@@ -452,6 +615,25 @@ public sealed class SquadCombatTests
 		// This harness tests ammo/reload, not visual barrel convergence.
 		pair.Shooter.Fire.RequireBarrelAlignedToFire = false;
 		return pair;
+	}
+
+	private static void ForceNearPresentation(GameObject _root)
+	{
+		UnitPresentationHub hub = _root.GetComponentInChildren<UnitPresentationHub>(true) ??
+		                          UnitPresentationHub.Ensure(_root);
+		hub.SetForcePresentation(true);
+		hub.SetLodOverride(PresentationLodBand.Near, true);
+		hub.RegisterWithScheduler();
+
+		AnimatorHandIk handIk = _root.GetComponentInChildren<AnimatorHandIk>(true);
+		if (handIk == null)
+			return;
+
+		UnitPresentationHub ikHub = handIk.GetComponent<UnitPresentationHub>() ??
+		                            UnitPresentationHub.Ensure(handIk.gameObject);
+		ikHub.SetForcePresentation(true);
+		ikHub.SetLodOverride(PresentationLodBand.Near, true);
+		ikHub.RegisterWithScheduler();
 	}
 
 	private static void ConfigureLikeSpawner(GameObject _root, UnitTeamId _team, UnitSpawnLoadout _loadout)

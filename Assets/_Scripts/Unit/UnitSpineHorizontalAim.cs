@@ -5,9 +5,10 @@ using UnityEngine;
 /// Does not write equipped weapon local TRS — that is <see cref="UnitEquippedWeaponPose"/> BASE.
 /// Within the yaw limit only the torso turns; at the limit the root recenters on the target and spine returns toward 0°.
 /// Combat shoot walk (HipFire / PointAim / Aiming) leaves yaw to barrel-centric root facing; spine yaw goes to 0°.
-/// HipFire walk pitch is a closed loop on the uncompensated clip (animator overwrites spine).
-/// PointAim / Aiming walk: no spine pitch (vertical = AimPitch). HipFire walk holds a locomotion-neutral
-/// barrel pitch, not the target elevation. Not Aim_Point and not weapon local.
+/// Aiming / HipFire walk with an aim target: the weapon aim solver drives spine pitch to the target
+/// (CombatAimPitchActive). HipFire walk without that aim target holds a locomotion-neutral barrel pitch.
+/// HighReady / LowReady keep AimPitch neutral and use this script only for horizontal target follow.
+/// Not Aim_Point and not weapon local.
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(-10)]
@@ -48,11 +49,11 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 	[SerializeField] private bool m_BlockDuringStanceTransition = true;
 
 	[Header("Combat walk pitch")]
-	[Tooltip("Максимальный pitch торса на шаге HipFireWalk (closed-loop к neutral pitch). PointAim/Aiming walk не крутят spine pitch.")]
+	[Tooltip("Максимальный pitch торса на шаге HipFireWalk без aim-цели (closed-loop к neutral pitch). Когда aim solver активен, pitch ведёт к цели.")]
 	[SerializeField, Range(5f, 30f)] private float m_MaxHipFireWalkPitchDegrees = 18f;
-	[Tooltip("Neutral world barrel pitch on HipFire crouch walk. Closed-loop holds this, not the target elevation.")]
+	[Tooltip("Neutral world barrel pitch on HipFire crouch walk without an aim target. Closed-loop holds this, not the target elevation.")]
 	[SerializeField, Range(0f, 12f)] private float m_HipFireWalkBarrelLiftCrouch = 5f;
-	[Tooltip("Neutral world barrel pitch on HipFire standing walk. Closed-loop holds this, not the target elevation.")]
+	[Tooltip("Neutral world barrel pitch on HipFire standing walk without an aim target. Closed-loop holds this, not the target elevation.")]
 	[SerializeField, Range(0f, 12f)] private float m_HipFireWalkBarrelLiftStand = 4f;
 	[Tooltip("Максимальный yaw торса на стоячем HipFire-шаге, чтобы выровнять ствол с телом.")]
 	[SerializeField, Range(5f, 25f)] private float m_MaxHipFireWalkYawDegrees = 14f;
@@ -537,8 +538,9 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 		{
 			targetPitch = m_CombatAimPitchTargetDegrees;
 		}
-		// Aiming walk no longer drives a separate pitch here: the combat target already
-		// includes the small-angle spine solve and the closed-loop trim.
+		// Aiming / HipFire with an aim target drive pitch through CombatAimPitchActive:
+		// the combat target already includes the small-angle spine solve and the closed-loop trim.
+		// This fallback holds only the no-target HipFire walk at its locomotion-neutral barrel pitch.
 		else if (!IsReloadBusyNow() && !IsPoseBlendAnimatingNow() &&
 		         IsHipFireWalkNow() && TryGetBarrelWorldPitchDegrees(out float barrelPitch))
 		{
