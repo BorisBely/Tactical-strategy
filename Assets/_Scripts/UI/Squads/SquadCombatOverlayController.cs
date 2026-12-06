@@ -606,6 +606,8 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		if (keyboard == null || m_System == null)
 			return;
 
+		m_System.Commands.Context = SquadEditingContext.Battle;
+
 		if (keyboard.ctrlKey.isPressed && keyboard.zKey.wasPressedThisFrame && !keyboard.shiftKey.isPressed)
 		{
 			m_System.Commands.Undo();

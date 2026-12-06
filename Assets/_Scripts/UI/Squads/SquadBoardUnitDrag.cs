@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 [DisallowMultipleComponent]
@@ -76,6 +77,15 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 	{
 		if (!m_Dragging)
 			return;
+
+		if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+		{
+			ClearHighlight();
+			DestroyDragVisual();
+			m_Dragging = false;
+			m_DropHandled = false;
+			return;
+		}
 
 		UpdateDragVisual(_eventData);
 		UpdateHighlight(_eventData);

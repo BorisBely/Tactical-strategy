@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>Drag юнита или машины Mission Prep: колонка ↔ колонка, юнит ↔ место машины.</summary>

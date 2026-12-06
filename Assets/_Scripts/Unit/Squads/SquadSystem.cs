@@ -43,6 +43,7 @@ public sealed class SquadSystem : MonoBehaviour
 			new AvailabilityProvider(),
 			editability);
 
+		Commands.Context = SquadEditingContext.Battle;
 		SquadCombatOverlayController.EnsureExists();
 		gameObject.AddComponent<SquadCasualtyMonitor>().Configure(this);
 	}
@@ -72,6 +73,9 @@ public sealed class SquadSystem : MonoBehaviour
 
 	public void SetMissionEditorOpen(bool _open)
 	{
+		if (Commands != null)
+			Commands.Context = _open ? SquadEditingContext.Editor : SquadEditingContext.Battle;
+
 		MissionPrepSquadSpawner spawner =
 			FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
 		if (spawner == null)
