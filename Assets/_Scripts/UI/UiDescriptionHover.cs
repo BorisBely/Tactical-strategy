@@ -42,6 +42,11 @@ public sealed class UiDescriptionHover : MonoBehaviour, IPointerEnterHandler, IP
 
 	private void LateUpdate()
 	{
+		bool tooltipVisible = UiDescriptionTooltip.HasInstance
+		                      && UiDescriptionTooltip.Instance.IsVisibleForSource(this);
+		if (m_ShowDelayCoroutine == null && !tooltipVisible)
+			return;
+
 		if (!TryGetPointerScreenPosition(out Vector2 pointerPosition))
 			return;
 
@@ -56,7 +61,7 @@ public sealed class UiDescriptionHover : MonoBehaviour, IPointerEnterHandler, IP
 			return;
 		}
 
-		if (!UiDescriptionTooltip.Instance.IsVisibleForSource(this))
+		if (!tooltipVisible)
 			return;
 
 		if (overTarget)

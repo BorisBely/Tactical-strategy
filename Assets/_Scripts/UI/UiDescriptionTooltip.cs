@@ -24,6 +24,9 @@ public sealed class UiDescriptionTooltip : MonoBehaviour
 	private static UiDescriptionTooltip s_Instance;
 
 	public static UiDescriptionTooltip Instance => EnsureInstance();
+
+	/// <summary>Живой экземпляр без создания нового (для дешёвых проверок в LateUpdate).</summary>
+	public static bool HasInstance => s_Instance != null;
 	#endregion
 
 	#region Private Fields

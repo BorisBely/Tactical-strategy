@@ -27,6 +27,7 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 	private bool m_SuppressNextClick;
 	private bool m_ScrollDisabledForGesture;
 	private Vector2 m_PotentialDragPosition;
+	private Vector2 m_DragOffsetLocal;
 	private GameObject m_VisualSource;
 	private CanvasGroup m_SourceCanvasGroup;
 	private float m_SourceAlpha = 1f;
@@ -133,6 +134,7 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 			return;
 		}
 
+		CaptureDragOffset(eventData);
 		HideSourceCellPlaceholder();
 
 		m_Dragging = true;
@@ -691,6 +693,47 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 		m_ScrollDisabledForGesture = false;
 	}
 
+	private Camera GetDragCamera(PointerEventData eventData)
+	{
+		if (m_Canvas == null || m_Canvas.renderMode == RenderMode.ScreenSpaceOverlay)
+			return null;
+
+		return eventData != null && eventData.pressEventCamera != null
+			? eventData.pressEventCamera
+			: m_Canvas.worldCamera;
+	}
+
+	/// <summary>
+	/// Запоминает точку захвата относительно ячейки: визуал ставится в позицию
+	/// исходной ячейки, затем считается смещение от курсора до этой позиции.
+	/// </summary>
+	private void CaptureDragOffset(PointerEventData eventData)
+	{
+		if (m_DragVisual == null || m_Canvas == null || eventData == null)
+		{
+			m_DragOffsetLocal = Vector2.zero;
+			return;
+		}
+
+		RectTransform sourceRect = m_Cell != null ? m_Cell.transform as RectTransform : null;
+		if (sourceRect != null)
+			m_DragVisual.position = sourceRect.position;
+
+		RectTransform canvasRect = m_Canvas.transform as RectTransform;
+		if (canvasRect != null &&
+		    RectTransformUtility.ScreenPointToLocalPointInRectangle(
+			    canvasRect,
+			    eventData.pressPosition,
+			    GetDragCamera(eventData),
+			    out Vector2 pressLocal))
+		{
+			m_DragOffsetLocal = (Vector2)m_DragVisual.localPosition - pressLocal;
+			return;
+		}
+
+		m_DragOffsetLocal = Vector2.zero;
+	}
+
 	private void UpdateDragVisual(PointerEventData eventData)
 	{
 		if (m_DragVisual == null || eventData == null || m_Canvas == null)
@@ -698,17 +741,19 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 
 		m_DragVisual.SetAsLastSibling();
 
-		if (m_Canvas.renderMode == RenderMode.ScreenSpaceOverlay)
+		RectTransform canvasRect = m_Canvas.transform as RectTransform;
+		if (canvasRect != null &&
+		    RectTransformUtility.ScreenPointToLocalPointInRectangle(
+			    canvasRect,
+			    eventData.position,
+			    GetDragCamera(eventData),
+			    out Vector2 pointerLocal))
 		{
-			m_DragVisual.position = eventData.position;
-			return;
+			m_DragVisual.localPosition = new Vector3(
+				pointerLocal.x + m_DragOffsetLocal.x,
+				pointerLocal.y + m_DragOffsetLocal.y,
+				m_DragVisual.localPosition.z);
 		}
-
-		Camera cam = eventData.pressEventCamera != null ? eventData.pressEventCamera : m_Canvas.worldCamera;
-		RectTransform canvasRt = m_Canvas.transform as RectTransform;
-		if (RectTransformUtility.ScreenPointToWorldPointInRectangle(
-			    canvasRt, eventData.position, cam, out Vector3 world))
-			m_DragVisual.position = world;
 	}
 	#endregion
 }

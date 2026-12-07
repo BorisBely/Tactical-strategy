@@ -20,6 +20,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 
 	#region Events
 	public event Action ModificationGraphDataChanged;
+	public event Action AvailableEquipmentPageStateChanged;
 	#endregion
 
 	#region Serialized Fields
@@ -57,6 +58,13 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 	private bool m_KeepExpandedRequiresInstalledModification;
 	private InventorySlotRuntimeData m_HoveredModificationPreviewCandidate;
 	private InventorySlotRuntimeData m_HoveredWeaponGraphCandidate;
+	private bool m_PanelRepaintOnOpen;
+
+	private const int c_AvailableEquipmentPageSize = 24;
+	private int m_AvailableEquipmentPageIndex;
+	private int m_AvailableEquipmentPageCount = 1;
+	private readonly List<InventorySlotRuntimeData> m_AvailableEquipmentPageBuffer =
+		new List<InventorySlotRuntimeData>(c_AvailableEquipmentPageSize);
 	#endregion
 
 	private readonly struct WeaponSlotBinding
@@ -140,6 +148,8 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 	public MissionPrepUnitPresetState BoundPresetState => m_BoundPresetState;
 	public bool HasBoundUnit => m_BoundPresetState != null;
 	public int EditingPresetCatalogIndex => m_EditingPresetCatalogIndex;
+	public int AvailableEquipmentPageIndex => m_AvailableEquipmentPageIndex;
+	public int AvailableEquipmentPageCount => m_AvailableEquipmentPageCount;
 	#endregion
 
 	#region Public Methods
@@ -165,10 +175,11 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		MissionPrepPresetInventoryDropZone.EnsureOnPresetPanel(m_PresetInventoryPanel, this);
 		MissionPrepAvailableEquipmentDropZone.EnsureOnAvailablePanel(m_AvailableEquipmentPanel, this);
 		m_AvailableEquipmentPanel?.StabilizeListLayout();
+		MissionPrepAvailableEquipmentPager.EnsureOn(this);
 	}
 
 	/// <summary>Показать и подготовить редактирование пресета каталога (без выбора юнита).</summary>
-	public void BeginEditingPresets(int _initialPresetIndex = -1)
+	public void BeginEditingPresets(int _initialPresetIndex = -1, bool _repaint = true)
 	{
 		MissionPrepPresetInventoryDropZone.EnsureOnPresetPanel(m_PresetInventoryPanel, this);
 		MissionPrepAvailableEquipmentDropZone.EnsureOnAvailablePanel(m_AvailableEquipmentPanel, this);
@@ -178,6 +189,10 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		m_EditingPresetCatalogIndex = ClampPresetCatalogIndex(index);
 
 		m_SharedPresetStore.EnsureSnapshotDefaultsFromCatalog(m_EditingPresetCatalogIndex, m_PresetCatalog);
+
+		if (!_repaint)
+			return;
+
 		RepaintInventoryPanel();
 		RepaintAvailableEquipmentPanel();
 	}
@@ -269,15 +284,35 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		MissionPrepScreenBindings.Instance?.RefreshEquipmentTitle();
 	}
 
-	public void ClearUnitBinding()
+	public void ClearUnitBinding(bool _repaint = true)
 	{
+		bool hadVehicleBinding = m_BoundVehicle != null;
+
 		TryUnsubscribeBoundUnitReloadCompletionHandler();
 		m_BoundPresetState = null;
 		m_BoundInventory = null;
 		ClearVehicleBindingInternal();
 		RestoreUnitLeadingEquipmentSlotCount();
-		RepaintInventoryPanel();
-		RepaintAvailableEquipmentPanel();
+
+		if (_repaint)
+		{
+			m_PanelRepaintOnOpen = false;
+			RepaintInventoryPanel();
+			RepaintAvailableEquipmentPanel();
+		}
+		else if (hadVehicleBinding)
+		{
+			// Панель показывает инвентарь машины, при следующем открытии её нужно
+			// вернуть к редактируемому пресету. Для обычного юнита панель уже совпадает.
+			m_PanelRepaintOnOpen = true;
+		}
+	}
+
+	public bool ConsumePanelRepaintOnOpen()
+	{
+		bool needed = m_PanelRepaintOnOpen;
+		m_PanelRepaintOnOpen = false;
+		return needed;
 	}
 
 	private void ClearVehicleBindingInternal()
@@ -374,7 +409,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		PropagatePresetToAllUnits(_presetIndex, _refreshBoundUnitRuntime: true);
 	}
 
-	public void RepaintAvailableEquipmentPanel()
+	public void RepaintAvailableEquipmentPanel(bool _resetPage = false)
 	{
 		if (m_AvailableEquipmentPanel == null || !m_AvailableEquipmentPanel.IsConfiguredForDynamicRepaint)
 			return;
@@ -385,6 +420,10 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (m_AvailableEquipmentCatalog == null)
 		{
 			m_AvailableEquipmentPanel.ClearAllSlots();
+			m_AvailableEquipmentPageBuffer.Clear();
+			m_AvailableEquipmentPageIndex = 0;
+			m_AvailableEquipmentPageCount = 1;
+			AvailableEquipmentPageStateChanged?.Invoke();
 			return;
 		}
 
@@ -397,7 +436,25 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			MissionPrepAvailableEquipmentFilterClassifier.FilterInPlace(m_AvailableSlotBuffer, category);
 		}
 
-		m_AvailableEquipmentPanel.RepaintFromSlotList(m_AvailableSlotBuffer);
+		if (_resetPage)
+			m_AvailableEquipmentPageIndex = 0;
+
+		int totalCount = m_AvailableSlotBuffer.Count;
+		m_AvailableEquipmentPageCount = Mathf.Max(
+			1,
+			(totalCount + c_AvailableEquipmentPageSize - 1) / c_AvailableEquipmentPageSize);
+		m_AvailableEquipmentPageIndex = Mathf.Clamp(
+			m_AvailableEquipmentPageIndex,
+			0,
+			m_AvailableEquipmentPageCount - 1);
+
+		m_AvailableEquipmentPageBuffer.Clear();
+		int pageStart = m_AvailableEquipmentPageIndex * c_AvailableEquipmentPageSize;
+		int pageEnd = Mathf.Min(pageStart + c_AvailableEquipmentPageSize, totalCount);
+		for (int i = pageStart; i < pageEnd; i++)
+			m_AvailableEquipmentPageBuffer.Add(m_AvailableSlotBuffer[i]);
+
+		m_AvailableEquipmentPanel.RepaintFromSlotList(m_AvailableEquipmentPageBuffer);
 		EnsureAvailableEquipmentDragComponents();
 		RefreshModificationCompatibilityHighlights();
 		categoryFilter?.SyncPaintedStateFromCurrent();
@@ -412,9 +469,27 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			hints.RefreshLocalizedText();
 			bool showEmpty = categoryFilter != null &&
 			                 categoryFilter.TryGetEffectiveCategory(out _) &&
-			                 m_AvailableSlotBuffer.Count == 0;
+			                 totalCount == 0;
 			hints.SetEmptyVisible(showEmpty);
 		}
+
+		AvailableEquipmentPageStateChanged?.Invoke();
+	}
+
+	public void ChangeAvailableEquipmentPage(int _delta)
+	{
+		if (m_AvailableEquipmentPageCount <= 1)
+			return;
+
+		int nextPage = Mathf.Clamp(
+			m_AvailableEquipmentPageIndex + _delta,
+			0,
+			m_AvailableEquipmentPageCount - 1);
+		if (nextPage == m_AvailableEquipmentPageIndex)
+			return;
+
+		m_AvailableEquipmentPageIndex = nextPage;
+		RepaintAvailableEquipmentPanel();
 	}
 
 	private MissionPrepAvailableEquipmentCategoryFilter ResolveAvailableEquipmentCategoryFilter()

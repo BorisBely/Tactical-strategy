@@ -53,6 +53,9 @@ public sealed class MissionPrepAvailableEquipmentCategoryFilter : MonoBehaviour
 	private bool m_LastPaintedHadFilter;
 	private bool m_ListenersBound;
 	private int m_OutsideHoldFrames;
+	private Vector2 m_LastPointerPosition;
+	private bool m_LastPointerPositionValid;
+	private bool m_LastPointerInside;
 	private static readonly List<RaycastResult> s_RaycastBuffer = new List<RaycastResult>(16);
 	#endregion
 
@@ -114,7 +117,15 @@ public sealed class MissionPrepAvailableEquipmentCategoryFilter : MonoBehaviour
 			return;
 		}
 
-		if (IsPointerOverFilterZone())
+		Vector2 pointerPosition = ResolvePointerScreenPosition();
+		if (!m_LastPointerPositionValid || pointerPosition != m_LastPointerPosition)
+		{
+			m_LastPointerPosition = pointerPosition;
+			m_LastPointerPositionValid = true;
+			m_LastPointerInside = IsPointerOverFilterZone(pointerPosition);
+		}
+
+		if (m_LastPointerInside)
 		{
 			m_OutsideHoldFrames = 0;
 			return;
@@ -136,6 +147,7 @@ public sealed class MissionPrepAvailableEquipmentCategoryFilter : MonoBehaviour
 
 		m_HoverCategory = _category;
 		m_OutsideHoldFrames = 0;
+		m_LastPointerPositionValid = false;
 		ApplyButtonVisuals();
 		RequestRepaintIfNeeded();
 	}
@@ -180,7 +192,7 @@ public sealed class MissionPrepAvailableEquipmentCategoryFilter : MonoBehaviour
 		if (m_Coordinator == null)
 			TryResolveReferences();
 
-		m_Coordinator?.RepaintAvailableEquipmentPanel();
+		m_Coordinator?.RepaintAvailableEquipmentPanel(_resetPage: true);
 	}
 
 	/// <summary>Сброс кэша после внешнего repaint (координатор уже перерисовал).</summary>
@@ -313,23 +325,22 @@ public sealed class MissionPrepAvailableEquipmentCategoryFilter : MonoBehaviour
 		};
 	}
 
-	private bool IsPointerOverFilterZone()
+	private bool IsPointerOverFilterZone(Vector2 _screenPosition)
 	{
 		TryResolveReferences();
 
-		Vector2 screenPosition = ResolvePointerScreenPosition();
-		if (screenPosition.x < 0f && screenPosition.y < 0f)
+		if (_screenPosition.x < 0f && _screenPosition.y < 0f)
 			return false;
 
 		if (IsAvailableCatalogDragActive())
 			return true;
 
 		Camera eventCamera = ResolveEventCamera();
-		return ContainsScreenPoint(transform as RectTransform, screenPosition, eventCamera) ||
-		       ContainsScreenPoint(m_HoldZone, screenPosition, eventCamera) ||
-		       ContainsScreenPoint(m_ButtonsRow, screenPosition, eventCamera) ||
-		       ContainsScreenPoint(m_ListZone, screenPosition, eventCamera) ||
-		       IsRaycastOverThisColumn(screenPosition);
+		return ContainsScreenPoint(transform as RectTransform, _screenPosition, eventCamera) ||
+		       ContainsScreenPoint(m_HoldZone, _screenPosition, eventCamera) ||
+		       ContainsScreenPoint(m_ButtonsRow, _screenPosition, eventCamera) ||
+		       ContainsScreenPoint(m_ListZone, _screenPosition, eventCamera) ||
+		       IsRaycastOverThisColumn(_screenPosition);
 	}
 
 	private bool IsRaycastOverThisColumn(Vector2 _screenPosition)

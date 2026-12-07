@@ -1120,4 +1120,184 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(cell.gameObject.activeSelf, Is.False);
 		Assert.That(board.BuiltCardCount, Is.EqualTo(1));
 	}
+
+	[UnityTest]
+	public IEnumerator Window_Reopen_KeepsBoardCardsAndUserPresets()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 60 && spawner.UnitCells.Count < 2; i++)
+			yield return null;
+
+		List<UnitId> units = new List<UnitId>(2);
+		for (int i = 0; i < spawner.UnitCells.Count && units.Count < 2; i++)
+		{
+			MissionPrepUnitCellView cell = spawner.UnitCells[i];
+			if (cell != null && cell.BoundUnitRoot != null)
+				units.Add(UnitPersistentId.EnsureFor(cell.BoundUnitRoot));
+		}
+
+		Assert.That(units.Count, Is.EqualTo(2));
+
+		SquadSystem system = SquadSystem.Instance;
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(units)).IsSuccess, Is.True);
+		yield return null;
+
+		SquadId squadId = system.Repository.GetSquadAt(0).Id;
+		Assert.That(board.TryGetCardRoot(squadId, out RectTransform cardBefore), Is.True);
+
+		MissionPrepLoadoutCoordinator coordinator = MissionPrepLoadoutCoordinator.Instance;
+		Assert.That(coordinator, Is.Not.Null);
+
+		int presetCountBefore = coordinator.GetPresetSlotCount();
+		Assert.That(coordinator.TryCreateUserPreset("ReopenPreset", out int userPresetIndex), Is.True);
+		int presetCountAfter = coordinator.GetPresetSlotCount();
+		Assert.That(presetCountAfter, Is.EqualTo(presetCountBefore + 1));
+
+		MissionPrepScreenController screen =
+			Object.FindAnyObjectByType<MissionPrepScreenController>(FindObjectsInactive.Include);
+		Assert.That(screen, Is.Not.Null);
+
+		MissionPrepScreenBindings.Instance.SetMissionPrepWindowOpen(false);
+		for (int i = 0; i < 60 && screen.gameObject.activeInHierarchy; i++)
+			yield return new WaitForSecondsRealtime(0.05f);
+		Assert.That(screen.gameObject.activeInHierarchy, Is.False);
+
+		MissionPrepScreenBindings.Instance.SetMissionPrepWindowOpen(true);
+		yield return null;
+		yield return null;
+
+		Assert.That(board.TryGetCardRoot(squadId, out RectTransform cardAfter), Is.True);
+		Assert.That(cardAfter, Is.SameAs(cardBefore));
+		Assert.That(board.BuiltCardCount, Is.EqualTo(1));
+		Assert.That(coordinator.GetPresetSlotCount(), Is.EqualTo(presetCountAfter));
+		Assert.That(coordinator.RuntimePresetRegistry.CanRenamePreset(userPresetIndex), Is.True);
+	}
+
+	[UnityTest]
+	public IEnumerator DragUnitCell_PreservesGrabPointUnderCursor()
+	{
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 60 && spawner.UnitCells.Count < 1; i++)
+			yield return null;
+
+		MissionPrepUnitCellView cell = spawner.UnitCells[0];
+		Assert.That(cell, Is.Not.Null);
+		Assert.That(cell.BoundUnitRoot, Is.Not.Null);
+
+		MissionPrepUnitCellDrag source = cell.GetComponentInChildren<MissionPrepUnitCellDrag>(true);
+		Assert.That(source, Is.Not.Null);
+
+		RectTransform cellRect = cell.transform as RectTransform;
+		Vector2 cellCenter = ScreenPoint(cellRect);
+		Vector2 grabPoint = cellCenter + new Vector2(10f, 7f);
+
+		PointerEventData data = new PointerEventData(EventSystem.current)
+		{
+			button = PointerEventData.InputButton.Left,
+			pointerDrag = source.gameObject,
+			position = grabPoint,
+			pressPosition = grabPoint
+		};
+
+		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.beginDragHandler);
+		GameObject dragVisualObject = GameObject.Find("UnitCellDragVisual");
+		Assert.That(dragVisualObject, Is.Not.Null);
+
+		RectTransform dragVisual = dragVisualObject.transform as RectTransform;
+		Assert.That(dragVisual, Is.Not.Null);
+
+		Vector2 visualStart = ScreenPoint(dragVisual);
+		Assert.That(Vector2.Distance(visualStart, cellCenter), Is.LessThan(2f));
+
+		data.dragging = true;
+		data.position = grabPoint + new Vector2(20f, 0f);
+		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.dragHandler);
+
+		Vector2 visualMoved = ScreenPoint(dragVisual);
+		Assert.That(Vector2.Distance(visualMoved, cellCenter + new Vector2(20f, 0f)), Is.LessThan(2f));
+
+		data.position = new Vector2(-100f, -100f);
+		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.endDragHandler);
+		yield return null;
+	}
+
+	[UnityTest]
+	public IEnumerator DragUnitCellOverCreateSquad_HighlightsWholeButton()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 60 && spawner.UnitCells.Count < 1; i++)
+			yield return null;
+
+		MissionPrepUnitCellView cell = spawner.UnitCells[0];
+		Assert.That(cell, Is.Not.Null);
+		Assert.That(cell.BoundUnitRoot, Is.Not.Null);
+
+		MissionPrepUnitCellDrag source = cell.GetComponentInChildren<MissionPrepUnitCellDrag>(true);
+		Assert.That(source, Is.Not.Null);
+
+		RectTransform cellRect = cell.transform as RectTransform;
+		Vector2 cellCenter = ScreenPoint(cellRect);
+
+		PointerEventData data = new PointerEventData(EventSystem.current)
+		{
+			button = PointerEventData.InputButton.Left,
+			pointerDrag = source.gameObject,
+			position = cellCenter,
+			pressPosition = cellCenter
+		};
+		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.beginDragHandler);
+
+		Transform createCard = FindChildByName(board.transform, "CreateSquadCard");
+		Assert.That(createCard, Is.Not.Null);
+		RectTransform createRect = createCard as RectTransform;
+		MissionPrepSquadBoardDropZone zone = createCard.GetComponent<MissionPrepSquadBoardDropZone>();
+		Assert.That(zone, Is.Not.Null);
+
+		data.dragging = true;
+		data.position = ScreenPoint(createRect);
+		ExecuteEvents.Execute(zone.gameObject, data, ExecuteEvents.pointerEnterHandler);
+
+		Transform overlay = createCard.Find("SquadDropHighlightOverlay");
+		Assert.That(overlay, Is.Not.Null);
+		Assert.That(overlay.gameObject.activeSelf, Is.True);
+
+		Image overlayImage = overlay.GetComponent<Image>();
+		Assert.That(overlayImage, Is.Not.Null);
+		Assert.That(overlayImage.color.a, Is.GreaterThan(0.1f));
+
+		RectTransform overlayRect = overlay as RectTransform;
+		Assert.That(overlayRect, Is.Not.Null);
+		Assert.That(Mathf.Abs(overlayRect.rect.width - createRect.rect.width), Is.LessThan(2f));
+		Assert.That(Mathf.Abs(overlayRect.rect.height - createRect.rect.height), Is.LessThan(2f));
+
+		zone.SetDragHighlight(false, true);
+		data.position = new Vector2(-100f, -100f);
+		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.endDragHandler);
+		yield return null;
+	}
 }

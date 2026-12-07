@@ -29,6 +29,7 @@ public sealed class MissionPrepScreenBindings : MonoBehaviour
 
 	#region Private Fields
 	private Button m_RuntimeCloseButton;
+	private InventoryUiWindowMotion m_Motion;
 	#endregion
 
 	#region Public Properties
@@ -39,7 +40,7 @@ public sealed class MissionPrepScreenBindings : MonoBehaviour
 			if (m_MissionPrepCanvasRoot == null)
 				return false;
 
-			InventoryUiWindowMotion motion = m_MissionPrepCanvasRoot.GetComponent<InventoryUiWindowMotion>();
+			InventoryUiWindowMotion motion = ResolveMotion();
 			if (motion != null)
 				return motion.IsOpen;
 
@@ -59,8 +60,12 @@ public sealed class MissionPrepScreenBindings : MonoBehaviour
 
 		EnsureCloseButton();
 
-		if (m_StartWithMissionPrepClosed && m_MissionPrepCanvasRoot != null)
-			InventoryUiWindowMotion.Ensure(m_MissionPrepCanvasRoot)?.SnapClosed();
+		if (m_MissionPrepCanvasRoot != null)
+		{
+			m_Motion = InventoryUiWindowMotion.Ensure(m_MissionPrepCanvasRoot);
+			if (m_StartWithMissionPrepClosed)
+				m_Motion?.SnapClosed();
+		}
 	}
 
 	private void Update()
@@ -113,15 +118,17 @@ public sealed class MissionPrepScreenBindings : MonoBehaviour
 		if (_open && InventoryScreenBindings.Instance != null && InventoryScreenBindings.Instance.IsInventoryOpen)
 			InventoryScreenBindings.Instance.SetInventoryWindowOpen(false);
 
-		InventoryUiWindowMotion motion = InventoryUiWindowMotion.Ensure(m_MissionPrepCanvasRoot);
+		InventoryUiWindowMotion motion = ResolveMotion();
 		if (_open)
 		{
 			motion.Open();
 			if (m_ScreenController == null)
 				m_MissionPrepCanvasRoot.TryGetComponent(out m_ScreenController);
 
-			m_ScreenController?.RefreshInventoryPanel();
-			RefreshEquipmentTitle();
+			if (m_ScreenController != null)
+				m_ScreenController.PrepareWindowForOpen();
+			else
+				RefreshEquipmentTitle();
 		}
 		else
 		{
@@ -183,6 +190,17 @@ public sealed class MissionPrepScreenBindings : MonoBehaviour
 	#endregion
 
 	#region Private Methods
+	private InventoryUiWindowMotion ResolveMotion()
+	{
+		if (m_MissionPrepCanvasRoot == null)
+			return null;
+
+		if (m_Motion == null)
+			m_Motion = m_MissionPrepCanvasRoot.GetComponent<InventoryUiWindowMotion>();
+
+		return m_Motion;
+	}
+
 	private bool TryClaimSingletonInstance()
 	{
 		if (s_Instance != null && s_Instance != this)

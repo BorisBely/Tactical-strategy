@@ -26,6 +26,11 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 	private Color m_InvalidColor = new Color(0.8f, 0.25f, 0.2f, 1f);
 	private bool m_Highlighted;
 	private Image m_InsertionLine;
+	private Image m_HighlightOverlay;
+
+	private const string c_HighlightOverlayName = "SquadDropHighlightOverlay";
+	private static readonly Color s_ValidOverlayColor = new Color(0.3f, 0.55f, 0.38f, 0.3f);
+	private static readonly Color s_InvalidOverlayColor = new Color(0.8f, 0.25f, 0.2f, 0.26f);
 
 	public void Configure(
 		Func<MissionPrepUnitCellView, bool> _acceptCell,
@@ -44,6 +49,7 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 		m_PreviewUnit = _previewUnit;
 		m_PreviewSubgroup = _previewSubgroup;
 		EnsureInsertionLine();
+		EnsureHighlightOverlay();
 		m_Background = GetComponent<Image>();
 		if (m_Background != null)
 			m_NormalColor = m_Background.color;
@@ -103,18 +109,64 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 	public void SetDragHighlight(bool _active, bool _valid)
 	{
 		m_Highlighted = _active;
-		if (m_Background == null)
-			return;
+		if (m_Background != null)
+		{
+			m_Background.color = _active
+				? (_valid ? m_ActiveColor : m_InvalidColor)
+				: m_NormalColor;
+		}
 
-		m_Background.color = _active
-			? (_valid ? m_ActiveColor : m_InvalidColor)
-			: m_NormalColor;
+		EnsureHighlightOverlay();
+		if (m_HighlightOverlay != null)
+		{
+			if (_active)
+				m_HighlightOverlay.color = _valid ? s_ValidOverlayColor : s_InvalidOverlayColor;
+
+			if (m_HighlightOverlay.gameObject.activeSelf != _active)
+				m_HighlightOverlay.gameObject.SetActive(_active);
+		}
 
 		if (m_InsertionLine != null)
 		{
 			m_InsertionLine.gameObject.SetActive(_active && _valid);
 			m_InsertionLine.color = new Color(0.42f, 0.85f, 0.5f, 0.95f);
 		}
+	}
+
+	private void EnsureHighlightOverlay()
+	{
+		if (m_HighlightOverlay != null)
+			return;
+
+		Transform existing = transform.Find(c_HighlightOverlayName);
+		GameObject overlayGo = existing != null
+			? existing.gameObject
+			: new GameObject(c_HighlightOverlayName, typeof(RectTransform), typeof(Image));
+
+		if (existing == null)
+			overlayGo.transform.SetParent(transform, false);
+
+		RectTransform rect = overlayGo.transform as RectTransform;
+		rect.anchorMin = Vector2.zero;
+		rect.anchorMax = Vector2.one;
+		rect.pivot = new Vector2(0.5f, 0.5f);
+		rect.offsetMin = Vector2.zero;
+		rect.offsetMax = Vector2.zero;
+		rect.SetAsFirstSibling();
+
+		LayoutElement layout = overlayGo.GetComponent<LayoutElement>();
+		if (layout == null)
+			layout = overlayGo.AddComponent<LayoutElement>();
+		layout.ignoreLayout = true;
+
+		m_HighlightOverlay = overlayGo.GetComponent<Image>();
+		if (m_HighlightOverlay == null)
+			m_HighlightOverlay = overlayGo.AddComponent<Image>();
+
+		InventorySlotUiUtility.EnsureImageCanRenderSolidColor(m_HighlightOverlay);
+		m_HighlightOverlay.raycastTarget = false;
+		m_HighlightOverlay.color = s_ValidOverlayColor;
+		overlayGo.SetActive(false);
 	}
 
 	private void EnsureInsertionLine()

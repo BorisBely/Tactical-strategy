@@ -44,6 +44,8 @@ public sealed class MissionPrepEquipmentPanelView : MonoBehaviour
 	private bool m_SuppressPresetDropdownEvent;
 	private bool m_SuppressArmorDropdownEvent;
 	private bool m_SuppressCamouflageDropdownEvent;
+	private bool m_EditingPresetUiBuilt;
+	private GameLanguage m_LastBuiltLanguage;
 	#endregion
 
 	#region Unity Lifecycle
@@ -93,11 +95,19 @@ public sealed class MissionPrepEquipmentPanelView : MonoBehaviour
 			m_CamouflageDropdown.onValueChanged.AddListener(HandleCamouflageDropdownValueChanged);
 
 		ResolveLoadoutCoordinatorReference();
+		bool needsFullRefresh = !m_EditingPresetUiBuilt
+		                        || m_LastBuiltLanguage != LocalizationManager.CurrentLanguage;
+		m_EditingPresetUiBuilt = true;
+		m_LastBuiltLanguage = LocalizationManager.CurrentLanguage;
+
 		if (m_LoadoutCoordinator != null)
-			m_LoadoutCoordinator.BeginEditingPresets();
+			m_LoadoutCoordinator.BeginEditingPresets(_repaint: needsFullRefresh);
 
 		LayoutEquipmentChrome();
-		RefreshPresetEditingUi();
+		if (needsFullRefresh)
+			RefreshPresetEditingUi();
+		else
+			RefreshPresetEditingValues();
 	}
 
 	private void OnDisable()

@@ -34,6 +34,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	private bool m_InspectorSuppressed;
 	private string m_ReserveSearchText;
 	private readonly HashSet<UnitId> m_ReserveSelection = new HashSet<UnitId>();
+	private readonly List<UnitId> m_ReserveSelectionSnapshot = new List<UnitId>(24);
 	private readonly List<MissionPrepUnitCellView> m_SubscribedCells = new List<MissionPrepUnitCellView>(24);
 	private UnitId m_ReserveAnchor;
 	private TMP_Text m_InspectorText;
@@ -44,6 +45,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	private GameObject m_CreateSquadCard;
 	private int m_BuiltCardCount;
 	private int m_LastBoardRefreshFrame = -1;
+	private int m_LastBoardSignature;
 	private bool m_LastScreenOpen;
 	private bool m_Subscribed;
 
@@ -104,7 +106,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		            && MissionPrepScreenBindings.Instance.IsMissionPrepOpen;
 
 		if (open && !m_LastScreenOpen)
-			RefreshBoard();
+			SyncBoardOnOpen();
 
 		m_LastScreenOpen = open;
 		if (!open || GameInputGate.ShouldBlockGameplayInput())
@@ -125,6 +127,93 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		    && (keyboard.yKey.wasPressedThisFrame || keyboard.shiftKey.isPressed && keyboard.zKey.wasPressedThisFrame))
 		{
 			HandleRedo();
+		}
+	}
+
+	/// <summary>
+	/// Повторное открытие окна: полный rebuild нужен только если состав отрядов
+	/// изменился, пока окно было закрыто. Иначе хватает обновления выделения.
+	/// </summary>
+	private void SyncBoardOnOpen()
+	{
+		if (m_BuiltCardCount == 0 && m_System.Repository.Order.Count > 0)
+		{
+			RefreshBoard();
+			return;
+		}
+
+		if (m_LastBoardSignature != ComputeBoardSignature())
+		{
+			RefreshBoard();
+			return;
+		}
+
+		RefreshInspector();
+		ApplyCardSelectionVisuals();
+	}
+
+	private int ComputeBoardSignature()
+	{
+		if (m_System == null)
+			return 0;
+
+		SquadRepository repository = m_System.Repository;
+		unchecked
+		{
+			int hash = 17;
+			hash = hash * 31 + repository.Order.Count;
+
+			for (int i = 0; i < repository.Order.Count; i++)
+			{
+				SquadId squadId = repository.Order[i];
+				SquadDefinition squad = repository.GetSquad(squadId);
+				hash = hash * 31 + squadId.GetHashCode();
+				if (squad == null)
+					continue;
+
+				hash = hash * 31 + squad.UnitCount;
+				hash = hash * 31 + squad.Subgroups.Count;
+				hash = hash * 31 + (squad.AssignedVehicle.HasValue
+					? squad.AssignedVehicle.Value.GetHashCode()
+					: 0);
+
+				for (int s = 0; s < squad.Subgroups.Count; s++)
+				{
+					SubgroupDefinition subgroup = squad.Subgroups[s];
+					if (subgroup == null)
+						continue;
+
+					hash = hash * 31 + subgroup.Id.GetHashCode();
+					hash = hash * 31 + subgroup.UnitCount;
+					IReadOnlyList<UnitId> units = subgroup.UnitIds;
+					for (int u = 0; u < units.Count; u++)
+						hash = hash * 31 + units[u].GetHashCode();
+				}
+			}
+
+			m_FreeUnitBuffer.Clear();
+			m_System.MissionRoster.GetFreeMissionUnits(repository, m_FreeUnitBuffer);
+			hash = hash * 31 + m_FreeUnitBuffer.Count;
+			for (int i = 0; i < m_FreeUnitBuffer.Count; i++)
+				hash = hash * 31 + m_FreeUnitBuffer[i].GetHashCode();
+
+			IReadOnlyList<VehicleId> missionVehicles = m_System.MissionRoster.MissionVehicleIds;
+			hash = hash * 31 + missionVehicles.Count;
+			for (int i = 0; i < missionVehicles.Count; i++)
+				hash = hash * 31 + missionVehicles[i].GetHashCode();
+
+			if (m_Spawner != null)
+			{
+				IReadOnlyList<MissionPrepUnitCellView> cells = m_Spawner.UnitCells;
+				hash = hash * 31 + cells.Count;
+				for (int i = 0; i < cells.Count; i++)
+				{
+					MissionPrepUnitCellView cell = cells[i];
+					hash = hash * 31 + (IsUnitDead(cell != null ? cell.BoundUnitRoot : null) ? 1 : 0);
+				}
+			}
+
+			return hash;
 		}
 	}
 
@@ -277,6 +366,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			LayoutRebuilder.ForceRebuildLayoutImmediate(m_CardList);
 		if (m_MissionContent != null)
 			LayoutRebuilder.ForceRebuildLayoutImmediate(m_MissionContent);
+
+		m_LastBoardSignature = ComputeBoardSignature();
 	}
 
 	private void ApplyCardOrder()
@@ -931,7 +1022,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			return;
 
 		IReadOnlyList<MissionPrepUnitCellView> cells = m_Spawner.UnitCells;
-		List<UnitId> selectionSnapshot = new List<UnitId>(m_ReserveSelection);
+		m_ReserveSelectionSnapshot.Clear();
+		m_ReserveSelectionSnapshot.AddRange(m_ReserveSelection);
 		for (int i = 0; i < cells.Count; i++)
 		{
 			MissionPrepUnitCellView cell = cells[i];
@@ -945,7 +1037,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			MissionPrepSquadReserveDragPayload payload = cell.GetComponent<MissionPrepSquadReserveDragPayload>();
 			if (payload == null)
 				payload = cell.gameObject.AddComponent<MissionPrepSquadReserveDragPayload>();
-			payload.SetSelection(selectionSnapshot);
+			payload.SetSelection(m_ReserveSelectionSnapshot);
 
 			SetReserveHighlight(cell, m_ReserveSelection.Contains(unitId));
 		}

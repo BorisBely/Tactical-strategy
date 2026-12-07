@@ -35,6 +35,7 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 	private MissionPrepUnitCellView m_CurrentUnitCell;
 	private MissionPrepUnitCellView m_LastEquipmentCell;
 	private float m_LastEquipmentClickTime = -1f;
+	private bool m_WindowOpenedOnce;
 	#endregion
 
 	#region Public Properties
@@ -54,7 +55,7 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 
 	private void OnEnable()
 	{
-		TryRefreshSquadBindings();
+		EnsureSquadBindingsReady();
 
 		if (m_UnitList != null)
 			m_UnitList.UnitCellSelected += HandleUnitSelected;
@@ -98,7 +99,7 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 		}
 
 		if (m_LoadoutCoordinator != null)
-			m_LoadoutCoordinator.ClearUnitBinding();
+			m_LoadoutCoordinator.ClearUnitBinding(_repaint: false);
 	}
 
 #if UNITY_EDITOR
@@ -171,6 +172,28 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 		MissionPrepScreenBindings.Instance?.RefreshEquipmentTitle();
 	}
 
+	/// <summary>
+	/// Окно открывается повторно: полный репейнт нужен только при первом открытии
+	/// или если закрытие оставило панель в состоянии, не совпадающем с пресетом.
+	/// </summary>
+	public void PrepareWindowForOpen()
+	{
+		bool needsRepaint = !m_WindowOpenedOnce;
+		m_WindowOpenedOnce = true;
+
+		if (!needsRepaint
+		    && m_LoadoutCoordinator != null
+		    && m_LoadoutCoordinator.ConsumePanelRepaintOnOpen())
+		{
+			needsRepaint = true;
+		}
+
+		if (needsRepaint)
+			RefreshInventoryPanel();
+		else
+			MissionPrepScreenBindings.Instance?.RefreshEquipmentTitle();
+	}
+
 	private void RefreshPresetInventoryPanel()
 	{
 		if (m_LoadoutCoordinator != null)
@@ -214,12 +237,16 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 	#endregion
 
 	#region Private Methods
-	private void TryRefreshSquadBindings()
+	private void EnsureSquadBindingsReady()
 	{
 		if (m_SquadSpawner == null)
 			m_SquadSpawner = GetComponentInChildren<MissionPrepSquadSpawner>(true);
 
-		m_SquadSpawner?.SpawnAndBind();
+		if (m_SquadSpawner == null || m_SquadSpawner.IsPresentationReady)
+			return;
+
+		m_SquadSpawner.SpawnAndBind();
+		m_WindowOpenedOnce = false;
 	}
 
 	private void EnsureSquadBoard()

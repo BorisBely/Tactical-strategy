@@ -66,6 +66,7 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 	private readonly MissionPrepVehicleAssignmentStore m_VehicleAssignments = new MissionPrepVehicleAssignmentStore();
 	private static bool s_SceneLoadSpawnHandled;
 	private static bool s_SpawningPresentationVehicles;
+	private bool m_PresetsPrepared;
 	private Coroutine m_DeferredSeatRefresh;
 	#endregion
 
@@ -75,6 +76,32 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 	public IReadOnlyList<MissionPrepUnitCellView> UnitCells => m_UnitOnlyCells;
 	public IReadOnlyList<MissionPrepUnitCellView> VehicleCells => m_VehicleCells;
 	public IReadOnlyList<VehicleController> SpawnedVehicles => m_SpawnedVehicles;
+
+	/// <summary>
+	/// Живой отряд заспавнен, runtime-ячейки построены и привязаны к юнитам.
+	/// Пока это true, повторный SpawnAndBind при открытии окна не нужен.
+	/// </summary>
+	public bool IsPresentationReady
+	{
+		get
+		{
+			if (!HasLiveSquad())
+				return false;
+
+			int slots = Mathf.Min(m_SquadSize, m_UnitOnlyCells.Count);
+			if (slots <= 0)
+				return false;
+
+			for (int i = 0; i < slots; i++)
+			{
+				MissionPrepUnitCellView cell = m_UnitOnlyCells[i];
+				if (cell == null || cell.BoundUnitRoot == null)
+					return false;
+			}
+
+			return true;
+		}
+	}
 	/// <summary>Первая колонка: доступные на базе юниты и техника.</summary>
 	private RectTransform BaseRosterContent =>
 		m_VehicleCellsContentParent != null ? m_VehicleCellsContentParent : m_CellsContentParent;
@@ -247,7 +274,7 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 
 		if (HasLiveSquad())
 		{
-			if (sharedStore != null && registry != null)
+			if (!m_PresetsPrepared && sharedStore != null && registry != null)
 			{
 				PrepareBuiltInPresets(sharedStore, registry);
 				ApplyPresetsToSpawnedUnits();
@@ -342,6 +369,7 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 		_sharedStore.EnsurePresetSnapshots(builtInCount);
 
 		_sharedStore.InitializeDefaultsFromCatalog(m_PresetCatalog, true);
+		m_PresetsPrepared = true;
 	}
 
 	private void ApplyPresetsToSpawnedUnits()
