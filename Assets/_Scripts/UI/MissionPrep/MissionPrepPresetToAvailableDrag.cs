@@ -22,10 +22,12 @@ public sealed class MissionPrepPresetToAvailableDrag : MonoBehaviour, IBeginDrag
 	private bool m_Dragging;
 	private bool m_DropAccepted;
 	private bool m_HasResolvedSlot;
+	private bool m_SlotRestored;
 	private bool m_IsMainHandSlot;
 	private bool m_IsHeadSlot;
 	private bool m_IsBackSlot;
 	private int m_BagIndex;
+	private int m_PresetSiblingIndex = -1;
 	private Vector2 m_DragOffsetLocal;
 	#endregion
 
@@ -117,6 +119,7 @@ public sealed class MissionPrepPresetToAvailableDrag : MonoBehaviour, IBeginDrag
 			InventorySlotUiUtility.RefreshEquipmentSlotHighlights(m_Coordinator.PresetInventoryPanel);
 		if (ItemModificationUtility.IsModifiableWeapon(m_Slot.Data.Definition))
 			MissionPrepInlineModificationBuilder.ClearRowsFollowingInventorySlot(m_PresetPanel, m_Slot);
+		m_PresetSiblingIndex = transform.GetSiblingIndex();
 		m_PresetPanel.DetachSlotForDrag(m_Slot);
 
 		m_RootCanvas = GetComponentInParent<Canvas>()?.rootCanvas;
@@ -194,11 +197,30 @@ public sealed class MissionPrepPresetToAvailableDrag : MonoBehaviour, IBeginDrag
 		m_CanvasGroup.blocksRaycasts = true;
 
 		if (!m_DropAccepted && m_Coordinator != null && !MissionPrepModificationDragContext.WasDropConsumed)
-			m_Coordinator.RepaintInventoryPanel();
+		{
+			if (m_PresetPanel != null && m_Slot != null && m_PresetPanel.AdoptDraggedSlot(m_Slot))
+			{
+				if (m_PresetSiblingIndex >= 0)
+					m_Slot.transform.SetSiblingIndex(Mathf.Clamp(
+						m_PresetSiblingIndex,
+						0,
+						Mathf.Max(0, m_PresetPanel.SlotsContainerTransform.childCount - 1)));
+				m_PresetPanel.RebuildContentLayout();
+				m_SlotRestored = true;
+			}
+			else
+			{
+				m_Coordinator.RepaintInventoryPanel();
+			}
+		}
 
-		DestroyDraggedSlotVisual();
+		if (!m_SlotRestored)
+			DestroyDraggedSlotVisual();
+
 		MissionPrepModificationDragContext.ResetAfterDrag();
 		m_HasResolvedSlot = false;
+		m_SlotRestored = false;
+		m_PresetSiblingIndex = -1;
 		m_DropAccepted = false;
 		m_PresetPanel = null;
 	}

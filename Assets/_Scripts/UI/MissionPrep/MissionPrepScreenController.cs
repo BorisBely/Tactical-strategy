@@ -312,20 +312,28 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 
 	private void HandlePresetSelected(MissionPrepUnitPresetState _state, int _presetIndex)
 	{
-		RefreshAllUnitCellPresetLabels();
-		RefreshPresetInventoryPanel();
+		if (_state != null)
+		{
+			MissionPrepUnitCellView cell = m_SquadSpawner != null
+				? m_SquadSpawner.FindRosterUnitCell(_state.gameObject)
+				: null;
+			if (cell != null)
+				RefreshUnitCellPresetLabel(cell);
+
+			GetComponent<MissionPrepSquadBoardController>()?.RefreshFreeUnitPresetLabel(_state.gameObject);
+		}
+
+		MissionPrepScreenBindings.Instance?.RefreshEquipmentTitle();
 	}
 
 	private void HandleArmorVisualSelected(MissionPrepUnitPresetState _state, int _armorIndex)
 	{
-		RefreshAllUnitCellPresetLabels();
-		RefreshPresetInventoryPanel();
+		MissionPrepScreenBindings.Instance?.RefreshEquipmentTitle();
 	}
 
 	private void HandleCamouflageVisualSelected(MissionPrepUnitPresetState _state, int _camouflageIndex)
 	{
-		RefreshAllUnitCellPresetLabels();
-		RefreshPresetInventoryPanel();
+		MissionPrepScreenBindings.Instance?.RefreshEquipmentTitle();
 	}
 
 	private void OnInventoryUnitBindingChanged(bool _hasBoundUnit)

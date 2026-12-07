@@ -261,7 +261,7 @@ public sealed class MissionPrepPresetCaptionUi : MonoBehaviour
 			return;
 
 		if (m_LoadoutCoordinator.TryDeleteUserPreset(m_DeleteTargetPresetIndex))
-			m_EquipmentPanel?.RefreshPresetEditingUi();
+			m_EquipmentPanel?.NotifyPresetListChanged();
 
 		HideDeleteButton();
 	}
@@ -299,7 +299,7 @@ public sealed class MissionPrepPresetCaptionUi : MonoBehaviour
 			m_LoadoutCoordinator.TryRenameUserPreset(presetIndex, _text);
 
 		ExitRenameMode();
-		m_EquipmentPanel?.RefreshPresetEditingUi();
+		m_EquipmentPanel?.NotifyPresetListChanged();
 	}
 
 	private void ExitRenameMode()

@@ -206,6 +206,10 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 	/// <summary>Выбор юнита: превью его назначенного пресета на модели; панель остаётся на редактируемом пресете.</summary>
 	public void BindUnit(GameObject _unitRoot)
 	{
+		bool wasVehicleBound = m_BoundVehicle != null;
+		MissionPrepUnitPresetState previousState = m_BoundPresetState;
+		int previousPresetIndex = m_EditingPresetCatalogIndex;
+
 		ClearVehicleBindingInternal();
 
 		m_BoundPresetState = _unitRoot != null
@@ -229,8 +233,18 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			m_BoundPresetState.EnsureSnapshotDefaultsFromCatalog(m_EditingPresetCatalogIndex, m_PresetCatalog);
 			ApplyUnitAssignedPresetToRuntime();
 			SyncBoundUnitInventoryToSnapshotIfEditingSamePreset();
-			RepaintInventoryPanel();
+
+			bool needsRepaint = wasVehicleBound
+			                    || previousState == null
+			                    || previousPresetIndex != m_EditingPresetCatalogIndex;
+			if (needsRepaint)
+			{
+				RepaintInventoryPanel();
+				RefreshModificationCompatibilityHighlights();
+			}
+
 			MissionPrepScreenBindings.Instance?.RefreshEquipmentTitle();
+			return;
 		}
 
 		RefreshModificationCompatibilityHighlights();

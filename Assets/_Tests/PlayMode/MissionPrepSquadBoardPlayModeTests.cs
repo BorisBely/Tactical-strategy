@@ -226,18 +226,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		DragReserveCell(cells[2], subgroup);
 		Assert.That(system.Repository.GetSquad(targetSquadId).UnitCount, Is.EqualTo(3));
 
-		MissionPrepSquadBoardDropZone freeZone = null;
-		MissionPrepSquadBoardDropZone[] allZones =
-			board.GetComponentsInChildren<MissionPrepSquadBoardDropZone>(true);
-		for (int i = 0; i < allZones.Length; i++)
-		{
-			if (allZones[i] != null && allZones[i].transform.name == "MissionFreeSection")
-			{
-				freeZone = allZones[i];
-				break;
-			}
-		}
-
+		MissionPrepSquadBoardDropZone freeZone = board.MissionColumnDropZone;
 		Assert.That(freeZone, Is.Not.Null);
 		DragReserveCell(cells[3], freeZone);
 
@@ -362,7 +351,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator Board_CreateSquadCard_SitsFirstUntilSquadAppears()
+	public IEnumerator Board_CreateSquadCard_SitsLast()
 	{
 		MissionPrepSquadBoardController board =
 			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
@@ -376,7 +365,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(createCard, Is.Not.Null);
 		Assert.That(createCard.parent, Is.Not.Null);
 		Assert.That(createCard.parent.name, Is.EqualTo("SquadCards"));
-		Assert.That(createCard.GetSiblingIndex(), Is.EqualTo(0));
+		Assert.That(createCard.GetSiblingIndex(), Is.EqualTo(createCard.parent.childCount - 1));
 
 		Button createButton = createCard.GetComponent<Button>();
 		Assert.That(createButton, Is.Not.Null);
@@ -501,7 +490,13 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		yield return null;
 
 		Assert.That(board.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
-		Assert.That(FindChildByName(cardRoot, "SquadVehicleRow"), Is.Not.Null);
+		Transform vehicleRow = FindChildByName(cardRoot, "SquadVehicleRow");
+		Assert.That(vehicleRow, Is.Not.Null);
+
+		Button vehicleRowButton = vehicleRow.GetComponent<Button>();
+		Assert.That(vehicleRowButton, Is.Not.Null);
+		vehicleRowButton.onClick.Invoke();
+		yield return null;
 
 		MissionPrepVehicleSeatSlotView[] seats =
 			cardRoot.GetComponentsInChildren<MissionPrepVehicleSeatSlotView>(true);
@@ -948,7 +943,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(visibleAfterReset, Is.EqualTo(initiallyVisible));
 	}
 	[UnityTest]
-	public IEnumerator ReserveClickAndAddButton_MovesUnitToMission()
+	public IEnumerator ReserveDragToMissionColumn_AddsFreeUnitCell()
 	{
 		MissionPrepSquadBoardController board =
 			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
@@ -956,6 +951,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 
 		for (int i = 0; i < 60 && !board.IsInitialized; i++)
 			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
 
 		MissionPrepSquadSpawner spawner =
 			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
@@ -968,21 +964,76 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(cell, Is.Not.Null);
 		Assert.That(cell.BoundUnitRoot, Is.Not.Null);
 
-		Button clickArea = cell.GetComponentInChildren<Button>(true);
-		Assert.That(clickArea, Is.Not.Null);
-		clickArea.onClick.Invoke();
+		UnitId unitId = UnitPersistentId.EnsureFor(cell.BoundUnitRoot);
+		SquadSystem system = SquadSystem.Instance;
+		DragReserveCell(cell, board.MissionColumnDropZone);
 		yield return null;
 
-		Assert.That(board.ReserveSelectionCount, Is.EqualTo(1));
+		Assert.That(system.MissionRoster.ContainsUnit(unitId), Is.True);
+		Assert.That(cell.gameObject.activeSelf, Is.False);
+
+		Transform freeList = FindChildByName(board.transform, "FreeUnitsList");
+		Assert.That(freeList, Is.Not.Null);
+		Assert.That(freeList.parent, Is.Not.Null);
+		Assert.That(freeList.parent.name, Is.EqualTo("SquadCards"));
+		Assert.That(freeList.GetComponentInChildren<MissionPrepUnitCellView>(true), Is.Not.Null);
+		Assert.That(freeList.gameObject.activeSelf, Is.True);
+
+		board.CreateSquadDraft();
+		yield return null;
+
+		SquadId squadId = system.Repository.GetSquadAt(0).Id;
+		Assert.That(board.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
+		Assert.That(freeList.GetSiblingIndex(), Is.GreaterThan(cardRoot.GetSiblingIndex()));
+
+		Transform createCard = FindChildByName(board.transform, "CreateSquadCard");
+		Assert.That(createCard, Is.Not.Null);
+		Assert.That(createCard.GetSiblingIndex(), Is.EqualTo(createCard.parent.childCount - 1));
+	}
+
+	[UnityTest]
+	public IEnumerator CreateSquadCell_DragUnit_CreatesSquadWithUnit()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 60 && spawner.UnitCells.Count == 0; i++)
+			yield return null;
+
+		MissionPrepUnitCellView cell = spawner.UnitCells[0];
+		Assert.That(cell, Is.Not.Null);
+		Assert.That(cell.BoundUnitRoot, Is.Not.Null);
+
+		Transform createCard = FindChildByName(board.transform, "CreateSquadCard");
+		Assert.That(createCard, Is.Not.Null);
+		MissionPrepSquadBoardDropZone createZone = createCard.GetComponent<MissionPrepSquadBoardDropZone>();
+		Assert.That(createZone, Is.Not.Null);
 
 		UnitId unitId = UnitPersistentId.EnsureFor(cell.BoundUnitRoot);
-		board.AddSelectedReserveToMission();
+		SquadSystem system = SquadSystem.Instance;
+		DragReserveCell(cell, createZone);
 		yield return null;
 
-		Assert.That(SquadSystem.Instance.MissionRoster.ContainsUnit(unitId), Is.True);
-		Assert.That(board.ReserveSelectionCount, Is.EqualTo(0));
-		Assert.That(cell.gameObject.activeSelf, Is.False);
+		Assert.That(system.Repository.Count, Is.EqualTo(1));
+		SquadDefinition squad = system.Repository.GetSquadAt(0);
+		Assert.That(squad, Is.Not.Null);
+		Assert.That(squad.UnitCount, Is.EqualTo(1));
+		Assert.That(system.Repository.TryGetMembership(unitId, out _), Is.True);
+
+		Transform createCardAfter = FindChildByName(board.transform, "CreateSquadCard");
+		Assert.That(createCardAfter, Is.Not.Null);
+		Assert.That(createCardAfter.GetSiblingIndex(), Is.EqualTo(createCardAfter.parent.childCount - 1));
 	}
+
 	[UnityTest]
 	public IEnumerator StartMission_LeavesOnlyMissionUnitsActive()
 	{

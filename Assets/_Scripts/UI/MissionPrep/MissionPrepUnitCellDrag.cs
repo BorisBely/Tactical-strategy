@@ -281,32 +281,66 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 
 	private void UpdateDropHighlights(PointerEventData eventData)
 	{
-		if (m_Cell != null && m_Cell.BoundUnitRoot != null && !m_Cell.IsVehicleCell)
-		{
-			UpdateSeatDropHighlight(eventData);
-			UpdateVehicleDropHighlight(eventData);
-		}
-		else
+		if (eventData == null || EventSystem.current == null)
 		{
 			ClearSeatDropHighlight();
 			ClearVehicleDropHighlight();
+			ClearColumnDropHighlight();
+			return;
 		}
 
-		UpdateColumnDropHighlight(eventData);
+		// One raycast per drag frame; seat/vehicle/column are resolved from the same hits.
+		s_RaycastBuffer.Clear();
+		EventSystem.current.RaycastAll(eventData, s_RaycastBuffer);
+
+		bool isUnitCell = m_Cell != null && m_Cell.BoundUnitRoot != null && !m_Cell.IsVehicleCell;
+		MissionPrepVehicleSeatSlotView seat = isUnitCell ? ResolveSeatFromHits() : null;
+		MissionPrepVehicleRosterBlock vehicle = isUnitCell && seat == null
+			? ResolveVehicleFromHits()
+			: null;
+		if (vehicle != null && !vehicle.HasEmptySeat())
+			vehicle = null;
+
+		ApplySeatDropHighlight(seat);
+		ApplyVehicleDropHighlight(vehicle);
+		ApplyColumnDropHighlight(ResolveColumnFromHits(seat, vehicle));
 	}
 
-	private void UpdateSeatDropHighlight(PointerEventData eventData)
+	private void ApplySeatDropHighlight(MissionPrepVehicleSeatSlotView _seat)
 	{
-		MissionPrepVehicleSeatSlotView seat = ResolveSeatUnderPointer(eventData);
-		if (seat == m_HighlightedSeat)
+		if (_seat == m_HighlightedSeat)
 			return;
 
 		if (m_HighlightedSeat != null)
 			m_HighlightedSeat.SetDropHighlight(false);
 
-		m_HighlightedSeat = seat;
+		m_HighlightedSeat = _seat;
 		if (m_HighlightedSeat != null)
 			m_HighlightedSeat.SetDropHighlight(true);
+	}
+
+	private void ApplyVehicleDropHighlight(MissionPrepVehicleRosterBlock _vehicle)
+	{
+		if (_vehicle == m_HighlightedVehicle)
+			return;
+
+		if (m_HighlightedVehicle != null)
+			m_HighlightedVehicle.SetDropHighlight(false);
+
+		m_HighlightedVehicle = _vehicle;
+		if (m_HighlightedVehicle != null)
+			m_HighlightedVehicle.SetDropHighlight(true);
+	}
+
+	private void ApplyColumnDropHighlight(IMissionPrepRosterDropTarget _column)
+	{
+		if (_column == m_HighlightedColumn)
+			return;
+
+		m_HighlightedColumn?.SetDragHighlight(false, true);
+		m_HighlightedColumn = _column;
+		if (m_HighlightedColumn != null)
+			m_HighlightedColumn.SetDragHighlight(true, m_HighlightedColumn.CanAcceptPreview(m_Cell));
 	}
 
 	private void ClearSeatDropHighlight()
@@ -318,25 +352,6 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 		}
 	}
 
-	private void UpdateVehicleDropHighlight(PointerEventData eventData)
-	{
-		MissionPrepVehicleRosterBlock vehicle = m_HighlightedSeat == null
-			? ResolveVehicleUnderPointer(eventData)
-			: null;
-		if (vehicle != null && !vehicle.HasEmptySeat())
-			vehicle = null;
-
-		if (vehicle == m_HighlightedVehicle)
-			return;
-
-		if (m_HighlightedVehicle != null)
-			m_HighlightedVehicle.SetDropHighlight(false);
-
-		m_HighlightedVehicle = vehicle;
-		if (m_HighlightedVehicle != null)
-			m_HighlightedVehicle.SetDropHighlight(true);
-	}
-
 	private void ClearVehicleDropHighlight()
 	{
 		if (m_HighlightedVehicle != null)
@@ -344,18 +359,6 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 			m_HighlightedVehicle.SetDropHighlight(false);
 			m_HighlightedVehicle = null;
 		}
-	}
-
-	private void UpdateColumnDropHighlight(PointerEventData eventData)
-	{
-		IMissionPrepRosterDropTarget column = ResolveColumnUnderPointer(eventData);
-		if (column == m_HighlightedColumn)
-			return;
-
-		m_HighlightedColumn?.SetDragHighlight(false, true);
-		m_HighlightedColumn = column;
-		if (m_HighlightedColumn != null)
-			m_HighlightedColumn.SetDragHighlight(true, m_HighlightedColumn.CanAcceptPreview(m_Cell));
 	}
 
 	private void ClearColumnDropHighlight()
@@ -367,32 +370,61 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 		}
 	}
 
-	private IMissionPrepRosterDropTarget ResolveColumnUnderPointer(PointerEventData eventData)
+	private MissionPrepVehicleSeatSlotView ResolveSeatFromHits()
 	{
-		if (eventData == null || EventSystem.current == null || m_Cell == null || m_Cell.IsInsideSeatSlot)
-			return null;
-
-		if (m_Cell.BoundUnitRoot != null && ResolveSeatUnderPointer(eventData) != null)
-			return null;
-
-		if (m_Cell.BoundUnitRoot != null && !m_Cell.IsVehicleCell)
+		for (int i = 0; i < s_RaycastBuffer.Count; i++)
 		{
-			MissionPrepVehicleRosterBlock vehicle = ResolveVehicleUnderPointer(eventData);
-			if (vehicle != null && vehicle.HasEmptySeat())
-				return null;
+			GameObject hit = s_RaycastBuffer[i].gameObject;
+			if (!IsValidDragHit(hit))
+				continue;
+
+			MissionPrepVehicleSeatSlotView seat = hit.GetComponentInParent<MissionPrepVehicleSeatSlotView>();
+			if (seat != null && seat.OccupiedCell != m_Cell)
+				return seat;
 		}
 
-		s_RaycastBuffer.Clear();
-		EventSystem.current.RaycastAll(eventData, s_RaycastBuffer);
+		return null;
+	}
+
+	private MissionPrepVehicleRosterBlock ResolveVehicleFromHits()
+	{
+		for (int i = 0; i < s_RaycastBuffer.Count; i++)
+		{
+			GameObject hit = s_RaycastBuffer[i].gameObject;
+			if (!IsValidDragHit(hit))
+				continue;
+
+			if (hit.GetComponentInParent<MissionPrepVehicleSeatSlotView>() != null)
+				continue;
+
+			MissionPrepVehicleRosterBlock vehicle = hit.GetComponentInParent<MissionPrepVehicleRosterBlock>();
+			if (vehicle != null)
+				return vehicle;
+		}
+
+		return null;
+	}
+
+	private IMissionPrepRosterDropTarget ResolveColumnFromHits(
+		MissionPrepVehicleSeatSlotView _seat,
+		MissionPrepVehicleRosterBlock _vehicle)
+	{
+		if (m_Cell == null || m_Cell.IsInsideSeatSlot)
+			return null;
+
+		if (m_Cell.BoundUnitRoot != null)
+		{
+			if (_seat != null)
+				return null;
+
+			if (!m_Cell.IsVehicleCell && _vehicle != null && _vehicle.HasEmptySeat())
+				return null;
+		}
 
 		for (int i = 0; i < s_RaycastBuffer.Count; i++)
 		{
 			GameObject hit = s_RaycastBuffer[i].gameObject;
-			if (hit == null)
-				continue;
-			if (m_DragVisual != null && hit.transform.IsChildOf(m_DragVisual))
-				continue;
-			if (m_Cell != null && hit.transform.IsChildOf(m_Cell.transform))
+			if (!IsValidDragHit(hit))
 				continue;
 
 			MissionPrepSquadBoardDropZone boardZone = hit.GetComponentInParent<MissionPrepSquadBoardDropZone>();
@@ -413,61 +445,18 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 		return null;
 	}
 
-	private MissionPrepVehicleSeatSlotView ResolveSeatUnderPointer(PointerEventData eventData)
+	private bool IsValidDragHit(GameObject _hit)
 	{
-		if (eventData == null || EventSystem.current == null)
-			return null;
+		if (_hit == null)
+			return false;
 
-		s_RaycastBuffer.Clear();
-		EventSystem.current.RaycastAll(eventData, s_RaycastBuffer);
+		if (m_DragVisual != null && _hit.transform.IsChildOf(m_DragVisual))
+			return false;
 
-		for (int i = 0; i < s_RaycastBuffer.Count; i++)
-		{
-			GameObject hit = s_RaycastBuffer[i].gameObject;
-			if (hit == null)
-				continue;
-			if (m_DragVisual != null && hit.transform.IsChildOf(m_DragVisual))
-				continue;
-			if (m_Cell != null && hit.transform.IsChildOf(m_Cell.transform))
-				continue;
+		if (m_Cell != null && _hit.transform.IsChildOf(m_Cell.transform))
+			return false;
 
-			MissionPrepVehicleSeatSlotView seat = hit.GetComponentInParent<MissionPrepVehicleSeatSlotView>();
-			if (seat == null || seat.OccupiedCell == m_Cell)
-				continue;
-
-			return seat;
-		}
-
-		return null;
-	}
-
-	private MissionPrepVehicleRosterBlock ResolveVehicleUnderPointer(PointerEventData eventData)
-	{
-		if (eventData == null || EventSystem.current == null)
-			return null;
-
-		s_RaycastBuffer.Clear();
-		EventSystem.current.RaycastAll(eventData, s_RaycastBuffer);
-
-		for (int i = 0; i < s_RaycastBuffer.Count; i++)
-		{
-			GameObject hit = s_RaycastBuffer[i].gameObject;
-			if (hit == null)
-				continue;
-			if (m_DragVisual != null && hit.transform.IsChildOf(m_DragVisual))
-				continue;
-			if (m_Cell != null && hit.transform.IsChildOf(m_Cell.transform))
-				continue;
-
-			if (hit.GetComponentInParent<MissionPrepVehicleSeatSlotView>() != null)
-				continue;
-
-			MissionPrepVehicleRosterBlock vehicle = hit.GetComponentInParent<MissionPrepVehicleRosterBlock>();
-			if (vehicle != null)
-				return vehicle;
-		}
-
-		return null;
+		return true;
 	}
 
 	private void TryResolveDropByRaycast(PointerEventData eventData)

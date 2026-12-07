@@ -885,7 +885,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		SetLayout(newSubgroupDrop, -1f, 16f, true, false);
 		CreateTextStretch(
 			newSubgroupDrop.transform,
-			"＋ подгр.",
+			"+ подгр.",
 			8f,
 			TextAlignmentOptions.Midline,
 			InventoryUiTheme.SectionHeaderText);

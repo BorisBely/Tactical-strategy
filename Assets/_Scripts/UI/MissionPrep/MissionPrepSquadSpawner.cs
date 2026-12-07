@@ -142,12 +142,23 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 		RefreshSeatSlots();
 	}
 
+	public bool IsRosterCell(MissionPrepUnitCellView _cell)
+	{
+		if (_cell == null)
+			return false;
+
+		return m_UnitOnlyCells.Contains(_cell) || m_VehicleCells.Contains(_cell);
+	}
+
 	/// <summary>
 	/// Перенос строки (юнит) или блока машины между колонками. Без логики базы/миссии.
 	/// </summary>
 	public bool TryMoveRosterCellToColumn(MissionPrepUnitCellView _cell, RectTransform _targetContent)
 	{
 		if (_cell == null || _targetContent == null || _cell.IsInsideSeatSlot)
+			return false;
+
+		if (!IsRosterCell(_cell))
 			return false;
 
 		if (_cell.IsVehicleCell)

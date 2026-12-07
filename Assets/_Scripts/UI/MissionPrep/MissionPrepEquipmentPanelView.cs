@@ -156,7 +156,7 @@ public sealed class MissionPrepEquipmentPanelView : MonoBehaviour
 		else
 			ApplyActivePresetForBoundUnitWithoutCoordinator();
 
-		RefreshPresetEditingUi();
+		RefreshPresetEditingValues();
 	}
 
 	public void BindToVehicle(VehicleController _vehicle)
@@ -221,7 +221,11 @@ public sealed class MissionPrepEquipmentPanelView : MonoBehaviour
 		RebuildPresetDropdownOptions();
 		RebuildArmorDropdownOptions();
 		RebuildCamouflageDropdownOptions();
+		RefreshPresetEditingValues();
+	}
 
+	public void RefreshPresetEditingValues()
+	{
 		int presetIndex = m_LoadoutCoordinator != null
 			? m_LoadoutCoordinator.EditingPresetCatalogIndex
 			: m_BoundPresetState != null
@@ -287,15 +291,19 @@ public sealed class MissionPrepEquipmentPanelView : MonoBehaviour
 			ApplyArmorVisualForBoundUnit();
 			ApplyCamouflageVisualForBoundUnit();
 		}
+	}
 
+	public void NotifyPresetListChanged()
+	{
+		RefreshPresetEditingUi();
 		PresetListChanged?.Invoke();
 	}
 
-	public void RefreshForBoundUnit() => RefreshPresetEditingUi();
+	public void RefreshForBoundUnit() => RefreshPresetEditingValues();
 
 	public void NotifyPresetCreated()
 	{
-		RefreshPresetEditingUi();
+		NotifyPresetListChanged();
 
 		MissionPrepPresetCaptionUi captionUi = GetComponent<MissionPrepPresetCaptionUi>();
 		captionUi?.BeginRenameCaption();
@@ -485,7 +493,7 @@ public sealed class MissionPrepEquipmentPanelView : MonoBehaviour
 
 	private void HandleLanguageChanged()
 	{
-		RefreshPresetEditingUi();
+		NotifyPresetListChanged();
 	}
 
 	private void HandlePresetDropdownValueChanged(int _index)
@@ -510,7 +518,7 @@ public sealed class MissionPrepEquipmentPanelView : MonoBehaviour
 		else
 			ApplyPresetForBoundUnitWithoutCoordinator(_index);
 
-		RefreshPresetEditingUi();
+		RefreshPresetEditingValues();
 		PresetSelected?.Invoke(m_BoundPresetState, _index);
 	}
 
@@ -534,7 +542,7 @@ public sealed class MissionPrepEquipmentPanelView : MonoBehaviour
 			ApplyArmorVisualForBoundUnit();
 		}
 
-		RefreshPresetEditingUi();
+		RefreshPresetEditingValues();
 		ArmorVisualSelected?.Invoke(m_BoundPresetState, _index);
 	}
 
@@ -558,7 +566,7 @@ public sealed class MissionPrepEquipmentPanelView : MonoBehaviour
 			ApplyCamouflageVisualForBoundUnit();
 		}
 
-		RefreshPresetEditingUi();
+		RefreshPresetEditingValues();
 		CamouflageVisualSelected?.Invoke(m_BoundPresetState, _index);
 	}
 
