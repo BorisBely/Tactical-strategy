@@ -15,6 +15,7 @@ public static class MissionPrepVehicleSeatSlotUiBuilder
 
 	public static void BuildBlock(
 		GameObject _root,
+		float _cellWidth,
 		out InventoryPanelSectionHeader _seatHeader,
 		out RectTransform _contentHost,
 		out Image _emptyBackground,
@@ -28,14 +29,14 @@ public static class MissionPrepVehicleSeatSlotUiBuilder
 		rootRt.anchorMax = new Vector2(0f, 1f);
 		rootRt.pivot = new Vector2(0f, 1f);
 		rootRt.anchoredPosition = Vector2.zero;
-		rootRt.sizeDelta = new Vector2(CellWidth, InventoryUiTheme.SectionHeaderHeight + EmptyRowHeight);
+		rootRt.sizeDelta = new Vector2(_cellWidth, InventoryUiTheme.SectionHeaderHeight + EmptyRowHeight);
 		rootRt.localScale = Vector3.one;
 
 		LayoutElement rootLayout = _root.GetComponent<LayoutElement>();
 		if (rootLayout == null)
 			rootLayout = _root.AddComponent<LayoutElement>();
-		rootLayout.minWidth = CellWidth;
-		rootLayout.preferredWidth = CellWidth;
+		rootLayout.minWidth = _cellWidth;
+		rootLayout.preferredWidth = _cellWidth;
 		rootLayout.flexibleWidth = 0f;
 		ApplyRootHeight(rootLayout, EmptyRowHeight);
 
@@ -61,15 +62,15 @@ public static class MissionPrepVehicleSeatSlotUiBuilder
 		LayoutElement hostLayout = hostGo.GetComponent<LayoutElement>();
 		if (hostLayout == null)
 			hostLayout = hostGo.AddComponent<LayoutElement>();
-		ApplyContentHeight(hostLayout, EmptyRowHeight);
+		ApplyContentHeight(hostLayout, EmptyRowHeight, _cellWidth);
 
 		GameObject emptyGo = EnsureChild(hostGo.transform, "EmptyDrop");
 		RectTransform emptyRt = emptyGo.GetComponent<RectTransform>();
 		emptyRt.anchorMin = new Vector2(0f, 1f);
-		emptyRt.anchorMax = new Vector2(0f, 1f);
-		emptyRt.pivot = new Vector2(0f, 1f);
+		emptyRt.anchorMax = new Vector2(1f, 1f);
+		emptyRt.pivot = new Vector2(0.5f, 1f);
 		emptyRt.anchoredPosition = Vector2.zero;
-		emptyRt.sizeDelta = new Vector2(CellWidth, EmptyRowHeight);
+		emptyRt.sizeDelta = new Vector2(0f, EmptyRowHeight);
 		emptyRt.localScale = Vector3.one;
 
 		LayoutElement emptyLayout = emptyGo.GetComponent<LayoutElement>();
@@ -78,8 +79,8 @@ public static class MissionPrepVehicleSeatSlotUiBuilder
 		emptyLayout.minHeight = EmptyRowHeight;
 		emptyLayout.preferredHeight = EmptyRowHeight;
 		emptyLayout.flexibleHeight = 0f;
-		emptyLayout.minWidth = CellWidth;
-		emptyLayout.preferredWidth = CellWidth;
+		emptyLayout.minWidth = _cellWidth;
+		emptyLayout.preferredWidth = _cellWidth;
 
 		_emptyBackground = emptyGo.GetComponent<Image>();
 		if (_emptyBackground == null)
@@ -110,7 +111,10 @@ public static class MissionPrepVehicleSeatSlotUiBuilder
 		_emptyLabel.raycastTarget = false;
 	}
 
-	public static void ApplyContentHeight(LayoutElement _hostLayout, float _contentHeight)
+	public static void ApplyContentHeight(
+		LayoutElement _hostLayout,
+		float _contentHeight,
+		float _cellWidth = CellWidth)
 	{
 		if (_hostLayout == null)
 			return;
@@ -118,8 +122,8 @@ public static class MissionPrepVehicleSeatSlotUiBuilder
 		_hostLayout.minHeight = _contentHeight;
 		_hostLayout.preferredHeight = _contentHeight;
 		_hostLayout.flexibleHeight = 0f;
-		_hostLayout.minWidth = CellWidth;
-		_hostLayout.preferredWidth = CellWidth;
+		_hostLayout.minWidth = _cellWidth;
+		_hostLayout.preferredWidth = _cellWidth;
 	}
 
 	public static void ApplyRootHeight(LayoutElement _rootLayout, float _contentHeight)
@@ -133,7 +137,9 @@ public static class MissionPrepVehicleSeatSlotUiBuilder
 		_rootLayout.flexibleHeight = 0f;
 	}
 
-	public static void LayoutOccupiedUnitCell(RectTransform _rt)
+	public static void LayoutOccupiedUnitCell(
+		RectTransform _rt,
+		float _cellWidth = CellWidth)
 	{
 		if (_rt == null)
 			return;
@@ -143,7 +149,7 @@ public static class MissionPrepVehicleSeatSlotUiBuilder
 		_rt.anchorMax = new Vector2(0f, 1f);
 		_rt.pivot = new Vector2(0f, 1f);
 		_rt.anchoredPosition = Vector2.zero;
-		_rt.sizeDelta = new Vector2(CellWidth, CellHeight);
+		_rt.sizeDelta = new Vector2(_cellWidth, CellHeight);
 		_rt.localScale = Vector3.one;
 
 		LayoutElement layout = _rt.GetComponent<LayoutElement>();
@@ -152,8 +158,8 @@ public static class MissionPrepVehicleSeatSlotUiBuilder
 		layout.minHeight = CellHeight;
 		layout.preferredHeight = CellHeight;
 		layout.flexibleHeight = 0f;
-		layout.minWidth = CellWidth;
-		layout.preferredWidth = CellWidth;
+		layout.minWidth = _cellWidth;
+		layout.preferredWidth = _cellWidth;
 		layout.flexibleWidth = 0f;
 
 		// Button/Image divider must stay pinned after reparent into seat host.

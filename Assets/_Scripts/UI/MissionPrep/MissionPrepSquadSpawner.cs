@@ -71,6 +71,7 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 
 	#region Public Properties
 	public MissionPrepVehicleAssignmentStore VehicleAssignments => m_VehicleAssignments;
+	public MissionPrepUnitCellView UnitCellPrefab => m_UnitCellPrefab;
 	public IReadOnlyList<MissionPrepUnitCellView> UnitCells => m_UnitOnlyCells;
 	public IReadOnlyList<MissionPrepUnitCellView> VehicleCells => m_VehicleCells;
 	public IReadOnlyList<VehicleController> SpawnedVehicles => m_SpawnedVehicles;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -9,7 +10,10 @@ using UnityEngine.UI;
 /// В свёрнутой машине занятое место показывается строкой с именем юнита (как установленный мод).
 /// </summary>
 [DisallowMultipleComponent]
-public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour, IDropHandler, IPointerClickHandler
+public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour,
+	IDropHandler,
+	IPointerClickHandler,
+	ISquadDropTarget
 {
 	#region Constants
 	private const float c_DoubleClickMaxDelaySeconds = 0.35f;
@@ -34,11 +38,13 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour, IDropHandler
 	private MissionPrepVehicleAssignmentStore m_Assignments;
 	private Action<MissionPrepUnitCellView> m_OnOccupiedCellClicked;
 	private float m_LastLeftClickUnscaledTime = -1f;
+	private float m_CellWidth = MissionPrepVehicleSeatSlotUiBuilder.CellWidth;
 	private readonly Color m_NormalEmptyColor = InventoryUiTheme.TitleBar;
 	private readonly Color m_NormalCompactColor = MissionPrepInventoryUiColors.CellBackground;
 	private readonly Color m_DropHighlightColor = InventoryUiTheme.UnitCellSelected;
 	private bool m_DropHighlighted;
 	private bool m_RosterExpanded;
+	private bool m_RosterVisible = true;
 	private Image m_HeaderBackground;
 	private Color m_HeaderNormalColor;
 	#endregion
@@ -64,13 +70,15 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour, IDropHandler
 		VehicleSeatId _seatId,
 		MissionPrepVehicleAssignmentStore _assignments,
 		MissionPrepUnitCellView _unitCellPrefab,
-		Action<MissionPrepUnitCellView> _onOccupiedCellClicked)
+		Action<MissionPrepUnitCellView> _onOccupiedCellClicked,
+		float _cellWidth = MissionPrepVehicleSeatSlotUiBuilder.CellWidth)
 	{
 		m_Vehicle = _vehicle;
 		m_SeatId = _seatId;
 		m_Assignments = _assignments;
 		m_UnitCellPrefab = _unitCellPrefab;
 		m_OnOccupiedCellClicked = _onOccupiedCellClicked;
+		m_CellWidth = _cellWidth > 0f ? _cellWidth : MissionPrepVehicleSeatSlotUiBuilder.CellWidth;
 		EnsureUi();
 		RefreshSeatHeader();
 		Refresh();
@@ -82,8 +90,26 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour, IDropHandler
 		Refresh();
 	}
 
+	public void SetRosterVisible(bool _visible)
+	{
+		m_RosterVisible = _visible;
+		if (!_visible)
+		{
+			gameObject.SetActive(false);
+			return;
+		}
+
+		Refresh();
+	}
+
 	public void Refresh()
 	{
+		if (!m_RosterVisible)
+		{
+			gameObject.SetActive(false);
+			return;
+		}
+
 		EnsureUi();
 
 		GameObject unitRoot = null;
@@ -119,6 +145,27 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour, IDropHandler
 
 		m_Assignments.Assign(m_Vehicle, m_SeatId, _unitRoot);
 		return true;
+	}
+
+	public bool TryAcceptUnits(IReadOnlyList<UnitId> _units)
+	{
+		if (_units == null || _units.Count != 1 || _units[0].IsEmpty)
+			return false;
+
+		if (!UnitPersistentId.TryResolve(_units[0], out GameObject unitRoot) || unitRoot == null)
+			return false;
+
+		return TryAcceptUnit(unitRoot);
+	}
+
+	public bool CanAcceptUnitsPreview(IReadOnlyList<UnitId> _units)
+	{
+		return _units != null && _units.Count == 1 && !_units[0].IsEmpty;
+	}
+
+	public void SetDragHighlight(bool _active, bool _valid)
+	{
+		SetDropHighlight(_active && _valid);
 	}
 
 	/// <summary>Green drop-target highlight while a unit cell is dragged over this seat / its title.</summary>
@@ -194,6 +241,7 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour, IDropHandler
 
 		MissionPrepVehicleSeatSlotUiBuilder.BuildBlock(
 			gameObject,
+			m_CellWidth,
 			out m_SeatHeader,
 			out m_ContentHost,
 			out m_EmptyBackground,
@@ -345,7 +393,7 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour, IDropHandler
 			m_OccupiedCell.gameObject.SetActive(true);
 			UnitCellDisplayBinder.Apply(m_OccupiedCell, _unitRoot);
 			m_OccupiedCell.SetInteractionEnabled(true);
-			MissionPrepVehicleSeatSlotUiBuilder.LayoutOccupiedUnitCell(m_OccupiedCell.transform as RectTransform);
+			MissionPrepVehicleSeatSlotUiBuilder.LayoutOccupiedUnitCell(m_OccupiedCell.transform as RectTransform, m_CellWidth);
 			return;
 		}
 
@@ -359,7 +407,7 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour, IDropHandler
 
 			m_OccupiedCell = Instantiate(m_UnitCellPrefab, m_ContentHost);
 			m_OccupiedCell.gameObject.name = $"SeatUnitCell_{m_SeatId}";
-			MissionPrepVehicleSeatSlotUiBuilder.LayoutOccupiedUnitCell(m_OccupiedCell.transform as RectTransform);
+			MissionPrepVehicleSeatSlotUiBuilder.LayoutOccupiedUnitCell(m_OccupiedCell.transform as RectTransform, m_CellWidth);
 			m_OccupiedCell.Clicked += HandleOccupiedCellClicked;
 
 			Button clickButton = m_OccupiedCell.GetComponentInChildren<Button>(true);
@@ -375,7 +423,7 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour, IDropHandler
 		else
 		{
 			m_OccupiedCell.gameObject.SetActive(true);
-			MissionPrepVehicleSeatSlotUiBuilder.LayoutOccupiedUnitCell(m_OccupiedCell.transform as RectTransform);
+			MissionPrepVehicleSeatSlotUiBuilder.LayoutOccupiedUnitCell(m_OccupiedCell.transform as RectTransform, m_CellWidth);
 		}
 
 		UnitCellDisplayBinder.Apply(m_OccupiedCell, _unitRoot);
@@ -408,7 +456,7 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour, IDropHandler
 
 		RectTransform rootRt = transform as RectTransform;
 		if (rootRt != null)
-			rootRt.sizeDelta = new Vector2(MissionPrepVehicleSeatSlotUiBuilder.CellWidth, height);
+			rootRt.sizeDelta = new Vector2(m_CellWidth, height);
 	}
 
 	private void RefreshCompactLabel(GameObject _unitRoot)
@@ -463,13 +511,13 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour, IDropHandler
 
 	private void SetContentHeight(float _contentHeight)
 	{
-		MissionPrepVehicleSeatSlotUiBuilder.ApplyContentHeight(m_ContentHostLayout, _contentHeight);
+		MissionPrepVehicleSeatSlotUiBuilder.ApplyContentHeight(m_ContentHostLayout, _contentHeight, m_CellWidth);
 		MissionPrepVehicleSeatSlotUiBuilder.ApplyRootHeight(m_RootLayout, _contentHeight);
 
 		RectTransform rootRt = transform as RectTransform;
 		if (rootRt != null)
 			rootRt.sizeDelta = new Vector2(
-				MissionPrepVehicleSeatSlotUiBuilder.CellWidth,
+				m_CellWidth,
 				InventoryUiTheme.SectionHeaderHeight + _contentHeight);
 	}
 

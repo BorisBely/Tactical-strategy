@@ -52,6 +52,28 @@ public sealed class MissionPrepVehicleRosterBlock : MonoBehaviour, IDropHandler
 		ApplyExpandedState();
 	}
 
+	public void SetVisible(bool _visible)
+	{
+		for (int i = 0; i < m_Members.Count; i++)
+		{
+			RectTransform member = m_Members[i];
+			if (member == null)
+				continue;
+
+			if (member.TryGetComponent(out MissionPrepVehicleSeatSlotView seat))
+			{
+				seat.SetRosterVisible(_visible);
+				continue;
+			}
+
+			if (member.gameObject.activeSelf != _visible)
+				member.gameObject.SetActive(_visible);
+		}
+
+		if (_visible)
+			ApplyExpandedState();
+	}
+
 	public bool MoveTo(RectTransform _content)
 	{
 		if (_content == null || m_Members.Count == 0)

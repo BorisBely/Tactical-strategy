@@ -204,7 +204,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		SquadId targetSquadId = system.Repository.GetSquadAt(0).Id;
 		Assert.That(board.TryGetCardRoot(targetSquadId, out RectTransform targetRoot), Is.True);
 
-		MissionPrepSquadBoardDropZone header = FindBoardZone(targetRoot, "Header");
+		MissionPrepSquadBoardDropZone header = FindBoardZone(targetRoot, "SquadCardBody");
 		Assert.That(header, Is.Not.Null);
 		DragReserveCell(cells[1], header);
 		Assert.That(system.Repository.GetSquad(targetSquadId).UnitCount, Is.EqualTo(2));
@@ -362,7 +362,48 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator Board_SaveAndLoadButtons_RoundTrip()
+	public IEnumerator Board_CreateSquadCard_SitsFirstUntilSquadAppears()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		Transform createCard = FindChildByName(board.transform, "CreateSquadCard");
+		Assert.That(createCard, Is.Not.Null);
+		Assert.That(createCard.parent, Is.Not.Null);
+		Assert.That(createCard.parent.name, Is.EqualTo("SquadCards"));
+		Assert.That(createCard.GetSiblingIndex(), Is.EqualTo(0));
+
+		Button createButton = createCard.GetComponent<Button>();
+		Assert.That(createButton, Is.Not.Null);
+		createButton.onClick.Invoke();
+		yield return null;
+
+		Assert.That(board.BuiltCardCount, Is.EqualTo(1));
+
+		Transform createCardAfter = FindChildByName(board.transform, "CreateSquadCard");
+		Assert.That(createCardAfter, Is.Not.Null);
+		Assert.That(createCardAfter.GetSiblingIndex(), Is.EqualTo(createCardAfter.parent.childCount - 1));
+	}
+
+	private static Transform FindChildByName(Transform _root, string _name)
+	{
+		Transform[] children = _root.GetComponentsInChildren<Transform>(true);
+		for (int i = 0; i < children.Length; i++)
+		{
+			if (children[i] != null && children[i].name == _name)
+				return children[i];
+		}
+
+		return null;
+	}
+
+	[UnityTest]
+	public IEnumerator Board_GroupAndRowSelectors_SelectPartsOfSquad()
 	{
 		MissionPrepSquadBoardController board =
 			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
@@ -376,54 +417,96 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
 		Assert.That(spawner, Is.Not.Null);
 
-		for (int i = 0; i < 60 && spawner.UnitCells.Count < 3; i++)
+		for (int i = 0; i < 120 && spawner.UnitCells.Count < 13; i++)
 			yield return null;
 
-		List<UnitId> units = new List<UnitId>(3);
-		for (int i = 0; i < spawner.UnitCells.Count && units.Count < 3; i++)
+		List<UnitId> units = new List<UnitId>(13);
+		for (int i = 0; i < spawner.UnitCells.Count && units.Count < 13; i++)
 		{
 			MissionPrepUnitCellView cell = spawner.UnitCells[i];
-			if (cell != null && cell.BoundUnitRoot != null)
+			if (cell != null && cell.BoundUnitRoot != null && !cell.IsVehicleCell)
 				units.Add(UnitPersistentId.EnsureFor(cell.BoundUnitRoot));
 		}
 
+		Assert.That(units.Count, Is.GreaterThanOrEqualTo(13));
+
 		SquadSystem system = SquadSystem.Instance;
 		Assert.That(system.Commands.Execute(
-			SquadOperationRequest.CreateSquad(new[] { units[0], units[1] })).IsSuccess, Is.True);
-
-		SquadId savedSquadId = system.Repository.GetSquadAt(0).Id;
-		Button saveButton = FindButtonByLabel(board, "Сохранить");
-		Assert.That(saveButton, Is.Not.Null);
-		saveButton.onClick.Invoke();
-		Assert.That(System.IO.File.Exists(SquadSystem.DefaultMissionPath), Is.True);
-
-		Assert.That(system.Commands.Execute(
-			SquadOperationRequest.CreateSquad(new[] { units[2] })).IsSuccess, Is.True);
-		Assert.That(system.Repository.Count, Is.EqualTo(2));
-
-		Button loadButton = FindButtonByLabel(board, "Загрузить");
-		Assert.That(loadButton, Is.Not.Null);
-		loadButton.onClick.Invoke();
+			SquadOperationRequest.CreateSquad(units)).IsSuccess, Is.True);
 		yield return null;
 
-		Assert.That(system.Repository.Count, Is.EqualTo(1));
-		SquadDefinition loadedSquad = system.Repository.GetSquad(savedSquadId);
-		Assert.That(loadedSquad, Is.Not.Null);
-		Assert.That(loadedSquad.UnitCount, Is.EqualTo(2));
-		Assert.That(board.BuiltCardCount, Is.EqualTo(1));
+		SquadId squadId = system.Repository.GetSquadAt(0).Id;
+		Assert.That(board.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
+
+		Transform icon = FindChildByName(cardRoot, "SquadIcon");
+		Transform groupPlate = FindChildByName(cardRoot, "1Button");
+		Transform rowA = FindChildByName(cardRoot, "AButton");
+		Transform rowB = FindChildByName(cardRoot, "BButton");
+		Assert.That(icon, Is.Not.Null);
+		Assert.That(groupPlate, Is.Not.Null);
+		Assert.That(rowA, Is.Not.Null);
+		Assert.That(rowB, Is.Not.Null);
+
+		groupPlate.GetComponent<Button>().onClick.Invoke();
+		yield return null;
+
+		Assert.That(groupPlate.GetComponent<Image>().color, Is.EqualTo(InventoryUiTheme.UnitCellSelected));
+		Assert.That(icon.GetComponent<Image>().color, Is.EqualTo(InventoryUiTheme.CellHover));
+
+		rowA.GetComponent<Button>().onClick.Invoke();
+		yield return null;
+
+		Assert.That(rowA.GetComponent<Image>().color, Is.EqualTo(InventoryUiTheme.UnitCellSelected));
+		Assert.That(groupPlate.GetComponent<Image>().color, Is.EqualTo(InventoryUiTheme.UnitCellSelected));
 	}
 
-	private static Button FindButtonByLabel(Component _root, string _label)
+	[UnityTest]
+	public IEnumerator Board_AssignedVehicle_AppearsInCardAndHidesInBase()
 	{
-		Button[] buttons = _root.GetComponentsInChildren<Button>(true);
-		string expectedName = _label + "Button";
-		for (int i = 0; i < buttons.Length; i++)
-		{
-			if (buttons[i] != null && buttons[i].gameObject.name == expectedName)
-				return buttons[i];
-		}
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
 
-		return null;
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 120 && spawner.UnitCells.Count < 1; i++)
+			yield return null;
+		for (int i = 0; i < 120 && spawner.VehicleCells.Count < 1; i++)
+			yield return null;
+
+		MissionPrepUnitCellView unitCell = spawner.UnitCells[0];
+		MissionPrepUnitCellView vehicleCell = spawner.VehicleCells[0];
+		Assert.That(unitCell, Is.Not.Null);
+		Assert.That(unitCell.BoundUnitRoot, Is.Not.Null);
+		Assert.That(vehicleCell, Is.Not.Null);
+		Assert.That(vehicleCell.BoundVehicle, Is.Not.Null);
+
+		SquadSystem system = SquadSystem.Instance;
+		UnitId unitId = UnitPersistentId.EnsureFor(unitCell.BoundUnitRoot);
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { unitId })).IsSuccess, Is.True);
+		yield return null;
+
+		SquadId squadId = system.Repository.GetSquadAt(0).Id;
+		VehicleId vehicleId = VehiclePersistentId.EnsureFor(vehicleCell.BoundVehicle.gameObject);
+		Assert.That(vehicleId.IsEmpty, Is.False);
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.AssignVehicle(squadId, vehicleId)).IsSuccess, Is.True);
+		yield return null;
+
+		Assert.That(board.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
+		Assert.That(FindChildByName(cardRoot, "SquadVehicleRow"), Is.Not.Null);
+
+		MissionPrepVehicleSeatSlotView[] seats =
+			cardRoot.GetComponentsInChildren<MissionPrepVehicleSeatSlotView>(true);
+		Assert.That(seats.Length, Is.GreaterThan(0));
+		Assert.That(vehicleCell.gameObject.activeSelf, Is.False);
 	}
 
 	[UnityTest]
@@ -460,7 +543,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		SquadSystem system = SquadSystem.Instance;
 		SquadId squadId = system.Repository.GetSquadAt(0).Id;
 		Assert.That(board.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
-		MissionPrepSquadBoardDropZone header = FindBoardZone(cardRoot, "Header");
+		MissionPrepSquadBoardDropZone header = FindBoardZone(cardRoot, "SquadCardBody");
 		Assert.That(header, Is.Not.Null);
 
 		List<UnitId> unitIds = new List<UnitId>(9);
@@ -521,7 +604,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 
 		SquadId targetSquadId = system.Repository.GetSquadAt(0).Id;
 		Assert.That(board.TryGetCardRoot(targetSquadId, out RectTransform targetRoot), Is.True);
-		MissionPrepSquadBoardDropZone header = FindBoardZone(targetRoot, "Header");
+		MissionPrepSquadBoardDropZone header = FindBoardZone(targetRoot, "SquadCardBody");
 		Assert.That(header, Is.Not.Null);
 
 		MissionPrepSquadReserveDragPayload payload =
@@ -653,7 +736,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 			targetRoot.GetComponentsInChildren<MissionPrepSquadBoardDropZone>(true);
 		for (int i = 0; i < zones.Length; i++)
 		{
-			if (zones[i] != null && zones[i].transform.name == "Header")
+			if (zones[i] != null && zones[i].transform.name == "SquadCardBody")
 			{
 				target = zones[i];
 				break;

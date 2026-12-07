@@ -141,6 +141,11 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 		if (m_InsertionLine == null)
 			m_InsertionLine = lineGo.AddComponent<Image>();
 
+		LayoutElement lineLayout = lineGo.GetComponent<LayoutElement>();
+		if (lineLayout == null)
+			lineLayout = lineGo.AddComponent<LayoutElement>();
+		lineLayout.ignoreLayout = true;
+
 		InventorySlotUiUtility.EnsureImageCanRenderSolidColor(m_InsertionLine);
 		m_InsertionLine.color = new Color(0.42f, 0.85f, 0.5f, 0.95f);
 		m_InsertionLine.raycastTarget = false;

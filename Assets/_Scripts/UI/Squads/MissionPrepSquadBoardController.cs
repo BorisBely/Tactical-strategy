@@ -8,10 +8,14 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public sealed class MissionPrepSquadBoardController : MonoBehaviour
 {
-	private const float c_SubgroupWidth = 122f;
-	private const float c_UnitWidth = 56f;
-	private const float c_UnitHeight = 22f;
+	private const float c_SubgroupWidth = 80f;
+	private const float c_UnitWidth = 36f;
+	private const float c_UnitHeight = 36f;
 	private const float c_UnitSpacing = 2f;
+	private const float c_SquadIconSize = 56f;
+	private const float c_RowPlankWidth = 18f;
+	private const float c_GroupPlateHeight = 18f;
+	private const float c_CardVehicleRowHeight = 34f;
 
 	private MissionPrepScreenController m_Screen;
 	private MissionPrepSquadSpawner m_Spawner;
@@ -26,32 +30,24 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	private TMP_Text m_AddSelectedLabel;
 	private GameObject m_InspectorPanel;
 	private bool m_InspectorSuppressed;
-	private TMP_InputField m_ReserveSearch;
-	private Button m_UnitsFilterButton;
-	private Button m_VehiclesFilterButton;
-	private Button m_SortFilterButton;
-	private bool m_ShowUnitsInReserve = true;
-	private bool m_ShowVehiclesInReserve = true;
-	private int m_ReserveSortMode;
+	private string m_ReserveSearchText;
 	private readonly HashSet<UnitId> m_ReserveSelection = new HashSet<UnitId>();
 	private readonly List<MissionPrepUnitCellView> m_SubscribedCells = new List<MissionPrepUnitCellView>(24);
 	private UnitId m_ReserveAnchor;
-	private TMP_Text m_StatusText;
 	private TMP_Text m_InspectorText;
 	private Button m_ActionButton;
 	private Button m_DeploymentButton;
-	private Button m_UndoButton;
-	private Button m_RedoButton;
 	private readonly Dictionary<SquadId, RectTransform> m_CardById = new Dictionary<SquadId, RectTransform>(8);
+	private readonly List<CardSelectorView> m_CardSelectors = new List<CardSelectorView>(64);
+	private GameObject m_CreateSquadCard;
 	private int m_BuiltCardCount;
 	private bool m_LastScreenOpen;
 	private bool m_Subscribed;
-	private string m_LastMessage;
-	private bool m_LastMessageIsError;
 
 	private EditorSelectionKind m_EditorKind;
 	private SquadId m_EditorSquad;
 	private SubgroupId m_EditorSubgroup;
+	private int m_EditorRow = -1;
 	private UnitId m_EditorUnit;
 	private UnitId m_LastClickedUnit;
 	private float m_LastClickTime = -1f;
@@ -68,10 +64,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	public void SetReserveSearch(string _text)
 	{
-		if (m_ReserveSearch == null)
-			return;
-
-		m_ReserveSearch.SetTextWithoutNotify(_text ?? string.Empty);
+		m_ReserveSearchText = _text ?? string.Empty;
 		SyncReserveCells();
 	}
 
@@ -107,10 +100,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		            && MissionPrepScreenBindings.Instance.IsMissionPrepOpen;
 
 		if (open && !m_LastScreenOpen)
-		{
-			m_LastMessage = null;
 			RefreshBoard();
-		}
 
 		m_LastScreenOpen = open;
 		if (!open || GameInputGate.ShouldBlockGameplayInput())
@@ -154,6 +144,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			return;
 
 		ClearChildren(m_CardList);
+		m_CreateSquadCard = null;
+		m_CardSelectors.Clear();
 		m_CardById.Clear();
 		m_BuiltCardCount = 0;
 
@@ -168,6 +160,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			m_BuiltCardCount++;
 		}
 
+		EnsureCreateSquadCard();
 		RefreshBoardAuxiliary();
 	}
 
@@ -211,6 +204,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		}
 
 		ApplyCardOrder();
+		EnsureCreateSquadCard();
 		m_BuiltCardCount = m_CardById.Count;
 		RefreshBoardAuxiliary();
 	}
@@ -221,14 +215,9 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		UpdateReserveHighlights();
 		RefreshFreeMissionSection();
 		RefreshInspector();
-		RefreshStatus();
-
-		if (m_UndoButton != null)
-			m_UndoButton.interactable = m_System.Commands.CanUndo;
-		if (m_RedoButton != null)
-			m_RedoButton.interactable = m_System.Commands.CanRedo;
 
 		SyncReserveCells();
+		ApplyCardSelectionVisuals();
 
 		if (m_CardList != null)
 			LayoutRebuilder.ForceRebuildLayoutImmediate(m_CardList);
@@ -347,38 +336,6 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		contentFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
 		contentFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-		GameObject header = CreateBackground("SquadBoardHeader", m_MissionContent, InventoryUiTheme.TitleBar);
-		VerticalLayoutGroup headerLayout = header.AddComponent<VerticalLayoutGroup>();
-		headerLayout.spacing = 4f;
-		headerLayout.padding = new RectOffset(6, 6, 6, 6);
-		headerLayout.childControlWidth = true;
-		headerLayout.childControlHeight = false;
-		headerLayout.childForceExpandWidth = true;
-		headerLayout.childForceExpandHeight = false;
-		SetLayout(header, -1f, 88f, true, false);
-
-		RectTransform topRow = CreateRow("TopRow", header.transform, 28f);
-		CreateButton(topRow, "＋ Отряд", CreateSquadDraft, 78f, 24f);
-		CreateButton(topRow, "Начать", HandleStartMission, 58f, 24f);
-		CreateButton(topRow, "Сохранить", SaveMissionToDefaultPath, 70f, 24f);
-		CreateButton(topRow, "Загрузить", LoadMissionFromDefaultPath, 70f, 24f);
-		m_UndoButton = CreateButton(topRow, "Отменить", HandleUndo, 74f, 24f);
-		m_RedoButton = CreateButton(topRow, "Повторить", HandleRedo, 74f, 24f);
-		m_StatusText = CreateText(topRow, string.Empty, 12f, TextAlignmentOptions.MidlineLeft, InventoryUiTheme.PrimaryText, true);
-		m_StatusText.enableWordWrapping = false;
-		m_StatusText.overflowMode = TextOverflowModes.Ellipsis;
-
-		BuildInspectorPanelOrFallback(header.transform);
-
-		RectTransform filterRow = CreateRow("ReserveTools", header.transform, 24f);
-		m_ReserveSearch = CreateInputField(filterRow, "Поиск резерва", 132f);
-		m_ReserveSearch.onValueChanged.AddListener(_value => SyncReserveCells());
-		m_UnitsFilterButton = CreateButton(filterRow, "Бойцы", ToggleUnitsFilter, 54f, 22f);
-		m_VehiclesFilterButton = CreateButton(filterRow, "Техника", ToggleVehiclesFilter, 58f, 22f);
-		m_SortFilterButton = CreateButton(filterRow, "Имя", ToggleReserveSort, 46f, 22f);
-		CreateButton(filterRow, "×", ResetReserveFilters, 20f, 22f);
-		RefreshReserveFilterButtons();
-
 		BuildFreeMissionSection();
 
 		GameObject list = new GameObject("SquadCards", typeof(RectTransform));
@@ -397,85 +354,147 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		listFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
 		listFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-		GameObject reserve = CreateBackground("SquadReserveDrop", m_MissionContent, new Color(0.16f, 0.16f, 0.16f, 0.65f));
-		SetLayout(reserve, -1f, 30f, true, false);
-		CreateTextStretch(reserve.transform, "Перетащите сюда, чтобы исключить из миссии", 11f, TextAlignmentOptions.Midline, InventoryUiTheme.SectionHeaderText);
-		MissionPrepSquadBoardDropZone reserveZone = reserve.AddComponent<MissionPrepSquadBoardDropZone>();
-		reserveZone.Configure(
-			_cell => TryDropCellToReserve(_cell),
+		BuildBaseColumnDropZone();
+		BuildInspectorPanel();
+	}
+
+	private void BuildBaseColumnDropZone()
+	{
+		if (m_BaseContent == null)
+			return;
+
+		ScrollRect baseScroll = m_BaseContent.GetComponentInParent<ScrollRect>();
+		GameObject host = baseScroll != null ? baseScroll.gameObject : m_BaseContent.gameObject;
+		MissionPrepSquadBoardDropZone zone = host.GetComponent<MissionPrepSquadBoardDropZone>();
+		if (zone == null)
+			zone = host.AddComponent<MissionPrepSquadBoardDropZone>();
+
+		zone.Configure(
+			TryDropCellToReserve,
 			HandleDropUnitToReserve,
-			null,
+			_cell => _cell != null && _cell.transform.IsChildOf(m_BaseContent),
 			PreviewCellToReserve,
 			_unitId => PreviewUnitRequest(
 				_unitId,
 				SquadOperationRequest.RemoveUnitsFromMission(new[] { _unitId })));
 	}
 
-	private void BuildInspectorPanelOrFallback(Transform _header)
+	private void EnsureCreateSquadCard()
+	{
+		if (m_CardList == null)
+			return;
+
+		if (m_CreateSquadCard == null)
+		{
+			GameObject card = SquadUiPrefabs.Instantiate(SquadUiPrefabs.MissionPrepCard, m_CardList);
+			if (card == null)
+				card = CreateBackground("CreateSquadCard", m_CardList, InventoryUiTheme.PanelBackground);
+			card.name = "CreateSquadCard";
+
+			VerticalLayoutGroup layout = card.GetComponent<VerticalLayoutGroup>();
+			if (layout == null)
+				layout = card.AddComponent<VerticalLayoutGroup>();
+			layout.spacing = 3f;
+			layout.padding = new RectOffset(4, 4, 4, 4);
+			layout.childControlWidth = true;
+			layout.childControlHeight = false;
+			layout.childForceExpandWidth = true;
+			layout.childForceExpandHeight = false;
+			layout.childAlignment = TextAnchor.MiddleCenter;
+
+			ContentSizeFitter fitter = card.GetComponent<ContentSizeFitter>();
+			if (fitter == null)
+				fitter = card.AddComponent<ContentSizeFitter>();
+			fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+			fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+			SetLayout(card, -1f, -1f, true, false);
+
+			Image image = card.GetComponent<Image>();
+			if (image == null)
+				image = card.AddComponent<Image>();
+			InventorySlotUiUtility.EnsureImageCanRenderSolidColor(image);
+			image.color = InventoryUiTheme.PanelBackground;
+
+			Button button = card.AddComponent<Button>();
+			button.targetGraphic = image;
+			ColorBlock colors = button.colors;
+			colors.highlightedColor = InventoryUiTheme.CellHover;
+			colors.pressedColor = InventoryUiTheme.UnitCellSelected;
+			button.colors = colors;
+			button.onClick.AddListener(CreateSquadDraft);
+
+			TMP_Text label = CreateText(
+				card.transform,
+				"Создать отряд",
+				12f,
+				TextAlignmentOptions.Midline,
+				InventoryUiTheme.SectionHeaderText,
+				true);
+			LayoutElement labelLayout = label.GetComponent<LayoutElement>();
+			if (labelLayout != null)
+				labelLayout.preferredHeight = 26f;
+
+			m_CreateSquadCard = card;
+		}
+
+		m_CreateSquadCard.transform.SetAsLastSibling();
+	}
+
+	private void BuildInspectorPanel()
 	{
 		Transform equipmentPanel = FindDeepChild(transform, "PrepPresetEquipmentPanel");
 		Transform content = equipmentPanel != null
 			? FindDeepChild(equipmentPanel, "ColumnContent")
 			: null;
 
-		if (content != null)
-		{
-			GameObject panel = CreateBackground(
-				"SquadInspectorPanel",
-				content,
-				InventoryUiTheme.TitleBar);
-			m_InspectorPanel = panel;
-			RectTransform rect = panel.transform as RectTransform;
-			rect.anchorMin = new Vector2(0f, 1f);
-			rect.anchorMax = new Vector2(1f, 1f);
-			rect.pivot = new Vector2(0.5f, 1f);
-			rect.anchoredPosition = Vector2.zero;
-			rect.sizeDelta = new Vector2(0f, 96f);
-
-			LayoutElement layoutElement = panel.AddComponent<LayoutElement>();
-			layoutElement.ignoreLayout = true;
-			layoutElement.preferredHeight = 96f;
-
-			VerticalLayoutGroup layout = panel.AddComponent<VerticalLayoutGroup>();
-			layout.spacing = 4f;
-			layout.padding = new RectOffset(6, 6, 6, 6);
-			layout.childControlWidth = true;
-			layout.childControlHeight = false;
-			layout.childForceExpandWidth = true;
-			layout.childForceExpandHeight = false;
-
-			m_InspectorText = CreateText(
-				panel.transform,
-				string.Empty,
-				11f,
-				TextAlignmentOptions.MidlineLeft,
-				InventoryUiTheme.PrimaryText,
-				true);
-			m_InspectorText.enableWordWrapping = true;
-			m_InspectorText.overflowMode = TextOverflowModes.Ellipsis;
-			LayoutElement textLayout = m_InspectorText.GetComponent<LayoutElement>();
-			if (textLayout != null)
-				textLayout.preferredHeight = 38f;
-
-			RectTransform actions = CreateRow("InspectorActions", panel.transform, 24f);
-			actions.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
-			m_DeploymentButton = CreateButton(actions, "Старт", HandleDeploymentClicked, 118f, 22f);
-			m_DeploymentButton.gameObject.SetActive(false);
-			m_ActionButton = CreateButton(actions, "Расформировать", HandleActionClicked, 126f, 22f);
-			m_ActionButton.gameObject.SetActive(false);
-
-			panel.transform.SetAsLastSibling();
+		if (content == null)
 			return;
-		}
 
-		RectTransform inspectorRow = CreateRow("InspectorRow", _header, 32f);
-		m_InspectorText = CreateText(inspectorRow, string.Empty, 11f, TextAlignmentOptions.MidlineLeft, InventoryUiTheme.PrimaryText, true);
-		m_InspectorText.enableWordWrapping = false;
+		GameObject panel = CreateBackground(
+			"SquadInspectorPanel",
+			content,
+			InventoryUiTheme.TitleBar);
+		m_InspectorPanel = panel;
+		RectTransform rect = panel.transform as RectTransform;
+		rect.anchorMin = new Vector2(0f, 1f);
+		rect.anchorMax = new Vector2(1f, 1f);
+		rect.pivot = new Vector2(0.5f, 1f);
+		rect.anchoredPosition = Vector2.zero;
+		rect.sizeDelta = new Vector2(0f, 96f);
+
+		LayoutElement layoutElement = panel.AddComponent<LayoutElement>();
+		layoutElement.ignoreLayout = true;
+		layoutElement.preferredHeight = 96f;
+
+		VerticalLayoutGroup layout = panel.AddComponent<VerticalLayoutGroup>();
+		layout.spacing = 4f;
+		layout.padding = new RectOffset(6, 6, 6, 6);
+		layout.childControlWidth = true;
+		layout.childControlHeight = false;
+		layout.childForceExpandWidth = true;
+		layout.childForceExpandHeight = false;
+
+		m_InspectorText = CreateText(
+			panel.transform,
+			string.Empty,
+			11f,
+			TextAlignmentOptions.MidlineLeft,
+			InventoryUiTheme.PrimaryText,
+			true);
+		m_InspectorText.enableWordWrapping = true;
 		m_InspectorText.overflowMode = TextOverflowModes.Ellipsis;
-		m_DeploymentButton = CreateButton(inspectorRow, "Старт", HandleDeploymentClicked, 100f, 22f);
+		LayoutElement textLayout = m_InspectorText.GetComponent<LayoutElement>();
+		if (textLayout != null)
+			textLayout.preferredHeight = 38f;
+
+		RectTransform actions = CreateRow("InspectorActions", panel.transform, 24f);
+		actions.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
+		m_DeploymentButton = CreateButton(actions, "Старт", HandleDeploymentClicked, 118f, 22f);
 		m_DeploymentButton.gameObject.SetActive(false);
-		m_ActionButton = CreateButton(inspectorRow, "Расформировать", HandleActionClicked, 108f, 22f);
+		m_ActionButton = CreateButton(actions, "Расформировать", HandleActionClicked, 126f, 22f);
 		m_ActionButton.gameObject.SetActive(false);
+
+		panel.transform.SetAsLastSibling();
 	}
 	private void BuildFreeMissionSection()
 	{
@@ -594,8 +613,10 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		m_EditorKind = EditorSelectionKind.FreeUnit;
 		m_EditorSquad = default;
 		m_EditorSubgroup = default;
+		m_EditorRow = -1;
 		m_EditorUnit = _unitId;
 		RefreshInspector();
+		ApplyCardSelectionVisuals();
 
 		if (_openEquipment
 		    && UnitPersistentId.TryResolve(_unitId, out GameObject unitRoot)
@@ -805,12 +826,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		}
 
 		if (units.Count == 0)
-		{
-			m_LastMessage = "Выберите бойца в резерве";
-			m_LastMessageIsError = true;
-			RefreshStatus();
 			return;
-		}
 
 		SquadOperationResult result = m_System.Commands.Execute(
 			SquadOperationRequest.AddUnitsToMission(units));
@@ -868,12 +884,13 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		VerticalLayoutGroup layout = card.GetComponent<VerticalLayoutGroup>();
 		if (layout == null)
 			layout = card.AddComponent<VerticalLayoutGroup>();
-		layout.spacing = 3f;
+		layout.spacing = 4f;
 		layout.padding = new RectOffset(4, 4, 4, 4);
 		layout.childControlWidth = true;
-		layout.childControlHeight = false;
+		layout.childControlHeight = true;
 		layout.childForceExpandWidth = true;
 		layout.childForceExpandHeight = false;
+		layout.childAlignment = TextAnchor.UpperLeft;
 		SetLayout(card, -1f, -1f, true, false);
 
 		ContentSizeFitter fitter = card.GetComponent<ContentSizeFitter>();
@@ -882,45 +899,23 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
 		fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-		GameObject header = CreateBackground("Header", card.transform, InventoryUiTheme.CellBackground);
-		SetLayout(header, -1f, 26f, true, false);
-		HorizontalLayoutGroup headerLayout = header.AddComponent<HorizontalLayoutGroup>();
-		headerLayout.spacing = 4f;
-		headerLayout.padding = new RectOffset(4, 4, 2, 2);
-		headerLayout.childControlWidth = true;
-		headerLayout.childControlHeight = true;
-		headerLayout.childForceExpandWidth = false;
-		headerLayout.childForceExpandHeight = false;
-		headerLayout.childAlignment = TextAnchor.MiddleLeft;
-
 		SquadId squadId = _squad.Id;
 		SquadContextMenuTrigger cardMenu = card.AddComponent<SquadContextMenuTrigger>();
 		cardMenu.Configure(position => ShowSquadMenu(squadId, position));
-		CreateButton(header.transform, _squad.DisplayNumber.ToString(), () => SelectSquad(squadId), 34f, 22f);
 
-		TMP_Text title = CreateText(
-			header.transform,
-			string.IsNullOrWhiteSpace(_squad.DisplayName) ? "Отряд" : _squad.DisplayName,
-			12f,
-			TextAlignmentOptions.MidlineLeft,
-			InventoryUiTheme.PrimaryText,
-			true);
-		title.fontStyle = FontStyles.Bold;
+		GameObject body = CreateBackground("SquadCardBody", card.transform, new Color(0f, 0f, 0f, 0f));
+		HorizontalLayoutGroup bodyLayout = body.AddComponent<HorizontalLayoutGroup>();
+		bodyLayout.spacing = 4f;
+		bodyLayout.padding = new RectOffset(0, 0, 0, 0);
+		bodyLayout.childControlWidth = true;
+		bodyLayout.childControlHeight = true;
+		bodyLayout.childForceExpandWidth = false;
+		bodyLayout.childForceExpandHeight = false;
+		bodyLayout.childAlignment = TextAnchor.UpperLeft;
+		SetLayout(body, -1f, -1f, true, false);
 
-		CreateText(
-			header.transform,
-			_squad.UnitCount + "/" + m_System.Rules.MaxUnitsPerSquad,
-			11f,
-			TextAlignmentOptions.MidlineRight,
-			InventoryUiTheme.SectionHeaderText,
-			false,
-			62f);
-
-		BuildVehicleBadge(header.transform, _squad);
-		CreateButton(header.transform, "×", () => HandleDisbandSquad(squadId), 22f, 22f);
-
-		MissionPrepSquadBoardDropZone headerZone = header.AddComponent<MissionPrepSquadBoardDropZone>();
-		headerZone.Configure(
+		MissionPrepSquadBoardDropZone bodyZone = body.AddComponent<MissionPrepSquadBoardDropZone>();
+		bodyZone.Configure(
 			_cell => TryDropCellToSquad(_cell, squadId),
 			_unitId => TryDropUnitToSquad(_unitId, squadId),
 			null,
@@ -930,6 +925,21 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 				SquadOperationRequest.MoveUnits(new[] { _unitId }, squadId)),
 			_subgroupId => TryDropSubgroupToSquad(_subgroupId, squadId),
 			_subgroupId => PreviewSubgroupToSquad(_subgroupId, squadId));
+
+		BuildSquadIcon(body.transform, _squad);
+
+		GameObject rowsGo = new GameObject("SquadRows", typeof(RectTransform));
+		rowsGo.transform.SetParent(body.transform, false);
+		VerticalLayoutGroup rowsLayout = rowsGo.AddComponent<VerticalLayoutGroup>();
+		rowsLayout.spacing = 4f;
+		rowsLayout.padding = new RectOffset(0, 0, 0, 0);
+		rowsLayout.childControlWidth = true;
+		rowsLayout.childControlHeight = true;
+		rowsLayout.childForceExpandWidth = true;
+		rowsLayout.childForceExpandHeight = false;
+		rowsLayout.childAlignment = TextAnchor.UpperLeft;
+		LayoutElement rowsElement = rowsGo.AddComponent<LayoutElement>();
+		rowsElement.flexibleWidth = 1f;
 
 		SquadCardProjection projection = SquadLayoutProjector.Project(_squad, m_System.Rules);
 		if (projection.Rows.Count == 0)
@@ -953,21 +963,18 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		for (int i = 0; i < projection.Rows.Count; i++)
 		{
 			SquadRowProjection row = projection.Rows[i];
-			RectTransform rowRect = CreateRow("Row_" + row.RowIndex, card.transform, -1f);
-			rowRect.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
+			RectTransform rowRect = CreateRow("Row_" + row.RowIndex, rowsGo.transform, -1f);
+			HorizontalLayoutGroup rowLayout = rowRect.GetComponent<HorizontalLayoutGroup>();
+			rowLayout.childForceExpandWidth = false;
+			rowLayout.childForceExpandHeight = false;
+			rowLayout.childControlHeight = true;
+			rowLayout.childAlignment = TextAnchor.UpperLeft;
 
 			if (row.HasLabel)
-			{
-				CreateButton(
-					rowRect,
-					row.Label,
-					() => SelectSquad(squadId),
-					18f,
-					22f);
-			}
+				CreateRowPlank(rowRect, _squad, row);
 
 			for (int j = 0; j < row.Subgroups.Count; j++)
-				BuildSubgroupBlock(rowRect, _squad, row.Subgroups[j]);
+				BuildSubgroupBlock(rowRect, _squad, row.Subgroups[j], row.RowIndex);
 		}
 
 		GameObject add = CreateDropArea(
@@ -985,10 +992,61 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 				_unitId,
 				SquadOperationRequest.MoveUnitsToNewSubgroup(new[] { _unitId }, squadId)));
 
+		BuildSquadVehicleBlock(card.transform, _squad);
+
 		m_CardById[_squad.Id] = card.transform as RectTransform;
 	}
 
-	private void BuildSubgroupBlock(Transform _parent, SquadDefinition _squad, SquadSubgroupProjection _subgroup)
+	private void BuildSquadIcon(Transform _parent, SquadDefinition _squad)
+	{
+		GameObject iconGo = CreateBackground("SquadIcon", _parent, InventoryUiTheme.CellBackground);
+		SetLayout(iconGo, c_SquadIconSize, c_SquadIconSize, false, false);
+
+		Button button = iconGo.AddComponent<Button>();
+		button.targetGraphic = iconGo.GetComponent<Image>();
+		ColorBlock colors = button.colors;
+		colors.highlightedColor = InventoryUiTheme.CellHover;
+		colors.pressedColor = InventoryUiTheme.UnitCellSelected;
+		button.colors = colors;
+		button.onClick.AddListener(() => SelectSquad(_squad.Id));
+
+		CreateTextStretch(
+			iconGo.transform,
+			_squad.DisplayNumber.ToString(),
+			16f,
+			TextAlignmentOptions.Midline,
+			InventoryUiTheme.PrimaryText);
+
+		SquadContextMenuTrigger menu = iconGo.AddComponent<SquadContextMenuTrigger>();
+		menu.Configure(position => ShowSquadMenu(_squad.Id, position));
+
+		AddCardSelector(CardSelectorKind.SquadIcon, _squad.Id, default, -1, default, button);
+	}
+
+	private void CreateRowPlank(Transform _parent, SquadDefinition _squad, SquadRowProjection _row)
+	{
+		Button button = CreateButton(
+			_parent,
+			_row.Label,
+			() => SelectRow(_squad.Id, _row.RowIndex),
+			c_RowPlankWidth,
+			22f);
+		LayoutElement layout = button.GetComponent<LayoutElement>();
+		if (layout != null)
+		{
+			layout.preferredHeight = 0f;
+			layout.minHeight = 22f;
+			layout.flexibleHeight = 1f;
+		}
+
+		AddCardSelector(CardSelectorKind.Row, _squad.Id, default, _row.RowIndex, default, button);
+	}
+
+	private void BuildSubgroupBlock(
+		Transform _parent,
+		SquadDefinition _squad,
+		SquadSubgroupProjection _subgroup,
+		int _rowIndex)
 	{
 		GameObject block = SquadUiPrefabs.Instantiate(SquadUiPrefabs.MissionPrepSubgroup, _parent);
 		if (block == null)
@@ -1005,16 +1063,12 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		if (layout == null)
 			layout = block.AddComponent<VerticalLayoutGroup>();
 		layout.spacing = 2f;
-		layout.padding = new RectOffset(3, 3, 2, 2);
+		layout.padding = new RectOffset(3, 3, 3, 3);
 		layout.childControlWidth = true;
-		layout.childControlHeight = false;
+		layout.childControlHeight = true;
 		layout.childForceExpandWidth = true;
 		layout.childForceExpandHeight = false;
-		ContentSizeFitter fitter = block.GetComponent<ContentSizeFitter>();
-		if (fitter == null)
-			fitter = block.AddComponent<ContentSizeFitter>();
-		fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-		fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+		layout.childAlignment = TextAnchor.UpperCenter;
 
 		SquadId squadId = _squad.Id;
 		SubgroupId subgroupId = _subgroup.Id;
@@ -1032,15 +1086,23 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 				_unitId,
 				SquadOperationRequest.MoveUnits(new[] { _unitId }, squadId, subgroupId)));
 
-		RectTransform header = CreateRow("SubgroupHeader", block.transform, 18f);
-		header.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
-		CreateButton(header, _subgroup.DisplayNumber.ToString(), () => SelectSubgroup(squadId, subgroupId), 22f, 18f);
-
-		GameObject spacer = new GameObject("Spacer", typeof(RectTransform));
-		spacer.transform.SetParent(header, false);
-		SetLayout(spacer, -1f, 1f, true, false);
-
-		CreateButton(header, "–", () => HandleClearSubgroup(squadId, subgroupId), 18f, 18f);
+		Button plate = CreateButton(
+			block.transform,
+			_subgroup.DisplayNumber.ToString(),
+			() => SelectSubgroup(squadId, subgroupId),
+			22f,
+			c_GroupPlateHeight);
+		LayoutElement plateLayout = plate.GetComponent<LayoutElement>();
+		if (plateLayout != null)
+		{
+			plateLayout.preferredWidth = 0f;
+			plateLayout.minWidth = 0f;
+			plateLayout.flexibleWidth = 1f;
+			plateLayout.preferredHeight = c_GroupPlateHeight;
+			plateLayout.minHeight = c_GroupPlateHeight;
+			plateLayout.flexibleHeight = 0f;
+		}
+		AddCardSelector(CardSelectorKind.Group, squadId, subgroupId, _rowIndex, default, plate);
 
 		Transform gridTransform = block.transform.Find("Grid");
 		GameObject gridGo = gridTransform != null
@@ -1059,7 +1121,10 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		grid.padding = new RectOffset(0, 0, 0, 0);
 		grid.childAlignment = TextAnchor.UpperCenter;
 
-		int rows = Mathf.Max(1, _subgroup.GridRows);
+		int maxRows = Mathf.Max(
+			1,
+			Mathf.CeilToInt(m_System.Rules.MaxUnitsPerSubgroup / (float)grid.constraintCount));
+		int rows = Mathf.Max(maxRows, _subgroup.GridRows);
 		SetLayout(
 			gridGo,
 			-1f,
@@ -1071,7 +1136,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		for (int slot = 0; slot < slotCount; slot++)
 		{
 			if (slot < _subgroup.UnitIds.Count)
-				CreateUnitButton(gridGo.transform, _squad, _subgroup, _subgroup.UnitIds[slot]);
+				CreateUnitButton(gridGo.transform, _squad, _subgroup, _subgroup.UnitIds[slot], _rowIndex);
 			else
 				CreateEmptySlot(gridGo.transform, _squad, _subgroup);
 		}
@@ -1081,50 +1146,18 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		Transform _parent,
 		SquadDefinition _squad,
 		SquadSubgroupProjection _subgroup,
-		UnitId _unitId)
+		UnitId _unitId,
+		int _rowIndex)
 	{
-		bool selected = m_EditorKind == EditorSelectionKind.Unit && m_EditorUnit == _unitId;
-		GameObject buttonGo = SquadUiPrefabs.Instantiate(SquadUiPrefabs.MissionPrepUnit, _parent);
-		if (buttonGo == null)
-		{
-			buttonGo = CreateBackground(
-				"UnitButton",
-				_parent,
-				selected ? InventoryUiTheme.UnitCellSelected : InventoryUiTheme.CellBackground);
-		}
-		buttonGo.name = "UnitButton";
-
+		GameObject buttonGo = CreateBackground("UnitButton", _parent, InventoryUiTheme.CellBackground);
 		Image buttonImage = buttonGo.GetComponent<Image>();
-		if (buttonImage == null)
-			buttonImage = buttonGo.AddComponent<Image>();
-		buttonImage.color = selected
-			? InventoryUiTheme.UnitCellSelected
-			: InventoryUiTheme.CellBackground;
 
-		Button button = buttonGo.GetComponent<Button>();
-		if (button == null)
-			button = buttonGo.AddComponent<Button>();
+		Button button = buttonGo.AddComponent<Button>();
 		button.targetGraphic = buttonImage;
 		ColorBlock colors = button.colors;
 		colors.highlightedColor = InventoryUiTheme.CellHover;
 		colors.pressedColor = InventoryUiTheme.UnitCellSelected;
 		button.colors = colors;
-
-		TMP_Text label = buttonGo.GetComponentInChildren<TMP_Text>(true);
-		if (label == null)
-		{
-			CreateTextStretch(
-				buttonGo.transform,
-				ResolveUnitShortName(_unitId),
-				10f,
-				TextAlignmentOptions.Midline,
-				InventoryUiTheme.PrimaryText);
-		}
-		else
-		{
-			label.text = ResolveUnitShortName(_unitId);
-			label.fontSize = 10f;
-		}
 
 		SquadId squadId = _squad.Id;
 		SubgroupId subgroupId = _subgroup.Id;
@@ -1148,6 +1181,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 		SquadContextMenuTrigger unitMenu = buttonGo.AddComponent<SquadContextMenuTrigger>();
 		unitMenu.Configure(position => ShowUnitMenu(unitId, squadId, subgroupId, position));
+
+		AddCardSelector(CardSelectorKind.Unit, squadId, subgroupId, _rowIndex, unitId, button);
 	}
 
 	private void CreateEmptySlot(Transform _parent, SquadDefinition _squad, SquadSubgroupProjection _subgroup)
@@ -1166,6 +1201,150 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 				SquadOperationRequest.MoveUnits(new[] { _unitId }, squadId, subgroupId)));
 	}
 
+	private void BuildSquadVehicleBlock(Transform _parent, SquadDefinition _squad)
+	{
+		VehicleController vehicle = ResolveSquadVehicle(_squad);
+		if (vehicle == null)
+		{
+			GameObject drop = CreateDropArea(
+				"SquadVehicleDrop",
+				_parent,
+				"машина — перетащите сюда",
+				c_CardVehicleRowHeight);
+			MissionPrepSquadBoardDropZone zone = drop.AddComponent<MissionPrepSquadBoardDropZone>();
+			zone.Configure(
+				_cell => TryDropCellToSquadVehicle(_cell, _squad.Id),
+				null,
+				null,
+				_cell => PreviewCellVehicle(_cell, _squad.Id),
+				null);
+			return;
+		}
+
+		GameObject row = CreateBackground("SquadVehicleRow", _parent, InventoryUiTheme.CellBackground);
+		SetLayout(row, -1f, c_CardVehicleRowHeight, true, false);
+		HorizontalLayoutGroup rowLayout = row.AddComponent<HorizontalLayoutGroup>();
+		rowLayout.spacing = 4f;
+		rowLayout.padding = new RectOffset(6, 6, 2, 2);
+		rowLayout.childControlWidth = true;
+		rowLayout.childControlHeight = true;
+		rowLayout.childForceExpandWidth = false;
+		rowLayout.childForceExpandHeight = false;
+		rowLayout.childAlignment = TextAnchor.MiddleLeft;
+
+		GameObject icon = CreateBackground("VehicleIcon", row.transform, InventoryUiTheme.TitleBar);
+		SetLayout(icon, 20f, 20f, false, false);
+
+		CreateText(
+			row.transform,
+			VehicleCellDisplayBinder.ResolveVehicleName(vehicle),
+			11f,
+			TextAlignmentOptions.MidlineLeft,
+			InventoryUiTheme.PrimaryText,
+			true);
+
+		CreateText(
+			row.transform,
+			VehicleCellDisplayBinder.ResolveSeatSummary(vehicle),
+			10f,
+			TextAlignmentOptions.MidlineRight,
+			InventoryUiTheme.SectionHeaderText,
+			false,
+			52f);
+
+		TMP_Text arrow = CreateText(
+			row.transform,
+			"▸",
+			12f,
+			TextAlignmentOptions.Midline,
+			InventoryUiTheme.SectionHeaderText,
+			false,
+			14f);
+
+		MissionPrepVehicleRosterBlock group = row.AddComponent<MissionPrepVehicleRosterBlock>();
+		group.AddMember(row.transform as RectTransform);
+
+		Button button = row.AddComponent<Button>();
+		button.targetGraphic = row.GetComponent<Image>();
+		ColorBlock colors = button.colors;
+		colors.highlightedColor = InventoryUiTheme.CellHover;
+		colors.pressedColor = InventoryUiTheme.UnitCellSelected;
+		button.colors = colors;
+		button.onClick.AddListener(() =>
+		{
+			group.ToggleExpanded();
+			arrow.text = group.IsExpanded ? "▾" : "▸";
+			if (m_CardList != null)
+				LayoutRebuilder.ForceRebuildLayoutImmediate(m_CardList);
+			if (m_MissionContent != null)
+				LayoutRebuilder.ForceRebuildLayoutImmediate(m_MissionContent);
+		});
+
+		SquadContextMenuTrigger menu = row.AddComponent<SquadContextMenuTrigger>();
+		menu.Configure(position => ShowSquadMenu(_squad.Id, position));
+
+		InventoryPanelSectionHeader boardingHeader = InventoryPanelSectionHeader.Ensure(
+			_parent,
+			"SquadBoardingHeader",
+			"mission_prep.section.boarding",
+			"Посадочные места");
+		if (boardingHeader != null)
+			group.AddCollapsibleMember(boardingHeader.transform as RectTransform);
+
+		List<VehicleSeatLayout.SeatBinding> seats = new List<VehicleSeatLayout.SeatBinding>(8);
+		if (vehicle.Seats != null)
+			vehicle.Seats.CollectConfiguredBoardingSeats(seats);
+
+		float width = ResolveCardVehicleWidth();
+		for (int i = 0; i < seats.Count; i++)
+		{
+			GameObject seatGo = new GameObject($"SquadSeat_{i}", typeof(RectTransform));
+			seatGo.transform.SetParent(_parent, false);
+			MissionPrepVehicleSeatSlotView seat = seatGo.AddComponent<MissionPrepVehicleSeatSlotView>();
+			seat.Configure(
+				vehicle,
+				seats[i].SeatId,
+				m_Spawner.VehicleAssignments,
+				m_Spawner.UnitCellPrefab,
+				HandleSeatUnitClicked,
+				width);
+			group.AddCollapsibleMember(seatGo.transform as RectTransform);
+		}
+
+		group.SetExpanded(false);
+	}
+
+	private VehicleController ResolveSquadVehicle(SquadDefinition _squad)
+	{
+		if (_squad == null || !_squad.AssignedVehicle.HasValue)
+			return null;
+
+		return VehiclePersistentId.TryResolve(_squad.AssignedVehicle.Value, out VehicleController vehicle)
+			? vehicle
+			: null;
+	}
+
+	private float ResolveCardVehicleWidth()
+	{
+		float width = m_MissionContent != null ? m_MissionContent.rect.width - 16f : 0f;
+		return width >= 280f ? width : 360f;
+	}
+
+	private void HandleSeatUnitClicked(MissionPrepUnitCellView _cell)
+	{
+		if (_cell == null || _cell.BoundUnitRoot == null || m_System == null)
+			return;
+
+		UnitId unitId = UnitPersistentId.EnsureFor(_cell.BoundUnitRoot);
+		if (unitId.IsEmpty)
+			return;
+
+		if (m_System.Repository.TryGetMembership(unitId, out SquadMembership membership))
+			HandleUnitClicked(unitId, membership.SquadId, membership.SubgroupId, false);
+		else if (m_System.MissionRoster.ContainsUnit(unitId))
+			HandleFreeUnitClicked(unitId, false);
+	}
+
 	private void HandleUnitClicked(
 		UnitId _unitId,
 		SquadId _squadId,
@@ -1175,8 +1354,10 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		m_EditorKind = EditorSelectionKind.Unit;
 		m_EditorSquad = _squadId;
 		m_EditorSubgroup = _subgroupId;
+		m_EditorRow = -1;
 		m_EditorUnit = _unitId;
 		RefreshInspector();
+		ApplyCardSelectionVisuals();
 
 		if (_openEquipment
 		    && UnitPersistentId.TryResolve(_unitId, out GameObject unitRoot)
@@ -1423,8 +1604,10 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		m_EditorKind = EditorSelectionKind.Squad;
 		m_EditorSquad = _squadId;
 		m_EditorSubgroup = default;
+		m_EditorRow = -1;
 		m_EditorUnit = default;
 		RefreshInspector();
+		ApplyCardSelectionVisuals();
 	}
 
 	private void SelectSubgroup(SquadId _squadId, SubgroupId _subgroupId)
@@ -1433,8 +1616,201 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		m_EditorKind = EditorSelectionKind.Subgroup;
 		m_EditorSquad = _squadId;
 		m_EditorSubgroup = _subgroupId;
+		m_EditorRow = -1;
 		m_EditorUnit = default;
 		RefreshInspector();
+		ApplyCardSelectionVisuals();
+	}
+
+	private void SelectRow(SquadId _squadId, int _rowIndex)
+	{
+		m_InspectorSuppressed = false;
+		m_EditorKind = EditorSelectionKind.Row;
+		m_EditorSquad = _squadId;
+		m_EditorSubgroup = default;
+		m_EditorRow = _rowIndex;
+		m_EditorUnit = default;
+		RefreshInspector();
+		ApplyCardSelectionVisuals();
+	}
+
+	private void AddCardSelector(
+		CardSelectorKind _kind,
+		SquadId _squadId,
+		SubgroupId _subgroupId,
+		int _rowIndex,
+		UnitId _unitId,
+		Button _button)
+	{
+		if (_button == null)
+			return;
+
+		Image image = _button.targetGraphic as Image;
+		if (image == null)
+			image = _button.GetComponent<Image>();
+		if (image == null)
+			return;
+
+		m_CardSelectors.Add(new CardSelectorView
+		{
+			Kind = _kind,
+			SquadId = _squadId,
+			SubgroupId = _subgroupId,
+			RowIndex = _rowIndex,
+			UnitId = _unitId,
+			Button = _button,
+			Image = image,
+			NormalColor = image.color
+		});
+	}
+
+	private void ApplyCardSelectionVisuals()
+	{
+		for (int i = m_CardSelectors.Count - 1; i >= 0; i--)
+		{
+			CardSelectorView view = m_CardSelectors[i];
+			if (view == null || view.Button == null || view.Image == null)
+			{
+				m_CardSelectors.RemoveAt(i);
+				continue;
+			}
+
+			Color color = ResolveCardSelectorColor(view);
+			if (view.Image.color != color)
+				view.Image.color = color;
+		}
+	}
+
+	private Color ResolveCardSelectorColor(CardSelectorView _view)
+	{
+		if (_view == null)
+			return InventoryUiTheme.CellBackground;
+
+		if (m_EditorKind == EditorSelectionKind.None
+		    || m_EditorKind == EditorSelectionKind.FreeUnit
+		    || _view.SquadId != m_EditorSquad)
+			return _view.NormalColor;
+
+		bool selected = false;
+		bool partial = false;
+
+		switch (_view.Kind)
+		{
+			case CardSelectorKind.SquadIcon:
+				selected = m_EditorKind == EditorSelectionKind.Squad;
+				partial = m_EditorKind == EditorSelectionKind.Row
+				          || m_EditorKind == EditorSelectionKind.Subgroup
+				          || m_EditorKind == EditorSelectionKind.Unit;
+				break;
+
+			case CardSelectorKind.Row:
+				if (m_EditorKind == EditorSelectionKind.Squad)
+				{
+					selected = true;
+				}
+				else if (m_EditorKind == EditorSelectionKind.Row)
+				{
+					selected = _view.RowIndex == m_EditorRow;
+				}
+				else if (m_EditorKind == EditorSelectionKind.Subgroup)
+				{
+					partial = _view.RowIndex == ResolveSubgroupRowIndex(m_EditorSquad, m_EditorSubgroup);
+				}
+				else if (m_EditorKind == EditorSelectionKind.Unit)
+				{
+					partial = _view.RowIndex == ResolveUnitRowIndex(m_EditorSquad, m_EditorUnit);
+				}
+				break;
+
+			case CardSelectorKind.Group:
+				if (m_EditorKind == EditorSelectionKind.Squad)
+				{
+					selected = true;
+				}
+				else if (m_EditorKind == EditorSelectionKind.Row)
+				{
+					selected = _view.RowIndex == m_EditorRow;
+				}
+				else if (m_EditorKind == EditorSelectionKind.Subgroup)
+				{
+					selected = _view.SubgroupId == m_EditorSubgroup;
+				}
+				else if (m_EditorKind == EditorSelectionKind.Unit)
+				{
+					partial = _view.SubgroupId == ResolveUnitSubgroupId(m_EditorSquad, m_EditorUnit);
+				}
+				break;
+
+			case CardSelectorKind.Unit:
+				if (m_EditorKind == EditorSelectionKind.Squad)
+				{
+					selected = true;
+				}
+				else if (m_EditorKind == EditorSelectionKind.Row)
+				{
+					selected = _view.RowIndex == m_EditorRow;
+				}
+				else if (m_EditorKind == EditorSelectionKind.Subgroup)
+				{
+					selected = _view.SubgroupId == m_EditorSubgroup;
+				}
+				else if (m_EditorKind == EditorSelectionKind.Unit)
+				{
+					selected = _view.UnitId == m_EditorUnit;
+				}
+				break;
+		}
+
+		if (selected)
+			return InventoryUiTheme.UnitCellSelected;
+		if (partial)
+			return InventoryUiTheme.CellHover;
+		return _view.NormalColor;
+	}
+
+	private int ResolveSubgroupRowIndex(SquadId _squadId, SubgroupId _subgroupId)
+	{
+		for (int i = 0; i < m_CardSelectors.Count; i++)
+		{
+			CardSelectorView view = m_CardSelectors[i];
+			if (view != null
+			    && view.Kind == CardSelectorKind.Group
+			    && view.SquadId == _squadId
+			    && view.SubgroupId == _subgroupId)
+				return view.RowIndex;
+		}
+
+		return -1;
+	}
+
+	private int ResolveUnitRowIndex(SquadId _squadId, UnitId _unitId)
+	{
+		for (int i = 0; i < m_CardSelectors.Count; i++)
+		{
+			CardSelectorView view = m_CardSelectors[i];
+			if (view != null
+			    && view.Kind == CardSelectorKind.Unit
+			    && view.SquadId == _squadId
+			    && view.UnitId == _unitId)
+				return view.RowIndex;
+		}
+
+		return -1;
+	}
+
+	private SubgroupId ResolveUnitSubgroupId(SquadId _squadId, UnitId _unitId)
+	{
+		for (int i = 0; i < m_CardSelectors.Count; i++)
+		{
+			CardSelectorView view = m_CardSelectors[i];
+			if (view != null
+			    && view.Kind == CardSelectorKind.Unit
+			    && view.SquadId == _squadId
+			    && view.UnitId == _unitId)
+				return view.SubgroupId;
+		}
+
+		return default;
 	}
 
 	private bool TryDropCellToSquad(MissionPrepUnitCellView _cell, SquadId _squadId)
@@ -1503,46 +1879,6 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
 	}
 
-	private void BuildVehicleBadge(Transform _parent, SquadDefinition _squad)
-	{
-		if (_squad.AssignedVehicle.HasValue)
-		{
-			VehicleId vehicleId = _squad.AssignedVehicle.Value;
-			GameObject badge = CreateBackground("VehicleBadge", _parent, InventoryUiTheme.UnitCellAssigned);
-			SetLayout(badge, 54f, 22f, false, false);
-			CreateTextStretch(
-				badge.transform,
-				ResolveVehicleShortName(vehicleId),
-				10f,
-				TextAlignmentOptions.Midline,
-				InventoryUiTheme.PrimaryText);
-
-			CreateButton(
-				_parent,
-				"×",
-				() => HandleUnassignVehicle(_squad.Id),
-				16f,
-				22f);
-			return;
-		}
-
-		GameObject drop = CreateDropArea("VehicleDrop", _parent, "машина", 22f);
-		LayoutElement layout = drop.GetComponent<LayoutElement>();
-		if (layout != null)
-		{
-			layout.preferredWidth = 58f;
-			layout.minWidth = 58f;
-			layout.flexibleWidth = 0f;
-		}
-
-		MissionPrepSquadBoardDropZone zone = drop.AddComponent<MissionPrepSquadBoardDropZone>();
-		zone.Configure(
-			_cell => TryDropCellToSquadVehicle(_cell, _squad.Id),
-			null,
-			null,
-			_cell => PreviewCellVehicle(_cell, _squad.Id));
-	}
-
 	private bool TryDropCellToSquadVehicle(MissionPrepUnitCellView _cell, SquadId _squadId)
 	{
 		if (_cell == null || _cell.BoundVehicle == null || m_System == null)
@@ -1557,17 +1893,6 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 		ApplyResult(result);
 		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
-	}
-
-	private void HandleUnassignVehicle(SquadId _squadId)
-	{
-		if (m_System == null)
-			return;
-
-		SquadOperationResult result = m_System.Commands.Execute(
-			SquadOperationRequest.UnassignVehicle(_squadId));
-
-		ApplyResult(result);
 	}
 
 	private void HandleDeploymentClicked()
@@ -1620,20 +1945,6 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			default:
 				return "Старт: по миссии";
 		}
-	}
-
-	private string ResolveVehicleShortName(VehicleId _vehicleId)
-	{
-		if (!VehiclePersistentId.TryResolve(_vehicleId, out VehicleController vehicle) || vehicle == null)
-			return "машина";
-
-		string name = VehicleCellDisplayBinder.ResolveVehicleName(vehicle);
-		if (string.IsNullOrWhiteSpace(name))
-			name = vehicle.name;
-		if (string.IsNullOrWhiteSpace(name))
-			return "машина";
-
-		return name.Length > 7 ? name.Substring(0, 7) : name;
 	}
 
 	private bool PreviewUnitRequest(UnitId _unitId, SquadOperationRequest _request)
@@ -1873,64 +2184,6 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
 	}
 
-	public void SaveMissionToDefaultPath()
-	{
-		if (m_System == null)
-			return;
-
-		if (m_System.SaveMission(SquadSystem.DefaultMissionPath, out string error))
-		{
-			m_LastMessage = "Миссия сохранена";
-			m_LastMessageIsError = false;
-		}
-		else
-		{
-			m_LastMessage = error;
-			m_LastMessageIsError = true;
-		}
-
-		RefreshStatus();
-	}
-
-	public void LoadMissionFromDefaultPath()
-	{
-		if (m_System == null)
-			return;
-
-		if (m_System.LoadMission(SquadSystem.DefaultMissionPath, out string error))
-		{
-			m_ReserveSelection.Clear();
-			m_ReserveAnchor = default;
-			ValidateEditorSelection();
-			m_LastMessage = "Миссия загружена";
-			m_LastMessageIsError = false;
-			RefreshBoard();
-		}
-		else
-		{
-			m_LastMessage = error;
-			m_LastMessageIsError = true;
-			RefreshStatus();
-		}
-	}
-
-	private void HandleStartMission()
-	{
-		if (m_System == null)
-			return;
-
-		if (m_System.MissionRoster.UnitCount == 0)
-		{
-			m_LastMessage = "В миссии нет бойцов";
-			m_LastMessageIsError = true;
-			RefreshStatus();
-			return;
-		}
-
-		m_System.SetMissionEditorOpen(false);
-		MissionPrepScreenBindings.Instance?.SetMissionPrepWindowOpen(false);
-	}
-
 	private void HandleUndo()
 	{
 		if (m_System == null)
@@ -1957,14 +2210,12 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	private void HandleSquadChanged(SquadChangedEvent _event)
 	{
-		m_LastMessage = null;
 		SyncCards(_event.AffectedSquads);
 	}
 
 	private void HandleUnitAvailabilityChanged(UnitId _unitId, bool _available)
 	{
 		RefreshInspector();
-		RefreshStatus();
 	}
 
 	private void ApplyResult(SquadOperationResult _result)
@@ -1978,60 +2229,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			m_ReserveAnchor = default;
 		}
 
-		if (_result.Status == SquadOperationStatus.Rejected || _result.Validation.HasErrors)
-		{
-			m_LastMessage = SquadValidationText.First(_result.Validation, SquadValidationSeverity.Error);
-			m_LastMessageIsError = true;
-		}
-		else if (_result.Status == SquadOperationStatus.NoOp)
-		{
-			m_LastMessage = "Без изменений";
-			m_LastMessageIsError = false;
-		}
-		else if (_result.Validation.HasWarnings)
-		{
-			m_LastMessage = SquadValidationText.First(_result.Validation, SquadValidationSeverity.Warning);
-			m_LastMessageIsError = false;
-		}
-		else
-		{
-			m_LastMessage = "Готово";
-			m_LastMessageIsError = false;
-		}
-
 		RefreshBoardAuxiliary();
-	}
-
-	private void RefreshStatus()
-	{
-		if (m_StatusText == null)
-			return;
-
-		string message = m_LastMessage;
-		bool isError = m_LastMessageIsError;
-
-		if (string.IsNullOrEmpty(message) && m_System != null)
-		{
-			SquadValidationResult validation = m_System.Validation.Validate(m_System.Repository);
-			for (int i = 0; i < validation.Issues.Count; i++)
-			{
-				SquadValidationIssue issue = validation.Issues[i];
-				if (issue.Severity == SquadValidationSeverity.Error)
-				{
-					message = SquadValidationText.Describe(issue);
-					isError = true;
-					break;
-				}
-
-				if (string.IsNullOrEmpty(message))
-					message = SquadValidationText.Describe(issue);
-			}
-		}
-
-		m_StatusText.text = message ?? string.Empty;
-		m_StatusText.color = isError
-			? new Color(1f, 0.47f, 0.4f, 1f)
-			: InventoryUiTheme.SectionHeaderText;
 	}
 
 	private void RefreshInspector()
@@ -2063,6 +2261,40 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 					: string.Empty;
 				SetActionButton("Расформировать", true);
 				SetDeploymentButton(squad);
+				break;
+			}
+
+			case EditorSelectionKind.Row:
+			{
+				SquadDefinition squad = m_System.Repository.GetSquad(m_EditorSquad);
+				if (squad != null)
+				{
+					SquadCardProjection projection = SquadLayoutProjector.Project(squad, m_System.Rules);
+					SquadRowProjection row = null;
+					for (int i = 0; i < projection.Rows.Count; i++)
+					{
+						if (projection.Rows[i].RowIndex == m_EditorRow)
+						{
+							row = projection.Rows[i];
+							break;
+						}
+					}
+
+					if (row != null)
+					{
+						int count = 0;
+						for (int i = 0; i < row.Subgroups.Count; i++)
+							count += row.Subgroups[i].UnitIds.Count;
+
+						m_InspectorText.text =
+							$"Отряд {squad.DisplayNumber} · ряд {row.Label}: {count} бойцов";
+						SetActionButton(string.Empty, false);
+						break;
+					}
+				}
+
+				m_InspectorText.text = string.Empty;
+				SetActionButton(string.Empty, false);
 				break;
 			}
 
@@ -2178,6 +2410,24 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		if (m_EditorKind == EditorSelectionKind.Squad)
 			return;
 
+		if (m_EditorKind == EditorSelectionKind.Row)
+		{
+			SquadCardProjection projection = SquadLayoutProjector.Project(squad, m_System.Rules);
+			bool rowExists = false;
+			for (int i = 0; i < projection.Rows.Count; i++)
+			{
+				if (projection.Rows[i].RowIndex == m_EditorRow)
+				{
+					rowExists = true;
+					break;
+				}
+			}
+
+			if (!rowExists)
+				SelectSquad(m_EditorSquad);
+			return;
+		}
+
 		SubgroupDefinition subgroup = squad.FindSubgroup(m_EditorSubgroup);
 		if (subgroup == null)
 		{
@@ -2205,7 +2455,9 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		m_EditorKind = EditorSelectionKind.None;
 		m_EditorSquad = default;
 		m_EditorSubgroup = default;
+		m_EditorRow = -1;
 		m_EditorUnit = default;
+		ApplyCardSelectionVisuals();
 	}
 
 	private void SyncReserveCells()
@@ -2240,7 +2492,6 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		}
 
 		ApplyVehicleReserveFilter();
-		ApplyReserveSort();
 
 		if (m_BaseContent != null)
 			LayoutRebuilder.ForceRebuildLayoutImmediate(m_BaseContent);
@@ -2251,12 +2502,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		if (_cell == null)
 			return false;
 
-		if (_cell.IsVehicleCell && !m_ShowVehiclesInReserve)
-			return false;
-		if (!_cell.IsVehicleCell && !m_ShowUnitsInReserve)
-			return false;
-
-		string search = m_ReserveSearch != null ? m_ReserveSearch.text : null;
+		string search = m_ReserveSearchText;
 		if (string.IsNullOrWhiteSpace(search))
 			return true;
 
@@ -2280,113 +2526,24 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 				continue;
 
 			bool inMission = false;
+			bool assignedToSquad = false;
 			if (cell.BoundVehicle != null && m_System != null)
 			{
 				VehicleId vehicleId = VehiclePersistentId.EnsureFor(cell.BoundVehicle.gameObject);
 				inMission = m_System.MissionRoster.ContainsVehicle(vehicleId);
+				assignedToSquad = m_System.Repository.TryGetSquadForVehicle(vehicleId, out _);
 			}
 
-			bool show = !inMission && MatchesReserveFilter(cell);
+			bool show = !assignedToSquad && !inMission && MatchesReserveFilter(cell);
 			MissionPrepVehicleRosterBlock block = cell.GetComponent<MissionPrepVehicleRosterBlock>();
 			if (block == null)
 				block = cell.GetComponentInParent<MissionPrepVehicleRosterBlock>();
 
-			GameObject target = block != null ? block.gameObject : cell.gameObject;
-			if (target.activeSelf != show)
-				target.SetActive(show);
+			if (block != null)
+				block.SetVisible(show);
+			else if (cell.gameObject.activeSelf != show)
+				cell.gameObject.SetActive(show);
 		}
-	}
-
-	private void ApplyReserveSort()
-	{
-		if (m_BaseContent == null || m_ReserveSortMode == 0)
-			return;
-
-		List<Transform> cells = new List<Transform>(24);
-		List<int> indices = new List<int>(24);
-
-		for (int i = 0; i < m_BaseContent.childCount; i++)
-		{
-			Transform child = m_BaseContent.GetChild(i);
-			if (child == null)
-				continue;
-
-			MissionPrepUnitCellView cell = child.GetComponent<MissionPrepUnitCellView>();
-			if (cell == null || cell.IsVehicleCell || cell.IsInsideSeatSlot)
-				continue;
-
-			cells.Add(child);
-			indices.Add(i);
-		}
-
-		cells.Sort((_a, _b) =>
-		{
-			MissionPrepUnitCellView a = _a.GetComponent<MissionPrepUnitCellView>();
-			MissionPrepUnitCellView b = _b.GetComponent<MissionPrepUnitCellView>();
-			string aName = a != null && a.UnitNameText != null ? a.UnitNameText.text : string.Empty;
-			string bName = b != null && b.UnitNameText != null ? b.UnitNameText.text : string.Empty;
-			return string.Compare(aName, bName, StringComparison.OrdinalIgnoreCase);
-		});
-
-		for (int i = 0; i < cells.Count; i++)
-			cells[i].SetSiblingIndex(indices[i]);
-	}
-
-	private void ToggleUnitsFilter()
-	{
-		m_ShowUnitsInReserve = !m_ShowUnitsInReserve;
-		RefreshReserveFilterButtons();
-		SyncReserveCells();
-	}
-
-	private void ToggleVehiclesFilter()
-	{
-		m_ShowVehiclesInReserve = !m_ShowVehiclesInReserve;
-		RefreshReserveFilterButtons();
-		SyncReserveCells();
-	}
-
-	private void ToggleReserveSort()
-	{
-		m_ReserveSortMode = m_ReserveSortMode == 0 ? 1 : 0;
-		RefreshReserveFilterButtons();
-		SyncReserveCells();
-	}
-
-	private void ResetReserveFilters()
-	{
-		if (m_ReserveSearch != null)
-			m_ReserveSearch.SetTextWithoutNotify(string.Empty);
-
-		m_ShowUnitsInReserve = true;
-		m_ShowVehiclesInReserve = true;
-		m_ReserveSortMode = 0;
-		RefreshReserveFilterButtons();
-		SyncReserveCells();
-	}
-
-	private void RefreshReserveFilterButtons()
-	{
-		ApplyFilterButtonState(m_UnitsFilterButton, m_ShowUnitsInReserve);
-		ApplyFilterButtonState(m_VehiclesFilterButton, m_ShowVehiclesInReserve);
-		ApplyFilterButtonState(m_SortFilterButton, m_ReserveSortMode != 0);
-
-		if (m_SortFilterButton != null)
-		{
-			TMP_Text label = m_SortFilterButton.GetComponentInChildren<TMP_Text>(true);
-			if (label != null)
-				label.text = m_ReserveSortMode == 0 ? "Имя" : "Имя ↓";
-		}
-	}
-
-	private static void ApplyFilterButtonState(Button _button, bool _active)
-	{
-		if (_button == null)
-			return;
-
-		Image image = _button.GetComponent<Image>();
-		if (image != null)
-			image.color = _active ? InventoryUiTheme.UnitCellSelected : InventoryUiTheme.CellBackground;
 	}
 
 	private static bool IsUnitDead(GameObject _unitRoot)
@@ -2579,6 +2736,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 		m_System.Commands.SquadChanged += HandleSquadChanged;
 		m_System.UnitAvailabilityChanged += HandleUnitAvailabilityChanged;
+		if (m_Spawner != null)
+			m_Spawner.VehicleAssignments.Changed += HandleCardVehicleAssignmentsChanged;
 		m_Subscribed = true;
 	}
 
@@ -2589,7 +2748,23 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 		m_System.Commands.SquadChanged -= HandleSquadChanged;
 		m_System.UnitAvailabilityChanged -= HandleUnitAvailabilityChanged;
+		if (m_Spawner != null)
+			m_Spawner.VehicleAssignments.Changed -= HandleCardVehicleAssignmentsChanged;
 		m_Subscribed = false;
+	}
+
+	private void HandleCardVehicleAssignmentsChanged()
+	{
+		if (m_CardList == null)
+			return;
+
+		MissionPrepVehicleSeatSlotView[] seats =
+			m_CardList.GetComponentsInChildren<MissionPrepVehicleSeatSlotView>(true);
+		for (int i = 0; i < seats.Length; i++)
+		{
+			if (seats[i] != null)
+				seats[i].Refresh();
+		}
 	}
 
 	private static RectTransform CreateRow(string _name, Transform _parent, float _height)
@@ -2651,54 +2826,6 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		return button;
 	}
 
-	private static TMP_InputField CreateInputField(
-		Transform _parent,
-		string _placeholder,
-		float _width)
-	{
-		GameObject root = CreateBackground("ReserveSearch", _parent, InventoryUiTheme.ScrollInset);
-		SetLayout(root, _width, 22f, false, false);
-
-		TMP_InputField input = root.AddComponent<TMP_InputField>();
-		input.targetGraphic = root.GetComponent<Image>();
-		input.lineType = TMP_InputField.LineType.SingleLine;
-		input.characterLimit = 32;
-
-		GameObject textGo = new GameObject("Text", typeof(RectTransform));
-		textGo.transform.SetParent(root.transform, false);
-		RectTransform textRect = textGo.transform as RectTransform;
-		textRect.anchorMin = Vector2.zero;
-		textRect.anchorMax = Vector2.one;
-		textRect.offsetMin = new Vector2(4f, 1f);
-		textRect.offsetMax = new Vector2(-4f, -1f);
-
-		TextMeshProUGUI text = textGo.AddComponent<TextMeshProUGUI>();
-		text.fontSize = 10f;
-		text.color = InventoryUiTheme.PrimaryText;
-		text.raycastTarget = false;
-		text.enableWordWrapping = false;
-		text.overflowMode = TextOverflowModes.Ellipsis;
-
-		GameObject placeholderGo = new GameObject("Placeholder", typeof(RectTransform));
-		placeholderGo.transform.SetParent(root.transform, false);
-		RectTransform placeholderRect = placeholderGo.transform as RectTransform;
-		placeholderRect.anchorMin = Vector2.zero;
-		placeholderRect.anchorMax = Vector2.one;
-		placeholderRect.offsetMin = new Vector2(4f, 1f);
-		placeholderRect.offsetMax = new Vector2(-4f, -1f);
-
-		TextMeshProUGUI placeholder = placeholderGo.AddComponent<TextMeshProUGUI>();
-		placeholder.text = _placeholder;
-		placeholder.fontSize = 10f;
-		placeholder.color = InventoryUiTheme.SectionHeaderText;
-		placeholder.raycastTarget = false;
-		placeholder.enableWordWrapping = false;
-
-		input.textViewport = root.transform as RectTransform;
-		input.textComponent = text;
-		input.placeholder = placeholder;
-		return input;
-	}
 	private static TMP_Text CreateText(
 		Transform _parent,
 		string _text,
@@ -2837,8 +2964,29 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	{
 		None,
 		Squad,
+		Row,
 		Subgroup,
 		Unit,
 		FreeUnit
+	}
+
+	private enum CardSelectorKind
+	{
+		SquadIcon,
+		Row,
+		Group,
+		Unit
+	}
+
+	private sealed class CardSelectorView
+	{
+		public CardSelectorKind Kind;
+		public SquadId SquadId;
+		public SubgroupId SubgroupId;
+		public int RowIndex;
+		public UnitId UnitId;
+		public Button Button;
+		public Image Image;
+		public Color NormalColor;
 	}
 }
