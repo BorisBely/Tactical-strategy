@@ -32,6 +32,8 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 	private float m_LastDigitTime = -1f;
 
 	private readonly List<CardView> m_Cards = new List<CardView>(8);
+	private readonly Dictionary<SquadId, CardView> m_CardById = new Dictionary<SquadId, CardView>(8);
+	private readonly List<UnitId> m_DragUnitsBuffer = new List<UnitId>(24);
 	private readonly List<SquadMarkerView> m_SquadMarkers = new List<SquadMarkerView>(8);
 	private readonly List<UnitMarkerView> m_UnitMarkers = new List<UnitMarkerView>(32);
 	private readonly Dictionary<SquadId, bool> m_Collapsed = new Dictionary<SquadId, bool>();
@@ -39,6 +41,16 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 	public bool IsInitialized => m_Initialized;
 	public int BuiltCardCount => m_BuiltCardCount;
 	public int SquadMarkerCount => m_SquadMarkers.Count;
+
+	public bool TryGetCardRoot(SquadId _squadId, out RectTransform _root)
+	{
+		_root = null;
+		if (!m_CardById.TryGetValue(_squadId, out CardView card) || card == null)
+			return false;
+
+		_root = card.Rect;
+		return _root != null;
+	}
 
 	public static SquadCombatOverlayController EnsureExists()
 	{
@@ -102,7 +114,6 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			return;
 
 		UpdateMarkerPositions();
-		UpdateMarkerVisuals();
 	}
 
 	private void Initialize()
@@ -185,6 +196,19 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			InventoryUiTheme.CellBackground);
 		CreateText(toolbar.transform, "Отряды", 10f, TextAlignmentOptions.MidlineRight, InventoryUiTheme.SectionHeaderText, true);
 
+		GameObject freeDrop = CreateBackground("FreeDrop", toolbar.transform, InventoryUiTheme.CellBackground);
+		SetLayout(freeDrop, 48f, 18f, false, false);
+		CreateTextStretch(
+			freeDrop.transform,
+			"↓ своб.",
+			8f,
+			TextAlignmentOptions.Midline,
+			InventoryUiTheme.PrimaryText);
+		SquadCombatOverlayDropZone freeDropZone = freeDrop.AddComponent<SquadCombatOverlayDropZone>();
+		freeDropZone.Configure(
+			TryDropUnitsToFree,
+			units => PreviewUnits(units, SquadOperationRequest.RemoveUnits(units)));
+
 		GameObject viewport = new GameObject("Viewport", typeof(RectTransform));
 		viewport.transform.SetParent(panel.transform, false);
 		RectTransform viewportRect = viewport.transform as RectTransform;
@@ -245,6 +269,254 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		m_System.Commands.Execute(SquadOperationRequest.CreateSquad(units));
 	}
 
+	private IReadOnlyList<UnitId> ResolveOverlayDragUnits(UnitId _sourceUnitId)
+	{
+		m_DragUnitsBuffer.Clear();
+		if (m_System == null)
+		{
+			if (!_sourceUnitId.IsEmpty)
+				m_DragUnitsBuffer.Add(_sourceUnitId);
+			return m_DragUnitsBuffer;
+		}
+
+		IReadOnlyList<UnitId> selected = m_System.Selection.GetSelectedUnitIds();
+		bool containsSource = false;
+		for (int i = 0; i < selected.Count; i++)
+		{
+			if (selected[i] == _sourceUnitId)
+			{
+				containsSource = true;
+				break;
+			}
+		}
+
+		if (!containsSource || selected.Count <= 1)
+		{
+			if (!_sourceUnitId.IsEmpty)
+				m_DragUnitsBuffer.Add(_sourceUnitId);
+			return m_DragUnitsBuffer;
+		}
+
+		for (int i = 0; i < selected.Count; i++)
+		{
+			if (!selected[i].IsEmpty)
+				m_DragUnitsBuffer.Add(selected[i]);
+		}
+
+		return m_DragUnitsBuffer;
+	}
+
+	private bool TryDropUnitsToSquad(IReadOnlyList<UnitId> _units, SquadId _squadId)
+	{
+		if (m_System == null || _units == null || _units.Count == 0)
+			return false;
+
+		SquadOperationResult result = m_System.Commands.Execute(
+			SquadOperationRequest.MoveUnits(_units, _squadId));
+		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
+	}
+
+	private bool TryDropUnitsToSubgroup(
+		IReadOnlyList<UnitId> _units,
+		SquadId _squadId,
+		SubgroupId _subgroupId)
+	{
+		if (m_System == null || _units == null || _units.Count == 0)
+			return false;
+
+		SquadOperationResult result = m_System.Commands.Execute(
+			SquadOperationRequest.MoveUnits(_units, _squadId, _subgroupId));
+		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
+	}
+
+	private bool TryDropUnitsToNewSubgroup(IReadOnlyList<UnitId> _units, SquadId _squadId)
+	{
+		if (m_System == null || _units == null || _units.Count == 0)
+			return false;
+
+		SquadOperationRequest request = _units.Count == 1
+			? SquadOperationRequest.MoveUnitsToNewSubgroup(_units, _squadId)
+			: SquadOperationRequest.MoveUnits(_units, _squadId);
+		SquadOperationResult result = m_System.Commands.Execute(request);
+		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
+	}
+
+	private bool TryDropUnitsToFree(IReadOnlyList<UnitId> _units)
+	{
+		if (m_System == null || _units == null || _units.Count == 0)
+			return false;
+
+		SquadOperationResult result = m_System.Commands.Execute(
+			SquadOperationRequest.RemoveUnits(_units));
+		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
+	}
+
+	private bool PreviewUnits(IReadOnlyList<UnitId> _units, SquadOperationRequest _request)
+	{
+		if (m_System == null || _units == null || _units.Count == 0 || _request == null)
+			return false;
+
+		SquadOperationPreview preview = m_System.Commands.Preview(_request);
+		return preview.CanApply;
+	}
+
+	private void ShowUnitMenu(UnitId _unitId, Vector2 _screenPosition)
+	{
+		if (m_System == null
+		    || !m_System.Repository.TryGetMembership(_unitId, out SquadMembership membership))
+		{
+			return;
+		}
+
+		SquadOperationRequest remove = SquadOperationRequest.RemoveUnits(new[] { _unitId });
+		SquadOperationRequest removeFromMission =
+			SquadOperationRequest.RemoveUnitsFromMission(new[] { _unitId });
+		SquadOperationRequest disband = SquadOperationRequest.DisbandSquad(membership.SquadId);
+
+		List<SquadContextMenuItem> items = new List<SquadContextMenuItem>(4)
+		{
+			BuildMenuAction(
+				"Убрать в свободные",
+				remove,
+				() => ExecuteMenuRequest(remove)),
+			BuildMenuAction(
+				"Исключить из миссии",
+				removeFromMission,
+				() => ExecuteMenuRequest(removeFromMission)),
+			BuildMenuAction(
+				"Расформировать отряд",
+				disband,
+				() => ExecuteMenuRequest(disband)),
+			BuildOpenEditorItem()
+		};
+
+		SquadContextMenuController.Show(_screenPosition, items);
+	}
+
+	private void ShowSubgroupMenu(
+		SquadId _squadId,
+		SubgroupId _subgroupId,
+		Vector2 _screenPosition)
+	{
+		if (m_System == null)
+			return;
+
+		SquadDefinition squad = m_System.Repository.GetSquad(_squadId);
+		SubgroupDefinition subgroup = squad != null ? squad.FindSubgroup(_subgroupId) : null;
+		if (subgroup == null || subgroup.UnitCount == 0)
+			return;
+
+		List<UnitId> units = new List<UnitId>(subgroup.UnitIds);
+		SquadOperationRequest remove = SquadOperationRequest.RemoveUnits(units);
+		SquadOperationRequest disband = SquadOperationRequest.DisbandSquad(_squadId);
+
+		List<SquadContextMenuItem> items = new List<SquadContextMenuItem>(3)
+		{
+			BuildMenuAction(
+				"Убрать подгруппу в свободные",
+				remove,
+				() => ExecuteMenuRequest(remove)),
+			BuildMenuAction(
+				"Расформировать отряд",
+				disband,
+				() => ExecuteMenuRequest(disband)),
+			BuildOpenEditorItem()
+		};
+
+		SquadContextMenuController.Show(_screenPosition, items);
+	}
+
+	private void ShowSquadMenu(SquadId _squadId, Vector2 _screenPosition)
+	{
+		if (m_System == null)
+			return;
+
+		SquadDefinition squad = m_System.Repository.GetSquad(_squadId);
+		if (squad == null)
+			return;
+
+		List<SquadContextMenuItem> items = new List<SquadContextMenuItem>(4);
+		SquadOperationRequest disband = SquadOperationRequest.DisbandSquad(_squadId);
+		items.Add(BuildMenuAction(
+			"Расформировать в свободные",
+			disband,
+			() => ExecuteMenuRequest(disband)));
+
+		List<UnitId> units = CollectSquadUnits(squad);
+		if (units.Count > 0)
+		{
+			SquadOperationRequest removeFromMission =
+				SquadOperationRequest.RemoveUnitsFromMission(units);
+			items.Add(BuildMenuAction(
+				"Исключить отряд из миссии",
+				removeFromMission,
+				() => ExecuteMenuRequest(removeFromMission)));
+		}
+
+		if (squad.AssignedVehicle.HasValue)
+		{
+			SquadOperationRequest unassign = SquadOperationRequest.UnassignVehicle(_squadId);
+			items.Add(BuildMenuAction(
+				"Открепить машину",
+				unassign,
+				() => ExecuteMenuRequest(unassign)));
+		}
+
+		items.Add(BuildOpenEditorItem());
+		SquadContextMenuController.Show(_screenPosition, items);
+	}
+
+	private SquadContextMenuItem BuildMenuAction(
+		string _label,
+		SquadOperationRequest _request,
+		Action _action)
+	{
+		SquadOperationPreview preview = m_System.Commands.Preview(_request);
+		return new SquadContextMenuItem
+		{
+			Label = _label,
+			Enabled = preview.CanApply,
+			Reason = preview.CanApply ? null : SquadValidationText.First(preview.Validation),
+			Action = _action
+		};
+	}
+
+	private SquadContextMenuItem BuildOpenEditorItem()
+	{
+		bool hasBindings = MissionPrepScreenBindings.Instance != null;
+		return new SquadContextMenuItem
+		{
+			Label = "Открыть в U-редакторе",
+			Enabled = hasBindings,
+			Reason = hasBindings ? null : "редактор недоступен",
+			Action = OpenMissionPrep
+		};
+	}
+
+	private void OpenMissionPrep()
+	{
+		m_System?.SetMissionEditorOpen(true);
+		MissionPrepScreenBindings.Instance?.SetMissionPrepWindowOpen(true);
+	}
+
+	private void ExecuteMenuRequest(SquadOperationRequest _request)
+	{
+		m_System?.Commands.Execute(_request);
+	}
+
+	private static List<UnitId> CollectSquadUnits(SquadDefinition _squad)
+	{
+		List<UnitId> units = new List<UnitId>(_squad.UnitCount);
+		for (int i = 0; i < _squad.Subgroups.Count; i++)
+		{
+			SubgroupDefinition subgroup = _squad.Subgroups[i];
+			for (int j = 0; j < subgroup.UnitIds.Count; j++)
+				units.Add(subgroup.UnitIds[j]);
+		}
+
+		return units;
+	}
+
 	private void ToggleDestroyedFilter()
 	{
 		m_HideDestroyed = !m_HideDestroyed;
@@ -255,7 +527,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 				label.text = m_HideDestroyed ? "Живые" : "Все";
 		}
 
-		RefreshCards();
+		SyncCards(null);
 		UpdateCardVisuals();
 		RefreshMarkers();
 	}
@@ -275,45 +547,111 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 
 	private void RefreshAll()
 	{
-		RefreshCards();
+		SyncCards(null);
 		RefreshMarkers();
 		UpdateCardVisuals();
+		UpdateMarkerVisuals();
 		EnsureSelectionVisible();
 	}
 
-	private void RefreshCards()
+	private void SyncCards(IReadOnlyList<SquadId> _affectedSquads)
 	{
-		if (m_ScrollContent == null)
+		if (m_ScrollContent == null || m_System == null)
 			return;
 
-		for (int i = m_ScrollContent.childCount - 1; i >= 0; i--)
+		bool full = _affectedSquads == null || _affectedSquads.Count == 0;
+		float scrollPosition = m_Scroll != null ? m_Scroll.verticalNormalizedPosition : 0f;
+
+		if (full)
 		{
-			GameObject child = m_ScrollContent.GetChild(i).gameObject;
-			child.SetActive(false);
-			Destroy(child);
+			for (int i = m_Cards.Count - 1; i >= 0; i--)
+				RemoveCard(m_Cards[i]);
+		}
+		else
+		{
+			for (int i = 0; i < _affectedSquads.Count; i++)
+			{
+				SquadId squadId = _affectedSquads[i];
+				SquadDefinition squad = m_System.Repository.GetSquad(squadId);
+				bool visible = IsCardVisible(squad);
+
+				if (m_CardById.TryGetValue(squadId, out CardView existing) && existing != null)
+					RemoveCard(existing);
+
+				if (visible)
+					BuildCard(squad);
+			}
+
+			for (int i = m_Cards.Count - 1; i >= 0; i--)
+			{
+				CardView card = m_Cards[i];
+				if (card == null || !IsCardVisible(m_System.Repository.GetSquad(card.SquadId)))
+					RemoveCard(card);
+			}
 		}
 
-		m_Cards.Clear();
-		m_BuiltCardCount = 0;
+		if (full)
+		{
+			SquadRepository repository = m_System.Repository;
+			for (int i = 0; i < repository.Order.Count; i++)
+			{
+				SquadDefinition squad = repository.GetSquad(repository.Order[i]);
+				if (IsCardVisible(squad))
+					BuildCard(squad);
+			}
+		}
+
+		ApplyCardOrder();
+		m_BuiltCardCount = m_Cards.Count;
+		LayoutRebuilder.ForceRebuildLayoutImmediate(m_ScrollContent);
+
+		if (m_Scroll != null && !Mathf.Approximately(scrollPosition, m_Scroll.verticalNormalizedPosition))
+			m_Scroll.verticalNormalizedPosition = scrollPosition;
+	}
+
+	private bool IsCardVisible(SquadDefinition _squad)
+	{
+		if (_squad == null)
+			return false;
+
+		if (_squad.Lifecycle == SquadLifecycleState.Draft && _squad.UnitCount == 0)
+			return false;
+
+		if (m_HideDestroyed && _squad.Lifecycle == SquadLifecycleState.Wiped)
+			return false;
+
+		return true;
+	}
+
+	private void ApplyCardOrder()
+	{
+		if (m_System == null)
+			return;
 
 		SquadRepository repository = m_System.Repository;
 		for (int i = 0; i < repository.Order.Count; i++)
 		{
-			SquadDefinition squad = repository.GetSquad(repository.Order[i]);
-			if (squad == null)
-				continue;
-
-			if (squad.Lifecycle == SquadLifecycleState.Draft && squad.UnitCount == 0)
-				continue;
-
-			if (m_HideDestroyed && squad.Lifecycle == SquadLifecycleState.Wiped)
-				continue;
-
-			BuildCard(squad);
-			m_BuiltCardCount++;
+			SquadId squadId = repository.Order[i];
+			if (m_CardById.TryGetValue(squadId, out CardView card) && card != null && card.Rect != null)
+				card.Rect.SetSiblingIndex(i);
 		}
+	}
 
-		LayoutRebuilder.ForceRebuildLayoutImmediate(m_ScrollContent);
+	private void RemoveCard(CardView _card)
+	{
+		if (_card == null)
+			return;
+
+		m_Cards.Remove(_card);
+		if (_card.SquadId != default)
+			m_CardById.Remove(_card.SquadId);
+
+		if (_card.Rect != null)
+		{
+			_card.Rect.gameObject.SetActive(false);
+			_card.Rect.SetParent(null, false);
+			Destroy(_card.Rect.gameObject);
+		}
 	}
 
 	private void BuildCard(SquadDefinition _squad)
@@ -342,6 +680,14 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		header.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
 
 		SquadId squadId = _squad.Id;
+		SquadCombatOverlayDropZone squadZone = card.AddComponent<SquadCombatOverlayDropZone>();
+		squadZone.Configure(
+			units => TryDropUnitsToSquad(units, squadId),
+			units => PreviewUnits(units, SquadOperationRequest.MoveUnits(units, squadId)));
+
+		SquadContextMenuTrigger cardMenu = card.AddComponent<SquadContextMenuTrigger>();
+		cardMenu.Configure(position => ShowSquadMenu(squadId, position));
+
 		view.SquadButton = CreateButton(
 			header,
 			_squad.DisplayNumber.ToString(),
@@ -433,7 +779,29 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 				BuildSubgroupBlock(rowRect, view, _squad, row.Subgroups[j]);
 		}
 
+		GameObject newSubgroupDrop = CreateBackground(
+			"NewSubgroupDrop",
+			card.transform,
+			new Color(1f, 1f, 1f, 0.06f));
+		SetLayout(newSubgroupDrop, -1f, 16f, true, false);
+		CreateTextStretch(
+			newSubgroupDrop.transform,
+			"＋ подгр.",
+			8f,
+			TextAlignmentOptions.Midline,
+			InventoryUiTheme.SectionHeaderText);
+		SquadCombatOverlayDropZone newSubgroupZone =
+			newSubgroupDrop.AddComponent<SquadCombatOverlayDropZone>();
+		newSubgroupZone.Configure(
+			units => TryDropUnitsToNewSubgroup(units, squadId),
+			units => PreviewUnits(
+				units,
+				units.Count == 1
+					? SquadOperationRequest.MoveUnitsToNewSubgroup(units, squadId)
+					: SquadOperationRequest.MoveUnits(units, squadId)));
+
 		m_Cards.Add(view);
+		m_CardById[view.SquadId] = view;
 	}
 
 	private void BuildSubgroupBlock(
@@ -458,6 +826,10 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 
 		SquadId squadId = _squad.Id;
 		SubgroupId subgroupId = _subgroup.Id;
+		SquadCombatOverlayDropZone subgroupZone = block.AddComponent<SquadCombatOverlayDropZone>();
+		subgroupZone.Configure(
+			units => TryDropUnitsToSubgroup(units, squadId, subgroupId),
+			units => PreviewUnits(units, SquadOperationRequest.MoveUnits(units, squadId, subgroupId)));
 
 		Button plate = CreateButton(
 			block.transform,
@@ -474,6 +846,9 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		subgroupView.Outline = EnsureOutline(subgroupView.Image);
 		plate.GetComponentInChildren<TMP_Text>(true).fontSize = 9f;
 		_card.Subgroups.Add(subgroupView);
+
+		SquadContextMenuTrigger subgroupMenu = plate.gameObject.AddComponent<SquadContextMenuTrigger>();
+		subgroupMenu.Configure(position => ShowSubgroupMenu(squadId, subgroupId, position));
 
 		GameObject gridGo = new GameObject("Grid", typeof(RectTransform));
 		gridGo.transform.SetParent(block.transform, false);
@@ -512,6 +887,12 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			unitView.BaseColor = unitView.Image.color;
 			unitView.Outline = EnsureOutline(unitView.Image);
 			_card.Units.Add(unitView);
+
+			SquadBoardUnitDrag unitDrag = unitButton.gameObject.AddComponent<SquadBoardUnitDrag>();
+			unitDrag.Configure(unitId, ResolveOverlayDragUnits);
+
+			SquadContextMenuTrigger unitMenu = unitButton.gameObject.AddComponent<SquadContextMenuTrigger>();
+			unitMenu.Configure(position => ShowUnitMenu(unitId, position));
 		}
 	}
 
@@ -663,7 +1044,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 	{
 		bool collapsed = m_Collapsed.TryGetValue(_squadId, out bool state) && state;
 		m_Collapsed[_squadId] = !collapsed;
-		RefreshCards();
+		SyncCards(new[] { _squadId });
 		UpdateCardVisuals();
 	}
 
@@ -1067,6 +1448,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 
 		commands.SquadChanged += HandleSquadChanged;
 		selection.SelectionChanged += HandleSelectionChanged;
+		m_System.UnitAvailabilityChanged += HandleUnitAvailabilityChanged;
 	}
 
 	private void Unsubscribe()
@@ -1080,11 +1462,22 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			commands.SquadChanged -= HandleSquadChanged;
 		if (selection != null)
 			selection.SelectionChanged -= HandleSelectionChanged;
+		m_System.UnitAvailabilityChanged -= HandleUnitAvailabilityChanged;
 	}
 
 	private void HandleSquadChanged(SquadChangedEvent _event)
 	{
-		RefreshAll();
+		if (_event.AffectedSquads.Count == 0)
+		{
+			RefreshAll();
+			return;
+		}
+
+		SyncCards(_event.AffectedSquads);
+		UpdateCardVisuals();
+		RefreshMarkers();
+		UpdateMarkerVisuals();
+		EnsureSelectionVisible();
 	}
 
 	private void HandleSelectionChanged()
@@ -1092,6 +1485,12 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		UpdateCardVisuals();
 		UpdateMarkerVisuals();
 		EnsureSelectionVisible();
+	}
+
+	private void HandleUnitAvailabilityChanged(UnitId _unitId, bool _available)
+	{
+		UpdateCardVisuals();
+		UpdateMarkerVisuals();
 	}
 
 	private bool ShouldShowUnitMarker(SquadId _squadId)

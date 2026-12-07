@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -9,28 +11,43 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 	IBeginDragHandler,
 	IDragHandler,
 	IEndDragHandler,
-	IInitializePotentialDragHandler
+	IInitializePotentialDragHandler,
+	ISquadDragSource
 {
 	private const int c_DragSortingOrder = 32000;
 
-	private MissionPrepSquadBoardController m_Board;
-	private UnitId m_UnitId;
+	private UnitId m_SourceUnitId;
+	private Func<UnitId, IReadOnlyList<UnitId>> m_ResolveUnits;
+	private readonly List<UnitId> m_Units = new List<UnitId>(4);
 	private RectTransform m_SourceRect;
 	private Canvas m_Canvas;
 	private RectTransform m_DragVisual;
 	private bool m_Dragging;
 	private bool m_DropHandled;
 	private bool m_SuppressClick;
-	private MissionPrepSquadBoardDropZone m_HighlightedZone;
+	private ISquadDropTarget m_HighlightedZone;
 
 	private static readonly List<RaycastResult> s_RaycastBuffer = new List<RaycastResult>(24);
 
-	public UnitId UnitId => m_UnitId;
+	public UnitId UnitId => m_SourceUnitId;
+	public IReadOnlyList<UnitId> DraggedUnits => m_Units;
 
 	public void Configure(MissionPrepSquadBoardController _board, UnitId _unitId)
 	{
-		m_Board = _board;
-		m_UnitId = _unitId;
+		Configure(_unitId);
+	}
+
+	public void Configure(UnitId _unitId)
+	{
+		m_SourceUnitId = _unitId;
+		m_ResolveUnits = null;
+		m_SourceRect = transform as RectTransform;
+	}
+
+	public void Configure(UnitId _unitId, Func<UnitId, IReadOnlyList<UnitId>> _resolveUnits)
+	{
+		m_SourceUnitId = _unitId;
+		m_ResolveUnits = _resolveUnits;
 		m_SourceRect = transform as RectTransform;
 	}
 
@@ -54,7 +71,11 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 
 	public void OnBeginDrag(PointerEventData _eventData)
 	{
-		if (_eventData == null || m_UnitId.IsEmpty)
+		if (_eventData == null || m_SourceUnitId.IsEmpty)
+			return;
+
+		ResolveDraggedUnits();
+		if (m_Units.Count == 0)
 			return;
 
 		m_Canvas = GetComponentInParent<Canvas>();
@@ -71,6 +92,28 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		_eventData.pointerDrag = gameObject;
 		UpdateDragVisual(_eventData);
 		UpdateHighlight(_eventData);
+	}
+
+	private void ResolveDraggedUnits()
+	{
+		m_Units.Clear();
+		if (m_ResolveUnits == null)
+		{
+			if (!m_SourceUnitId.IsEmpty)
+				m_Units.Add(m_SourceUnitId);
+			return;
+		}
+
+		IReadOnlyList<UnitId> resolved = m_ResolveUnits(m_SourceUnitId);
+		if (resolved == null)
+			return;
+
+		for (int i = 0; i < resolved.Count; i++)
+		{
+			UnitId unitId = resolved[i];
+			if (!unitId.IsEmpty && !m_Units.Contains(unitId))
+				m_Units.Add(unitId);
+		}
 	}
 
 	public void OnDrag(PointerEventData _eventData)
@@ -95,8 +138,8 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 	{
 		if (m_Dragging && !m_DropHandled && _eventData != null)
 		{
-			MissionPrepSquadBoardDropZone zone = ResolveZone(_eventData);
-			if (zone != null && zone.TryAcceptUnit(m_UnitId))
+			ISquadDropTarget zone = ResolveZone(_eventData);
+			if (zone != null && zone.TryAcceptUnits(m_Units))
 				m_DropHandled = true;
 		}
 
@@ -163,6 +206,29 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		m_DragVisual.sizeDelta = m_SourceRect.rect.size;
 		m_DragVisual.localScale = Vector3.one;
 		m_DragVisual.localRotation = Quaternion.identity;
+		AddDragCountLabel(m_DragVisual.gameObject);
+	}
+
+	private void AddDragCountLabel(GameObject _visual)
+	{
+		if (_visual == null || m_Units.Count <= 1)
+			return;
+
+		GameObject labelGo = new GameObject("DragCount", typeof(RectTransform));
+		labelGo.transform.SetParent(_visual.transform, false);
+		RectTransform rect = labelGo.transform as RectTransform;
+		rect.anchorMin = new Vector2(1f, 0f);
+		rect.anchorMax = new Vector2(1f, 0f);
+		rect.pivot = new Vector2(1f, 0f);
+		rect.anchoredPosition = new Vector2(-3f, 3f);
+		rect.sizeDelta = new Vector2(24f, 18f);
+
+		TextMeshProUGUI text = labelGo.AddComponent<TextMeshProUGUI>();
+		text.text = m_Units.Count.ToString();
+		text.fontSize = 12f;
+		text.alignment = TextAlignmentOptions.Midline;
+		text.color = Color.white;
+		text.raycastTarget = false;
 	}
 
 	private void UpdateDragVisual(PointerEventData _eventData)
@@ -186,14 +252,14 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 
 	private void UpdateHighlight(PointerEventData _eventData)
 	{
-		MissionPrepSquadBoardDropZone zone = ResolveZone(_eventData);
+		ISquadDropTarget zone = ResolveZone(_eventData);
 		if (zone == m_HighlightedZone)
 			return;
 
 		m_HighlightedZone?.SetDragHighlight(false, true);
 		m_HighlightedZone = zone;
 		if (m_HighlightedZone != null)
-			m_HighlightedZone.SetDragHighlight(true, m_HighlightedZone.CanAcceptUnitPreview(m_UnitId));
+			m_HighlightedZone.SetDragHighlight(true, m_HighlightedZone.CanAcceptUnitsPreview(m_Units));
 	}
 
 	private void ClearHighlight()
@@ -205,7 +271,7 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		}
 	}
 
-	private MissionPrepSquadBoardDropZone ResolveZone(PointerEventData _eventData)
+	private ISquadDropTarget ResolveZone(PointerEventData _eventData)
 	{
 		if (_eventData == null || EventSystem.current == null)
 			return null;
@@ -221,9 +287,24 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 			if (m_DragVisual != null && hit.transform.IsChildOf(m_DragVisual))
 				continue;
 
-			MissionPrepSquadBoardDropZone zone = hit.GetComponentInParent<MissionPrepSquadBoardDropZone>();
+			ISquadDropTarget zone = ResolveDropTarget(hit);
 			if (zone != null)
 				return zone;
+		}
+
+		return null;
+	}
+
+	private static ISquadDropTarget ResolveDropTarget(GameObject _hit)
+	{
+		if (_hit == null)
+			return null;
+
+		MonoBehaviour[] behaviours = _hit.GetComponentsInParent<MonoBehaviour>(true);
+		for (int i = 0; i < behaviours.Length; i++)
+		{
+			if (behaviours[i] is ISquadDropTarget target)
+				return target;
 		}
 
 		return null;

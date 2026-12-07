@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -57,6 +58,123 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 
 		Assert.That(SquadSystem.Instance.Repository.Count, Is.EqualTo(1));
 		Assert.That(board.BuiltCardCount, Is.EqualTo(1));
+	}
+
+	[UnityTest]
+	public IEnumerator Board_ChangingOneSquad_KeepsOtherCardInstance()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 60 && spawner.UnitCells.Count < 3; i++)
+			yield return null;
+
+		List<UnitId> units = new List<UnitId>(3);
+		for (int i = 0; i < spawner.UnitCells.Count && units.Count < 3; i++)
+		{
+			MissionPrepUnitCellView cell = spawner.UnitCells[i];
+			if (cell != null && cell.BoundUnitRoot != null)
+				units.Add(UnitPersistentId.EnsureFor(cell.BoundUnitRoot));
+		}
+
+		Assert.That(units.Count, Is.GreaterThanOrEqualTo(3));
+
+		SquadSystem system = SquadSystem.Instance;
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { units[0], units[1] })).IsSuccess, Is.True);
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { units[2] })).IsSuccess, Is.True);
+
+		SquadId firstSquadId = system.Repository.GetSquadAt(0).Id;
+		SquadId secondSquadId = system.Repository.GetSquadAt(1).Id;
+		Assert.That(board.TryGetCardRoot(firstSquadId, out RectTransform firstRoot), Is.True);
+		Assert.That(board.TryGetCardRoot(secondSquadId, out RectTransform secondRoot), Is.True);
+
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.RemoveUnits(new[] { units[1] })).IsSuccess, Is.True);
+
+		Assert.That(board.TryGetCardRoot(firstSquadId, out RectTransform rebuiltRoot), Is.True);
+		Assert.That(board.TryGetCardRoot(secondSquadId, out RectTransform untouchedRoot), Is.True);
+		Assert.That(untouchedRoot, Is.SameAs(secondRoot));
+		Assert.That(rebuiltRoot, Is.Not.SameAs(firstRoot));
+		Assert.That(board.BuiltCardCount, Is.EqualTo(2));
+	}
+
+	[UnityTest]
+	public IEnumerator Board_RightClickUnitMenu_RemovesUnitToFreeMission()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 60 && spawner.UnitCells.Count < 2; i++)
+			yield return null;
+
+		List<UnitId> units = new List<UnitId>(2);
+		for (int i = 0; i < spawner.UnitCells.Count && units.Count < 2; i++)
+		{
+			MissionPrepUnitCellView cell = spawner.UnitCells[i];
+			if (cell != null && cell.BoundUnitRoot != null)
+				units.Add(UnitPersistentId.EnsureFor(cell.BoundUnitRoot));
+		}
+
+		Assert.That(units.Count, Is.GreaterThanOrEqualTo(2));
+
+		SquadSystem system = SquadSystem.Instance;
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(units)).IsSuccess, Is.True);
+
+		SquadId squadId = system.Repository.GetSquadAt(0).Id;
+		Assert.That(board.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
+
+		SquadBoardUnitDrag unitDrag = cardRoot.GetComponentInChildren<SquadBoardUnitDrag>(true);
+		Assert.That(unitDrag, Is.Not.Null);
+
+		PointerEventData click = new PointerEventData(EventSystem.current)
+		{
+			button = PointerEventData.InputButton.Right,
+			position = ScreenPoint(unitDrag.transform as RectTransform)
+		};
+		ExecuteEvents.Execute(unitDrag.gameObject, click, ExecuteEvents.pointerClickHandler);
+
+		Assert.That(SquadContextMenuController.IsVisible, Is.True);
+		Assert.That(SquadContextMenuController.TryClickItem("Убрать в свободные"), Is.True);
+		yield return null;
+
+		Assert.That(system.Repository.GetSquad(squadId).UnitCount, Is.EqualTo(1));
+
+		List<UnitId> freeUnits = new List<UnitId>(4);
+		system.MissionRoster.GetFreeMissionUnits(system.Repository, freeUnits);
+		Assert.That(freeUnits, Does.Contain(unitDrag.UnitId));
+	}
+
+	private static Vector2 ScreenPoint(RectTransform _rect)
+	{
+		if (_rect == null)
+			return Vector2.zero;
+
+		Canvas canvas = _rect.GetComponentInParent<Canvas>();
+		Camera camera = canvas != null ? canvas.worldCamera : null;
+		return RectTransformUtility.WorldToScreenPoint(
+			camera,
+			_rect.TransformPoint(_rect.rect.center));
 	}
 
 	[UnityTest]

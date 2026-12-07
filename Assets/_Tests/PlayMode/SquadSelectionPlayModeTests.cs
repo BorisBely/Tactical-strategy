@@ -157,6 +157,73 @@ public sealed class SquadSelectionPlayModeTests
 		Assert.That(system.Selection.GetSquadState(secondSquad.Id), Is.EqualTo(SquadSelectionState.Partial));
 	}
 
+	[UnityTest]
+	public IEnumerator UnconsciousUnit_BecomesUnavailableAndLeavesSelection()
+	{
+		RtsUnitMember firstUnit = SpawnUnit(new Vector3(0f, 0f, -8f));
+		RtsUnitMember secondUnit = SpawnUnit(new Vector3(3f, 0f, -8f));
+		yield return null;
+		yield return null;
+
+		SquadSystem system = SquadSystem.Instance;
+		UnitId firstId = system.EnsureUnitId(firstUnit);
+		UnitId secondId = system.EnsureUnitId(secondUnit);
+
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { firstId, secondId })).IsSuccess, Is.True);
+
+		SquadDefinition squad = system.Repository.GetSquadAt(0);
+		system.Selection.SelectSquad(squad.Id);
+		yield return null;
+
+		UnitConsciousness consciousness = firstUnit.GetComponentInChildren<UnitConsciousness>(true);
+		Assert.That(consciousness, Is.Not.Null);
+		consciousness.EnterUnconscious();
+		yield return null;
+
+		Assert.That(system.Selection.IsSelected(firstId), Is.False);
+		Assert.That(system.Selection.IsSelected(secondId), Is.True);
+		Assert.That(system.Selection.GetUnitState(firstId), Is.EqualTo(SquadSelectionState.Unavailable));
+		Assert.That(system.Selection.GetSquadState(squad.Id), Is.EqualTo(SquadSelectionState.Full));
+		Assert.That(RtsUnitSelectionManager.Instance.SelectedUnitCount, Is.EqualTo(1));
+
+		consciousness.WakeUp();
+		yield return null;
+
+		Assert.That(system.Selection.GetUnitState(firstId), Is.EqualTo(SquadSelectionState.None));
+		Assert.That(system.Selection.GetSquadState(squad.Id), Is.EqualTo(SquadSelectionState.Partial));
+	}
+
+	[UnityTest]
+	public IEnumerator DeadUnit_IsRemovedFromSquadWithoutPolling()
+	{
+		RtsUnitMember firstUnit = SpawnUnit(new Vector3(0f, 0f, -8f));
+		RtsUnitMember secondUnit = SpawnUnit(new Vector3(3f, 0f, -8f));
+		yield return null;
+		yield return null;
+
+		SquadSystem system = SquadSystem.Instance;
+		UnitId firstId = system.EnsureUnitId(firstUnit);
+		UnitId secondId = system.EnsureUnitId(secondUnit);
+
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { firstId, secondId })).IsSuccess, Is.True);
+
+		SquadDefinition squad = system.Repository.GetSquadAt(0);
+		system.Selection.SelectSquad(squad.Id);
+		yield return null;
+
+		UnitHealth health = firstUnit.GetComponentInChildren<UnitHealth>(true);
+		Assert.That(health, Is.Not.Null);
+		health.EnterDead();
+		yield return null;
+
+		Assert.That(system.Repository.GetSquad(squad.Id).UnitCount, Is.EqualTo(1));
+		Assert.That(system.Selection.IsSelected(firstId), Is.False);
+		Assert.That(system.Selection.IsSelected(secondId), Is.True);
+		Assert.That(RtsUnitSelectionManager.Instance.SelectedUnitCount, Is.EqualTo(1));
+	}
+
 	private RtsUnitMember SpawnUnit(Vector3 _position)
 	{
 		GameObject gameObject = Object.Instantiate(m_UnitPrefab, _position, Quaternion.identity);

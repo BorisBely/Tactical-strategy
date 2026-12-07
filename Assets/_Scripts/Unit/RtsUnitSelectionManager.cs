@@ -3315,6 +3315,15 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	private void HandleSingleClickSelection(bool _ctrlPressed)
 	{
 		Vector2 mousePosition = Mouse.current.position.ReadValue();
+		if (SquadContextMenuController.IsVisible)
+		{
+			if (SquadContextMenuController.IsScreenPointOverMenu(mousePosition))
+				return;
+
+			SquadContextMenuController.Hide();
+			return;
+		}
+
 		FallenUnitInteractionMenuController menu = FallenUnitInteractionMenuController.Instance;
 		if (menu != null && menu.IsVisible && menu.IsScreenPointOverMenu(mousePosition))
 			return;
@@ -5138,6 +5147,15 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 		TraceInput("RMB_DOWN", $"mouse={mousePosition.ToString("F0")}");
 #endif
+		if (SquadContextMenuController.IsVisible)
+		{
+			if (SquadContextMenuController.IsScreenPointOverMenu(mousePosition))
+				return;
+
+			SquadContextMenuController.Hide();
+			return;
+		}
+
 		FallenUnitInteractionMenuController menu = FallenUnitInteractionMenuController.Instance;
 		if (menu != null && menu.IsVisible && menu.IsScreenPointOverMenu(mousePosition))
 			return;

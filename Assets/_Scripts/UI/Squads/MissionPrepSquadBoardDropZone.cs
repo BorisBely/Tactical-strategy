@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -6,6 +7,7 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 	IMissionPrepRosterDropTarget,
+	ISquadDropTarget,
 	IDropHandler,
 	IPointerEnterHandler,
 	IPointerExitHandler
@@ -48,6 +50,22 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 	public bool TryAcceptUnit(UnitId _unitId)
 	{
 		return m_AcceptUnit != null && m_AcceptUnit(_unitId);
+	}
+
+	public bool TryAcceptUnits(IReadOnlyList<UnitId> _units)
+	{
+		if (_units == null || _units.Count != 1)
+			return false;
+
+		return TryAcceptUnit(_units[0]);
+	}
+
+	public bool CanAcceptUnitsPreview(IReadOnlyList<UnitId> _units)
+	{
+		if (_units == null || _units.Count != 1)
+			return false;
+
+		return CanAcceptUnitPreview(_units[0]);
 	}
 
 	public bool OwnsCell(MissionPrepUnitCellView _cell)

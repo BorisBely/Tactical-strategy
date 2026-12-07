@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -21,6 +22,10 @@ public sealed class UnitVehicleMountState : MonoBehaviour
 	private Collider m_SelectionCollider;
 	private readonly List<Collider> m_DisabledSolidColliders = new List<Collider>(8);
 	private UnitVehicleSeatPoseController m_SeatPose;
+	#endregion
+
+	#region Events
+	public event Action MountStateChanged;
 	#endregion
 
 	#region Public Properties
@@ -77,7 +82,7 @@ public sealed class UnitVehicleMountState : MonoBehaviour
 		m_SeatPose = UnitVehicleSeatPoseController.GetOrAdd(gameObject);
 		m_SeatPose.ApplySeatPose(_seatId, _vehicle);
 
-
+		MountStateChanged?.Invoke();
 	}
 
 	public void TransferToSeat(VehicleSeatId _seatId, Transform _seatAnchor, bool _isLitter)
@@ -128,6 +133,7 @@ public sealed class UnitVehicleMountState : MonoBehaviour
 		m_IsMounted = false;
 		m_Vehicle = null;
 		m_CachedParent = null;
+		MountStateChanged?.Invoke();
 	}
 
 	public static UnitVehicleMountState GetOrAdd(RtsUnitMember _unit)

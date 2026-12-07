@@ -2,6 +2,8 @@ using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -12,6 +14,7 @@ public sealed class SquadCombatOverlayPlayModeTests
 	private readonly List<GameObject> m_Spawned = new List<GameObject>(4);
 	private GameObject m_UnitPrefab;
 	private GameObject m_SystemObject;
+	private GameObject m_EventSystemObject;
 
 	[UnitySetUp]
 	public IEnumerator SetUp()
@@ -45,6 +48,11 @@ public sealed class SquadCombatOverlayPlayModeTests
 			Object.DestroyImmediate(m_SystemObject);
 
 		m_SystemObject = null;
+
+		if (m_EventSystemObject != null)
+			Object.DestroyImmediate(m_EventSystemObject);
+
+		m_EventSystemObject = null;
 	}
 
 	[UnityTest]
@@ -79,6 +87,190 @@ public sealed class SquadCombatOverlayPlayModeTests
 		Assert.That(system.Selection.GetSquadState(system.Repository.GetSquadAt(0).Id),
 			Is.EqualTo(SquadSelectionState.Full));
 		Assert.That(RtsUnitSelectionManager.Instance.SelectedUnitCount, Is.EqualTo(2));
+	}
+
+	[UnityTest]
+	public IEnumerator Overlay_ChangingOneSquad_KeepsOtherCardInstance()
+	{
+		RtsUnitMember firstUnit = SpawnUnit(new Vector3(0f, 0f, -8f));
+		RtsUnitMember secondUnit = SpawnUnit(new Vector3(3f, 0f, -8f));
+		RtsUnitMember thirdUnit = SpawnUnit(new Vector3(6f, 0f, -8f));
+		yield return null;
+		yield return null;
+
+		SquadSystem system = SquadSystem.Instance;
+		UnitId firstId = system.EnsureUnitId(firstUnit);
+		UnitId secondId = system.EnsureUnitId(secondUnit);
+		UnitId thirdId = system.EnsureUnitId(thirdUnit);
+
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { firstId, secondId })).IsSuccess, Is.True);
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { thirdId })).IsSuccess, Is.True);
+
+		SquadCombatOverlayController overlay =
+			Object.FindAnyObjectByType<SquadCombatOverlayController>(FindObjectsInactive.Include);
+		Assert.That(overlay, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !overlay.IsInitialized; i++)
+			yield return null;
+
+		Assert.That(overlay.BuiltCardCount, Is.EqualTo(2));
+
+		SquadId firstSquadId = system.Repository.GetSquadAt(0).Id;
+		SquadId secondSquadId = system.Repository.GetSquadAt(1).Id;
+		Assert.That(overlay.TryGetCardRoot(firstSquadId, out RectTransform firstRoot), Is.True);
+		Assert.That(overlay.TryGetCardRoot(secondSquadId, out RectTransform secondRoot), Is.True);
+
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.RemoveUnits(new[] { secondId })).IsSuccess, Is.True);
+
+		Assert.That(overlay.TryGetCardRoot(firstSquadId, out RectTransform rebuiltRoot), Is.True);
+		Assert.That(overlay.TryGetCardRoot(secondSquadId, out RectTransform untouchedRoot), Is.True);
+		Assert.That(untouchedRoot, Is.SameAs(secondRoot));
+		Assert.That(rebuiltRoot, Is.Not.SameAs(firstRoot));
+		Assert.That(overlay.BuiltCardCount, Is.EqualTo(2));
+	}
+
+	[UnityTest]
+	public IEnumerator Overlay_DragUnitToAnotherSquad_MovesUnit()
+	{
+		EnsureEventSystem();
+		yield return null;
+
+		RtsUnitMember firstUnit = SpawnUnit(new Vector3(0f, 0f, -8f));
+		RtsUnitMember secondUnit = SpawnUnit(new Vector3(3f, 0f, -8f));
+		RtsUnitMember thirdUnit = SpawnUnit(new Vector3(6f, 0f, -8f));
+		yield return null;
+		yield return null;
+
+		SquadSystem system = SquadSystem.Instance;
+		UnitId firstId = system.EnsureUnitId(firstUnit);
+		UnitId secondId = system.EnsureUnitId(secondUnit);
+		UnitId thirdId = system.EnsureUnitId(thirdUnit);
+
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { firstId, secondId })).IsSuccess, Is.True);
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { thirdId })).IsSuccess, Is.True);
+
+		SquadCombatOverlayController overlay =
+			Object.FindAnyObjectByType<SquadCombatOverlayController>(FindObjectsInactive.Include);
+		Assert.That(overlay, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !overlay.IsInitialized; i++)
+			yield return null;
+
+		SquadId sourceSquadId = system.Repository.GetSquadAt(0).Id;
+		SquadId targetSquadId = system.Repository.GetSquadAt(1).Id;
+		Assert.That(overlay.TryGetCardRoot(sourceSquadId, out RectTransform sourceRoot), Is.True);
+		Assert.That(overlay.TryGetCardRoot(targetSquadId, out RectTransform targetRoot), Is.True);
+
+		SquadBoardUnitDrag source = sourceRoot.GetComponentInChildren<SquadBoardUnitDrag>(true);
+		Assert.That(source, Is.Not.Null);
+		SquadCombatOverlayDropZone target = FindDropZone(targetRoot, "Subgroup");
+		Assert.That(target, Is.Not.Null);
+
+		Drag(source, target);
+
+		SquadDefinition sourceSquad = system.Repository.GetSquad(sourceSquadId);
+		SquadDefinition targetSquad = system.Repository.GetSquad(targetSquadId);
+		Assert.That(sourceSquad.UnitCount, Is.EqualTo(1));
+		Assert.That(targetSquad.UnitCount, Is.EqualTo(2));
+	}
+
+	[UnityTest]
+	public IEnumerator Overlay_RightClickUnitMenu_RemovesUnitToFreeMission()
+	{
+		EnsureEventSystem();
+		yield return null;
+
+		RtsUnitMember firstUnit = SpawnUnit(new Vector3(0f, 0f, -8f));
+		RtsUnitMember secondUnit = SpawnUnit(new Vector3(3f, 0f, -8f));
+		yield return null;
+		yield return null;
+
+		SquadSystem system = SquadSystem.Instance;
+		UnitId firstId = system.EnsureUnitId(firstUnit);
+		UnitId secondId = system.EnsureUnitId(secondUnit);
+
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { firstId, secondId })).IsSuccess, Is.True);
+
+		SquadCombatOverlayController overlay =
+			Object.FindAnyObjectByType<SquadCombatOverlayController>(FindObjectsInactive.Include);
+		Assert.That(overlay, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !overlay.IsInitialized; i++)
+			yield return null;
+
+		SquadId squadId = system.Repository.GetSquadAt(0).Id;
+		Assert.That(overlay.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
+
+		SquadBoardUnitDrag unitDrag = cardRoot.GetComponentInChildren<SquadBoardUnitDrag>(true);
+		Assert.That(unitDrag, Is.Not.Null);
+
+		PointerEventData click = new PointerEventData(EventSystem.current)
+		{
+			button = PointerEventData.InputButton.Right,
+			position = ScreenPoint(unitDrag.transform as RectTransform)
+		};
+		ExecuteEvents.Execute(unitDrag.gameObject, click, ExecuteEvents.pointerClickHandler);
+
+		Assert.That(SquadContextMenuController.IsVisible, Is.True);
+		Assert.That(SquadContextMenuController.TryClickItem("Убрать в свободные"), Is.True);
+
+		Assert.That(system.Repository.GetSquad(squadId).UnitCount, Is.EqualTo(1));
+
+		List<UnitId> freeUnits = new List<UnitId>(4);
+		system.MissionRoster.GetFreeMissionUnits(system.Repository, freeUnits);
+		Assert.That(freeUnits, Does.Contain(unitDrag.UnitId));
+	}
+
+	private void EnsureEventSystem()
+	{
+		if (EventSystem.current != null)
+			return;
+
+		m_EventSystemObject = new GameObject(
+			"EventSystem_OverlayTest",
+			typeof(EventSystem),
+			typeof(InputSystemUIInputModule));
+	}
+
+	private static SquadCombatOverlayDropZone FindDropZone(RectTransform _root, string _name)
+	{
+		SquadCombatOverlayDropZone[] zones =
+			_root.GetComponentsInChildren<SquadCombatOverlayDropZone>(true);
+		for (int i = 0; i < zones.Length; i++)
+		{
+			if (zones[i].transform.name == _name)
+				return zones[i];
+		}
+
+		return null;
+	}
+
+	private static void Drag(SquadBoardUnitDrag _source, SquadCombatOverlayDropZone _target)
+	{
+		PointerEventData data = new PointerEventData(EventSystem.current);
+		data.button = PointerEventData.InputButton.Left;
+		data.pointerDrag = _source.gameObject;
+		data.position = ScreenPoint(_source.transform as RectTransform);
+
+		ExecuteEvents.Execute(_source.gameObject, data, ExecuteEvents.beginDragHandler);
+		data.position = ScreenPoint(_target.transform as RectTransform);
+		ExecuteEvents.Execute(_source.gameObject, data, ExecuteEvents.dragHandler);
+		ExecuteEvents.Execute(_target.gameObject, data, ExecuteEvents.dropHandler);
+		ExecuteEvents.Execute(_source.gameObject, data, ExecuteEvents.endDragHandler);
+	}
+
+	private static Vector2 ScreenPoint(RectTransform _rect)
+	{
+		if (_rect == null)
+			return Vector2.zero;
+
+		return RectTransformUtility.WorldToScreenPoint(null, _rect.TransformPoint(_rect.rect.center));
 	}
 
 	private RtsUnitMember SpawnUnit(Vector3 _position)

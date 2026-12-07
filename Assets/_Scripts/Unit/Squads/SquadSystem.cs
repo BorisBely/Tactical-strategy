@@ -20,6 +20,8 @@ public sealed class SquadSystem : MonoBehaviour
 	public SquadCommandService Commands { get; private set; }
 	public SquadSelectionService Selection { get; private set; }
 
+	public event System.Action<UnitId, bool> UnitAvailabilityChanged;
+
 	private void Awake()
 	{
 		if (s_Instance != null && s_Instance != this)
@@ -45,7 +47,7 @@ public sealed class SquadSystem : MonoBehaviour
 
 		Commands.Context = SquadEditingContext.Battle;
 		SquadCombatOverlayController.EnsureExists();
-		gameObject.AddComponent<SquadCasualtyMonitor>().Configure(this);
+		gameObject.AddComponent<SquadAvailabilityWatcher>().Configure(this);
 	}
 
 	private void OnDestroy()
@@ -266,6 +268,21 @@ public sealed class SquadSystem : MonoBehaviour
 	{
 		if (Repository.TryGetSquadForVehicle(_vehicleId, out SquadId squadId))
 			Repository.TryUnassignVehicle(squadId);
+	}
+
+	public void NotifyUnitAvailabilityChanged(UnitId _unitId, bool _available)
+	{
+		if (!_available
+		    && UnitPersistentId.TryResolve(_unitId, out GameObject unitRoot)
+		    && unitRoot != null)
+		{
+			RtsUnitMember member = unitRoot.GetComponentInChildren<RtsUnitMember>(true);
+			if (member != null)
+				RtsUnitSelectionManager.Instance?.NotifyUnitBecameNonControllable(member);
+		}
+
+		Selection?.PruneUnavailable();
+		UnitAvailabilityChanged?.Invoke(_unitId, _available);
 	}
 
 	private sealed class AvailabilityProvider : ISquadUnitAvailabilityProvider

@@ -181,6 +181,34 @@ public sealed class SquadSelectionService : IDisposable
 			provider.CopyOrderRecipients(_buffer);
 	}
 
+	public void PruneUnavailable()
+	{
+		IReadOnlyList<UnitId> selected = m_Adapter.GetSelectedUnitIds();
+		if (selected == null || selected.Count == 0)
+			return;
+
+		List<UnitId> filtered = null;
+		for (int i = 0; i < selected.Count; i++)
+		{
+			UnitId unitId = selected[i];
+			if (!unitId.IsEmpty && IsAvailable(unitId))
+			{
+				filtered?.Add(unitId);
+				continue;
+			}
+
+			if (filtered == null)
+			{
+				filtered = new List<UnitId>(selected.Count);
+				for (int j = 0; j < i; j++)
+					filtered.Add(selected[j]);
+			}
+		}
+
+		if (filtered != null)
+			m_Adapter.SetSelectedUnitIds(filtered);
+	}
+
 	public void Dispose()
 	{
 		m_Adapter.SelectionChanged -= HandleAdapterSelectionChanged;

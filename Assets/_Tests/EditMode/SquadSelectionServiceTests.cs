@@ -72,6 +72,20 @@ public sealed class SquadSelectionServiceTests
 	}
 
 	[Test]
+	public void PruneUnavailable_RemovesUnavailableSelectedUnit()
+	{
+		SquadFixture squad = CreateSquad(2);
+		m_Selection.SelectSquad(squad.Squad.Id);
+		Assert.That(m_Adapter.GetSelectedUnitIds(), Is.EqualTo(squad.Units));
+
+		m_Availability.SetUnavailable(squad.Units[0]);
+		m_Selection.PruneUnavailable();
+
+		Assert.That(m_Adapter.GetSelectedUnitIds(), Is.EqualTo(new[] { squad.Units[1] }));
+		Assert.That(m_Selection.GetSquadState(squad.Squad.Id), Is.EqualTo(SquadSelectionState.Full));
+	}
+
+	[Test]
 	public void SelectSubgroup_SelectsOnlyItsUnits()
 	{
 		SquadFixture squad = CreateSquad(2, 2);
