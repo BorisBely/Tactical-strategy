@@ -855,8 +855,19 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	private void BuildSquadCard(SquadDefinition _squad)
 	{
-		GameObject card = CreateBackground("SquadCard_" + _squad.DisplayNumber, m_CardList, InventoryUiTheme.PanelBackground);
-		VerticalLayoutGroup layout = card.AddComponent<VerticalLayoutGroup>();
+		GameObject card = SquadUiPrefabs.Instantiate(SquadUiPrefabs.MissionPrepCard, m_CardList);
+		if (card == null)
+			card = CreateBackground("SquadCard_" + _squad.DisplayNumber, m_CardList, InventoryUiTheme.PanelBackground);
+		card.name = "SquadCard_" + _squad.DisplayNumber;
+
+		Image cardImage = card.GetComponent<Image>();
+		if (cardImage == null)
+			cardImage = card.AddComponent<Image>();
+		cardImage.color = InventoryUiTheme.PanelBackground;
+
+		VerticalLayoutGroup layout = card.GetComponent<VerticalLayoutGroup>();
+		if (layout == null)
+			layout = card.AddComponent<VerticalLayoutGroup>();
 		layout.spacing = 3f;
 		layout.padding = new RectOffset(4, 4, 4, 4);
 		layout.childControlWidth = true;
@@ -864,7 +875,10 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		layout.childForceExpandWidth = true;
 		layout.childForceExpandHeight = false;
 		SetLayout(card, -1f, -1f, true, false);
-		ContentSizeFitter fitter = card.AddComponent<ContentSizeFitter>();
+
+		ContentSizeFitter fitter = card.GetComponent<ContentSizeFitter>();
+		if (fitter == null)
+			fitter = card.AddComponent<ContentSizeFitter>();
 		fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
 		fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
@@ -976,16 +990,29 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	private void BuildSubgroupBlock(Transform _parent, SquadDefinition _squad, SquadSubgroupProjection _subgroup)
 	{
-		GameObject block = CreateBackground("Subgroup_" + _subgroup.DisplayNumber, _parent, InventoryUiTheme.UnitCellNormal);
+		GameObject block = SquadUiPrefabs.Instantiate(SquadUiPrefabs.MissionPrepSubgroup, _parent);
+		if (block == null)
+			block = CreateBackground("Subgroup_" + _subgroup.DisplayNumber, _parent, InventoryUiTheme.UnitCellNormal);
+		block.name = "Subgroup_" + _subgroup.DisplayNumber;
+
+		Image blockImage = block.GetComponent<Image>();
+		if (blockImage == null)
+			blockImage = block.AddComponent<Image>();
+		blockImage.color = InventoryUiTheme.UnitCellNormal;
+
 		SetLayout(block, c_SubgroupWidth, -1f, false, false);
-		VerticalLayoutGroup layout = block.AddComponent<VerticalLayoutGroup>();
+		VerticalLayoutGroup layout = block.GetComponent<VerticalLayoutGroup>();
+		if (layout == null)
+			layout = block.AddComponent<VerticalLayoutGroup>();
 		layout.spacing = 2f;
 		layout.padding = new RectOffset(3, 3, 2, 2);
 		layout.childControlWidth = true;
 		layout.childControlHeight = false;
 		layout.childForceExpandWidth = true;
 		layout.childForceExpandHeight = false;
-		ContentSizeFitter fitter = block.AddComponent<ContentSizeFitter>();
+		ContentSizeFitter fitter = block.GetComponent<ContentSizeFitter>();
+		if (fitter == null)
+			fitter = block.AddComponent<ContentSizeFitter>();
 		fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
 		fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
@@ -1015,9 +1042,16 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 		CreateButton(header, "–", () => HandleClearSubgroup(squadId, subgroupId), 18f, 18f);
 
-		GameObject gridGo = new GameObject("Grid", typeof(RectTransform));
-		gridGo.transform.SetParent(block.transform, false);
-		GridLayoutGroup grid = gridGo.AddComponent<GridLayoutGroup>();
+		Transform gridTransform = block.transform.Find("Grid");
+		GameObject gridGo = gridTransform != null
+			? gridTransform.gameObject
+			: new GameObject("Grid", typeof(RectTransform));
+		if (gridTransform == null)
+			gridGo.transform.SetParent(block.transform, false);
+
+		GridLayoutGroup grid = gridGo.GetComponent<GridLayoutGroup>();
+		if (grid == null)
+			grid = gridGo.AddComponent<GridLayoutGroup>();
 		grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
 		grid.constraintCount = Mathf.Max(1, _subgroup.GridColumns);
 		grid.cellSize = new Vector2(c_UnitWidth, c_UnitHeight);
@@ -1050,24 +1084,47 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		UnitId _unitId)
 	{
 		bool selected = m_EditorKind == EditorSelectionKind.Unit && m_EditorUnit == _unitId;
-		GameObject buttonGo = CreateBackground(
-			"UnitButton",
-			_parent,
-			selected ? InventoryUiTheme.UnitCellSelected : InventoryUiTheme.CellBackground);
+		GameObject buttonGo = SquadUiPrefabs.Instantiate(SquadUiPrefabs.MissionPrepUnit, _parent);
+		if (buttonGo == null)
+		{
+			buttonGo = CreateBackground(
+				"UnitButton",
+				_parent,
+				selected ? InventoryUiTheme.UnitCellSelected : InventoryUiTheme.CellBackground);
+		}
+		buttonGo.name = "UnitButton";
 
-		Button button = buttonGo.AddComponent<Button>();
-		button.targetGraphic = buttonGo.GetComponent<Image>();
+		Image buttonImage = buttonGo.GetComponent<Image>();
+		if (buttonImage == null)
+			buttonImage = buttonGo.AddComponent<Image>();
+		buttonImage.color = selected
+			? InventoryUiTheme.UnitCellSelected
+			: InventoryUiTheme.CellBackground;
+
+		Button button = buttonGo.GetComponent<Button>();
+		if (button == null)
+			button = buttonGo.AddComponent<Button>();
+		button.targetGraphic = buttonImage;
 		ColorBlock colors = button.colors;
 		colors.highlightedColor = InventoryUiTheme.CellHover;
 		colors.pressedColor = InventoryUiTheme.UnitCellSelected;
 		button.colors = colors;
 
-		CreateTextStretch(
-			buttonGo.transform,
-			ResolveUnitShortName(_unitId),
-			10f,
-			TextAlignmentOptions.Midline,
-			InventoryUiTheme.PrimaryText);
+		TMP_Text label = buttonGo.GetComponentInChildren<TMP_Text>(true);
+		if (label == null)
+		{
+			CreateTextStretch(
+				buttonGo.transform,
+				ResolveUnitShortName(_unitId),
+				10f,
+				TextAlignmentOptions.Midline,
+				InventoryUiTheme.PrimaryText);
+		}
+		else
+		{
+			label.text = ResolveUnitShortName(_unitId);
+			label.fontSize = 10f;
+		}
 
 		SquadId squadId = _squad.Id;
 		SubgroupId subgroupId = _subgroup.Id;

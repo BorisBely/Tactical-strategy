@@ -745,11 +745,21 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		view.SquadId = _squad.Id;
 		view.HasVehicle = _squad.AssignedVehicle.HasValue;
 
-		GameObject card = CreateBackground("SquadCard", m_ScrollContent, new Color(0.13f, 0.13f, 0.13f, 0.96f));
+		GameObject card = SquadUiPrefabs.Instantiate(SquadUiPrefabs.OverlayCard, m_ScrollContent);
+		if (card == null)
+			card = CreateBackground("SquadCard", m_ScrollContent, new Color(0.13f, 0.13f, 0.13f, 0.96f));
+		card.name = "SquadCard";
+
 		view.CardImage = card.GetComponent<Image>();
+		if (view.CardImage == null)
+			view.CardImage = card.AddComponent<Image>();
+		view.CardImage.color = new Color(0.13f, 0.13f, 0.13f, 0.96f);
 		view.BaseColor = view.CardImage.color;
 		view.Rect = card.transform as RectTransform;
-		VerticalLayoutGroup layout = card.AddComponent<VerticalLayoutGroup>();
+
+		VerticalLayoutGroup layout = card.GetComponent<VerticalLayoutGroup>();
+		if (layout == null)
+			layout = card.AddComponent<VerticalLayoutGroup>();
 		layout.spacing = 3f;
 		layout.padding = new RectOffset(3, 3, 3, 3);
 		layout.childControlWidth = true;
@@ -757,7 +767,9 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		layout.childForceExpandWidth = true;
 		layout.childForceExpandHeight = false;
 
-		ContentSizeFitter fitter = card.AddComponent<ContentSizeFitter>();
+		ContentSizeFitter fitter = card.GetComponent<ContentSizeFitter>();
+		if (fitter == null)
+			fitter = card.AddComponent<ContentSizeFitter>();
 		fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
 		fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
@@ -897,9 +909,20 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		SquadDefinition _squad,
 		SquadSubgroupProjection _subgroup)
 	{
-		GameObject block = CreateBackground("Subgroup", _parent, InventoryUiTheme.UnitCellNormal);
+		GameObject block = SquadUiPrefabs.Instantiate(SquadUiPrefabs.OverlaySubgroup, _parent);
+		if (block == null)
+			block = CreateBackground("Subgroup", _parent, InventoryUiTheme.UnitCellNormal);
+		block.name = "Subgroup";
+
+		Image blockImage = block.GetComponent<Image>();
+		if (blockImage == null)
+			blockImage = block.AddComponent<Image>();
+		blockImage.color = InventoryUiTheme.UnitCellNormal;
+
 		SetLayout(block, c_SubgroupWidth, -1f, false, false);
-		VerticalLayoutGroup layout = block.AddComponent<VerticalLayoutGroup>();
+		VerticalLayoutGroup layout = block.GetComponent<VerticalLayoutGroup>();
+		if (layout == null)
+			layout = block.AddComponent<VerticalLayoutGroup>();
 		layout.spacing = 2f;
 		layout.padding = new RectOffset(2, 2, 2, 2);
 		layout.childControlWidth = true;
@@ -907,7 +930,9 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		layout.childForceExpandWidth = true;
 		layout.childForceExpandHeight = false;
 
-		ContentSizeFitter fitter = block.AddComponent<ContentSizeFitter>();
+		ContentSizeFitter fitter = block.GetComponent<ContentSizeFitter>();
+		if (fitter == null)
+			fitter = block.AddComponent<ContentSizeFitter>();
 		fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
 		fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
@@ -940,9 +965,16 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		SquadContextMenuTrigger subgroupMenu = plate.gameObject.AddComponent<SquadContextMenuTrigger>();
 		subgroupMenu.Configure(position => ShowSubgroupMenu(squadId, subgroupId, position));
 
-		GameObject gridGo = new GameObject("Grid", typeof(RectTransform));
-		gridGo.transform.SetParent(block.transform, false);
-		GridLayoutGroup grid = gridGo.AddComponent<GridLayoutGroup>();
+		Transform gridTransform = block.transform.Find("Grid");
+		GameObject gridGo = gridTransform != null
+			? gridTransform.gameObject
+			: new GameObject("Grid", typeof(RectTransform));
+		if (gridTransform == null)
+			gridGo.transform.SetParent(block.transform, false);
+
+		GridLayoutGroup grid = gridGo.GetComponent<GridLayoutGroup>();
+		if (grid == null)
+			grid = gridGo.AddComponent<GridLayoutGroup>();
 		grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
 		grid.constraintCount = Mathf.Max(1, _subgroup.GridColumns);
 		grid.cellSize = new Vector2(c_UnitButtonSize, c_UnitButtonSize);
@@ -961,13 +993,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		for (int i = 0; i < _subgroup.UnitIds.Count; i++)
 		{
 			UnitId unitId = _subgroup.UnitIds[i];
-			Button unitButton = CreateButton(
-				gridGo.transform,
-				ResolveUnitInitial(unitId),
-				() => SelectUnitFromUi(unitId),
-				c_UnitButtonSize,
-				c_UnitButtonSize,
-				InventoryUiTheme.CellBackground);
+			Button unitButton = CreateOverlayUnitButton(gridGo.transform, unitId);
 			unitButton.GetComponentInChildren<TMP_Text>(true).fontSize = 8f;
 
 			UnitView unitView = new UnitView();
@@ -984,6 +1010,54 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			SquadContextMenuTrigger unitMenu = unitButton.gameObject.AddComponent<SquadContextMenuTrigger>();
 			unitMenu.Configure(position => ShowUnitMenu(unitId, position));
 		}
+	}
+
+	private Button CreateOverlayUnitButton(Transform _parent, UnitId _unitId)
+	{
+		GameObject buttonObject = SquadUiPrefabs.Instantiate(SquadUiPrefabs.OverlayUnit, _parent);
+		if (buttonObject == null)
+		{
+			return CreateButton(
+				_parent,
+				ResolveUnitInitial(_unitId),
+				() => SelectUnitFromUi(_unitId),
+				c_UnitButtonSize,
+				c_UnitButtonSize,
+				InventoryUiTheme.CellBackground);
+		}
+
+		Image image = buttonObject.GetComponent<Image>();
+		if (image == null)
+			image = buttonObject.AddComponent<Image>();
+		image.color = InventoryUiTheme.CellBackground;
+
+		Button button = buttonObject.GetComponent<Button>();
+		if (button == null)
+			button = buttonObject.AddComponent<Button>();
+		button.targetGraphic = image;
+		ColorBlock colors = button.colors;
+		colors.highlightedColor = InventoryUiTheme.CellHover;
+		colors.pressedColor = InventoryUiTheme.UnitCellSelected;
+		button.colors = colors;
+		button.onClick.AddListener(() => SelectUnitFromUi(_unitId));
+
+		TMP_Text label = buttonObject.GetComponentInChildren<TMP_Text>(true);
+		if (label == null)
+		{
+			CreateTextStretch(
+				buttonObject.transform,
+				ResolveUnitInitial(_unitId),
+				8f,
+				TextAlignmentOptions.Midline,
+				InventoryUiTheme.PrimaryText);
+		}
+		else
+		{
+			label.text = ResolveUnitInitial(_unitId);
+		}
+
+		EnsureOutline(image);
+		return button;
 	}
 
 	private void UpdateCardVisuals()
