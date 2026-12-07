@@ -21,6 +21,7 @@ public enum SquadOperationKind
 	AssignVehicle,
 	UnassignVehicle,
 	SetDeployment,
+	SetIdentity,
 	AddUnitsToMission,
 	RemoveUnitsFromMission,
 	AddVehicleToMission,
@@ -46,6 +47,7 @@ public enum SquadChangeKind
 	SubgroupReordered,
 	VehicleAssignmentChanged,
 	DeploymentChanged,
+	IdentityChanged,
 	MissionRosterChanged,
 	Casualties,
 	Undo,
@@ -117,6 +119,7 @@ public sealed class SquadOperationRequest
 	public SubgroupId SubgroupId { get; private set; }
 	public int InsertIndex { get; private set; }
 	public int DisplayNumber { get; private set; }
+	public string DisplayName { get; private set; }
 	public bool ReleaseSourceVehicle { get; private set; }
 	public VehicleId VehicleId { get; private set; }
 	public DeploymentMode Deployment { get; private set; }
@@ -225,6 +228,18 @@ public sealed class SquadOperationRequest
 		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.SetDeployment);
 		request.SquadId = _squadId;
 		request.Deployment = _mode;
+		return request;
+	}
+
+	public static SquadOperationRequest SetIdentity(
+		SquadId _squadId,
+		int _displayNumber,
+		string _displayName)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.SetIdentity);
+		request.SquadId = _squadId;
+		request.DisplayNumber = _displayNumber;
+		request.DisplayName = _displayName;
 		return request;
 	}
 

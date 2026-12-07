@@ -124,6 +124,7 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
 		{
 			ClearHighlight();
+			SquadDragHintController.Hide();
 			DestroyDragVisual();
 			m_Dragging = false;
 			m_DropHandled = false;
@@ -144,6 +145,7 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		}
 
 		ClearHighlight();
+		SquadDragHintController.Hide();
 		DestroyDragVisual();
 		m_Dragging = false;
 		m_DropHandled = false;
@@ -152,6 +154,7 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 	private void OnDisable()
 	{
 		ClearHighlight();
+		SquadDragHintController.Hide();
 		DestroyDragVisual();
 		m_Dragging = false;
 	}
@@ -259,7 +262,13 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		m_HighlightedZone?.SetDragHighlight(false, true);
 		m_HighlightedZone = zone;
 		if (m_HighlightedZone != null)
+		{
 			m_HighlightedZone.SetDragHighlight(true, m_HighlightedZone.CanAcceptUnitsPreview(m_Units));
+		}
+		else
+		{
+			SquadDragHintController.Hide();
+		}
 	}
 
 	private void ClearHighlight()
@@ -269,6 +278,8 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 			m_HighlightedZone.SetDragHighlight(false, true);
 			m_HighlightedZone = null;
 		}
+
+		SquadDragHintController.Hide();
 	}
 
 	private ISquadDropTarget ResolveZone(PointerEventData _eventData)

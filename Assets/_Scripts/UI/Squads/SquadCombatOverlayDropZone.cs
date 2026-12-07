@@ -7,12 +7,15 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public sealed class SquadCombatOverlayDropZone : MonoBehaviour,
 	ISquadDropTarget,
+	ISquadSubgroupDropTarget,
 	IDropHandler,
 	IPointerEnterHandler,
 	IPointerExitHandler
 {
 	private Func<IReadOnlyList<UnitId>, bool> m_Accept;
 	private Func<IReadOnlyList<UnitId>, bool> m_Preview;
+	private Func<SubgroupId, bool> m_AcceptSubgroup;
+	private Func<SubgroupId, bool> m_PreviewSubgroup;
 	private Image m_Background;
 	private Color m_NormalColor = Color.white;
 	private Color m_ActiveColor = new Color(0.3f, 0.55f, 0.38f, 1f);
@@ -21,10 +24,14 @@ public sealed class SquadCombatOverlayDropZone : MonoBehaviour,
 
 	public void Configure(
 		Func<IReadOnlyList<UnitId>, bool> _accept,
-		Func<IReadOnlyList<UnitId>, bool> _preview)
+		Func<IReadOnlyList<UnitId>, bool> _preview,
+		Func<SubgroupId, bool> _acceptSubgroup = null,
+		Func<SubgroupId, bool> _previewSubgroup = null)
 	{
 		m_Accept = _accept;
 		m_Preview = _preview;
+		m_AcceptSubgroup = _acceptSubgroup;
+		m_PreviewSubgroup = _previewSubgroup;
 		m_Background = GetComponent<Image>();
 		if (m_Background != null)
 			m_NormalColor = m_Background.color;
@@ -39,6 +46,16 @@ public sealed class SquadCombatOverlayDropZone : MonoBehaviour,
 	public bool CanAcceptUnitsPreview(IReadOnlyList<UnitId> _units)
 	{
 		return m_Preview != null ? m_Preview(_units) : m_Accept != null;
+	}
+
+	public bool TryAcceptSubgroup(SubgroupId _subgroupId)
+	{
+		return m_AcceptSubgroup != null && m_AcceptSubgroup(_subgroupId);
+	}
+
+	public bool CanAcceptSubgroupPreview(SubgroupId _subgroupId)
+	{
+		return m_PreviewSubgroup != null ? m_PreviewSubgroup(_subgroupId) : m_AcceptSubgroup != null;
 	}
 
 	public void SetDragHighlight(bool _active, bool _valid)
@@ -56,6 +73,15 @@ public sealed class SquadCombatOverlayDropZone : MonoBehaviour,
 
 	public void OnDrop(PointerEventData _eventData)
 	{
+		SquadDragHintController.Hide();
+		SquadSubgroupDrag subgroupDrag = SquadSubgroupDrag.ResolveDragSource(_eventData);
+		if (subgroupDrag != null && TryAcceptSubgroup(subgroupDrag.DraggedSubgroupId))
+		{
+			subgroupDrag.NotifyDropAccepted();
+			SetDragHighlight(false, true);
+			return;
+		}
+
 		ISquadDragSource source = ResolveDragSource(_eventData);
 		if (source == null || !TryAcceptUnits(source.DraggedUnits))
 			return;
@@ -69,6 +95,15 @@ public sealed class SquadCombatOverlayDropZone : MonoBehaviour,
 		if (_eventData == null || !_eventData.dragging)
 			return;
 
+		SquadSubgroupDrag subgroupDrag = SquadSubgroupDrag.ResolveDragSource(_eventData);
+		if (subgroupDrag != null)
+		{
+			SetDragHighlight(
+				true,
+				CanAcceptSubgroupPreview(subgroupDrag.DraggedSubgroupId));
+			return;
+		}
+
 		ISquadDragSource source = ResolveDragSource(_eventData);
 		SetDragHighlight(true, source != null && CanAcceptUnitsPreview(source.DraggedUnits));
 	}
@@ -76,11 +111,13 @@ public sealed class SquadCombatOverlayDropZone : MonoBehaviour,
 	public void OnPointerExit(PointerEventData _eventData)
 	{
 		SetDragHighlight(false, true);
+		SquadDragHintController.Hide();
 	}
 
 	private void OnDisable()
 	{
 		SetDragHighlight(false, true);
+		SquadDragHintController.Hide();
 	}
 
 	private void EnsureInsertionLine()

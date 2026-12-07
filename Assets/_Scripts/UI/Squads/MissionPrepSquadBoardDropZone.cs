@@ -8,15 +8,18 @@ using UnityEngine.UI;
 public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 	IMissionPrepRosterDropTarget,
 	ISquadDropTarget,
+	ISquadSubgroupDropTarget,
 	IDropHandler,
 	IPointerEnterHandler,
 	IPointerExitHandler
 {
 	private Func<MissionPrepUnitCellView, bool> m_AcceptCell;
 	private Func<UnitId, bool> m_AcceptUnit;
+	private Func<SubgroupId, bool> m_AcceptSubgroup;
 	private Func<MissionPrepUnitCellView, bool> m_OwnsCell;
 	private Func<MissionPrepUnitCellView, bool> m_PreviewCell;
 	private Func<UnitId, bool> m_PreviewUnit;
+	private Func<SubgroupId, bool> m_PreviewSubgroup;
 	private Image m_Background;
 	private Color m_NormalColor = Color.white;
 	private Color m_ActiveColor = new Color(0.3f, 0.55f, 0.38f, 1f);
@@ -29,13 +32,17 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 		Func<UnitId, bool> _acceptUnit = null,
 		Func<MissionPrepUnitCellView, bool> _ownsCell = null,
 		Func<MissionPrepUnitCellView, bool> _previewCell = null,
-		Func<UnitId, bool> _previewUnit = null)
+		Func<UnitId, bool> _previewUnit = null,
+		Func<SubgroupId, bool> _acceptSubgroup = null,
+		Func<SubgroupId, bool> _previewSubgroup = null)
 	{
 		m_AcceptCell = _acceptCell;
 		m_AcceptUnit = _acceptUnit;
+		m_AcceptSubgroup = _acceptSubgroup;
 		m_OwnsCell = _ownsCell;
 		m_PreviewCell = _previewCell;
 		m_PreviewUnit = _previewUnit;
+		m_PreviewSubgroup = _previewSubgroup;
 		EnsureInsertionLine();
 		m_Background = GetComponent<Image>();
 		if (m_Background != null)
@@ -66,6 +73,16 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 			return false;
 
 		return CanAcceptUnitPreview(_units[0]);
+	}
+
+	public bool TryAcceptSubgroup(SubgroupId _subgroupId)
+	{
+		return m_AcceptSubgroup != null && m_AcceptSubgroup(_subgroupId);
+	}
+
+	public bool CanAcceptSubgroupPreview(SubgroupId _subgroupId)
+	{
+		return m_PreviewSubgroup != null ? m_PreviewSubgroup(_subgroupId) : m_AcceptSubgroup != null;
 	}
 
 	public bool OwnsCell(MissionPrepUnitCellView _cell)
@@ -132,6 +149,15 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 
 	public void OnDrop(PointerEventData _eventData)
 	{
+		SquadDragHintController.Hide();
+		SquadSubgroupDrag subgroupDrag = SquadSubgroupDrag.ResolveDragSource(_eventData);
+		if (subgroupDrag != null && TryAcceptSubgroup(subgroupDrag.DraggedSubgroupId))
+		{
+			subgroupDrag.NotifyDropAccepted();
+			SetDragHighlight(false, true);
+			return;
+		}
+
 		SquadBoardUnitDrag unitDrag = ResolveUnitDrag(_eventData);
 		if (unitDrag != null && TryAcceptUnit(unitDrag.UnitId))
 		{
@@ -154,8 +180,13 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 			return;
 
 		bool valid = true;
+		SquadSubgroupDrag subgroupDrag = SquadSubgroupDrag.ResolveDragSource(_eventData);
 		SquadBoardUnitDrag unitDrag = ResolveUnitDrag(_eventData);
-		if (unitDrag != null)
+		if (subgroupDrag != null)
+		{
+			valid = CanAcceptSubgroupPreview(subgroupDrag.DraggedSubgroupId);
+		}
+		else if (unitDrag != null)
 		{
 			valid = CanAcceptUnitPreview(unitDrag.UnitId);
 		}
@@ -172,11 +203,13 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 	public void OnPointerExit(PointerEventData _eventData)
 	{
 		SetDragHighlight(false, true);
+		SquadDragHintController.Hide();
 	}
 
 	private void OnDisable()
 	{
 		SetDragHighlight(false, true);
+		SquadDragHintController.Hide();
 	}
 
 	private static SquadBoardUnitDrag ResolveUnitDrag(PointerEventData _eventData)

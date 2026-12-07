@@ -227,6 +227,157 @@ public sealed class SquadCombatOverlayPlayModeTests
 		Assert.That(freeUnits, Does.Contain(unitDrag.UnitId));
 	}
 
+	[UnityTest]
+	public IEnumerator Overlay_DragPreview_ShowsReasonAndFutureCount()
+	{
+		EnsureEventSystem();
+		yield return null;
+
+		RtsUnitMember firstUnit = SpawnUnit(new Vector3(0f, 0f, -8f));
+		RtsUnitMember secondUnit = SpawnUnit(new Vector3(3f, 0f, -8f));
+		RtsUnitMember thirdUnit = SpawnUnit(new Vector3(6f, 0f, -8f));
+		RtsUnitMember fourthUnit = SpawnUnit(new Vector3(9f, 0f, -8f));
+		RtsUnitMember fifthUnit = SpawnUnit(new Vector3(12f, 0f, -8f));
+		yield return null;
+		yield return null;
+
+		SquadSystem system = SquadSystem.Instance;
+		UnitId firstId = system.EnsureUnitId(firstUnit);
+		UnitId secondId = system.EnsureUnitId(secondUnit);
+		UnitId thirdId = system.EnsureUnitId(thirdUnit);
+		UnitId fourthId = system.EnsureUnitId(fourthUnit);
+		UnitId fifthId = system.EnsureUnitId(fifthUnit);
+
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { firstId, secondId, thirdId, fourthId })).IsSuccess, Is.True);
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { fifthId })).IsSuccess, Is.True);
+
+		SquadCombatOverlayController overlay =
+			Object.FindAnyObjectByType<SquadCombatOverlayController>(FindObjectsInactive.Include);
+		Assert.That(overlay, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !overlay.IsInitialized; i++)
+			yield return null;
+
+		SquadId fullSquadId = system.Repository.GetSquadAt(0).Id;
+		SquadId sourceSquadId = system.Repository.GetSquadAt(1).Id;
+		Assert.That(overlay.TryGetCardRoot(fullSquadId, out RectTransform fullRoot), Is.True);
+		Assert.That(overlay.TryGetCardRoot(sourceSquadId, out RectTransform sourceRoot), Is.True);
+
+		SquadBoardUnitDrag source = sourceRoot.GetComponentInChildren<SquadBoardUnitDrag>(true);
+		SquadCombatOverlayDropZone fullSubgroup = FindDropZone(fullRoot, "Subgroup");
+		SquadCombatOverlayDropZone newSubgroup = FindDropZone(fullRoot, "NewSubgroupDrop");
+		Assert.That(source, Is.Not.Null);
+		Assert.That(fullSubgroup, Is.Not.Null);
+		Assert.That(newSubgroup, Is.Not.Null);
+
+		PointerEventData data = BeginDrag(source);
+		Assert.That(
+			source.DraggedUnits.Count,
+			Is.GreaterThan(0),
+			$"drag units={source.DraggedUnits.Count}");
+		data.dragging = true;
+
+		PointerEnter(fullSubgroup, data);
+		Assert.That(
+			SquadDragHintController.IsVisible,
+			Is.True,
+			$"hint text='{SquadDragHintController.Text}'");
+		Assert.That(SquadDragHintController.Text, Does.Contain("5 из 4"));
+
+		PointerEnter(newSubgroup, data);
+		Assert.That(SquadDragHintController.Text, Does.Contain("Новая подгруппа: 1"));
+
+		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.endDragHandler);
+		Assert.That(SquadDragHintController.IsVisible, Is.False);
+	}
+
+	private static PointerEventData BeginDrag(SquadBoardUnitDrag _source)
+	{
+		PointerEventData data = new PointerEventData(EventSystem.current)
+		{
+			button = PointerEventData.InputButton.Left,
+			pointerDrag = _source.gameObject,
+			position = ScreenPoint(_source.transform as RectTransform)
+		};
+		ExecuteEvents.Execute(_source.gameObject, data, ExecuteEvents.beginDragHandler);
+		return data;
+	}
+
+	private static void PointerEnter(
+		SquadCombatOverlayDropZone _target,
+		PointerEventData _data)
+	{
+		_data.position = ScreenPoint(_target.transform as RectTransform);
+		ExecuteEvents.Execute(_target.gameObject, _data, ExecuteEvents.pointerEnterHandler);
+	}
+
+	[UnityTest]
+	public IEnumerator Overlay_DragWholeSubgroup_MovesToAnotherSquad()
+	{
+		EnsureEventSystem();
+		yield return null;
+
+		RtsUnitMember firstUnit = SpawnUnit(new Vector3(0f, 0f, -8f));
+		RtsUnitMember secondUnit = SpawnUnit(new Vector3(3f, 0f, -8f));
+		RtsUnitMember thirdUnit = SpawnUnit(new Vector3(6f, 0f, -8f));
+		yield return null;
+		yield return null;
+
+		SquadSystem system = SquadSystem.Instance;
+		UnitId firstId = system.EnsureUnitId(firstUnit);
+		UnitId secondId = system.EnsureUnitId(secondUnit);
+		UnitId thirdId = system.EnsureUnitId(thirdUnit);
+
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { firstId, secondId })).IsSuccess, Is.True);
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { thirdId })).IsSuccess, Is.True);
+
+		SquadCombatOverlayController overlay =
+			Object.FindAnyObjectByType<SquadCombatOverlayController>(FindObjectsInactive.Include);
+		Assert.That(overlay, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !overlay.IsInitialized; i++)
+			yield return null;
+
+		SquadId targetSquadId = system.Repository.GetSquadAt(0).Id;
+		SquadId sourceSquadId = system.Repository.GetSquadAt(1).Id;
+		SubgroupId sourceSubgroupId = system.Repository.GetSquad(sourceSquadId).Subgroups[0].Id;
+
+		Assert.That(overlay.TryGetCardRoot(targetSquadId, out RectTransform targetRoot), Is.True);
+		Assert.That(overlay.TryGetCardRoot(sourceSquadId, out RectTransform sourceRoot), Is.True);
+
+		SquadSubgroupDrag source = sourceRoot.GetComponentInChildren<SquadSubgroupDrag>(true);
+		SquadCombatOverlayDropZone target = FindDropZone(targetRoot, "SquadCard");
+		Assert.That(source, Is.Not.Null);
+		Assert.That(target, Is.Not.Null);
+
+		PointerEventData data = new PointerEventData(EventSystem.current)
+		{
+			button = PointerEventData.InputButton.Left,
+			pointerDrag = source.gameObject,
+			position = ScreenPoint(source.transform as RectTransform)
+		};
+		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.beginDragHandler);
+
+		data.dragging = true;
+		data.position = ScreenPoint(target.transform as RectTransform);
+		ExecuteEvents.Execute(target.gameObject, data, ExecuteEvents.pointerEnterHandler);
+		Assert.That(SquadDragHintController.IsVisible, Is.True);
+		Assert.That(SquadDragHintController.Text, Does.Contain("Перенос подгруппы"));
+
+		ExecuteEvents.Execute(target.gameObject, data, ExecuteEvents.dropHandler);
+		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.endDragHandler);
+
+		SquadDefinition targetSquad = system.Repository.GetSquad(targetSquadId);
+		Assert.That(targetSquad, Is.Not.Null);
+		Assert.That(targetSquad.SubgroupCount, Is.EqualTo(2));
+		Assert.That(targetSquad.FindSubgroup(sourceSubgroupId), Is.Not.Null);
+		Assert.That(targetSquad.UnitCount, Is.EqualTo(3));
+	}
+
 	private void EnsureEventSystem()
 	{
 		if (EventSystem.current != null)

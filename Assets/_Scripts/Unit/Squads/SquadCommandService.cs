@@ -393,6 +393,10 @@ public sealed class SquadCommandService
 				ValidateSetDeployment(_repository, _request, result, ref _noOp);
 				break;
 
+			case SquadOperationKind.SetIdentity:
+				ValidateSetIdentity(_repository, _request, result, ref _noOp);
+				break;
+
 			case SquadOperationKind.AddUnitsToMission:
 				ValidateAddUnitsToMission(_normalized, result, ref _noOp);
 				break;
@@ -720,6 +724,10 @@ public sealed class SquadCommandService
 
 			case SquadOperationKind.SetDeployment:
 				ExecuteSetDeployment(_repository, _request, _report);
+				break;
+
+			case SquadOperationKind.SetIdentity:
+				ExecuteSetIdentity(_repository, _request, _report);
 				break;
 
 			case SquadOperationKind.AddUnitsToMission:
@@ -1625,6 +1633,48 @@ public sealed class SquadCommandService
 			_noOp = true;
 	}
 
+	private void ValidateSetIdentity(
+		SquadRepository _repository,
+		SquadOperationRequest _request,
+		SquadValidationResult _result,
+		ref bool _noOp)
+	{
+		if (!_repository.TryGetSquad(_request.SquadId, out SquadDefinition squad))
+		{
+			AddError(_result, SquadValidationCode.TargetSquadMissing, _squadId: _request.SquadId);
+			return;
+		}
+
+		if (_request.DisplayNumber < 1)
+		{
+			AddError(_result, SquadValidationCode.InvalidRequest, _squadId: _request.SquadId);
+			return;
+		}
+
+		for (int i = 0; i < _repository.Order.Count; i++)
+		{
+			SquadDefinition other = _repository.GetSquad(_repository.Order[i]);
+			if (other != null
+			    && other.Id != squad.Id
+			    && other.DisplayNumber == _request.DisplayNumber)
+			{
+				AddError(
+					_result,
+					SquadValidationCode.DuplicateDisplayNumber,
+					_squadId: _request.SquadId,
+					_actual: _request.DisplayNumber);
+				return;
+			}
+		}
+
+		string name = _request.DisplayName ?? string.Empty;
+		if (squad.DisplayNumber == _request.DisplayNumber
+		    && string.Equals(squad.DisplayName ?? string.Empty, name, System.StringComparison.Ordinal))
+		{
+			_noOp = true;
+		}
+	}
+
 	private void ExecuteAssignVehicle(
 		SquadRepository _repository,
 		SquadOperationRequest _request,
@@ -1680,6 +1730,22 @@ public sealed class SquadCommandService
 		}
 
 		squad.Deployment = _request.Deployment;
+		_report.Touch(squad.Id);
+	}
+
+	private void ExecuteSetIdentity(
+		SquadRepository _repository,
+		SquadOperationRequest _request,
+		SquadExecutionReport _report)
+	{
+		if (!_repository.TryGetSquad(_request.SquadId, out SquadDefinition squad))
+		{
+			_report.Fail(SquadValidationCode.TargetSquadMissing, _request.SquadId);
+			return;
+		}
+
+		squad.DisplayNumber = _request.DisplayNumber;
+		squad.DisplayName = _request.DisplayName ?? string.Empty;
 		_report.Touch(squad.Id);
 	}
 
@@ -2223,6 +2289,9 @@ public sealed class SquadCommandService
 
 			case SquadOperationKind.SetDeployment:
 				return SquadChangeKind.DeploymentChanged;
+
+			case SquadOperationKind.SetIdentity:
+				return SquadChangeKind.IdentityChanged;
 
 			case SquadOperationKind.AddUnitsToMission:
 			case SquadOperationKind.RemoveUnitsFromMission:

@@ -329,6 +329,33 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
 	}
 
+	private bool TryDropSubgroupToSquad(SubgroupId _subgroupId, SquadId _squadId)
+	{
+		if (m_System == null || _subgroupId.IsEmpty)
+			return false;
+
+		SquadOperationResult result = m_System.Commands.Execute(
+			SquadOperationRequest.MoveSubgroup(_subgroupId, _squadId));
+		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
+	}
+
+	private bool PreviewSubgroupToSquad(SubgroupId _subgroupId, SquadId _squadId)
+	{
+		if (m_System == null || _subgroupId.IsEmpty)
+			return false;
+
+		SquadOperationRequest request =
+			SquadOperationRequest.MoveSubgroup(_subgroupId, _squadId);
+		SquadOperationPreview preview = m_System.Commands.Preview(request);
+		SquadDragHintController.ShowAtMouse(
+			SquadDragHintController.DescribeRequest(
+				m_System.Repository,
+				m_System.Rules,
+				request,
+				preview));
+		return preview.CanApply || preview.Status == SquadOperationStatus.NoOp;
+	}
+
 	private bool TryDropUnitsToNewSubgroup(IReadOnlyList<UnitId> _units, SquadId _squadId)
 	{
 		if (m_System == null || _units == null || _units.Count == 0)
@@ -357,7 +384,13 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			return false;
 
 		SquadOperationPreview preview = m_System.Commands.Preview(_request);
-		return preview.CanApply;
+		SquadDragHintController.ShowAtMouse(
+			SquadDragHintController.DescribeRequest(
+				m_System.Repository,
+				m_System.Rules,
+				_request,
+				preview));
+		return preview.CanApply || preview.Status == SquadOperationStatus.NoOp;
 	}
 
 	private void ShowUnitMenu(UnitId _unitId, Vector2 _screenPosition)
@@ -410,18 +443,49 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		SquadOperationRequest remove = SquadOperationRequest.RemoveUnits(units);
 		SquadOperationRequest disband = SquadOperationRequest.DisbandSquad(_squadId);
 
-		List<SquadContextMenuItem> items = new List<SquadContextMenuItem>(3)
+		List<SquadContextMenuItem> items = new List<SquadContextMenuItem>(5)
 		{
 			BuildMenuAction(
 				"Убрать подгруппу в свободные",
 				remove,
-				() => ExecuteMenuRequest(remove)),
-			BuildMenuAction(
-				"Расформировать отряд",
-				disband,
-				() => ExecuteMenuRequest(disband)),
-			BuildOpenEditorItem()
+				() => ExecuteMenuRequest(remove))
 		};
+
+		int index = -1;
+		for (int i = 0; i < squad.Subgroups.Count; i++)
+		{
+			if (squad.Subgroups[i].Id == _subgroupId)
+			{
+				index = i;
+				break;
+			}
+		}
+
+		if (index > 0)
+		{
+			SquadOperationRequest raise =
+				SquadOperationRequest.ReorderSubgroup(_squadId, _subgroupId, index - 1);
+			items.Add(BuildMenuAction(
+				"Поднять подгруппу",
+				raise,
+				() => ExecuteMenuRequest(raise)));
+		}
+
+		if (index >= 0 && index < squad.Subgroups.Count - 1)
+		{
+			SquadOperationRequest lower =
+				SquadOperationRequest.ReorderSubgroup(_squadId, _subgroupId, index + 1);
+			items.Add(BuildMenuAction(
+				"Опустить подгруппу",
+				lower,
+				() => ExecuteMenuRequest(lower)));
+		}
+
+		items.Add(BuildMenuAction(
+			"Расформировать отряд",
+			disband,
+			() => ExecuteMenuRequest(disband)));
+		items.Add(BuildOpenEditorItem());
 
 		SquadContextMenuController.Show(_screenPosition, items);
 	}
@@ -435,7 +499,28 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		if (squad == null)
 			return;
 
-		List<SquadContextMenuItem> items = new List<SquadContextMenuItem>(4);
+		List<SquadContextMenuItem> items = new List<SquadContextMenuItem>(6);
+		SquadOperationRequest numberUp = SquadOperationRequest.SetIdentity(
+			_squadId,
+			squad.DisplayNumber + 1,
+			squad.DisplayName);
+		items.Add(BuildMenuAction(
+			"Номер +1",
+			numberUp,
+			() => ExecuteMenuRequest(numberUp)));
+
+		if (squad.DisplayNumber > 1)
+		{
+			SquadOperationRequest numberDown = SquadOperationRequest.SetIdentity(
+				_squadId,
+				squad.DisplayNumber - 1,
+				squad.DisplayName);
+			items.Add(BuildMenuAction(
+				"Номер −1",
+				numberDown,
+				() => ExecuteMenuRequest(numberDown)));
+		}
+
 		SquadOperationRequest disband = SquadOperationRequest.DisbandSquad(_squadId);
 		items.Add(BuildMenuAction(
 			"Расформировать в свободные",
@@ -683,7 +768,9 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		SquadCombatOverlayDropZone squadZone = card.AddComponent<SquadCombatOverlayDropZone>();
 		squadZone.Configure(
 			units => TryDropUnitsToSquad(units, squadId),
-			units => PreviewUnits(units, SquadOperationRequest.MoveUnits(units, squadId)));
+			units => PreviewUnits(units, SquadOperationRequest.MoveUnits(units, squadId)),
+			subgroupId => TryDropSubgroupToSquad(subgroupId, squadId),
+			subgroupId => PreviewSubgroupToSquad(subgroupId, squadId));
 
 		SquadContextMenuTrigger cardMenu = card.AddComponent<SquadContextMenuTrigger>();
 		cardMenu.Configure(position => ShowSquadMenu(squadId, position));
@@ -830,6 +917,9 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		subgroupZone.Configure(
 			units => TryDropUnitsToSubgroup(units, squadId, subgroupId),
 			units => PreviewUnits(units, SquadOperationRequest.MoveUnits(units, squadId, subgroupId)));
+
+		SquadSubgroupDrag subgroupDrag = block.AddComponent<SquadSubgroupDrag>();
+		subgroupDrag.Configure(squadId, subgroupId);
 
 		Button plate = CreateButton(
 			block.transform,

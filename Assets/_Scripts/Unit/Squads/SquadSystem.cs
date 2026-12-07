@@ -12,6 +12,9 @@ public sealed class SquadSystem : MonoBehaviour
 
 	public static SquadSystem Instance => s_Instance;
 
+	public static string DefaultMissionPath =>
+		System.IO.Path.Combine(Application.persistentDataPath, "squad_mission.json");
+
 	public SquadRulesConfig Rules { get; private set; }
 	public SquadRepository Repository { get; private set; }
 	public SquadValidationService Validation { get; private set; }

@@ -176,6 +176,7 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 		MissionPrepVehicleSeatSlotView.ClearAllDropHighlights();
 		MissionPrepRosterColumnDropZone.ClearAllHighlights();
 		MissionPrepUnitUnassignDropZone.ClearAllHighlights();
+		SquadDragHintController.Hide();
 		RestoreSourceCellPlaceholder();
 		DestroyDragVisual();
 		RestoreParentScroll();
