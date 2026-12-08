@@ -60,6 +60,41 @@ public sealed class SquadPersistenceServiceTests
 	}
 
 	[Test]
+	public void CaptureAndLoad_PreservesTransportLinkAndSeats()
+	{
+		SquadFixture host = CreateSquad(2, 1);
+		SquadFixture guest = CreateSquad(2, 1);
+		VehicleId vehicleId = VehicleId.New();
+		m_Repository.TryAssignVehicle(host.Squad.Id, vehicleId);
+		Assert.That(m_Repository.TryAttachPassenger(host.Squad.Id, guest.Squad.Id), Is.True);
+
+		m_Repository.VehicleSeats.Assign(vehicleId, VehicleSeatId.Driver, host.UnitsBySubgroup[0][0]);
+		m_Repository.VehicleSeats.Assign(vehicleId, VehicleSeatId.Commander, host.UnitsBySubgroup[0][1]);
+		m_Repository.VehicleSeats.Assign(vehicleId, VehicleSeatId.Gunner, host.UnitsBySubgroup[1][0]);
+		m_Repository.VehicleSeats.Assign(vehicleId, VehicleSeatId.RearLeft, guest.UnitsBySubgroup[0][0]);
+		m_Repository.VehicleSeats.Assign(vehicleId, VehicleSeatId.RearCenter, guest.UnitsBySubgroup[0][1]);
+		m_Repository.VehicleSeats.Assign(vehicleId, VehicleSeatId.RearRight, guest.UnitsBySubgroup[1][0]);
+
+		SquadLoadResult result = m_Service.Load(m_Service.Capture(m_Repository));
+
+		Assert.That(result.Success, Is.True);
+		SquadRepository loaded = new SquadRepository();
+		SquadPersistenceService.Apply(loaded, result);
+
+		Assert.That(loaded.TryGetPassengerSquad(host.Squad.Id, out SquadId restoredGuest), Is.True);
+		Assert.That(restoredGuest, Is.EqualTo(guest.Squad.Id));
+		Assert.That(loaded.TryGetTransportHost(guest.Squad.Id, out SquadId restoredHost), Is.True);
+		Assert.That(restoredHost, Is.EqualTo(host.Squad.Id));
+		Assert.That(loaded.VehicleSeats.CountVehicle(vehicleId), Is.EqualTo(6));
+		Assert.That(
+			loaded.VehicleSeats.TryGetSeatUnit(vehicleId, VehicleSeatId.Driver, out UnitId driver),
+			Is.True);
+		Assert.That(driver, Is.EqualTo(host.UnitsBySubgroup[0][0]));
+
+		loaded.Clear();
+	}
+
+	[Test]
 	public void JsonRoundTrip_RestoresSameStructure()
 	{
 		SquadFixture squad = CreateSquad(1, 1);

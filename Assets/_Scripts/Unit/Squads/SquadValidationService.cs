@@ -35,7 +35,20 @@ public enum SquadValidationCode
 	MissionInvariantViolation,
 	VehicleAssignedToSquad,
 	UnitNotInSquad,
-	VehicleNotAssignedToSquad
+	VehicleNotAssignedToSquad,
+	TransportHostMissing,
+	TransportGuestMissing,
+	TransportHostHasNoVehicle,
+	TransportGuestHasVehicle,
+	TransportGuestAlreadyTransported,
+	TransportHostAlreadyHasPassenger,
+	TransportCycle,
+	TransportCapacityExceeded,
+	TransportSeatOccupied,
+	TransportSeatUnitNotInTransport,
+	TransportHostDisbandBlocked,
+	TransportGuestDisbandBlocked,
+	VehicleSeatInvalid
 }
 
 public readonly struct SquadValidationIssue
@@ -127,6 +140,11 @@ public interface IVehicleCapacityProvider
 	bool TryGetCapacity(VehicleId _vehicleId, out int _capacity);
 }
 
+public interface IVehicleBoardingSeatProvider
+{
+	bool TryGetBoardingSeats(VehicleId _vehicleId, List<VehicleSeatId> _seats);
+}
+
 public sealed class SquadValidationService
 {
 	private readonly SquadRulesConfig m_Rules;
@@ -136,6 +154,20 @@ public sealed class SquadValidationService
 	{
 		m_Rules = _rules != null ? _rules : SquadRulesConfig.Default;
 		m_CapacityProvider = _capacityProvider;
+	}
+
+	public bool TryGetVehicleCapacity(VehicleId _vehicleId, out int _capacity)
+	{
+		_capacity = 0;
+		return m_CapacityProvider != null && m_CapacityProvider.TryGetCapacity(_vehicleId, out _capacity);
+	}
+
+	public bool TryGetBoardingSeats(VehicleId _vehicleId, List<VehicleSeatId> _seats)
+	{
+		if (m_CapacityProvider is IVehicleBoardingSeatProvider provider)
+			return provider.TryGetBoardingSeats(_vehicleId, _seats);
+
+		return false;
 	}
 
 	public SquadValidationResult Validate(SquadRepository _repository)
@@ -163,13 +195,16 @@ public sealed class SquadValidationService
 			if (squad == null)
 				continue;
 
-			ValidateSquad(squad, result, displayNumbers, unitOwners, vehicleOwners);
+			ValidateSquad(_repository, squad, result, displayNumbers, unitOwners, vehicleOwners);
 		}
+
+		ValidateTransports(_repository, result);
 
 		return result;
 	}
 
 	private void ValidateSquad(
+		SquadRepository _repository,
 		SquadDefinition _squad,
 		SquadValidationResult _result,
 		Dictionary<int, SquadId> _displayNumbers,
@@ -221,7 +256,8 @@ public sealed class SquadValidationService
 		}
 
 		if ((_squad.Deployment == DeploymentMode.Embarked || _squad.Deployment == DeploymentMode.NearVehicle)
-		    && !_squad.AssignedVehicle.HasValue)
+		    && !_squad.AssignedVehicle.HasValue
+		    && !HasTransportVehicle(_repository, _squad))
 		{
 			_result.Add(new SquadValidationIssue(
 				SquadValidationSeverity.Error,
@@ -327,5 +363,121 @@ public sealed class SquadValidationService
 			_vehicleId: _vehicleId,
 			_actualValue: _squad.UnitCount,
 			_limitValue: capacity));
+	}
+
+	private static bool HasTransportVehicle(SquadRepository _repository, SquadDefinition _squad)
+	{
+		return _repository != null
+		       && _repository.TryGetTransportHost(_squad.Id, out SquadId hostId)
+		       && _repository.TryGetSquad(hostId, out SquadDefinition host)
+		       && host != null
+		       && host.AssignedVehicle.HasValue;
+	}
+
+	private void ValidateTransports(SquadRepository _repository, SquadValidationResult _result)
+	{
+		for (int i = 0; i < _repository.Order.Count; i++)
+		{
+			SquadDefinition host = _repository.GetSquad(_repository.Order[i]);
+			if (host == null || !host.AssignedVehicle.HasValue)
+				continue;
+
+			SquadDefinition passenger = null;
+			if (_repository.TryGetPassengerSquad(host.Id, out SquadId passengerId))
+			{
+				passenger = _repository.GetSquad(passengerId);
+				if (passenger == null)
+				{
+					_result.Add(new SquadValidationIssue(
+						SquadValidationSeverity.Error,
+						SquadValidationCode.TransportGuestMissing,
+						host.Id));
+					continue;
+				}
+
+				if (passenger.AssignedVehicle.HasValue)
+				{
+					_result.Add(new SquadValidationIssue(
+						SquadValidationSeverity.Error,
+						SquadValidationCode.TransportGuestHasVehicle,
+						passenger.Id,
+						_vehicleId: passenger.AssignedVehicle.Value));
+				}
+
+				if (!_repository.TryGetTransportHost(passengerId, out SquadId reverseHost)
+				    || reverseHost != host.Id)
+				{
+					_result.Add(new SquadValidationIssue(
+						SquadValidationSeverity.Error,
+						SquadValidationCode.TransportCycle,
+						host.Id));
+				}
+			}
+
+			VehicleId vehicleId = host.AssignedVehicle.Value;
+			int combinedCount = host.UnitCount + (passenger != null ? passenger.UnitCount : 0);
+			if (passenger == null && _repository.VehicleSeats.CountVehicle(vehicleId) == 0)
+				continue;
+
+			if (m_CapacityProvider == null
+			    || !m_CapacityProvider.TryGetCapacity(vehicleId, out int capacity))
+			{
+				continue;
+			}
+
+			if (combinedCount > capacity)
+			{
+				_result.Add(new SquadValidationIssue(
+					SquadValidationSeverity.Error,
+					SquadValidationCode.TransportCapacityExceeded,
+					host.Id,
+					_vehicleId: vehicleId,
+					_actualValue: combinedCount,
+					_limitValue: capacity));
+			}
+
+			int seatedCount = _repository.VehicleSeats.CountVehicle(vehicleId);
+			if (seatedCount != combinedCount)
+			{
+				_result.Add(new SquadValidationIssue(
+					SquadValidationSeverity.Error,
+					SquadValidationCode.VehicleSeatInvalid,
+					host.Id,
+					_vehicleId: vehicleId,
+					_actualValue: seatedCount,
+					_limitValue: combinedCount));
+			}
+
+			List<VehicleSeatPlacement> seats = new List<VehicleSeatPlacement>(capacity);
+			_repository.VehicleSeats.GetVehicleSeats(vehicleId, seats);
+			List<VehicleSeatId> boardingSeats = new List<VehicleSeatId>(capacity);
+			bool hasBoardingSeatInfo = TryGetBoardingSeats(vehicleId, boardingSeats);
+			for (int j = 0; j < seats.Count; j++)
+			{
+				UnitId unitId = seats[j].UnitId;
+				if (hasBoardingSeatInfo && !boardingSeats.Contains(seats[j].SeatId))
+				{
+					_result.Add(new SquadValidationIssue(
+						SquadValidationSeverity.Error,
+						SquadValidationCode.VehicleSeatInvalid,
+						host.Id,
+						_unitId: unitId,
+						_vehicleId: vehicleId));
+					continue;
+				}
+
+				if (!_repository.TryGetMembership(unitId, out SquadMembership membership)
+				    || (membership.SquadId != host.Id
+				        && (passenger == null || membership.SquadId != passenger.Id)))
+				{
+					_result.Add(new SquadValidationIssue(
+						SquadValidationSeverity.Error,
+						SquadValidationCode.TransportSeatUnitNotInTransport,
+						host.Id,
+						_unitId: unitId,
+						_vehicleId: vehicleId));
+				}
+			}
+		}
 	}
 }

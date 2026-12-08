@@ -51,9 +51,12 @@ public sealed class SquadValidationServiceTests
 	public void SquadUnitLimitExceeded_ProducesError()
 	{
 		m_Rules.MaxUnitsPerSubgroup = 4;
-		m_Rules.MaxSubgroupsPerSquad = 1;
+		m_Rules.MaxSubgroupsPerSquad = 3;
+		m_Rules.MaxUnitsPerSquad = 9;
 		SquadDefinition squad = m_Repository.AddSquad();
-		AddSubgroupWithUnits(squad, 5);
+		AddSubgroupWithUnits(squad, 4);
+		AddSubgroupWithUnits(squad, 4);
+		AddSubgroupWithUnits(squad, 2);
 
 		SquadValidationResult result = Validate();
 

@@ -26,7 +26,12 @@ public enum SquadOperationKind
 	AddUnitsToMission,
 	RemoveUnitsFromMission,
 	AddVehicleToMission,
-	RemoveVehicleFromMission
+	RemoveVehicleFromMission,
+	AttachTransport,
+	DetachTransport,
+	AssignSeat,
+	ClearSeat,
+	SetSubgroupIdentity
 }
 
 public enum SquadOperationStatus
@@ -51,6 +56,9 @@ public enum SquadChangeKind
 	DeploymentChanged,
 	IdentityChanged,
 	MissionRosterChanged,
+	TransportChanged,
+	VehicleSeatChanged,
+	SubgroupIdChanged,
 	Casualties,
 	Undo,
 	Redo
@@ -124,6 +132,7 @@ public sealed class SquadOperationRequest
 	public string DisplayName { get; private set; }
 	public bool ReleaseSourceVehicle { get; private set; }
 	public VehicleId VehicleId { get; private set; }
+	public VehicleSeatId SeatId { get; private set; }
 	public DeploymentMode Deployment { get; private set; }
 
 	public static SquadOperationRequest CreateSquad(
@@ -282,6 +291,53 @@ public sealed class SquadOperationRequest
 	{
 		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.RemoveVehicleFromMission);
 		request.VehicleId = _vehicleId;
+		return request;
+	}
+
+	public static SquadOperationRequest AttachTransport(SquadId _hostSquadId, SquadId _guestSquadId)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.AttachTransport);
+		request.SquadId = _hostSquadId;
+		request.SourceSquadId = _guestSquadId;
+		return request;
+	}
+
+	public static SquadOperationRequest DetachTransport(SquadId _guestSquadId)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.DetachTransport);
+		request.SquadId = _guestSquadId;
+		return request;
+	}
+
+	public static SquadOperationRequest AssignSeat(
+		VehicleId _vehicleId,
+		VehicleSeatId _seatId,
+		UnitId _unitId)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.AssignSeat);
+		request.VehicleId = _vehicleId;
+		request.SeatId = _seatId;
+		request.Units.Add(_unitId);
+		return request;
+	}
+
+	public static SquadOperationRequest ClearSeat(VehicleId _vehicleId, VehicleSeatId _seatId)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.ClearSeat);
+		request.VehicleId = _vehicleId;
+		request.SeatId = _seatId;
+		return request;
+	}
+
+	public static SquadOperationRequest SetSubgroupIdentity(
+		SquadId _squadId,
+		SubgroupId _subgroupId,
+		string _displayName)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.SetSubgroupIdentity);
+		request.SquadId = _squadId;
+		request.SubgroupId = _subgroupId;
+		request.DisplayName = _displayName;
 		return request;
 	}
 

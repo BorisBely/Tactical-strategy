@@ -140,7 +140,7 @@ public sealed class MissionRosterCommandTests
 	}
 
 	[Test]
-	public void AssignVehicle_SecondVehicle_RejectedUntilUnassigned()
+	public void AssignVehicle_SecondVehicle_ReplacesFirst()
 	{
 		SquadFixture squad = CreateSquadWithMissionUnits(1);
 		VehicleId firstVehicle = VehicleId.New();
@@ -152,9 +152,12 @@ public sealed class MissionRosterCommandTests
 		SquadOperationResult result = m_Commands.Execute(
 			SquadOperationRequest.AssignVehicle(squad.Squad.Id, secondVehicle));
 
-		Assert.That(result.Status, Is.EqualTo(SquadOperationStatus.Rejected));
-		Assert.That(result.Validation.HasCode(SquadValidationCode.VehicleReassignmentBlocked), Is.True);
-		Assert.That(squad.Squad.AssignedVehicle, Is.EqualTo(firstVehicle));
+		Assert.That(result.IsSuccess, Is.True);
+		Assert.That(squad.Squad.AssignedVehicle, Is.EqualTo(secondVehicle));
+		Assert.That(m_Mission.ContainsVehicle(secondVehicle), Is.True);
+		Assert.That(m_Mission.ContainsVehicle(firstVehicle), Is.False);
+		Assert.That(m_Repository.VehicleSeats.CountVehicle(firstVehicle), Is.EqualTo(0));
+		Assert.That(m_Repository.VehicleSeats.CountVehicle(secondVehicle), Is.EqualTo(1));
 	}
 
 	[Test]

@@ -113,6 +113,8 @@ public sealed class SquadDefinition
 	public string Hotkey { get; internal set; }
 	public IReadOnlyList<SubgroupDefinition> Subgroups => m_Subgroups;
 	public VehicleId? AssignedVehicle { get; internal set; }
+	public SquadId? PassengerSquadId { get; internal set; }
+	public SquadId? TransportHostSquadId { get; internal set; }
 	public DeploymentMode Deployment { get; internal set; }
 	public DeploymentPointId? DeploymentPoint { get; internal set; }
 	public SquadVisualSettings Visuals { get; }

@@ -660,6 +660,9 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		if (_squad == null)
 			return false;
 
+		if (_squad.TransportHostSquadId.HasValue)
+			return false;
+
 		if (_squad.Lifecycle == SquadLifecycleState.Draft && _squad.UnitCount == 0)
 			return false;
 
@@ -678,6 +681,10 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		for (int i = 0; i < repository.Order.Count; i++)
 		{
 			SquadId squadId = repository.Order[i];
+			SquadDefinition squad = repository.GetSquad(squadId);
+			if (squad != null && squad.TransportHostSquadId.HasValue)
+				continue;
+
 			if (m_CardById.TryGetValue(squadId, out CardView card) && card != null && card.Rect != null)
 				card.Rect.SetSiblingIndex(i);
 		}
@@ -1293,7 +1300,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		for (int i = 0; i < repository.Order.Count; i++)
 		{
 			SquadDefinition squad = repository.GetSquad(repository.Order[i]);
-			if (squad == null)
+			if (squad == null || squad.TransportHostSquadId.HasValue)
 				continue;
 
 			if (squad.Lifecycle == SquadLifecycleState.Draft && squad.UnitCount == 0)
@@ -1592,6 +1599,14 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 
 	private void HandleSquadChanged(SquadChangedEvent _event)
 	{
+		if (_event.Kind == SquadChangeKind.TransportChanged
+		    || _event.Kind == SquadChangeKind.VehicleSeatChanged
+		    || _event.Kind == SquadChangeKind.VehicleAssignmentChanged)
+		{
+			RefreshAll();
+			return;
+		}
+
 		if (_event.AffectedSquads.Count == 0)
 		{
 			RefreshAll();

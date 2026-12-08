@@ -98,6 +98,45 @@ public static class SquadValidationText
 			case SquadValidationCode.MissionInvariantViolation:
 				return "Нарушен состав миссии";
 
+			case SquadValidationCode.TransportHostMissing:
+				return "Отряд-хозяин не найден";
+
+			case SquadValidationCode.TransportGuestMissing:
+				return "Отряд-гость не найден";
+
+			case SquadValidationCode.TransportHostHasNoVehicle:
+				return "У отряда-хозяина нет машины";
+
+			case SquadValidationCode.TransportGuestHasVehicle:
+				return "У гостя есть своя машина";
+
+			case SquadValidationCode.TransportGuestAlreadyTransported:
+				return "Гость уже находится в транспорте";
+
+			case SquadValidationCode.TransportHostAlreadyHasPassenger:
+				return "В транспорте уже есть отряд";
+
+			case SquadValidationCode.TransportCycle:
+				return "Нельзя вложить отряд в самого себя";
+
+			case SquadValidationCode.TransportCapacityExceeded:
+				return $"В машине {_issue.LimitValue} мест, нужно {_issue.ActualValue}";
+
+			case SquadValidationCode.TransportSeatOccupied:
+				return "Место уже занято";
+
+			case SquadValidationCode.TransportSeatUnitNotInTransport:
+				return "Боец не из отряда-хозяина или гостя";
+
+			case SquadValidationCode.TransportHostDisbandBlocked:
+				return "Сначала открепите гостя от транспорта";
+
+			case SquadValidationCode.TransportGuestDisbandBlocked:
+				return "Сначала высадите отряд из транспорта";
+
+			case SquadValidationCode.VehicleSeatInvalid:
+				return "Некорректная рассадка";
+
 			case SquadValidationCode.UndoUnavailable:
 				return "Нечего отменять";
 

@@ -118,6 +118,8 @@ public sealed class MissionPrepScreenBindings : MonoBehaviour
 		if (_open && InventoryScreenBindings.Instance != null && InventoryScreenBindings.Instance.IsInventoryOpen)
 			InventoryScreenBindings.Instance.SetInventoryWindowOpen(false);
 
+		SquadSystem.Instance?.SetMissionEditorOpen(_open);
+
 		InventoryUiWindowMotion motion = ResolveMotion();
 		if (_open)
 		{

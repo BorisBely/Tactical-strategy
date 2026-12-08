@@ -305,6 +305,54 @@ public sealed class VehicleBoardController : MonoBehaviour
 		}
 	}
 
+	public void EnqueueBoardToSeats(
+		IReadOnlyList<RtsUnitMember> _units,
+		IReadOnlyList<VehicleSeatId> _seats,
+		VehicleBoardSide _side,
+		bool _forceRun = false)
+	{
+		if (_units == null || _seats == null || m_Seats == null || m_Vehicle == null)
+			return;
+
+		int count = Mathf.Min(_units.Count, _seats.Count);
+		for (int i = 0; i < count; i++)
+		{
+			RtsUnitMember unit = _units[i];
+			VehicleSeatId seatId = _seats[i];
+			if (unit == null || UnitVehicleMountState.IsUnitMounted(unit))
+				continue;
+
+			if (!m_Vehicle.CanAcceptBoarder(unit))
+				continue;
+
+			if (!m_Seats.TryGetSeat(seatId, out VehicleSeatLayout.SeatBinding seat)
+			    || seat.Anchor == null)
+			{
+				continue;
+			}
+
+			if (m_Seats.IsOccupied(seatId) || m_Seats.IsSeatReservedForOther(seatId, unit))
+				continue;
+
+			UnitClickToMove.MoveTier tier = ResolveBoardMoveTier(unit, _forceRun);
+			VehicleDoorId doorId = ResolveDoorForUnit(seatId, _side, unit.transform.position);
+			m_Seats.ReserveForBoarder(unit, seatId);
+
+			LogBoard(
+				$"PLAN board-to-seat {UnitLabel(unit)} → door={DoorLabel(doorId)} seat={SeatLabel(seatId)} side={SideLabel(_side)}");
+
+			EnqueueJob(doorId, new Job
+			{
+				Kind = JobKind.Board,
+				Unit = unit,
+				Side = _side,
+				SeatHint = seatId,
+				HasSeatHint = true,
+				BoardMoveTier = tier
+			});
+		}
+	}
+
 	public void EnqueueBoardGunner(IReadOnlyList<RtsUnitMember> _units, VehicleBoardSide _side, bool _forceRun = false)
 	{
 		if (_units == null || m_Seats == null || m_Vehicle == null || !m_Seats.HasFreeGunnerSeat)

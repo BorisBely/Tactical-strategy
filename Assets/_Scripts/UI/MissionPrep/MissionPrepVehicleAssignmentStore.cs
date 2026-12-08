@@ -3,42 +3,57 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Назначения юнитов на места машин в Mission Prep (только UI/состояние, без физического board).
+/// View of the authoritative squad vehicle seat state for Mission Prep.
+/// Writes go through SquadCommandService so validation and undo stay in one place.
 /// </summary>
 public sealed class MissionPrepVehicleAssignmentStore
 {
-	#region Events
+	private static readonly List<VehicleSeatPlacement> s_Placements = new List<VehicleSeatPlacement>(8);
+
 	public event Action Changed;
-	#endregion
 
-	#region Private Fields
-	private readonly Dictionary<EntityId, Dictionary<VehicleSeatId, GameObject>> m_ByVehicle =
-		new Dictionary<EntityId, Dictionary<VehicleSeatId, GameObject>>(8);
-	#endregion
+	private static SquadRepository Repository => SquadSystem.Instance != null
+		? SquadSystem.Instance.Repository
+		: null;
 
-	#region Public Methods
 	public void ClearAll()
 	{
-		m_ByVehicle.Clear();
+		SquadRepository repository = Repository;
+		if (repository == null)
+			return;
+
+		repository.VehicleSeats.Clear();
 		Changed?.Invoke();
 	}
 
-	public void Assign(VehicleController _vehicle, VehicleSeatId _seatId, GameObject _unitRoot)
+	public bool Assign(VehicleController _vehicle, VehicleSeatId _seatId, GameObject _unitRoot)
 	{
 		if (_vehicle == null || _unitRoot == null)
-			return;
+			return false;
 
-		ClearUnitFromAll(_unitRoot, _raise: false);
+		VehicleId vehicleId = VehiclePersistentId.EnsureFor(_vehicle.gameObject);
+		UnitId unitId = UnitPersistentId.EnsureFor(_unitRoot);
+		if (vehicleId.IsEmpty || unitId.IsEmpty)
+			return false;
 
-		EntityId key = _vehicle.GetEntityId();
-		if (!m_ByVehicle.TryGetValue(key, out Dictionary<VehicleSeatId, GameObject> seats))
+		SquadSystem system = SquadSystem.Instance;
+		if (system != null)
 		{
-			seats = new Dictionary<VehicleSeatId, GameObject>(8);
-			m_ByVehicle[key] = seats;
+			SquadOperationResult result = system.Commands.Execute(
+				SquadOperationRequest.AssignSeat(vehicleId, _seatId, unitId));
+			if (!result.IsSuccess && !result.IsNoOp)
+				return false;
+		}
+		else
+		{
+			SquadRepository repository = Repository;
+			if (repository == null)
+				return false;
+			repository.VehicleSeats.Assign(vehicleId, _seatId, unitId);
 		}
 
-		seats[_seatId] = _unitRoot;
 		Changed?.Invoke();
+		return true;
 	}
 
 	public void ClearSeat(VehicleController _vehicle, VehicleSeatId _seatId)
@@ -46,15 +61,19 @@ public sealed class MissionPrepVehicleAssignmentStore
 		if (_vehicle == null)
 			return;
 
-		EntityId key = _vehicle.GetEntityId();
-		if (!m_ByVehicle.TryGetValue(key, out Dictionary<VehicleSeatId, GameObject> seats))
+		VehicleId vehicleId = VehiclePersistentId.EnsureFor(_vehicle.gameObject);
+		if (vehicleId.IsEmpty)
 			return;
 
-		if (!seats.Remove(_seatId))
-			return;
-
-		if (seats.Count == 0)
-			m_ByVehicle.Remove(key);
+		SquadSystem system = SquadSystem.Instance;
+		if (system != null)
+		{
+			system.Commands.Execute(SquadOperationRequest.ClearSeat(vehicleId, _seatId));
+		}
+		else
+		{
+			Repository?.VehicleSeats.ClearSeat(vehicleId, _seatId);
+		}
 
 		Changed?.Invoke();
 	}
@@ -64,34 +83,28 @@ public sealed class MissionPrepVehicleAssignmentStore
 		if (_unitRoot == null)
 			return;
 
-		bool changed = false;
-		var emptyVehicles = new List<EntityId>(4);
-		foreach (KeyValuePair<EntityId, Dictionary<VehicleSeatId, GameObject>> pair in m_ByVehicle)
+		UnitId unitId = UnitPersistentId.EnsureFor(_unitRoot);
+		if (unitId.IsEmpty)
+			return;
+
+		SquadRepository repository = Repository;
+		if (repository == null)
+			return;
+
+		if (!repository.VehicleSeats.TryGetUnitSeat(unitId, out VehicleSeatPlacement placement))
+			return;
+
+		SquadSystem system = SquadSystem.Instance;
+		if (system != null)
 		{
-			List<VehicleSeatId> toRemove = null;
-			foreach (KeyValuePair<VehicleSeatId, GameObject> seat in pair.Value)
-			{
-				if (seat.Value != _unitRoot)
-					continue;
-				toRemove ??= new List<VehicleSeatId>(2);
-				toRemove.Add(seat.Key);
-			}
-
-			if (toRemove == null)
-				continue;
-
-			for (int i = 0; i < toRemove.Count; i++)
-				pair.Value.Remove(toRemove[i]);
-
-			changed = true;
-			if (pair.Value.Count == 0)
-				emptyVehicles.Add(pair.Key);
+			system.Commands.Execute(SquadOperationRequest.ClearSeat(placement.VehicleId, placement.SeatId));
+		}
+		else
+		{
+			repository.VehicleSeats.ClearUnit(unitId);
 		}
 
-		for (int i = 0; i < emptyVehicles.Count; i++)
-			m_ByVehicle.Remove(emptyVehicles[i]);
-
-		if (changed && _raise)
+		if (_raise)
 			Changed?.Invoke();
 	}
 
@@ -100,36 +113,33 @@ public sealed class MissionPrepVehicleAssignmentStore
 		if (_isValid == null)
 			return;
 
+		SquadRepository repository = Repository;
+		if (repository == null)
+			return;
+
+		s_Placements.Clear();
+		foreach (KeyValuePair<UnitId, VehicleSeatPlacement> pair in repository.VehicleSeats.CapturePlacements())
+			s_Placements.Add(pair.Value);
+
 		bool changed = false;
-		var emptyVehicles = new List<EntityId>(4);
-
-		foreach (KeyValuePair<EntityId, Dictionary<VehicleSeatId, GameObject>> pair in m_ByVehicle)
+		for (int i = 0; i < s_Placements.Count; i++)
 		{
-			VehicleController vehicle = FindVehicleByEntityId(pair.Key);
-
-			List<VehicleSeatId> toRemove = null;
-			foreach (KeyValuePair<VehicleSeatId, GameObject> seat in pair.Value)
+			VehicleSeatPlacement placement = s_Placements[i];
+			if (!UnitPersistentId.TryResolve(placement.UnitId, out GameObject unitRoot)
+			    || unitRoot == null)
 			{
-				if (_isValid(vehicle, seat.Value))
-					continue;
-
-				toRemove ??= new List<VehicleSeatId>(2);
-				toRemove.Add(seat.Key);
+				repository.VehicleSeats.ClearSeat(placement.VehicleId, placement.SeatId);
+				changed = true;
+				continue;
 			}
 
-			if (toRemove == null)
+			VehicleController vehicle = FindVehicle(placement.VehicleId);
+			if (_isValid(vehicle, unitRoot))
 				continue;
 
-			for (int i = 0; i < toRemove.Count; i++)
-				pair.Value.Remove(toRemove[i]);
-
+			repository.VehicleSeats.ClearSeat(placement.VehicleId, placement.SeatId);
 			changed = true;
-			if (pair.Value.Count == 0)
-				emptyVehicles.Add(pair.Key);
 		}
-
-		for (int i = 0; i < emptyVehicles.Count; i++)
-			m_ByVehicle.Remove(emptyVehicles[i]);
 
 		if (changed)
 			Changed?.Invoke();
@@ -144,10 +154,15 @@ public sealed class MissionPrepVehicleAssignmentStore
 		if (_vehicle == null)
 			return false;
 
-		if (!m_ByVehicle.TryGetValue(_vehicle.GetEntityId(), out Dictionary<VehicleSeatId, GameObject> seats))
+		SquadRepository repository = Repository;
+		if (repository == null)
 			return false;
 
-		return seats.TryGetValue(_seatId, out _unitRoot) && _unitRoot != null;
+		VehicleId vehicleId = VehiclePersistentId.EnsureFor(_vehicle.gameObject);
+		if (!repository.VehicleSeats.TryGetSeatUnit(vehicleId, _seatId, out UnitId unitId))
+			return false;
+
+		return UnitPersistentId.TryResolve(unitId, out _unitRoot) && _unitRoot != null;
 	}
 
 	public bool TryGetUnitAssignment(
@@ -160,35 +175,32 @@ public sealed class MissionPrepVehicleAssignmentStore
 		if (_unitRoot == null)
 			return false;
 
-		foreach (KeyValuePair<EntityId, Dictionary<VehicleSeatId, GameObject>> pair in m_ByVehicle)
-		{
-			foreach (KeyValuePair<VehicleSeatId, GameObject> seat in pair.Value)
-			{
-				if (seat.Value != _unitRoot)
-					continue;
+		SquadRepository repository = Repository;
+		if (repository == null)
+			return false;
 
-				_seatId = seat.Key;
-				_vehicle = FindVehicleByEntityId(pair.Key);
-				return _vehicle != null;
-			}
-		}
+		UnitId unitId = UnitPersistentId.EnsureFor(_unitRoot);
+		if (!repository.VehicleSeats.TryGetUnitSeat(unitId, out VehicleSeatPlacement placement))
+			return false;
 
-		return false;
+		_seatId = placement.SeatId;
+		_vehicle = FindVehicle(placement.VehicleId);
+		return _vehicle != null;
 	}
-	#endregion
 
-	#region Private Methods
-	private static VehicleController FindVehicleByEntityId(EntityId _entityId)
+	private static VehicleController FindVehicle(VehicleId _vehicleId)
 	{
 		IReadOnlyList<VehicleController> instances = VehicleController.Instances;
 		for (int i = 0; i < instances.Count; i++)
 		{
 			VehicleController vehicle = instances[i];
-			if (vehicle != null && vehicle.GetEntityId() == _entityId)
+			if (vehicle != null
+			    && VehiclePersistentId.EnsureFor(vehicle.gameObject) == _vehicleId)
+			{
 				return vehicle;
+			}
 		}
 
 		return null;
 	}
-	#endregion
 }

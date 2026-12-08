@@ -61,11 +61,11 @@ public sealed class SquadSelectionService : IDisposable
 			return false;
 
 		if (_mode == SquadSelectionMode.Replace
-		    && squad.AssignedVehicle.HasValue
+		    && TryGetSelectionVehicle(squad, out VehicleId vehicleId)
 		    && IsFullyBoarded(squad)
 		    && m_Adapter is ISquadVehicleSelectionAdapter vehicleAdapter)
 		{
-			return vehicleAdapter.TrySelectVehicle(squad.AssignedVehicle.Value);
+			return vehicleAdapter.TrySelectVehicle(vehicleId);
 		}
 
 		SelectSquad(_squadId, _mode);
@@ -242,6 +242,30 @@ public sealed class SquadSelectionService : IDisposable
 		}
 
 		m_Adapter.SetSelectedUnitIds(selection);
+	}
+
+	private bool TryGetSelectionVehicle(SquadDefinition _squad, out VehicleId _vehicleId)
+	{
+		_vehicleId = default;
+		if (_squad == null)
+			return false;
+
+		if (_squad.AssignedVehicle.HasValue)
+		{
+			_vehicleId = _squad.AssignedVehicle.Value;
+			return true;
+		}
+
+		if (m_Repository.TryGetTransportHost(_squad.Id, out SquadId hostId)
+		    && m_Repository.TryGetSquad(hostId, out SquadDefinition host)
+		    && host != null
+		    && host.AssignedVehicle.HasValue)
+		{
+			_vehicleId = host.AssignedVehicle.Value;
+			return true;
+		}
+
+		return false;
 	}
 
 	private bool IsFullyBoarded(SquadDefinition _squad)

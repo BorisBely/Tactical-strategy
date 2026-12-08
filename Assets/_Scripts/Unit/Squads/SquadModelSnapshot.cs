@@ -4,6 +4,7 @@ using UnityEngine;
 public sealed class SquadModelSnapshot
 {
 	public List<SquadSnapshot> Squads { get; } = new List<SquadSnapshot>();
+	public List<VehicleSeatSnapshot> VehicleSeats { get; } = new List<VehicleSeatSnapshot>();
 
 	public int UnitCount
 	{
@@ -29,6 +30,8 @@ public sealed class SquadSnapshot
 	public string DisplayName { get; set; }
 	public string Hotkey { get; set; }
 	public VehicleId? AssignedVehicle { get; set; }
+	public SquadId? PassengerSquadId { get; set; }
+	public SquadId? TransportHostSquadId { get; set; }
 	public DeploymentMode Deployment { get; set; }
 	public DeploymentPointId? DeploymentPoint { get; set; }
 	public SquadLifecycleState Lifecycle { get; set; }

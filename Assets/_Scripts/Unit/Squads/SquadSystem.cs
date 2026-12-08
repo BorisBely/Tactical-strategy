@@ -81,6 +81,11 @@ public sealed class SquadSystem : MonoBehaviour
 		if (Commands != null)
 			Commands.Context = _open ? SquadEditingContext.Editor : SquadEditingContext.Battle;
 
+		MissionRoster.SyncWithRepository(Repository);
+
+		if (_open)
+			DisembarkAssignedVehiclesForEditing();
+
 		MissionPrepSquadSpawner spawner =
 			FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
 		if (spawner == null)
@@ -117,8 +122,9 @@ public sealed class SquadSystem : MonoBehaviour
 			ApplyDeploymentModes(spawner);
 	}
 
-	private void ApplyDeploymentModes(MissionPrepSquadSpawner _spawner)
+	private void DisembarkAssignedVehiclesForEditing()
 	{
+		List<RtsUnitMember> occupants = new List<RtsUnitMember>(8);
 		for (int i = 0; i < Repository.Order.Count; i++)
 		{
 			SquadDefinition squad = Repository.GetSquad(Repository.Order[i]);
@@ -126,14 +132,86 @@ public sealed class SquadSystem : MonoBehaviour
 				continue;
 
 			if (!VehiclePersistentId.TryResolve(squad.AssignedVehicle.Value, out VehicleController vehicle)
+			    || vehicle == null
+			    || vehicle.Seats == null)
+			{
+				continue;
+			}
+
+			vehicle.Board?.CancelAllJobsAndCloseDoors("mission-prep-open");
+			occupants.Clear();
+			vehicle.Seats.CollectOccupants(occupants);
+			for (int j = 0; j < occupants.Count; j++)
+			{
+				RtsUnitMember member = occupants[j];
+				if (member == null)
+					continue;
+
+				Vector3 right = vehicle.transform.right;
+				Vector3 forward = vehicle.transform.forward;
+				Vector3 position = vehicle.transform.position
+				                   + right * (((j % 3) - 1) * 1.5f)
+				                   - forward * (2.5f + (j / 3) * 1.4f);
+				vehicle.Seats.Vacate(member);
+				UnitVehicleMountState.GetOrAdd(member).DismountWorldPosition(
+					position,
+					vehicle.transform.rotation);
+			}
+
+			if (occupants.Count > 0)
+				vehicle.NotifyOccupancyChanged();
+		}
+	}
+
+	private void ApplyDeploymentModes(MissionPrepSquadSpawner _spawner)
+	{
+		List<VehicleSeatPlacement> placements = new List<VehicleSeatPlacement>(8);
+		List<RtsUnitMember> boarders = new List<RtsUnitMember>(8);
+		List<VehicleSeatId> seats = new List<VehicleSeatId>(8);
+		HashSet<VehicleId> boardedVehicles = new HashSet<VehicleId>();
+
+		for (int i = 0; i < Repository.Order.Count; i++)
+		{
+			SquadDefinition squad = Repository.GetSquad(Repository.Order[i]);
+			if (squad == null || !squad.AssignedVehicle.HasValue)
+				continue;
+
+			VehicleId vehicleId = squad.AssignedVehicle.Value;
+			if (!boardedVehicles.Add(vehicleId))
+				continue;
+
+			if (!VehiclePersistentId.TryResolve(vehicleId, out VehicleController vehicle)
 			    || vehicle == null)
 			{
 				continue;
 			}
 
-			if (squad.Deployment == DeploymentMode.Embarked)
+			Repository.VehicleSeats.GetVehicleSeats(vehicleId, placements);
+			boarders.Clear();
+			seats.Clear();
+			for (int j = 0; j < placements.Count; j++)
 			{
-				List<RtsUnitMember> boarders = new List<RtsUnitMember>(squad.UnitCount);
+				if (!UnitPersistentId.TryResolve(placements[j].UnitId, out GameObject unitRoot)
+				    || unitRoot == null)
+				{
+					continue;
+				}
+
+				RtsUnitMember member = unitRoot.GetComponentInChildren<RtsUnitMember>(true);
+				if (member == null || UnitVehicleMountState.IsUnitMounted(member))
+					continue;
+
+				boarders.Add(member);
+				seats.Add(placements[j].SeatId);
+			}
+
+			if (boarders.Count > 0)
+			{
+				vehicle.BoardUnitsToSeats(boarders, seats, VehicleBoardSide.Any, false);
+			}
+			else if (placements.Count == 0 && squad.Deployment == DeploymentMode.Embarked)
+			{
+				List<RtsUnitMember> legacyBoarders = new List<RtsUnitMember>(squad.UnitCount);
 				for (int j = 0; j < squad.Subgroups.Count; j++)
 				{
 					SubgroupDefinition subgroup = squad.Subgroups[j];
@@ -147,13 +225,12 @@ public sealed class SquadSystem : MonoBehaviour
 
 						RtsUnitMember member = unitRoot.GetComponentInChildren<RtsUnitMember>(true);
 						if (member != null && !UnitVehicleMountState.IsUnitMounted(member))
-							boarders.Add(member);
+							legacyBoarders.Add(member);
 					}
 				}
 
-				if (boarders.Count > 0 && vehicle.CanAcceptAnyBoarder(boarders))
-					vehicle.BoardUnits(boarders, VehicleBoardSide.Any, false);
-				continue;
+				if (legacyBoarders.Count > 0)
+					vehicle.BoardUnits(legacyBoarders, VehicleBoardSide.Any, false);
 			}
 
 			if (squad.Deployment == DeploymentMode.NearVehicle)
@@ -270,8 +347,21 @@ public sealed class SquadSystem : MonoBehaviour
 
 	public void NotifyVehicleLinkLost(VehicleId _vehicleId)
 	{
-		if (Repository.TryGetSquadForVehicle(_vehicleId, out SquadId squadId))
-			Repository.TryUnassignVehicle(squadId);
+		if (!Repository.TryGetSquadForVehicle(_vehicleId, out SquadId squadId))
+			return;
+
+		SquadId? passengerId = Repository.TryGetPassengerSquad(squadId, out SquadId linkedGuest)
+			? linkedGuest
+			: (SquadId?)null;
+
+		Repository.TryUnassignVehicle(squadId);
+
+		if (passengerId.HasValue)
+		{
+			SquadDefinition passenger = Repository.GetSquad(passengerId.Value);
+			if (passenger != null)
+				passenger.Deployment = DeploymentMode.MissionDefault;
+		}
 	}
 
 	public void NotifyUnitAvailabilityChanged(UnitId _unitId, bool _available)
@@ -301,7 +391,7 @@ public sealed class SquadSystem : MonoBehaviour
 		}
 	}
 
-	private sealed class VehicleCapacityProvider : IVehicleCapacityProvider
+	private sealed class VehicleCapacityProvider : IVehicleCapacityProvider, IVehicleBoardingSeatProvider
 	{
 		private readonly List<VehicleSeatLayout.SeatBinding> m_Seats =
 			new List<VehicleSeatLayout.SeatBinding>(8);
@@ -309,17 +399,39 @@ public sealed class SquadSystem : MonoBehaviour
 		public bool TryGetCapacity(VehicleId _vehicleId, out int _capacity)
 		{
 			_capacity = 0;
-			if (!VehiclePersistentId.TryResolve(_vehicleId, out VehicleController vehicle) || vehicle == null)
-				return false;
-
-			VehicleSeatLayout layout = vehicle.GetComponentInChildren<VehicleSeatLayout>(true);
-			if (layout == null)
+			if (!TryResolveLayout(_vehicleId, out VehicleSeatLayout layout))
 				return false;
 
 			m_Seats.Clear();
-			layout.CollectConfiguredSeats(m_Seats);
+			layout.CollectConfiguredBoardingSeats(m_Seats);
 			_capacity = m_Seats.Count;
 			return true;
+		}
+
+		public bool TryGetBoardingSeats(VehicleId _vehicleId, List<VehicleSeatId> _seats)
+		{
+			if (_seats == null)
+				return false;
+
+			_seats.Clear();
+			if (!TryResolveLayout(_vehicleId, out VehicleSeatLayout layout))
+				return false;
+
+			m_Seats.Clear();
+			layout.CollectConfiguredBoardingSeats(m_Seats);
+			for (int i = 0; i < m_Seats.Count; i++)
+				_seats.Add(m_Seats[i].SeatId);
+			return true;
+		}
+
+		private static bool TryResolveLayout(VehicleId _vehicleId, out VehicleSeatLayout _layout)
+		{
+			_layout = null;
+			if (!VehiclePersistentId.TryResolve(_vehicleId, out VehicleController vehicle) || vehicle == null)
+				return false;
+
+			_layout = vehicle.GetComponentInChildren<VehicleSeatLayout>(true);
+			return _layout != null;
 		}
 	}
 

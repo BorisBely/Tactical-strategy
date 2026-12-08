@@ -474,16 +474,18 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 			if (!isOccupiedSeatCopy && unitRoot != null && !m_Cell.IsVehicleCell)
 			{
 				MissionPrepVehicleSeatSlotView seat = hit.GetComponentInParent<MissionPrepVehicleSeatSlotView>();
-				if (seat != null && seat.OccupiedCell != m_Cell && seat.TryAcceptUnit(unitRoot))
+				if (seat != null && seat.OccupiedCell != m_Cell)
 				{
-					m_DropHandled = true;
+					if (seat.TryAcceptUnit(unitRoot))
+						m_DropHandled = true;
 					return;
 				}
 
 				MissionPrepVehicleRosterBlock vehicle = hit.GetComponentInParent<MissionPrepVehicleRosterBlock>();
-				if (vehicle != null && vehicle.TryAcceptUnit(unitRoot))
+				if (vehicle != null)
 				{
-					m_DropHandled = true;
+					if (vehicle.TryAcceptUnit(unitRoot))
+						m_DropHandled = true;
 					return;
 				}
 			}
@@ -491,16 +493,18 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 			if (isOccupiedSeatCopy && unitRoot != null)
 			{
 				MissionPrepVehicleSeatSlotView seat = hit.GetComponentInParent<MissionPrepVehicleSeatSlotView>();
-				if (seat != null && seat.OccupiedCell != m_Cell && seat.TryAcceptUnit(unitRoot))
+				if (seat != null && seat.OccupiedCell != m_Cell)
 				{
-					m_DropHandled = true;
+					if (seat.TryAcceptUnit(unitRoot))
+						m_DropHandled = true;
 					return;
 				}
 
 				MissionPrepVehicleRosterBlock vehicle = hit.GetComponentInParent<MissionPrepVehicleRosterBlock>();
-				if (vehicle != null && vehicle.TryAcceptUnit(unitRoot))
+				if (vehicle != null)
 				{
-					m_DropHandled = true;
+					if (vehicle.TryAcceptUnit(unitRoot))
+						m_DropHandled = true;
 					return;
 				}
 			}

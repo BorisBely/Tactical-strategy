@@ -27,7 +27,10 @@ public enum SquadPersistenceCode
 	NullSquadEntry,
 	InvalidDeployment,
 	InvalidLifecycle,
-	MissionInvariantViolation
+	MissionInvariantViolation,
+	DuplicateVehicleSeat,
+	SeatUnitNotInTransport,
+	TransportGuestOwnsVehicle
 }
 
 public readonly struct SquadPersistenceIssue
@@ -108,7 +111,7 @@ public sealed class SquadLoadResult
 
 public sealed class SquadPersistenceService
 {
-	public const int CurrentSchemaVersion = 2;
+	public const int CurrentSchemaVersion = 3;
 
 	private readonly SquadRulesConfig m_Rules;
 	private readonly Func<UnitId, bool> m_UnitExists;
@@ -150,7 +153,13 @@ public sealed class SquadPersistenceService
 				colorG = squad.Visuals.Color.g,
 				colorB = squad.Visuals.Color.b,
 				colorA = squad.Visuals.Color.a,
-				iconId = squad.Visuals.IconId
+				iconId = squad.Visuals.IconId,
+				passengerSquadId = _repository.TryGetPassengerSquad(squad.Id, out SquadId passengerId)
+					? passengerId.ToString()
+					: string.Empty,
+				transportHostSquadId = _repository.TryGetTransportHost(squad.Id, out SquadId hostId)
+					? hostId.ToString()
+					: string.Empty
 			};
 
 			for (int j = 0; j < squad.Subgroups.Count; j++)
@@ -172,6 +181,17 @@ public sealed class SquadPersistenceService
 			}
 
 			data.squads.Add(squadData);
+		}
+
+		List<VehicleSeatSnapshot> seatSnapshot = _repository.VehicleSeats.CaptureSnapshot();
+		for (int i = 0; i < seatSnapshot.Count; i++)
+		{
+			data.vehicleSeats.Add(new SquadSaveVehicleSeatData
+			{
+				vehicleId = seatSnapshot[i].VehicleId.ToString(),
+				seatId = (int)seatSnapshot[i].SeatId,
+				unitId = seatSnapshot[i].UnitId.ToString()
+			});
 		}
 
 		if (_missionRoster != null)
@@ -246,7 +266,7 @@ public sealed class SquadPersistenceService
 			return result;
 		}
 
-		if (_data.schemaVersion != CurrentSchemaVersion)
+		if (_data.schemaVersion < 2 || _data.schemaVersion > CurrentSchemaVersion)
 		{
 			result.Add(new SquadPersistenceIssue(
 				SquadPersistenceCode.UnsupportedVersion,
@@ -423,6 +443,34 @@ public sealed class SquadPersistenceService
 					(byte)Mathf.Clamp(squadData.colorA, 0, 255)),
 				IconId = squadData.iconId
 			};
+
+			if (!string.IsNullOrWhiteSpace(squadData.passengerSquadId))
+			{
+				if (TryParseSquadId(squadData.passengerSquadId, out SquadId passengerSquadId))
+					squadSnapshot.PassengerSquadId = passengerSquadId;
+				else
+				{
+					result.Add(new SquadPersistenceIssue(
+						SquadPersistenceCode.InvalidSquadId,
+						$"Invalid passenger squad id '{squadData.passengerSquadId}'.",
+						squadId));
+					hasHardError = true;
+				}
+			}
+
+			if (!string.IsNullOrWhiteSpace(squadData.transportHostSquadId))
+			{
+				if (TryParseSquadId(squadData.transportHostSquadId, out SquadId transportHostSquadId))
+					squadSnapshot.TransportHostSquadId = transportHostSquadId;
+				else
+				{
+					result.Add(new SquadPersistenceIssue(
+						SquadPersistenceCode.InvalidSquadId,
+						$"Invalid transport host squad id '{squadData.transportHostSquadId}'.",
+						squadId));
+					hasHardError = true;
+				}
+			}
 
 			if (!string.IsNullOrWhiteSpace(squadData.vehicleId))
 			{
@@ -607,6 +655,202 @@ public sealed class SquadPersistenceService
 			snapshot.Squads.Add(squadSnapshot);
 		}
 
+		Dictionary<SquadId, SquadSnapshot> squadsById = new Dictionary<SquadId, SquadSnapshot>(snapshot.Squads.Count);
+		for (int i = 0; i < snapshot.Squads.Count; i++)
+			squadsById[snapshot.Squads[i].Id] = snapshot.Squads[i];
+
+		Dictionary<VehicleId, SquadId> vehicleHosts = new Dictionary<VehicleId, SquadId>();
+		for (int i = 0; i < snapshot.Squads.Count; i++)
+		{
+			SquadSnapshot squad = snapshot.Squads[i];
+			if (squad.AssignedVehicle.HasValue)
+				vehicleHosts[squad.AssignedVehicle.Value] = squad.Id;
+		}
+
+		for (int i = 0; i < snapshot.Squads.Count; i++)
+		{
+			SquadSnapshot host = snapshot.Squads[i];
+			if (!host.PassengerSquadId.HasValue)
+				continue;
+
+			SquadId guestId = host.PassengerSquadId.Value;
+			if (!squadsById.TryGetValue(guestId, out SquadSnapshot guest))
+			{
+				result.Add(new SquadPersistenceIssue(
+					SquadPersistenceCode.MissionInvariantViolation,
+					$"Squad {host.Id} points to a missing passenger squad {guestId}.",
+					host.Id));
+				hasHardError = true;
+				continue;
+			}
+
+			if (!host.AssignedVehicle.HasValue)
+			{
+				result.Add(new SquadPersistenceIssue(
+					SquadPersistenceCode.MissionInvariantViolation,
+					$"Host squad {host.Id} has a passenger but no vehicle.",
+					host.Id));
+				hasHardError = true;
+			}
+
+			if (guest.AssignedVehicle.HasValue)
+			{
+				result.Add(new SquadPersistenceIssue(
+					SquadPersistenceCode.TransportGuestOwnsVehicle,
+					$"Passenger squad {guest.Id} owns a vehicle.",
+					guest.Id,
+					_vehicleId: guest.AssignedVehicle.Value));
+				hasHardError = true;
+			}
+
+			if (!guest.TransportHostSquadId.HasValue)
+				guest.TransportHostSquadId = host.Id;
+			else if (guest.TransportHostSquadId.Value != host.Id)
+			{
+				result.Add(new SquadPersistenceIssue(
+					SquadPersistenceCode.MissionInvariantViolation,
+					$"Passenger squad {guest.Id} points to a different host.",
+					guest.Id));
+				hasHardError = true;
+			}
+		}
+
+		for (int i = 0; i < snapshot.Squads.Count; i++)
+		{
+			SquadSnapshot guest = snapshot.Squads[i];
+			if (!guest.TransportHostSquadId.HasValue)
+				continue;
+
+			SquadId hostId = guest.TransportHostSquadId.Value;
+			if (!squadsById.TryGetValue(hostId, out SquadSnapshot host))
+			{
+				result.Add(new SquadPersistenceIssue(
+					SquadPersistenceCode.MissionInvariantViolation,
+					$"Squad {guest.Id} points to a missing transport host {hostId}.",
+					guest.Id));
+				hasHardError = true;
+				continue;
+			}
+
+			if (!host.PassengerSquadId.HasValue)
+				host.PassengerSquadId = guest.Id;
+			else if (host.PassengerSquadId.Value != guest.Id)
+			{
+				result.Add(new SquadPersistenceIssue(
+					SquadPersistenceCode.MissionInvariantViolation,
+					$"Host squad {host.Id} has a different passenger.",
+					host.Id));
+				hasHardError = true;
+			}
+		}
+
+		if (_data.schemaVersion >= 3 && _data.vehicleSeats != null)
+		{
+			HashSet<string> seatKeys = new HashSet<string>();
+			HashSet<UnitId> seatedUnits = new HashSet<UnitId>();
+			for (int i = 0; i < _data.vehicleSeats.Count; i++)
+			{
+				SquadSaveVehicleSeatData seatData = _data.vehicleSeats[i];
+				if (seatData == null)
+					continue;
+
+				if (!TryParseVehicleId(seatData.vehicleId, out VehicleId vehicleId)
+				    || !TryParseUnitId(seatData.unitId, out UnitId unitId)
+				    || seatData.seatId < 0
+				    || seatData.seatId > (int)VehicleSeatId.Litter2)
+				{
+					result.Add(new SquadPersistenceIssue(
+						SquadPersistenceCode.InvalidVehicleId,
+						$"Invalid vehicle seat entry {i}.",
+						_vehicleId: vehicleId));
+					hasHardError = true;
+					continue;
+				}
+
+				string seatKey = vehicleId.ToString() + ":" + seatData.seatId;
+				if (!seatKeys.Add(seatKey) || !seatedUnits.Add(unitId))
+				{
+					result.Add(new SquadPersistenceIssue(
+						SquadPersistenceCode.DuplicateVehicleSeat,
+						$"Duplicate vehicle seat or unit {unitId}.",
+						_vehicleId: vehicleId,
+						_unitId: unitId));
+					hasHardError = true;
+					continue;
+				}
+
+				if (!vehicleHosts.TryGetValue(vehicleId, out SquadId hostId))
+				{
+					result.Add(new SquadPersistenceIssue(
+						SquadPersistenceCode.SeatUnitNotInTransport,
+						$"Vehicle {vehicleId} is not assigned to a host squad.",
+						_vehicleId: vehicleId,
+						_unitId: unitId));
+					hasHardError = true;
+					continue;
+				}
+
+				SquadSnapshot host = squadsById[hostId];
+				SquadId? guestId = host.PassengerSquadId;
+				bool unitInHost = SquadContainsUnit(host, unitId);
+				bool unitInGuest = guestId.HasValue
+				                   && squadsById.TryGetValue(guestId.Value, out SquadSnapshot guest)
+				                   && SquadContainsUnit(guest, unitId);
+				if (!unitInHost && !unitInGuest)
+				{
+					result.Add(new SquadPersistenceIssue(
+						SquadPersistenceCode.SeatUnitNotInTransport,
+						$"Unit {unitId} is not in the vehicle host or passenger squad.",
+						hostId,
+						_vehicleId: vehicleId,
+						_unitId: unitId));
+					hasHardError = true;
+					continue;
+				}
+
+				snapshot.VehicleSeats.Add(new VehicleSeatSnapshot
+				{
+					VehicleId = vehicleId,
+					SeatId = (VehicleSeatId)seatData.seatId,
+					UnitId = unitId
+				});
+			}
+
+			for (int i = 0; i < snapshot.Squads.Count; i++)
+			{
+				SquadSnapshot host = snapshot.Squads[i];
+				if (!host.AssignedVehicle.HasValue)
+					continue;
+
+				int seated = 0;
+				for (int j = 0; j < snapshot.VehicleSeats.Count; j++)
+				{
+					if (snapshot.VehicleSeats[j].VehicleId == host.AssignedVehicle.Value)
+						seated++;
+				}
+
+				if (!host.PassengerSquadId.HasValue && seated == 0)
+					continue;
+
+				int expected = SquadUnitCount(host);
+				if (host.PassengerSquadId.HasValue
+				    && squadsById.TryGetValue(host.PassengerSquadId.Value, out SquadSnapshot guest))
+				{
+					expected += SquadUnitCount(guest);
+				}
+
+				if (seated != expected)
+				{
+					result.Add(new SquadPersistenceIssue(
+						SquadPersistenceCode.MissionInvariantViolation,
+						$"Host squad {host.Id} has {seated} seated units of {expected}.",
+						host.Id,
+						_vehicleId: host.AssignedVehicle.Value));
+					hasHardError = true;
+				}
+			}
+		}
+
 		if (!hasHardError
 		    && (result.HasErrors
 		        || snapshot.Squads.Count > 0 && !ValidateSnapshotIntegrity(snapshot, result)))
@@ -710,6 +954,30 @@ public sealed class SquadPersistenceService
 
 		_repository.RestoreSnapshot(_result.Snapshot);
 		_missionRoster?.ApplySnapshot(_result.MissionSnapshot);
+	}
+
+	private static bool SquadContainsUnit(SquadSnapshot _squad, UnitId _unitId)
+	{
+		for (int i = 0; i < _squad.Subgroups.Count; i++)
+		{
+			SubgroupSnapshot subgroup = _squad.Subgroups[i];
+			for (int j = 0; j < subgroup.UnitIds.Count; j++)
+			{
+				if (subgroup.UnitIds[j] == _unitId)
+					return true;
+			}
+		}
+
+		return false;
+	}
+
+	private static int SquadUnitCount(SquadSnapshot _squad)
+	{
+		int count = 0;
+		for (int i = 0; i < _squad.Subgroups.Count; i++)
+			count += _squad.Subgroups[i].UnitIds.Count;
+
+		return count;
 	}
 
 	private static bool ValidateSnapshotIntegrity(SquadModelSnapshot _snapshot, SquadLoadResult _result)

@@ -30,46 +30,39 @@ public sealed class SquadScaleTests
 	}
 
 	[Test]
-	public void TwentyFourUnits_SixSubgroups_ProjectIntoTwoRows()
+	public void NineUnits_ThreeSubgroups_ProjectIntoOneRow()
 	{
 		SquadDefinition squad = m_Repository.AddSquad();
-		List<UnitId> units = new List<UnitId>(24);
-
-		for (int i = 0; i < 6; i++)
+		for (int i = 0; i < 3; i++)
 		{
 			SubgroupDefinition subgroup = m_Repository.AddSubgroup(squad.Id);
-			for (int j = 0; j < 4; j++)
-			{
-				UnitId unitId = UnitId.New();
-				m_Repository.TryAddUnit(squad.Id, subgroup.Id, unitId);
-				units.Add(unitId);
-			}
+			for (int j = 0; j < 3; j++)
+				m_Repository.TryAddUnit(squad.Id, subgroup.Id, UnitId.New());
 		}
 
 		SquadCardProjection projection = SquadLayoutProjector.Project(squad, m_Rules);
 
-		Assert.That(squad.UnitCount, Is.EqualTo(24));
-		Assert.That(projection.Rows.Count, Is.EqualTo(2));
-		Assert.That(projection.ShowRowLabels, Is.True);
+		Assert.That(squad.UnitCount, Is.EqualTo(9));
+		Assert.That(projection.Rows.Count, Is.EqualTo(1));
+		Assert.That(projection.ShowRowLabels, Is.False);
 		Assert.That(projection.Rows[0].Subgroups.Count, Is.EqualTo(3));
-		Assert.That(projection.Rows[1].Subgroups.Count, Is.EqualTo(3));
 		Assert.That(m_Selection.GetSquadState(squad.Id), Is.EqualTo(SquadSelectionState.None));
 	}
 
 	[Test]
-	public void SelectSquad_WithTwentyFourUnits_SelectsAllAndReportsFull()
+	public void SelectSquad_WithNineUnits_SelectsAllAndReportsFull()
 	{
 		SquadDefinition squad = m_Repository.AddSquad();
-		for (int i = 0; i < 6; i++)
+		for (int i = 0; i < 3; i++)
 		{
 			SubgroupDefinition subgroup = m_Repository.AddSubgroup(squad.Id);
-			for (int j = 0; j < 4; j++)
+			for (int j = 0; j < 3; j++)
 				m_Repository.TryAddUnit(squad.Id, subgroup.Id, UnitId.New());
 		}
 
 		m_Selection.SelectSquad(squad.Id);
 
-		Assert.That(m_Adapter.GetSelectedUnitIds().Count, Is.EqualTo(24));
+		Assert.That(m_Adapter.GetSelectedUnitIds().Count, Is.EqualTo(9));
 		Assert.That(m_Selection.GetSquadState(squad.Id), Is.EqualTo(SquadSelectionState.Full));
 	}
 
@@ -77,12 +70,11 @@ public sealed class SquadScaleTests
 	public void Commands_OnFullSquad_RespectLimitsAtomically()
 	{
 		SquadDefinition squad = m_Repository.AddSquad();
-		SubgroupDefinition lastSubgroup = null;
-		for (int i = 0; i < 6; i++)
+		for (int i = 0; i < 3; i++)
 		{
-			lastSubgroup = m_Repository.AddSubgroup(squad.Id);
-			for (int j = 0; j < 4; j++)
-				m_Repository.TryAddUnit(squad.Id, lastSubgroup.Id, UnitId.New());
+			SubgroupDefinition subgroup = m_Repository.AddSubgroup(squad.Id);
+			for (int j = 0; j < 3; j++)
+				m_Repository.TryAddUnit(squad.Id, subgroup.Id, UnitId.New());
 		}
 
 		SquadOperationResult moveIntoFull = m_Commands.Execute(
@@ -92,8 +84,8 @@ public sealed class SquadScaleTests
 
 		Assert.That(moveIntoFull.Status, Is.EqualTo(SquadOperationStatus.Rejected));
 		Assert.That(moveIntoFull.Validation.HasCode(SquadValidationCode.SubgroupLimitExceeded), Is.True);
-		Assert.That(squad.UnitCount, Is.EqualTo(24));
-		Assert.That(squad.SubgroupCount, Is.EqualTo(6));
+		Assert.That(squad.UnitCount, Is.EqualTo(9));
+		Assert.That(squad.SubgroupCount, Is.EqualTo(3));
 	}
 
 	private sealed class FakeAdapter : ISquadSelectionAdapter

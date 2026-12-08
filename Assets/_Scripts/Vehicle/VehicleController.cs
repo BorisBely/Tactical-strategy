@@ -1467,6 +1467,15 @@ public sealed class VehicleController : MonoBehaviour, CombatVehicleSystem.IVehi
 		return StartEngine();
 	}
 
+	public void BoardUnitsToSeats(
+		IReadOnlyList<RtsUnitMember> _units,
+		IReadOnlyList<VehicleSeatId> _seats,
+		VehicleBoardSide _side,
+		bool _forceRun = false)
+	{
+		m_Board?.EnqueueBoardToSeats(_units, _seats, _side, _forceRun);
+	}
+
 	public void BoardUnits(IReadOnlyList<RtsUnitMember> _units, VehicleBoardSide _side, bool _forceRun = false)
 	{
 		SyncChassisDriveHold();

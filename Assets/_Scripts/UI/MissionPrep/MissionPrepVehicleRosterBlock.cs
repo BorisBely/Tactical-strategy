@@ -113,41 +113,7 @@ public sealed class MissionPrepVehicleRosterBlock : MonoBehaviour, IDropHandler
 			return false;
 
 		MissionPrepVehicleSeatSlotView emptySeat = FindFirstEmptySeat();
-		if (emptySeat != null && emptySeat.TryAcceptUnit(_unitRoot))
-			return true;
-
-		return TryMoveUnitIntoSquad(_unitRoot);
-	}
-
-	private bool TryMoveUnitIntoSquad(GameObject _unitRoot)
-	{
-		MissionPrepUnitCellView cell = GetComponent<MissionPrepUnitCellView>();
-		VehicleController vehicle = m_Vehicle != null
-			? m_Vehicle
-			: cell != null ? cell.BoundVehicle : null;
-		if (vehicle == null || SquadSystem.Instance == null)
-			return false;
-
-		VehicleId vehicleId = VehiclePersistentId.EnsureFor(vehicle.gameObject);
-		if (vehicleId.IsEmpty
-		    || !SquadSystem.Instance.Repository.TryGetSquadForVehicle(vehicleId, out SquadId squadId))
-			return false;
-
-		UnitId unitId = UnitPersistentId.EnsureFor(_unitRoot);
-		if (unitId.IsEmpty)
-			return false;
-
-		if (SquadSystem.Instance.Repository.TryGetMembership(unitId, out SquadMembership membership)
-		    && membership.SquadId == squadId)
-			return true;
-
-		SquadOperationRequest request = SquadOperationRequest.MoveUnits(new[] { unitId }, squadId);
-		SquadOperationPreview preview = SquadSystem.Instance.Commands.Preview(request);
-		if (!preview.CanApply && preview.Status != SquadOperationStatus.NoOp)
-			return false;
-
-		SquadOperationResult result = SquadSystem.Instance.Commands.Execute(request);
-		return result.Status != SquadOperationStatus.Rejected;
+		return emptySeat != null && emptySeat.TryAcceptUnit(_unitRoot);
 	}
 
 	public bool HasEmptySeat()

@@ -149,7 +149,7 @@ public sealed class SquadCommandServiceTests
 	{
 		SquadFixture target = CreateSquad(1);
 		SquadFixture source = CreateSquad(3, 1);
-		List<UnitId> freeUnits = CreateFreeUnits(5);
+		List<UnitId> freeUnits = CreateFreeUnits(4);
 		List<UnitId> selection = new List<UnitId>();
 		selection.AddRange(source.UnitsBySubgroup[0]);
 		selection.AddRange(freeUnits);
@@ -158,12 +158,11 @@ public sealed class SquadCommandServiceTests
 			SquadOperationRequest.MoveUnits(selection, target.Squad.Id));
 
 		Assert.That(result.IsSuccess, Is.True);
-		Assert.That(target.Squad.SubgroupCount, Is.EqualTo(4));
-		Assert.That(target.Squad.UnitCount, Is.EqualTo(9));
+		Assert.That(target.Squad.SubgroupCount, Is.EqualTo(3));
+		Assert.That(target.Squad.UnitCount, Is.EqualTo(8));
 		Assert.That(target.Squad.Subgroups[1].Id, Is.EqualTo(source.Subgroups[0].Id));
 		Assert.That(target.Squad.Subgroups[1].UnitIds, Is.EqualTo(source.UnitsBySubgroup[0]));
 		Assert.That(target.Squad.Subgroups[2].UnitCount, Is.EqualTo(4));
-		Assert.That(target.Squad.Subgroups[3].UnitCount, Is.EqualTo(1));
 		Assert.That(source.Squad.UnitCount, Is.EqualTo(1));
 	}
 
@@ -692,7 +691,7 @@ public sealed class SquadCommandServiceTests
 
 		Assert.That(m_Service.Undo().IsSuccess, Is.True);
 		Assert.That(m_Repository.TryGetSquad(squad.Squad.Id, out SquadDefinition after), Is.True);
-		Assert.That(after.Deployment, Is.EqualTo(DeploymentMode.MissionDefault));
+		Assert.That(after.Deployment, Is.EqualTo(DeploymentMode.Embarked));
 	}
 
 	[Test]

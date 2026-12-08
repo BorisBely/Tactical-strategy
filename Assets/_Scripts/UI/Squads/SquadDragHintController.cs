@@ -87,7 +87,7 @@ public sealed class SquadDragHintController : MonoBehaviour
 				if (_repository != null)
 				{
 					SquadDefinition squad = _repository.GetSquad(_request.SquadId);
-					int limit = _rules != null ? _rules.MaxUnitsPerSquad : 24;
+					int limit = _rules != null ? _rules.MaxUnitsPerSquad : 9;
 					int count = (squad != null ? squad.UnitCount : 0) + units;
 					return $"В отряде {count} из {limit}";
 				}
@@ -120,6 +120,18 @@ public sealed class SquadDragHintController : MonoBehaviour
 
 			case SquadOperationKind.UnassignVehicle:
 				return "Открепить машину";
+
+			case SquadOperationKind.AttachTransport:
+				return "В транспорт";
+
+			case SquadOperationKind.DetachTransport:
+				return "Из транспорта";
+
+			case SquadOperationKind.AssignSeat:
+				return "На место";
+
+			case SquadOperationKind.ClearSeat:
+				return "Освободить место";
 
 			default:
 				if (_preview != null && _preview.Status == SquadOperationStatus.NoOp)

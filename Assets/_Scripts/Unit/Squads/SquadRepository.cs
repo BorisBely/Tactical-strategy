@@ -24,11 +24,17 @@ public sealed class SquadRepository
 		new Dictionary<VehicleId, SquadId>();
 	private readonly Dictionary<SubgroupId, SquadId> m_SubgroupOwners =
 		new Dictionary<SubgroupId, SquadId>();
+	private readonly Dictionary<SquadId, SquadId> m_PassengerByHost =
+		new Dictionary<SquadId, SquadId>(4);
+	private readonly Dictionary<SquadId, SquadId> m_HostByPassenger =
+		new Dictionary<SquadId, SquadId>(4);
+	private readonly SquadVehicleSeatState m_VehicleSeats = new SquadVehicleSeatState();
 
 	public int Count => m_Squads.Count;
 	public IReadOnlyList<SquadId> Order => m_Order;
 	public IEnumerable<SquadDefinition> Squads => m_Squads.Values;
 	public int AssignedVehicleCount => m_VehicleAssignments.Count;
+	public SquadVehicleSeatState VehicleSeats => m_VehicleSeats;
 
 	public bool TryGetSquad(SquadId _squadId, out SquadDefinition _squad)
 	{
@@ -62,6 +68,64 @@ public sealed class SquadRepository
 	public bool TryGetSquadForVehicle(VehicleId _vehicleId, out SquadId _squadId)
 	{
 		return m_VehicleAssignments.TryGetValue(_vehicleId, out _squadId);
+	}
+
+	public bool TryGetPassengerSquad(SquadId _hostSquadId, out SquadId _passengerSquadId)
+	{
+		return m_PassengerByHost.TryGetValue(_hostSquadId, out _passengerSquadId);
+	}
+
+	public bool TryGetTransportHost(SquadId _passengerSquadId, out SquadId _hostSquadId)
+	{
+		return m_HostByPassenger.TryGetValue(_passengerSquadId, out _hostSquadId);
+	}
+
+	internal bool TryAttachPassenger(SquadId _hostSquadId, SquadId _passengerSquadId)
+	{
+		if (_hostSquadId.IsEmpty
+		    || _passengerSquadId.IsEmpty
+		    || _hostSquadId == _passengerSquadId
+		    || !m_Squads.ContainsKey(_hostSquadId)
+		    || !m_Squads.ContainsKey(_passengerSquadId)
+		    || m_PassengerByHost.ContainsKey(_hostSquadId)
+		    || m_HostByPassenger.ContainsKey(_passengerSquadId)
+		    || m_HostByPassenger.ContainsKey(_hostSquadId)
+		    || m_PassengerByHost.ContainsKey(_passengerSquadId))
+		{
+			return false;
+		}
+
+		m_PassengerByHost[_hostSquadId] = _passengerSquadId;
+		m_HostByPassenger[_passengerSquadId] = _hostSquadId;
+		SquadDefinition host = GetSquad(_hostSquadId);
+		SquadDefinition passenger = GetSquad(_passengerSquadId);
+		if (host != null)
+			host.PassengerSquadId = _passengerSquadId;
+		if (passenger != null)
+			passenger.TransportHostSquadId = _hostSquadId;
+		return true;
+	}
+
+	internal bool TryDetachPassenger(SquadId _hostSquadId)
+	{
+		if (!m_PassengerByHost.TryGetValue(_hostSquadId, out SquadId passengerSquadId))
+			return false;
+
+		m_PassengerByHost.Remove(_hostSquadId);
+		m_HostByPassenger.Remove(passengerSquadId);
+		SquadDefinition host = GetSquad(_hostSquadId);
+		SquadDefinition passenger = GetSquad(passengerSquadId);
+		if (host != null)
+			host.PassengerSquadId = null;
+		if (passenger != null)
+			passenger.TransportHostSquadId = null;
+		return true;
+	}
+
+	internal bool TryDetachPassengerByGuest(SquadId _passengerSquadId)
+	{
+		return m_HostByPassenger.TryGetValue(_passengerSquadId, out SquadId hostSquadId)
+		       && TryDetachPassenger(hostSquadId);
 	}
 
 	public bool ContainsUnit(UnitId _unitId)
@@ -118,11 +182,17 @@ public sealed class SquadRepository
 		if (!m_Squads.TryGetValue(_squadId, out SquadDefinition squad))
 			return false;
 
+		TryDetachPassenger(_squadId);
+		TryDetachPassengerByGuest(_squadId);
+
 		for (int i = 0; i < squad.Subgroups.Count; i++)
 		{
 			SubgroupDefinition subgroup = squad.Subgroups[i];
 			for (int j = 0; j < subgroup.UnitIds.Count; j++)
+			{
 				m_Membership.Remove(subgroup.UnitIds[j]);
+				m_VehicleSeats.ClearUnit(subgroup.UnitIds[j]);
+			}
 
 			m_SubgroupOwners.Remove(subgroup.Id);
 		}
@@ -132,6 +202,7 @@ public sealed class SquadRepository
 			VehicleId vehicleId = squad.AssignedVehicle.Value;
 			if (m_VehicleAssignments.TryGetValue(vehicleId, out SquadId owner) && owner == _squadId)
 				m_VehicleAssignments.Remove(vehicleId);
+			m_VehicleSeats.ClearVehicle(vehicleId);
 		}
 
 		m_Squads.Remove(_squadId);
@@ -169,7 +240,10 @@ public sealed class SquadRepository
 			return false;
 
 		for (int i = 0; i < subgroup.UnitIds.Count; i++)
+		{
 			m_Membership.Remove(subgroup.UnitIds[i]);
+			m_VehicleSeats.ClearUnit(subgroup.UnitIds[i]);
+		}
 
 		subgroup.ClearUnits();
 		squad.RemoveSubgroup(_subgroupId);
@@ -211,7 +285,11 @@ public sealed class SquadRepository
 		m_SubgroupOwners[_subgroupId] = _targetSquadId;
 
 		for (int i = 0; i < subgroup.UnitIds.Count; i++)
-			m_Membership[subgroup.UnitIds[i]] = new SquadMembership(_targetSquadId, _subgroupId);
+		{
+			UnitId unitId = subgroup.UnitIds[i];
+			m_Membership[unitId] = new SquadMembership(_targetSquadId, _subgroupId);
+			m_VehicleSeats.ClearUnit(unitId);
+		}
 
 		return true;
 	}
@@ -276,6 +354,9 @@ public sealed class SquadRepository
 			return false;
 		}
 
+		if (membership.SquadId != _targetSquadId)
+			m_VehicleSeats.ClearUnit(_unitId);
+
 		m_Membership[_unitId] = new SquadMembership(_targetSquadId, _targetSubgroupId);
 		return true;
 	}
@@ -293,6 +374,7 @@ public sealed class SquadRepository
 		}
 
 		m_Membership.Remove(_unitId);
+		m_VehicleSeats.ClearUnit(_unitId);
 		return true;
 	}
 
@@ -308,15 +390,20 @@ public sealed class SquadRepository
 		if (m_VehicleAssignments.TryGetValue(_vehicleId, out SquadId owner) && owner != _squadId)
 			return false;
 
+		if (squad.AssignedVehicle.HasValue && squad.AssignedVehicle.Value == _vehicleId)
+			return true;
+
 		if (squad.AssignedVehicle.HasValue && squad.AssignedVehicle.Value != _vehicleId)
 		{
 			VehicleId previous = squad.AssignedVehicle.Value;
 			if (m_VehicleAssignments.TryGetValue(previous, out SquadId previousOwner) && previousOwner == _squadId)
 				m_VehicleAssignments.Remove(previous);
+			m_VehicleSeats.ClearVehicle(previous);
 		}
 
 		squad.AssignedVehicle = _vehicleId;
 		m_VehicleAssignments[_vehicleId] = _squadId;
+		m_VehicleSeats.ClearVehicle(_vehicleId);
 		return true;
 	}
 
@@ -328,6 +415,8 @@ public sealed class SquadRepository
 
 		VehicleId vehicleId = squad.AssignedVehicle.Value;
 		squad.AssignedVehicle = null;
+		TryDetachPassenger(_squadId);
+		m_VehicleSeats.ClearVehicle(vehicleId);
 
 		if (m_VehicleAssignments.TryGetValue(vehicleId, out SquadId owner) && owner == _squadId)
 			m_VehicleAssignments.Remove(vehicleId);
@@ -342,6 +431,9 @@ public sealed class SquadRepository
 		m_Membership.Clear();
 		m_VehicleAssignments.Clear();
 		m_SubgroupOwners.Clear();
+		m_PassengerByHost.Clear();
+		m_HostByPassenger.Clear();
+		m_VehicleSeats.Clear();
 	}
 
 	public SquadModelSnapshot CaptureSnapshot()
@@ -361,6 +453,8 @@ public sealed class SquadRepository
 				DisplayName = squad.DisplayName,
 				Hotkey = squad.Hotkey,
 				AssignedVehicle = squad.AssignedVehicle,
+				PassengerSquadId = squad.PassengerSquadId,
+				TransportHostSquadId = squad.TransportHostSquadId,
 				Deployment = squad.Deployment,
 				DeploymentPoint = squad.DeploymentPoint,
 				Lifecycle = squad.Lifecycle,
@@ -385,6 +479,10 @@ public sealed class SquadRepository
 
 			snapshot.Squads.Add(squadSnapshot);
 		}
+
+		List<VehicleSeatSnapshot> seatSnapshot = m_VehicleSeats.CaptureSnapshot();
+		for (int i = 0; i < seatSnapshot.Count; i++)
+			snapshot.VehicleSeats.Add(seatSnapshot[i]);
 
 		return snapshot;
 	}
@@ -446,6 +544,21 @@ public sealed class SquadRepository
 				throw new InvalidOperationException($"Cannot restore vehicle for squad {squad.Id}.");
 			}
 		}
+
+		for (int i = 0; i < _snapshot.Squads.Count; i++)
+		{
+			SquadSnapshot squadSnapshot = _snapshot.Squads[i];
+			if (!squadSnapshot.PassengerSquadId.HasValue)
+				continue;
+
+			if (!TryAttachPassenger(squadSnapshot.Id, squadSnapshot.PassengerSquadId.Value))
+			{
+				Clear();
+				throw new InvalidOperationException($"Cannot restore transport link for squad {squadSnapshot.Id}.");
+			}
+		}
+
+		m_VehicleSeats.RestoreSnapshot(_snapshot.VehicleSeats);
 
 		if (!TryValidateIntegrity(out string error))
 		{
@@ -564,6 +677,61 @@ public sealed class SquadRepository
 			if (!m_VehicleAssignments.TryGetValue(vehicleId, out SquadId owner) || owner != squad.Id)
 			{
 				_error = $"Squad {squad.Id} vehicle {vehicleId} is not indexed.";
+				return false;
+			}
+		}
+
+		foreach (KeyValuePair<SquadId, SquadId> pair in m_PassengerByHost)
+		{
+			SquadDefinition host = GetSquad(pair.Key);
+			SquadDefinition passenger = GetSquad(pair.Value);
+			if (host == null || passenger == null || !host.AssignedVehicle.HasValue)
+			{
+				_error = $"Transport link {pair.Key} -> {pair.Value} is inconsistent.";
+				return false;
+			}
+
+			if (passenger.AssignedVehicle.HasValue)
+			{
+				_error = $"Passenger squad {passenger.Id} still owns a vehicle.";
+				return false;
+			}
+
+			if (!m_HostByPassenger.TryGetValue(pair.Value, out SquadId reverseHost) || reverseHost != pair.Key)
+			{
+				_error = $"Transport link {pair.Key} -> {pair.Value} reverse index is missing.";
+				return false;
+			}
+
+			if (!host.PassengerSquadId.HasValue
+			    || host.PassengerSquadId.Value != passenger.Id
+			    || !passenger.TransportHostSquadId.HasValue
+			    || passenger.TransportHostSquadId.Value != host.Id)
+			{
+				_error = $"Transport link {pair.Key} -> {pair.Value} squad fields are inconsistent.";
+				return false;
+			}
+		}
+
+		foreach (KeyValuePair<UnitId, VehicleSeatPlacement> pair in m_VehicleSeats.CapturePlacements())
+		{
+			if (!m_VehicleAssignments.TryGetValue(pair.Value.VehicleId, out SquadId hostSquadId))
+			{
+				_error = $"Seat unit {pair.Key} points to a vehicle without a host squad.";
+				return false;
+			}
+
+			if (!m_Membership.TryGetValue(pair.Key, out SquadMembership membership))
+			{
+				_error = $"Seat unit {pair.Key} is not in a squad.";
+				return false;
+			}
+
+			if (membership.SquadId != hostSquadId
+			    && (!m_PassengerByHost.TryGetValue(hostSquadId, out SquadId passengerId)
+			        || membership.SquadId != passengerId))
+			{
+				_error = $"Seat unit {pair.Key} is not from the vehicle host or passenger squad.";
 				return false;
 			}
 		}

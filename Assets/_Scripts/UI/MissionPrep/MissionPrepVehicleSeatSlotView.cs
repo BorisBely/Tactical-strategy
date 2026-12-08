@@ -148,10 +148,7 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour,
 		if (_unitRoot == null || m_Assignments == null || m_Vehicle == null)
 			return false;
 
-		if (IsOccupiedByAnother(_unitRoot))
-			return false;
-
-		if (!TryResolveOwnerSquad(out SquadId squadId))
+		if (!TryResolveOwnerSquad(out SquadId hostSquadId))
 			return false;
 
 		SquadSystem system = SquadSystem.Instance;
@@ -159,35 +156,30 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour,
 			return false;
 
 		UnitId unitId = UnitPersistentId.EnsureFor(_unitRoot);
-		if (unitId.IsEmpty)
-			return false;
-
-		if (!system.Repository.TryGetMembership(unitId, out SquadMembership membership)
-		    || membership.SquadId != squadId)
+		if (unitId.IsEmpty
+		    || !system.Repository.TryGetMembership(unitId, out SquadMembership membership))
 		{
-			SquadOperationRequest request =
-				SquadOperationRequest.MoveUnits(new[] { unitId }, squadId);
-			SquadOperationPreview preview = system.Commands.Preview(request);
-			if (!preview.CanApply && preview.Status != SquadOperationStatus.NoOp)
-				return false;
-
-			if (_validateOnly)
-				return true;
-
-			SquadOperationResult result = system.Commands.Execute(request);
-			if (result.Status == SquadOperationStatus.Rejected)
-				return false;
-
-			if (!system.Repository.TryGetMembership(unitId, out membership)
-			    || membership.SquadId != squadId)
-				return false;
+			return false;
 		}
 
-		if (_validateOnly)
-			return true;
+		bool belongsToHost = membership.SquadId == hostSquadId;
+		bool belongsToGuest = system.Repository.TryGetPassengerSquad(hostSquadId, out SquadId guestId)
+		                      && membership.SquadId == guestId;
+		if (!belongsToHost && !belongsToGuest)
+			return false;
 
-		m_Assignments.Assign(m_Vehicle, m_SeatId, _unitRoot);
-		return true;
+		VehicleId vehicleId = VehiclePersistentId.EnsureFor(m_Vehicle.gameObject);
+		if (vehicleId.IsEmpty)
+			return false;
+
+		if (_validateOnly)
+		{
+			SquadOperationPreview preview = system.Commands.Preview(
+				SquadOperationRequest.AssignSeat(vehicleId, m_SeatId, unitId));
+			return preview.CanApply || preview.Status == SquadOperationStatus.NoOp;
+		}
+
+		return m_Assignments.Assign(m_Vehicle, m_SeatId, _unitRoot);
 	}
 
 	public bool TryAcceptUnits(IReadOnlyList<UnitId> _units)

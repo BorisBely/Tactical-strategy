@@ -18,7 +18,8 @@ public enum UnitMarkerVisibility
 public sealed class SquadRulesConfig : ScriptableObject
 {
 	[SerializeField, Min(1)] private int m_MaxUnitsPerSubgroup = 4;
-	[SerializeField, Min(1)] private int m_MaxSubgroupsPerSquad = 6;
+	[SerializeField, Min(1)] private int m_MaxSubgroupsPerSquad = 3;
+	[SerializeField, Min(1)] private int m_MaxUnitsPerSquad = 9;
 	[SerializeField, Min(1)] private int m_SubgroupsPerVisualRow = 3;
 	[SerializeField, Min(1)] private int m_UnitGridColumns = 2;
 	[SerializeField, Min(0)] private int m_MaxSquads;
@@ -61,7 +62,11 @@ public sealed class SquadRulesConfig : ScriptableObject
 		internal set => m_MaxSquads = Mathf.Max(0, value);
 	}
 
-	public int MaxUnitsPerSquad => MaxUnitsPerSubgroup * MaxSubgroupsPerSquad;
+	public int MaxUnitsPerSquad
+	{
+		get => Mathf.Max(1, m_MaxUnitsPerSquad);
+		internal set => m_MaxUnitsPerSquad = Mathf.Max(1, value);
+	}
 
 	public VehicleCapacityPolicy VehicleCapacityPolicy
 	{
