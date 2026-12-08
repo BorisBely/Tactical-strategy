@@ -33,7 +33,9 @@ public enum SquadValidationCode
 	UndoUnavailable,
 	RedoUnavailable,
 	MissionInvariantViolation,
-	VehicleAssignedToSquad
+	VehicleAssignedToSquad,
+	UnitNotInSquad,
+	VehicleNotAssignedToSquad
 }
 
 public readonly struct SquadValidationIssue

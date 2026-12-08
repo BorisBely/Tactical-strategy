@@ -411,7 +411,7 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 		MissionPrepVehicleSeatSlotView _seat,
 		MissionPrepVehicleRosterBlock _vehicle)
 	{
-		if (m_Cell == null || m_Cell.IsInsideSeatSlot)
+		if (m_Cell == null)
 			return null;
 
 		if (m_Cell.BoundUnitRoot != null)
@@ -430,18 +430,8 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 				continue;
 
 			MissionPrepSquadBoardDropZone boardZone = hit.GetComponentInParent<MissionPrepSquadBoardDropZone>();
-			if (boardZone != null)
-			{
-				if (!boardZone.OwnsCell(m_Cell))
-					return boardZone;
-				continue;
-			}
-
-			MissionPrepRosterColumnDropZone column = hit.GetComponentInParent<MissionPrepRosterColumnDropZone>();
-			if (column == null || column.OwnsCell(m_Cell))
-				continue;
-
-			return column;
+			if (boardZone != null && !boardZone.OwnsCell(m_Cell))
+				return boardZone;
 		}
 
 		return null;
@@ -513,33 +503,16 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 					m_DropHandled = true;
 					return;
 				}
-
-				if (seat == null && vehicle == null)
-				{
-					MissionPrepUnitUnassignDropZone unassign = hit.GetComponentInParent<MissionPrepUnitUnassignDropZone>();
-					if (unassign != null && unassign.TryAcceptFromDrag(m_Cell))
-					{
-						m_DropHandled = true;
-						return;
-					}
-				}
-
-				continue;
 			}
 
 			MissionPrepSquadBoardDropZone boardZone = hit.GetComponentInParent<MissionPrepSquadBoardDropZone>();
-			if (boardZone != null && boardZone.TryAccept(m_Cell))
-			{
-				m_DropHandled = true;
-				return;
-			}
+			if (boardZone == null || boardZone.OwnsCell(m_Cell))
+				continue;
 
-			MissionPrepRosterColumnDropZone column = hit.GetComponentInParent<MissionPrepRosterColumnDropZone>();
-			if (column != null && column.TryAccept(m_Cell))
-			{
+			if (boardZone.TryAccept(m_Cell))
 				m_DropHandled = true;
-				return;
-			}
+
+			return;
 		}
 	}
 

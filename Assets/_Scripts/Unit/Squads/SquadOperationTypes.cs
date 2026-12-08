@@ -17,6 +17,7 @@ public enum SquadOperationKind
 	MergeSquads,
 	DisbandSquad,
 	RemoveUnits,
+	AddSubgroup,
 	ReorderSubgroup,
 	AssignVehicle,
 	UnassignVehicle,
@@ -44,6 +45,7 @@ public enum SquadChangeKind
 	SquadsMerged,
 	SquadDisbanded,
 	UnitsRemoved,
+	SubgroupAdded,
 	SubgroupReordered,
 	VehicleAssignmentChanged,
 	DeploymentChanged,
@@ -124,10 +126,14 @@ public sealed class SquadOperationRequest
 	public VehicleId VehicleId { get; private set; }
 	public DeploymentMode Deployment { get; private set; }
 
-	public static SquadOperationRequest CreateSquad(IReadOnlyList<UnitId> _units, int _displayNumber = 0)
+	public static SquadOperationRequest CreateSquad(
+		IReadOnlyList<UnitId> _units,
+		int _displayNumber = 0,
+		VehicleId _vehicleId = default)
 	{
 		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.CreateSquad);
 		request.DisplayNumber = _displayNumber;
+		request.VehicleId = _vehicleId;
 		AppendUnits(request.Units, _units);
 		return request;
 	}
@@ -205,6 +211,14 @@ public sealed class SquadOperationRequest
 		request.SquadId = _squadId;
 		request.SubgroupId = _subgroupId;
 		request.InsertIndex = _targetIndex;
+		return request;
+	}
+
+	public static SquadOperationRequest AddSubgroup(SquadId _squadId, int _insertIndex = -1)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.AddSubgroup);
+		request.SquadId = _squadId;
+		request.InsertIndex = _insertIndex;
 		return request;
 	}
 

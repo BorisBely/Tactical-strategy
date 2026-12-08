@@ -188,6 +188,9 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 		if (!IsRosterCell(_cell))
 			return false;
 
+		if (_targetContent == MissionRosterContent || _targetContent != BaseRosterContent)
+			return false;
+
 		if (_cell.IsVehicleCell)
 		{
 			MissionPrepVehicleRosterBlock group = _cell.GetComponent<MissionPrepVehicleRosterBlock>();
@@ -613,8 +616,6 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 
 	private void RefreshSeatSlots()
 	{
-		EnsureRosterDropZones();
-		EnsureUnassignDropZones();
 		SyncRosterListBindings();
 		m_VehicleList?.RefreshSeatSlots();
 		m_UnitList?.RefreshSeatSlots();
@@ -640,63 +641,6 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 		yield return null;
 		m_DeferredSeatRefresh = null;
 		RefreshSeatSlots();
-	}
-
-	private void EnsureUnassignDropZones()
-	{
-		EnsureUnassignDropZone(m_VehicleList, BaseRosterContent);
-		EnsureUnassignDropZone(m_UnitList, MissionRosterContent);
-	}
-
-	private void EnsureUnassignDropZone(MissionPrepUnitListView _list, RectTransform _content)
-	{
-		if (_list == null)
-			return;
-
-		ScrollRect scroll = _list.GetComponent<ScrollRect>();
-		if (scroll == null)
-			scroll = _list.GetComponentInChildren<ScrollRect>(true);
-		GameObject host = scroll != null ? scroll.gameObject : _list.gameObject;
-		MissionPrepUnitUnassignDropZone zone = host.GetComponent<MissionPrepUnitUnassignDropZone>();
-		if (zone == null)
-			zone = host.AddComponent<MissionPrepUnitUnassignDropZone>();
-		zone.Configure(m_VehicleAssignments, this, _content);
-
-		if (_content == null)
-			return;
-
-		MissionPrepUnitUnassignDropZone contentZone =
-			_content.GetComponent<MissionPrepUnitUnassignDropZone>();
-		if (contentZone == null)
-			contentZone = _content.gameObject.AddComponent<MissionPrepUnitUnassignDropZone>();
-		contentZone.Configure(m_VehicleAssignments, this, _content);
-	}
-
-	private void EnsureRosterDropZones()
-	{
-		EnsureRosterDropZone(m_VehicleList, BaseRosterContent);
-		EnsureRosterDropZone(m_UnitList, MissionRosterContent);
-	}
-
-	private void EnsureRosterDropZone(MissionPrepUnitListView _list, RectTransform _content)
-	{
-		if (_list == null || _content == null)
-			return;
-
-		ScrollRect scroll = _list.GetComponent<ScrollRect>();
-		if (scroll == null)
-			scroll = _list.GetComponentInChildren<ScrollRect>(true);
-		GameObject host = scroll != null ? scroll.gameObject : _list.gameObject;
-		MissionPrepRosterColumnDropZone zone = host.GetComponent<MissionPrepRosterColumnDropZone>();
-		if (zone == null)
-			zone = host.AddComponent<MissionPrepRosterColumnDropZone>();
-		zone.Configure(this, _content);
-
-		MissionPrepRosterColumnDropZone contentZone =
-			_content.GetComponent<MissionPrepRosterColumnDropZone>();
-		if (contentZone == null)
-			contentZone = _content.gameObject.AddComponent<MissionPrepRosterColumnDropZone>();
-		contentZone.Configure(this, _content);
 	}
 
 	private void HandleOccupiedSeatUnitClicked(MissionPrepUnitCellView _cell)
@@ -734,6 +678,9 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 
 	public void PlaceRosterUnitCellInColumn(GameObject _unitRoot, RectTransform _content)
 	{
+		if (_content == null || _content != BaseRosterContent)
+			return;
+
 		MissionPrepUnitCellView cell = FindRosterUnitCell(_unitRoot);
 		if (cell == null)
 			return;
@@ -942,6 +889,7 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 			group.AddCollapsibleMember(boardingHeader != null ? boardingHeader.transform as RectTransform : null);
 
 			VehicleController vehicle = v < m_SpawnedVehicles.Count ? m_SpawnedVehicles[v] : null;
+			group.SetVehicle(vehicle);
 			int seatCount = EstimateSeatCount(vehicle);
 			for (int s = 0; s < seatCount; s++)
 			{
@@ -964,8 +912,6 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 			m_RuntimeCellInstances.Add(cell.gameObject);
 		}
 
-		EnsureRosterDropZones();
-		EnsureUnassignDropZones();
 		SyncRosterListBindings();
 		RebindSeatSlotsToVehicles();
 		RefreshAssignedUnitCaptions();

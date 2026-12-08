@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
@@ -48,7 +49,7 @@ public sealed class MissionRosterCommandTests
 	}
 
 	[Test]
-	public void RemoveUnitsFromSquad_KeepsUnitsOnMissionAsFree()
+	public void RemoveUnitsFromSquad_RemovesUnitsFromMission()
 	{
 		SquadFixture squad = CreateSquadWithMissionUnits(2);
 
@@ -57,10 +58,8 @@ public sealed class MissionRosterCommandTests
 
 		Assert.That(result.IsSuccess, Is.True);
 		Assert.That(m_Repository.ContainsUnit(squad.Units[0]), Is.False);
-
-		List<UnitId> free = new List<UnitId>();
-		m_Mission.GetFreeMissionUnits(m_Repository, free);
-		Assert.That(free, Is.EquivalentTo(squad.Units));
+		Assert.That(m_Mission.ContainsUnit(squad.Units[0]), Is.False);
+		Assert.That(m_Mission.UnitCount, Is.EqualTo(0));
 		Assert.That(squad.Squad.UnitCount, Is.EqualTo(0));
 	}
 
@@ -79,7 +78,7 @@ public sealed class MissionRosterCommandTests
 	}
 
 	[Test]
-	public void DisbandSquad_KeepsUnitsOnMission()
+	public void DisbandSquad_RemovesUnitsFromMission()
 	{
 		SquadFixture squad = CreateSquadWithMissionUnits(3);
 
@@ -89,35 +88,28 @@ public sealed class MissionRosterCommandTests
 		Assert.That(result.IsSuccess, Is.True);
 		Assert.That(m_Repository.Count, Is.EqualTo(0));
 		for (int i = 0; i < squad.Units.Count; i++)
-			Assert.That(m_Mission.ContainsUnit(squad.Units[i]), Is.True);
+			Assert.That(m_Mission.ContainsUnit(squad.Units[i]), Is.False);
 
-		List<UnitId> free = new List<UnitId>();
-		m_Mission.GetFreeMissionUnits(m_Repository, free);
-		Assert.That(free, Is.EquivalentTo(squad.Units));
+		Assert.That(m_Mission.UnitCount, Is.EqualTo(0));
 	}
 
 	[Test]
-	public void AddUnitsToMission_WithoutSquad_CreatesMissionFreeUnits()
+	public void AddUnitsToMission_WithoutSquad_Rejected()
 	{
 		List<UnitId> units = CreateFreeUnits(4);
 
 		SquadOperationResult result = m_Commands.Execute(
 			SquadOperationRequest.AddUnitsToMission(units));
 
-		Assert.That(result.IsSuccess, Is.True);
-		Assert.That(m_Mission.UnitCount, Is.EqualTo(4));
-
-		List<UnitId> free = new List<UnitId>();
-		m_Mission.GetFreeMissionUnits(m_Repository, free);
-		Assert.That(free, Is.EquivalentTo(units));
+		Assert.That(result.Status, Is.EqualTo(SquadOperationStatus.Rejected));
+		Assert.That(result.Validation.HasCode(SquadValidationCode.UnitNotInSquad), Is.True);
+		Assert.That(m_Mission.UnitCount, Is.EqualTo(0));
 	}
 
 	[Test]
-	public void MoveMissionFreeUnitToSquad_KeepsMissionMembership()
+	public void CreateSquad_FromReserve_KeepsMissionMembership()
 	{
 		List<UnitId> units = CreateFreeUnits(2);
-		Assert.That(m_Commands.Execute(
-			SquadOperationRequest.AddUnitsToMission(units)).IsSuccess, Is.True);
 
 		SquadOperationResult result = m_Commands.Execute(
 			SquadOperationRequest.CreateSquad(units));
@@ -129,7 +121,7 @@ public sealed class MissionRosterCommandTests
 	}
 
 	[Test]
-	public void AssignVehicle_AddsVehicleToMission_AndUnassignKeepsIt()
+	public void AssignVehicle_AddsVehicleToMission_AndUnassignRemovesIt()
 	{
 		SquadFixture squad = CreateSquadWithMissionUnits(1);
 		VehicleId vehicleId = VehicleId.New();
@@ -144,7 +136,73 @@ public sealed class MissionRosterCommandTests
 			SquadOperationRequest.UnassignVehicle(squad.Squad.Id));
 
 		Assert.That(unassigned.IsSuccess, Is.True);
+		Assert.That(m_Mission.ContainsVehicle(vehicleId), Is.False);
+	}
+
+	[Test]
+	public void AssignVehicle_SecondVehicle_RejectedUntilUnassigned()
+	{
+		SquadFixture squad = CreateSquadWithMissionUnits(1);
+		VehicleId firstVehicle = VehicleId.New();
+		VehicleId secondVehicle = VehicleId.New();
+
+		Assert.That(m_Commands.Execute(
+			SquadOperationRequest.AssignVehicle(squad.Squad.Id, firstVehicle)).IsSuccess, Is.True);
+
+		SquadOperationResult result = m_Commands.Execute(
+			SquadOperationRequest.AssignVehicle(squad.Squad.Id, secondVehicle));
+
+		Assert.That(result.Status, Is.EqualTo(SquadOperationStatus.Rejected));
+		Assert.That(result.Validation.HasCode(SquadValidationCode.VehicleReassignmentBlocked), Is.True);
+		Assert.That(squad.Squad.AssignedVehicle, Is.EqualTo(firstVehicle));
+	}
+
+	[Test]
+	public void CreateSquad_WithVehicle_CreatesEmptySquadOnMission()
+	{
+		VehicleId vehicleId = VehicleId.New();
+
+		SquadOperationResult result = m_Commands.Execute(
+			SquadOperationRequest.CreateSquad(Array.Empty<UnitId>(), 0, vehicleId));
+
+		Assert.That(result.IsSuccess, Is.True);
+		Assert.That(m_Repository.Count, Is.EqualTo(1));
+		SquadDefinition squad = m_Repository.GetSquadAt(0);
+		Assert.That(squad, Is.Not.Null);
+		Assert.That(squad.UnitCount, Is.EqualTo(0));
+		Assert.That(squad.AssignedVehicle, Is.EqualTo(vehicleId));
 		Assert.That(m_Mission.ContainsVehicle(vehicleId), Is.True);
+	}
+
+	[Test]
+	public void CreateSquad_WithAlreadyAssignedVehicle_Rejected()
+	{
+		SquadFixture existing = CreateSquadWithMissionUnits(1);
+		VehicleId vehicleId = VehicleId.New();
+		Assert.That(m_Commands.Execute(
+			SquadOperationRequest.AssignVehicle(existing.Squad.Id, vehicleId)).IsSuccess, Is.True);
+
+		SquadOperationResult result = m_Commands.Execute(
+			SquadOperationRequest.CreateSquad(Array.Empty<UnitId>(), 0, vehicleId));
+
+		Assert.That(result.Status, Is.EqualTo(SquadOperationStatus.Rejected));
+		Assert.That(result.Validation.HasCode(SquadValidationCode.VehicleReassignmentBlocked), Is.True);
+		Assert.That(m_Repository.Count, Is.EqualTo(1));
+	}
+
+	[Test]
+	public void AddSubgroup_CreatesEmptySubgroup()
+	{
+		SquadFixture squad = CreateSquadWithMissionUnits(2);
+		int before = squad.Squad.SubgroupCount;
+
+		SquadOperationResult result = m_Commands.Execute(
+			SquadOperationRequest.AddSubgroup(squad.Squad.Id));
+
+		Assert.That(result.IsSuccess, Is.True);
+		Assert.That(squad.Squad.SubgroupCount, Is.EqualTo(before + 1));
+		Assert.That(squad.Squad.Subgroups[squad.Squad.SubgroupCount - 1].UnitCount, Is.EqualTo(0));
+		Assert.That(m_Mission.UnitCount, Is.EqualTo(2));
 	}
 
 	[Test]

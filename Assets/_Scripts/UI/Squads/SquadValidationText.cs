@@ -89,6 +89,12 @@ public static class SquadValidationText
 			case SquadValidationCode.VehicleAssignedToSquad:
 				return "Сначала открепите машину от отряда";
 
+			case SquadValidationCode.UnitNotInSquad:
+				return "Боец может быть на миссии только в отряде";
+
+			case SquadValidationCode.VehicleNotAssignedToSquad:
+				return "Машина может быть на миссии только в отряде";
+
 			case SquadValidationCode.MissionInvariantViolation:
 				return "Нарушен состав миссии";
 

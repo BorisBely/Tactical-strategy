@@ -100,8 +100,11 @@ public sealed class SquadDragHintController : MonoBehaviour
 			case SquadOperationKind.MoveSubgroup:
 				return "Перенос подгруппы";
 
+			case SquadOperationKind.AddSubgroup:
+				return "Новая подгруппа";
+
 			case SquadOperationKind.RemoveUnits:
-				return $"В свободные: {units}";
+				return $"В резерв: {units}";
 
 			case SquadOperationKind.RemoveUnitsFromMission:
 				return $"В резерв: {units}";
@@ -110,7 +113,7 @@ public sealed class SquadDragHintController : MonoBehaviour
 				return $"На миссию: {units}";
 
 			case SquadOperationKind.DisbandSquad:
-				return "Отряд в свободные";
+				return "Расформировать отряд";
 
 			case SquadOperationKind.AssignVehicle:
 				return "Назначить машину";

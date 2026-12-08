@@ -35,6 +35,62 @@ public sealed class MissionRosterState
 		}
 	}
 
+	public void SyncWithRepository(SquadRepository _repository)
+	{
+		if (_repository == null)
+			return;
+
+		HashSet<UnitId> validUnits = new HashSet<UnitId>();
+		HashSet<VehicleId> validVehicles = new HashSet<VehicleId>();
+		List<UnitId> orderedUnits = new List<UnitId>(24);
+		List<VehicleId> orderedVehicles = new List<VehicleId>(8);
+
+		for (int i = 0; i < _repository.Order.Count; i++)
+		{
+			SquadDefinition squad = _repository.GetSquad(_repository.Order[i]);
+			if (squad == null)
+				continue;
+
+			for (int j = 0; j < squad.Subgroups.Count; j++)
+			{
+				SubgroupDefinition subgroup = squad.Subgroups[j];
+				for (int k = 0; k < subgroup.UnitIds.Count; k++)
+				{
+					UnitId unitId = subgroup.UnitIds[k];
+					validUnits.Add(unitId);
+					if (!m_UnitSet.Contains(unitId))
+						orderedUnits.Add(unitId);
+				}
+			}
+
+			if (squad.AssignedVehicle.HasValue)
+			{
+				VehicleId vehicleId = squad.AssignedVehicle.Value;
+				validVehicles.Add(vehicleId);
+				if (!m_VehicleSet.Contains(vehicleId))
+					orderedVehicles.Add(vehicleId);
+			}
+		}
+
+		for (int i = m_Units.Count - 1; i >= 0; i--)
+		{
+			if (!validUnits.Contains(m_Units[i]))
+				RemoveUnit(m_Units[i]);
+		}
+
+		for (int i = m_Vehicles.Count - 1; i >= 0; i--)
+		{
+			if (!validVehicles.Contains(m_Vehicles[i]))
+				RemoveVehicle(m_Vehicles[i]);
+		}
+
+		for (int i = 0; i < orderedUnits.Count; i++)
+			AddUnit(orderedUnits[i]);
+
+		for (int i = 0; i < orderedVehicles.Count; i++)
+			AddVehicle(orderedVehicles[i]);
+	}
+
 	public bool IsFreeOnMission(UnitId _unitId, SquadRepository _repository)
 	{
 		return m_UnitSet.Contains(_unitId)

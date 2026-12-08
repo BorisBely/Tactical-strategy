@@ -140,8 +140,51 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour,
 
 	public bool TryAcceptUnit(GameObject _unitRoot)
 	{
+		return TryAcceptUnit(_unitRoot, false);
+	}
+
+	private bool TryAcceptUnit(GameObject _unitRoot, bool _validateOnly)
+	{
 		if (_unitRoot == null || m_Assignments == null || m_Vehicle == null)
 			return false;
+
+		if (IsOccupiedByAnother(_unitRoot))
+			return false;
+
+		if (!TryResolveOwnerSquad(out SquadId squadId))
+			return false;
+
+		SquadSystem system = SquadSystem.Instance;
+		if (system == null)
+			return false;
+
+		UnitId unitId = UnitPersistentId.EnsureFor(_unitRoot);
+		if (unitId.IsEmpty)
+			return false;
+
+		if (!system.Repository.TryGetMembership(unitId, out SquadMembership membership)
+		    || membership.SquadId != squadId)
+		{
+			SquadOperationRequest request =
+				SquadOperationRequest.MoveUnits(new[] { unitId }, squadId);
+			SquadOperationPreview preview = system.Commands.Preview(request);
+			if (!preview.CanApply && preview.Status != SquadOperationStatus.NoOp)
+				return false;
+
+			if (_validateOnly)
+				return true;
+
+			SquadOperationResult result = system.Commands.Execute(request);
+			if (result.Status == SquadOperationStatus.Rejected)
+				return false;
+
+			if (!system.Repository.TryGetMembership(unitId, out membership)
+			    || membership.SquadId != squadId)
+				return false;
+		}
+
+		if (_validateOnly)
+			return true;
 
 		m_Assignments.Assign(m_Vehicle, m_SeatId, _unitRoot);
 		return true;
@@ -155,12 +198,39 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour,
 		if (!UnitPersistentId.TryResolve(_units[0], out GameObject unitRoot) || unitRoot == null)
 			return false;
 
-		return TryAcceptUnit(unitRoot);
+		return TryAcceptUnit(unitRoot, false);
 	}
 
 	public bool CanAcceptUnitsPreview(IReadOnlyList<UnitId> _units)
 	{
-		return _units != null && _units.Count == 1 && !_units[0].IsEmpty;
+		if (_units == null || _units.Count != 1 || _units[0].IsEmpty)
+			return false;
+
+		if (!UnitPersistentId.TryResolve(_units[0], out GameObject unitRoot) || unitRoot == null)
+			return false;
+
+		return TryAcceptUnit(unitRoot, true);
+	}
+
+	private bool TryResolveOwnerSquad(out SquadId _squadId)
+	{
+		_squadId = default;
+		if (m_Vehicle == null || SquadSystem.Instance == null)
+			return false;
+
+		VehicleId vehicleId = VehiclePersistentId.EnsureFor(m_Vehicle.gameObject);
+		return !vehicleId.IsEmpty
+		       && SquadSystem.Instance.Repository.TryGetSquadForVehicle(vehicleId, out _squadId);
+	}
+
+	private bool IsOccupiedByAnother(GameObject _unitRoot)
+	{
+		if (m_Assignments == null
+		    || !m_Assignments.TryGetAssignedUnit(m_Vehicle, m_SeatId, out GameObject assigned)
+		    || assigned == null)
+			return false;
+
+		return assigned != _unitRoot;
 	}
 
 	public void SetDragHighlight(bool _active, bool _valid)

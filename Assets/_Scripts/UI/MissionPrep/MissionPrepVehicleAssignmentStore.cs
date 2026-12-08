@@ -95,6 +95,46 @@ public sealed class MissionPrepVehicleAssignmentStore
 			Changed?.Invoke();
 	}
 
+	public void Prune(Func<VehicleController, GameObject, bool> _isValid)
+	{
+		if (_isValid == null)
+			return;
+
+		bool changed = false;
+		var emptyVehicles = new List<EntityId>(4);
+
+		foreach (KeyValuePair<EntityId, Dictionary<VehicleSeatId, GameObject>> pair in m_ByVehicle)
+		{
+			VehicleController vehicle = FindVehicleByEntityId(pair.Key);
+
+			List<VehicleSeatId> toRemove = null;
+			foreach (KeyValuePair<VehicleSeatId, GameObject> seat in pair.Value)
+			{
+				if (_isValid(vehicle, seat.Value))
+					continue;
+
+				toRemove ??= new List<VehicleSeatId>(2);
+				toRemove.Add(seat.Key);
+			}
+
+			if (toRemove == null)
+				continue;
+
+			for (int i = 0; i < toRemove.Count; i++)
+				pair.Value.Remove(toRemove[i]);
+
+			changed = true;
+			if (pair.Value.Count == 0)
+				emptyVehicles.Add(pair.Key);
+		}
+
+		for (int i = 0; i < emptyVehicles.Count; i++)
+			m_ByVehicle.Remove(emptyVehicles[i]);
+
+		if (changed)
+			Changed?.Invoke();
+	}
+
 	public bool TryGetAssignedUnit(
 		VehicleController _vehicle,
 		VehicleSeatId _seatId,

@@ -196,19 +196,6 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			InventoryUiTheme.CellBackground);
 		CreateText(toolbar.transform, "Отряды", 10f, TextAlignmentOptions.MidlineRight, InventoryUiTheme.SectionHeaderText, true);
 
-		GameObject freeDrop = CreateBackground("FreeDrop", toolbar.transform, InventoryUiTheme.CellBackground);
-		SetLayout(freeDrop, 48f, 18f, false, false);
-		CreateTextStretch(
-			freeDrop.transform,
-			"↓ своб.",
-			8f,
-			TextAlignmentOptions.Midline,
-			InventoryUiTheme.PrimaryText);
-		SquadCombatOverlayDropZone freeDropZone = freeDrop.AddComponent<SquadCombatOverlayDropZone>();
-		freeDropZone.Configure(
-			TryDropUnitsToFree,
-			units => PreviewUnits(units, SquadOperationRequest.RemoveUnits(units)));
-
 		GameObject viewport = new GameObject("Viewport", typeof(RectTransform));
 		viewport.transform.SetParent(panel.transform, false);
 		RectTransform viewportRect = viewport.transform as RectTransform;
@@ -368,16 +355,6 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
 	}
 
-	private bool TryDropUnitsToFree(IReadOnlyList<UnitId> _units)
-	{
-		if (m_System == null || _units == null || _units.Count == 0)
-			return false;
-
-		SquadOperationResult result = m_System.Commands.Execute(
-			SquadOperationRequest.RemoveUnits(_units));
-		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
-	}
-
 	private bool PreviewUnits(IReadOnlyList<UnitId> _units, SquadOperationRequest _request)
 	{
 		if (m_System == null || _units == null || _units.Count == 0 || _request == null)
@@ -401,19 +378,14 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			return;
 		}
 
-		SquadOperationRequest remove = SquadOperationRequest.RemoveUnits(new[] { _unitId });
 		SquadOperationRequest removeFromMission =
 			SquadOperationRequest.RemoveUnitsFromMission(new[] { _unitId });
 		SquadOperationRequest disband = SquadOperationRequest.DisbandSquad(membership.SquadId);
 
-		List<SquadContextMenuItem> items = new List<SquadContextMenuItem>(4)
+		List<SquadContextMenuItem> items = new List<SquadContextMenuItem>(3)
 		{
 			BuildMenuAction(
-				"Убрать в свободные",
-				remove,
-				() => ExecuteMenuRequest(remove)),
-			BuildMenuAction(
-				"Исключить из миссии",
+				"В резерв",
 				removeFromMission,
 				() => ExecuteMenuRequest(removeFromMission)),
 			BuildMenuAction(
@@ -440,13 +412,13 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			return;
 
 		List<UnitId> units = new List<UnitId>(subgroup.UnitIds);
-		SquadOperationRequest remove = SquadOperationRequest.RemoveUnits(units);
+		SquadOperationRequest remove = SquadOperationRequest.RemoveUnitsFromMission(units);
 		SquadOperationRequest disband = SquadOperationRequest.DisbandSquad(_squadId);
 
 		List<SquadContextMenuItem> items = new List<SquadContextMenuItem>(5)
 		{
 			BuildMenuAction(
-				"Убрать подгруппу в свободные",
+				"Убрать подгруппу в резерв",
 				remove,
 				() => ExecuteMenuRequest(remove))
 		};
@@ -523,20 +495,9 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 
 		SquadOperationRequest disband = SquadOperationRequest.DisbandSquad(_squadId);
 		items.Add(BuildMenuAction(
-			"Расформировать в свободные",
+			"Расформировать",
 			disband,
 			() => ExecuteMenuRequest(disband)));
-
-		List<UnitId> units = CollectSquadUnits(squad);
-		if (units.Count > 0)
-		{
-			SquadOperationRequest removeFromMission =
-				SquadOperationRequest.RemoveUnitsFromMission(units);
-			items.Add(BuildMenuAction(
-				"Исключить отряд из миссии",
-				removeFromMission,
-				() => ExecuteMenuRequest(removeFromMission)));
-		}
 
 		if (squad.AssignedVehicle.HasValue)
 		{

@@ -226,6 +226,7 @@ public sealed class SquadSystem : MonoBehaviour
 		}
 
 		SquadPersistenceService.Apply(Repository, MissionRoster, result);
+		MissionRoster.SyncWithRepository(Repository);
 		RuntimeStates.Clear();
 		Selection.ClearSelection();
 		Commands.NotifyStateRestored();

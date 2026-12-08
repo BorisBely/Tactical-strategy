@@ -180,7 +180,7 @@ public sealed class SquadCombatOverlayPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator Overlay_RightClickUnitMenu_RemovesUnitToFreeMission()
+	public IEnumerator Overlay_RightClickUnitMenu_RemovesUnitToReserve()
 	{
 		EnsureEventSystem();
 		yield return null;
@@ -218,13 +218,11 @@ public sealed class SquadCombatOverlayPlayModeTests
 		ExecuteEvents.Execute(unitDrag.gameObject, click, ExecuteEvents.pointerClickHandler);
 
 		Assert.That(SquadContextMenuController.IsVisible, Is.True);
-		Assert.That(SquadContextMenuController.TryClickItem("Убрать в свободные"), Is.True);
+		Assert.That(SquadContextMenuController.TryClickItem("В резерв"), Is.True);
 
 		Assert.That(system.Repository.GetSquad(squadId).UnitCount, Is.EqualTo(1));
-
-		List<UnitId> freeUnits = new List<UnitId>(4);
-		system.MissionRoster.GetFreeMissionUnits(system.Repository, freeUnits);
-		Assert.That(freeUnits, Does.Contain(unitDrag.UnitId));
+		Assert.That(system.Repository.ContainsUnit(unitDrag.UnitId), Is.False);
+		Assert.That(system.MissionRoster.ContainsUnit(unitDrag.UnitId), Is.False);
 	}
 
 	[UnityTest]

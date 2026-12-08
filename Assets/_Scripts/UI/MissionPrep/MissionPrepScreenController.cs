@@ -346,8 +346,6 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 				: null;
 			if (cell != null)
 				RefreshUnitCellPresetLabel(cell);
-
-			GetComponent<MissionPrepSquadBoardController>()?.RefreshFreeUnitPresetLabel(_state.gameObject);
 		}
 
 		MissionPrepScreenBindings.Instance?.RefreshEquipmentTitle();

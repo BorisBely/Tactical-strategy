@@ -18,6 +18,7 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 
 	private UnitId m_SourceUnitId;
 	private Func<UnitId, IReadOnlyList<UnitId>> m_ResolveUnits;
+	private Func<UnitId, GameObject> m_ResolveVisualSource;
 	private readonly List<UnitId> m_Units = new List<UnitId>(4);
 	private RectTransform m_SourceRect;
 	private Canvas m_Canvas;
@@ -35,12 +36,14 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 	public void Configure(MissionPrepSquadBoardController _board, UnitId _unitId)
 	{
 		Configure(_unitId);
+		m_ResolveVisualSource = _board != null ? _board.ResolveDragVisualSource : null;
 	}
 
 	public void Configure(UnitId _unitId)
 	{
 		m_SourceUnitId = _unitId;
 		m_ResolveUnits = null;
+		m_ResolveVisualSource = null;
 		m_SourceRect = transform as RectTransform;
 	}
 
@@ -48,6 +51,7 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 	{
 		m_SourceUnitId = _unitId;
 		m_ResolveUnits = _resolveUnits;
+		m_ResolveVisualSource = null;
 		m_SourceRect = transform as RectTransform;
 	}
 
@@ -164,17 +168,17 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		if (m_SourceRect == null)
 			return;
 
-		GameObject clone = Instantiate(gameObject, m_Canvas.transform, false);
-		clone.name = "SquadBoardUnitDragVisual";
+		GameObject visualSource = null;
+		if (m_ResolveVisualSource != null)
+			visualSource = m_ResolveVisualSource(m_SourceUnitId);
+
+		GameObject template = visualSource != null ? visualSource : gameObject;
+		bool fullCell = visualSource != null;
+		GameObject clone = Instantiate(template, m_Canvas.transform, false);
+		clone.name = fullCell ? "SquadBoardUnitCellDragVisual" : "SquadBoardUnitDragVisual";
 		clone.SetActive(true);
 
-		SquadBoardUnitDrag cloneDrag = clone.GetComponent<SquadBoardUnitDrag>();
-		if (cloneDrag != null)
-			Destroy(cloneDrag);
-
-		Button cloneButton = clone.GetComponent<Button>();
-		if (cloneButton != null)
-			Destroy(cloneButton);
+		StripDragVisualBehaviours(clone);
 
 		CanvasGroup group = clone.GetComponent<CanvasGroup>();
 		if (group == null)
@@ -197,6 +201,13 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		if (layout == null)
 			layout = clone.AddComponent<LayoutElement>();
 		layout.ignoreLayout = true;
+		if (fullCell)
+		{
+			layout.minWidth = 0f;
+			layout.minHeight = 0f;
+			layout.preferredWidth = 0f;
+			layout.preferredHeight = 0f;
+		}
 
 		m_DragVisual = clone.transform as RectTransform;
 		if (m_DragVisual == null)
@@ -206,10 +217,65 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		m_DragVisual.anchorMin = new Vector2(0.5f, 0.5f);
 		m_DragVisual.anchorMax = new Vector2(0.5f, 0.5f);
 		m_DragVisual.pivot = new Vector2(0.5f, 0.5f);
-		m_DragVisual.sizeDelta = m_SourceRect.rect.size;
+		m_DragVisual.sizeDelta = fullCell
+			? ResolveFullCellVisualSize(template)
+			: m_SourceRect.rect.size;
 		m_DragVisual.localScale = Vector3.one;
 		m_DragVisual.localRotation = Quaternion.identity;
 		AddDragCountLabel(m_DragVisual.gameObject);
+	}
+
+	private static Vector2 ResolveFullCellVisualSize(GameObject _template)
+	{
+		RectTransform rect = _template != null ? _template.transform as RectTransform : null;
+		if (rect != null && rect.rect.width >= 8f && rect.rect.height >= 8f)
+			return rect.rect.size;
+
+		return new Vector2(InventoryUiTheme.UnitCellWidth, InventoryUiTheme.UnitCellHeight);
+	}
+
+	private static void StripDragVisualBehaviours(GameObject _clone)
+	{
+		if (_clone == null)
+			return;
+
+		SquadBoardUnitDrag[] boardDrags = _clone.GetComponentsInChildren<SquadBoardUnitDrag>(true);
+		for (int i = 0; i < boardDrags.Length; i++)
+		{
+			if (boardDrags[i] != null)
+				Destroy(boardDrags[i]);
+		}
+
+		MissionPrepUnitCellDrag[] cellDrags = _clone.GetComponentsInChildren<MissionPrepUnitCellDrag>(true);
+		for (int i = 0; i < cellDrags.Length; i++)
+		{
+			if (cellDrags[i] != null)
+				Destroy(cellDrags[i]);
+		}
+
+		SquadContextMenuTrigger[] menuTriggers = _clone.GetComponentsInChildren<SquadContextMenuTrigger>(true);
+		for (int i = 0; i < menuTriggers.Length; i++)
+		{
+			if (menuTriggers[i] != null)
+				Destroy(menuTriggers[i]);
+		}
+
+		Button[] buttons = _clone.GetComponentsInChildren<Button>(true);
+		for (int i = 0; i < buttons.Length; i++)
+		{
+			if (buttons[i] == null)
+				continue;
+
+			buttons[i].interactable = false;
+			buttons[i].transition = Selectable.Transition.None;
+		}
+
+		Graphic[] graphics = _clone.GetComponentsInChildren<Graphic>(true);
+		for (int i = 0; i < graphics.Length; i++)
+		{
+			if (graphics[i] != null)
+				graphics[i].raycastTarget = false;
+		}
 	}
 
 	private void AddDragCountLabel(GameObject _visual)
