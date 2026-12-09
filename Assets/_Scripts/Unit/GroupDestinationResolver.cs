@@ -12,16 +12,22 @@ public enum GroupSlotResolveStatus : byte
 
 public readonly struct GroupLayoutResolution
 {
-	public GroupLayoutResolution(int _effectiveFrontage, int _validCount, int _totalCount)
+	public GroupLayoutResolution(
+		int _effectiveFrontage,
+		int _validCount,
+		int _totalCount,
+		GroupFormationPreset _effectivePreset = GroupFormationPreset.Auto)
 	{
 		EffectiveFrontage = _effectiveFrontage;
 		ValidCount = _validCount;
 		TotalCount = _totalCount;
+		EffectivePreset = _effectivePreset;
 	}
 
 	public int EffectiveFrontage { get; }
 	public int ValidCount { get; }
 	public int TotalCount { get; }
+	public GroupFormationPreset EffectivePreset { get; }
 	public bool HasFailures => ValidCount < TotalCount;
 }
 
@@ -121,7 +127,9 @@ public static class GroupDestinationResolver
 		int _maxFrontageReduction,
 		List<Vector3> _localSlots,
 		List<Vector3> _worldDestinations,
-		List<GroupSlotResolveStatus> _statuses)
+		List<GroupSlotResolveStatus> _statuses,
+		GroupFormationPreset _preset = GroupFormationPreset.Auto,
+		float _organicStrength = 1f)
 	{
 		return ResolveLayout(
 			_unitCount,
@@ -135,7 +143,9 @@ public static class GroupDestinationResolver
 			_localSlots,
 			_worldDestinations,
 			_statuses,
-			SampledNavMeshPoint);
+			SampledNavMeshPoint,
+			_preset,
+			_organicStrength);
 	}
 
 	public static GroupLayoutResolution ResolveLayout(
@@ -150,7 +160,9 @@ public static class GroupDestinationResolver
 		List<Vector3> _localSlots,
 		List<Vector3> _worldDestinations,
 		List<GroupSlotResolveStatus> _statuses,
-		GroupNavMeshSampler _sampler)
+		GroupNavMeshSampler _sampler,
+		GroupFormationPreset _preset = GroupFormationPreset.Auto,
+		float _organicStrength = 1f)
 	{
 		_localSlots?.Clear();
 		_worldDestinations?.Clear();
@@ -169,6 +181,7 @@ public static class GroupDestinationResolver
 
 		int frontage = Mathf.Clamp(_frontage, 1, _unitCount);
 		float spacing = Mathf.Max(0.0001f, _spacing);
+		float organicStrength = Mathf.Clamp01(_organicStrength);
 		float radius = Mathf.Clamp(_sampleRadius, MinimumSampleRadius, MaximumSampleRadius);
 		float minimumSeparation = Mathf.Max(0.05f, spacing * 0.9f);
 		int maxReduction = Mathf.Max(0, _maxFrontageReduction);
@@ -182,52 +195,38 @@ public static class GroupDestinationResolver
 		var bestStatus = new List<GroupSlotResolveStatus>(_unitCount);
 		int bestValid = -1;
 		int bestFrontage = frontage;
+		GroupFormationPreset bestPreset = _preset;
 
-		for (int reduction = 0; reduction <= maxReduction; reduction++)
+		Vector3 anchor = _anchor;
+		if (_sampler(anchor, radius * 2f, _areaMask, out Vector3 sampledAnchor))
+			anchor = sampledAnchor;
+
+		bool solved = false;
+		if (_preset != GroupFormationPreset.Auto)
 		{
-			int attemptFrontage = Mathf.Max(1, frontage - reduction);
-			if (reduction > 0 && attemptFrontage == frontage)
-				break;
-
-			GroupFormationLayout.BuildSlots(_unitCount, attemptFrontage, spacing, localScratch);
-			worldScratch.Clear();
-			statusScratch.Clear();
-			accepted.Clear();
-
-			Vector3 anchor = _anchor;
-			if (_sampler(anchor, radius * 2f, _areaMask, out Vector3 sampledAnchor))
-				anchor = sampledAnchor;
-
-			int valid = 0;
-			for (int i = 0; i < localScratch.Count; i++)
-			{
-				Vector3 local = localScratch[i];
-				Vector3 requested = anchor + right * local.x + forward * local.z;
-				bool ok = TryResolveSlotInternal(
-					requested,
-					_areaMask,
-					radius,
-					minimumSeparation,
-					accepted,
-					right,
-					forward,
-					_sampler,
-					ref requested,
-					out GroupSlotResolveStatus status);
-
-				worldScratch.Add(requested);
-				statusScratch.Add(status);
-				if (ok)
-				{
-					accepted.Add(requested);
-					valid++;
-				}
-			}
+			int valid = BuildAndProjectAttempt(
+				_unitCount,
+				frontage,
+				spacing,
+				_preset,
+				organicStrength,
+				anchor,
+				right,
+				forward,
+				_areaMask,
+				radius,
+				minimumSeparation,
+				_sampler,
+				localScratch,
+				worldScratch,
+				statusScratch,
+				accepted);
 
 			if (valid > bestValid)
 			{
 				bestValid = valid;
-				bestFrontage = attemptFrontage;
+				bestFrontage = frontage;
+				bestPreset = _preset;
 				bestLocal.Clear();
 				bestLocal.AddRange(localScratch);
 				bestWorld.Clear();
@@ -236,14 +235,115 @@ public static class GroupDestinationResolver
 				bestStatus.AddRange(statusScratch);
 			}
 
-			if (valid == _unitCount)
-				break;
+			solved = valid == _unitCount;
+		}
+
+		if (!solved)
+		{
+			for (int reduction = 0; reduction <= maxReduction; reduction++)
+			{
+				int attemptFrontage = Mathf.Max(1, frontage - reduction);
+				if (reduction > 0 && attemptFrontage == frontage)
+					break;
+
+				int valid = BuildAndProjectAttempt(
+					_unitCount,
+					attemptFrontage,
+					spacing,
+					GroupFormationPreset.Auto,
+					organicStrength,
+					anchor,
+					right,
+					forward,
+					_areaMask,
+					radius,
+					minimumSeparation,
+					_sampler,
+					localScratch,
+					worldScratch,
+					statusScratch,
+					accepted);
+
+				if (valid > bestValid)
+				{
+					bestValid = valid;
+					bestFrontage = attemptFrontage;
+					bestPreset = GroupFormationPreset.Auto;
+					bestLocal.Clear();
+					bestLocal.AddRange(localScratch);
+					bestWorld.Clear();
+					bestWorld.AddRange(worldScratch);
+					bestStatus.Clear();
+					bestStatus.AddRange(statusScratch);
+				}
+
+				if (valid == _unitCount)
+					break;
+			}
 		}
 
 		_localSlots.AddRange(bestLocal);
 		_worldDestinations.AddRange(bestWorld);
 		_statuses.AddRange(bestStatus);
-		return new GroupLayoutResolution(bestFrontage, bestValid, _unitCount);
+		return new GroupLayoutResolution(bestFrontage, bestValid, _unitCount, bestPreset);
+	}
+
+	private static int BuildAndProjectAttempt(
+		int _unitCount,
+		int _frontage,
+		float _spacing,
+		GroupFormationPreset _preset,
+		float _organicStrength,
+		Vector3 _anchor,
+		Vector3 _right,
+		Vector3 _forward,
+		int _areaMask,
+		float _radius,
+		float _minimumSeparation,
+		GroupNavMeshSampler _sampler,
+		List<Vector3> _localScratch,
+		List<Vector3> _worldScratch,
+		List<GroupSlotResolveStatus> _statusScratch,
+		List<Vector3> _accepted)
+	{
+		GroupFormationLayout.BuildSlots(
+			_unitCount,
+			_frontage,
+			_spacing,
+			_localScratch,
+			_preset,
+			_organicStrength);
+		_worldScratch.Clear();
+		_statusScratch.Clear();
+		_accepted.Clear();
+
+		int valid = 0;
+		for (int i = 0; i < _localScratch.Count; i++)
+		{
+			Vector3 local = _localScratch[i];
+			Vector3 requested = _anchor + _right * local.x + _forward * local.z;
+			bool ok = TryResolveSlotInternal(
+				requested,
+				_areaMask,
+				_radius,
+				_minimumSeparation,
+				_accepted,
+				_right,
+				_forward,
+				_sampler,
+				ref requested,
+				out GroupSlotResolveStatus status);
+
+			_worldScratch.Add(requested);
+			_statusScratch.Add(status);
+			if (ok)
+			{
+				_accepted.Add(requested);
+				valid++;
+			}
+		}
+
+		return valid;
 	}
 
 	private static bool TryResolveSlotInternal(

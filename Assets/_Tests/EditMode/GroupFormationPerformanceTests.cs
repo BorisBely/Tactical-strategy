@@ -35,6 +35,35 @@ public sealed class GroupFormationPerformanceTests
 	}
 
 	[Test]
+	public void BuildSlots_Presets_ReusedBuffer_DoesNotAllocate(
+		[Values(6, 20, 50)] int _unitCount)
+	{
+		var slots = new List<Vector3>(_unitCount);
+		var presets = new[]
+		{
+			GroupFormationPreset.File,
+			GroupFormationPreset.SquadColumn,
+			GroupFormationPreset.Wedge,
+			GroupFormationPreset.Line,
+		};
+
+		foreach (GroupFormationPreset preset in presets)
+		{
+			for (int i = 0; i < 32; i++)
+				GroupFormationLayout.BuildSlots(_unitCount, 1, k_Spacing, slots, preset);
+
+			long before = System.GC.GetAllocatedBytesForCurrentThread();
+			for (int i = 0; i < 200; i++)
+				GroupFormationLayout.BuildSlots(_unitCount, 1, k_Spacing, slots, preset);
+			long allocated = System.GC.GetAllocatedBytesForCurrentThread() - before;
+
+			TestContext.Progress.WriteLine(
+				$"[FormationPerf] BuildSlots preset={preset} N={_unitCount} allocated={allocated} B slots={slots.Count}");
+			Assert.That(allocated, Is.LessThan(4096), $"preset={preset} should reuse the provided buffer");
+		}
+	}
+
+	[Test]
 	public void AssignInitial_LargeGroup_StaysWithinPreviewBudget()
 	{
 		const int unitCount = 50;

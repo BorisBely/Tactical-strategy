@@ -9,6 +9,9 @@ public sealed class GroupMovePreview
 	public int UnitCount;
 	public int Frontage;
 	public int EffectiveFrontage;
+	public GroupFormationPreset Preset;
+	public GroupFormationPreset EffectivePreset;
+	public float OrganicStrength = 1f;
 	public float Spacing;
 	public Vector3 Anchor;
 	public Vector3 Forward;
@@ -29,6 +32,9 @@ public sealed class GroupMovePreview
 		UnitCount = 0;
 		Frontage = 0;
 		EffectiveFrontage = 0;
+		Preset = GroupFormationPreset.Auto;
+		EffectivePreset = GroupFormationPreset.Auto;
+		OrganicStrength = 1f;
 		HasUnresolvedSlots = false;
 		LocalOffsets.Clear();
 		SlotWorldDestinations.Clear();
@@ -47,11 +53,15 @@ public sealed class GroupMovePreview
 		Vector3 _forward,
 		bool _useLegacyLayout,
 		float _anchorThreshold,
-		float _forwardAngleThresholdDegrees)
+		float _forwardAngleThresholdDegrees,
+		GroupFormationPreset _preset = GroupFormationPreset.Auto,
+		float _organicStrength = 1f)
 	{
 		if (!IsBuilt)
 			return false;
 		if (UnitCount != _unitCount || Frontage != _frontage || UseLegacyLayout != _useLegacyLayout)
+			return false;
+		if (Preset != _preset || !Mathf.Approximately(OrganicStrength, _organicStrength))
 			return false;
 		if (!Mathf.Approximately(Spacing, _spacing))
 			return false;

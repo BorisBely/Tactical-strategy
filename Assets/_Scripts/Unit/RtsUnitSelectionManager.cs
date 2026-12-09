@@ -77,6 +77,11 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	[SerializeField, Min(0f)] private float m_FormationSpacingSafetyMargin = 0.2f;
 	[Tooltip("Сколько раз можно уменьшить фронт, если строй не помещается на NavMesh.")]
 	[SerializeField, Range(0, 8)] private int m_FormationMaxFrontageReduction = 3;
+	[Header("Formation Presets")]
+	[Tooltip("Клавиша выбора строя при прокрутке колеса (клавиша + колесо).")]
+	[SerializeField] private Key m_FormationPresetKey = Key.X;
+	[Tooltip("Сила органических смещений строя. 0 — строгая сетка, 1 — рассыпной строй.")]
+	[SerializeField, Range(0f, 1f)] private float m_FormationOrganicStrength = 1f;
 	[Tooltip("Порог мёртвой зоны синхронизации темпа, метры.")]
 	[SerializeField, Min(0f)] private float m_GroupSyncDeadzoneMeters = 0.75f;
 	[Tooltip("Период в начале марша, когда синхронизация скорости не применяется.")]
@@ -152,6 +157,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	private Vector3? m_PreviewFormationManualLookPoint;
 	private float m_CurrentFormationSpacing;
 	private int m_CurrentFormationFrontage;
+	private GroupFormationPreset m_CurrentFormationPreset = GroupFormationPreset.Auto;
 	private int m_NextGroupMoveOrderId = 1;
 	private readonly GroupMovePreview m_GroupMovePreview = new GroupMovePreview();
 	private readonly List<Vector3> m_FormationLocalSlotScratch = new List<Vector3>(16);
@@ -501,7 +507,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		Vector3 _point,
 		UnitClickToMove.MoveTier _tier = UnitClickToMove.MoveTier.Walk,
 		bool _enqueue = false,
-		int _waitGroup = 0)
+		int _waitGroup = 0,
+		GroupFormationPreset _preset = GroupFormationPreset.Auto)
 	{
 		if (_units == null)
 			return 0;
@@ -516,6 +523,12 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 		if (valid.Count == 0)
 			return 0;
+
+		if (_preset != GroupFormationPreset.Auto)
+		{
+			m_CurrentFormationPreset = _preset;
+			m_CurrentFormationFrontage = GroupFormationLayout.ResolvePresetFrontage(_preset, valid.Count);
+		}
 
 		FormationLayoutUtility.FormationBuildResult built =
 			BuildFormationLayout(valid, _point, null, _forceRebuildBindings: true);
@@ -5946,9 +5959,23 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			return false;
 
 		float scrollStep = Mathf.Abs(scroll.y) > 1f ? Mathf.Sign(scroll.y) : scroll.y;
+		bool presetMode = Keyboard.current != null &&
+		                  m_FormationPresetKey != Key.None &&
+		                  Keyboard.current[m_FormationPresetKey].isPressed;
 		bool spacingMode = Keyboard.current != null && Keyboard.current.wKey.isPressed;
 
-		if (spacingMode)
+		if (presetMode)
+		{
+			int direction = scrollStep > 0f ? 1 : -1;
+			m_CurrentFormationPreset = GroupFormationLayout.CyclePreset(m_CurrentFormationPreset, direction);
+			if (m_CurrentFormationPreset != GroupFormationPreset.Auto)
+			{
+				m_CurrentFormationFrontage = GroupFormationLayout.ResolvePresetFrontage(
+					m_CurrentFormationPreset,
+					validUnits.Count);
+			}
+		}
+		else if (spacingMode)
 		{
 			float minimum = ResolveMinimumFormationSpacing(validUnits);
 			float maximum = Mathf.Max(minimum, m_FormationLineSpacingMax);
@@ -5959,6 +5986,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		}
 		else
 		{
+			m_CurrentFormationPreset = GroupFormationPreset.Auto;
 			int count = validUnits.Count;
 			int current = ResolveCurrentFormationFrontage(count);
 			int next = Mathf.Clamp(current + (scrollStep > 0f ? 1 : -1), 1, count);
@@ -5973,9 +6001,32 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		int effectiveFrontage = m_GroupMovePreview.EffectiveFrontage > 0
 			? m_GroupMovePreview.EffectiveFrontage
 			: m_CurrentFormationFrontage;
-		int rows = GroupFormationLayout.ResolveRowCount(validUnits.Count, effectiveFrontage);
-		ShowTransientMessage(
-			$"Фронт: {effectiveFrontage}   Рядов: {rows}   Интервал: {ResolveCurrentFormationSpacing(validUnits):F2} м");
+		GroupFormationPreset shownPreset = m_GroupMovePreview.IsBuilt
+			? m_GroupMovePreview.EffectivePreset
+			: m_CurrentFormationPreset;
+		int rows = GroupFormationLayout.ResolvePresetRowCount(
+			shownPreset,
+			validUnits.Count,
+			effectiveFrontage);
+		float spacing = ResolveCurrentFormationSpacing(validUnits);
+
+		if (shownPreset == GroupFormationPreset.Auto)
+		{
+			string label = shownPreset != m_CurrentFormationPreset
+				? "Свободный (сжат)"
+				: "Свободный";
+			ShowTransientMessage(
+				$"Строй: {label}   Фронт: {effectiveFrontage}   Рядов: {rows}   Интервал: {spacing:F2} м");
+		}
+		else
+		{
+			string label = GroupFormationLayout.ResolvePresetLabel(shownPreset);
+			if (shownPreset != m_CurrentFormationPreset)
+				label += " (сжат)";
+			ShowTransientMessage(
+				$"Строй: {label}   Рядов: {rows}   Интервал: {spacing:F2} м");
+		}
+
 		return true;
 	}
 
@@ -6420,7 +6471,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			frontage,
 			m_GroupMovePreview.Spacing,
 			_moveTier,
-			memberIds);
+			memberIds,
+			m_CurrentFormationPreset);
 	}
 
 	private void StartGroupMoveSession(
@@ -6467,7 +6519,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			_frontage,
 			_spacing,
 			_moveTier,
-			new int[0]);
+			new int[0],
+			m_CurrentFormationPreset);
 
 		var session = new GroupMoveSession(order, centroid, GetGroupAreaMask(_units), Time.time);
 		for (int i = 0; i < count; i++)
@@ -7326,7 +7379,9 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			                    _forward,
 			                    false,
 			                    m_GroupPreviewAnchorThreshold,
-			                    m_GroupPreviewForwardThresholdDegrees);
+			                    m_GroupPreviewForwardThresholdDegrees,
+			                    m_CurrentFormationPreset,
+			                    m_FormationOrganicStrength);
 		if (cacheMatches)
 		{
 			return new FormationLayoutUtility.FormationBuildResult(
@@ -7358,7 +7413,9 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			m_FormationMaxFrontageReduction,
 			m_FormationLocalSlotScratch,
 			m_FormationWorldSlotScratch,
-			m_FormationStatusScratch);
+			m_FormationStatusScratch,
+			m_CurrentFormationPreset,
+			m_FormationOrganicStrength);
 
 		EnsureUnitToSlotScratch(count);
 		bool frontageChanged = oldFrontage != frontage ||
@@ -7399,6 +7456,9 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		m_GroupMovePreview.UnitCount = count;
 		m_GroupMovePreview.Frontage = frontage;
 		m_GroupMovePreview.EffectiveFrontage = resolution.EffectiveFrontage;
+		m_GroupMovePreview.Preset = m_CurrentFormationPreset;
+		m_GroupMovePreview.EffectivePreset = resolution.EffectivePreset;
+		m_GroupMovePreview.OrganicStrength = m_FormationOrganicStrength;
 		m_GroupMovePreview.Spacing = _spacing;
 		m_GroupMovePreview.Anchor = _centerPoint;
 		m_GroupMovePreview.Forward = _forward;
@@ -7511,6 +7571,14 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 	private int ResolveCurrentFormationFrontage(int _unitCount)
 	{
+		if (m_CurrentFormationPreset != GroupFormationPreset.Auto)
+		{
+			m_CurrentFormationFrontage = GroupFormationLayout.ResolvePresetFrontage(
+				m_CurrentFormationPreset,
+				Mathf.Max(1, _unitCount));
+			return m_CurrentFormationFrontage;
+		}
+
 		int frontage = m_CurrentFormationFrontage;
 		if (frontage <= 0 || frontage > _unitCount)
 			frontage = GroupFormationLayout.ResolveCompactFrontage(_unitCount);
@@ -7795,6 +7863,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			_unit == null || !UnitFallenStateUtility.IsRtsControllable(_unit));
 
 		m_CurrentFormationFrontage = 0;
+		m_CurrentFormationPreset = GroupFormationPreset.Auto;
 		InvalidateFormationPreviewBindings();
 		PrepareSoloSelectedUnitState();
 		SyncActiveInventoryToSelection();
