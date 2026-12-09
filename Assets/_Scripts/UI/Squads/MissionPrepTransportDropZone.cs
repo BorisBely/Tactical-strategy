@@ -59,7 +59,10 @@ public sealed class MissionPrepTransportDropZone : MonoBehaviour,
 
 		SquadDragHintController.Hide();
 		if (TryAcceptSquad(drag.DraggedSquadId))
+		{
+			drag.NotifyDropAccepted();
 			SetDragHighlight(false, true);
+		}
 	}
 
 	public void OnPointerEnter(PointerEventData _eventData)

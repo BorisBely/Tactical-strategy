@@ -207,10 +207,19 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 	public void OnDrop(PointerEventData _eventData)
 	{
 		SquadDragHintController.Hide();
+
 		SquadSubgroupDrag subgroupDrag = SquadSubgroupDrag.ResolveDragSource(_eventData);
-		if (subgroupDrag != null && TryAcceptSubgroup(subgroupDrag.DraggedSubgroupId))
+		if (subgroupDrag != null)
 		{
-			subgroupDrag.NotifyDropAccepted();
+			if (TryAcceptSubgroup(subgroupDrag.DraggedSubgroupId))
+				subgroupDrag.NotifyDropAccepted();
+
+			SetDragHighlight(false, true);
+			return;
+		}
+
+		if (SquadCardDrag.ResolveDragSource(_eventData) != null)
+		{
 			SetDragHighlight(false, true);
 			return;
 		}
@@ -236,14 +245,22 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 		if (_eventData == null || !_eventData.dragging)
 			return;
 
-		bool valid = true;
 		SquadSubgroupDrag subgroupDrag = SquadSubgroupDrag.ResolveDragSource(_eventData);
-		SquadBoardUnitDrag unitDrag = ResolveUnitDrag(_eventData);
 		if (subgroupDrag != null)
 		{
-			valid = CanAcceptSubgroupPreview(subgroupDrag.DraggedSubgroupId);
+			SetDragHighlight(true, CanAcceptSubgroupPreview(subgroupDrag.DraggedSubgroupId));
+			return;
 		}
-		else if (unitDrag != null)
+
+		if (SquadCardDrag.ResolveDragSource(_eventData) != null)
+		{
+			SetDragHighlight(false, true);
+			return;
+		}
+
+		bool valid = true;
+		SquadBoardUnitDrag unitDrag = ResolveUnitDrag(_eventData);
+		if (unitDrag != null)
 		{
 			valid = CanAcceptUnitPreview(unitDrag.UnitId);
 		}
@@ -277,8 +294,6 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 		SquadBoardUnitDrag drag = _eventData.pointerDrag.GetComponent<SquadBoardUnitDrag>();
 		if (drag == null)
 			drag = _eventData.pointerDrag.GetComponentInParent<SquadBoardUnitDrag>();
-		if (drag == null)
-			drag = _eventData.pointerDrag.GetComponentInChildren<SquadBoardUnitDrag>(true);
 		return drag;
 	}
 
@@ -290,8 +305,6 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 		MissionPrepUnitCellDrag drag = _eventData.pointerDrag.GetComponent<MissionPrepUnitCellDrag>();
 		if (drag == null)
 			drag = _eventData.pointerDrag.GetComponentInParent<MissionPrepUnitCellDrag>();
-		if (drag == null)
-			drag = _eventData.pointerDrag.GetComponentInChildren<MissionPrepUnitCellDrag>(true);
 		return drag;
 	}
 }

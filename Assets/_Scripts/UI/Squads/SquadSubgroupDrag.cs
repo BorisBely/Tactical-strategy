@@ -16,6 +16,7 @@ public sealed class SquadSubgroupDrag : MonoBehaviour,
 
 	private SubgroupId m_SubgroupId;
 	private RectTransform m_SourceRect;
+	private RectTransform m_VisualSource;
 	private Canvas m_Canvas;
 	private RectTransform m_DragVisual;
 	private bool m_Dragging;
@@ -29,8 +30,14 @@ public sealed class SquadSubgroupDrag : MonoBehaviour,
 
 	public void Configure(SquadId _sourceSquadId, SubgroupId _subgroupId)
 	{
+		Configure(_sourceSquadId, _subgroupId, null);
+	}
+
+	public void Configure(SquadId _sourceSquadId, SubgroupId _subgroupId, RectTransform _visualSource)
+	{
 		m_SubgroupId = _subgroupId;
 		m_SourceRect = transform as RectTransform;
+		m_VisualSource = _visualSource;
 	}
 
 	public void NotifyDropAccepted()
@@ -113,10 +120,12 @@ public sealed class SquadSubgroupDrag : MonoBehaviour,
 
 	private void CreateDragVisual()
 	{
-		if (m_SourceRect == null)
+		RectTransform visualSource = m_VisualSource != null ? m_VisualSource : m_SourceRect;
+		if (visualSource == null)
 			return;
 
-		GameObject clone = Instantiate(gameObject, m_Canvas.transform, false);
+		GameObject template = m_VisualSource != null ? m_VisualSource.gameObject : gameObject;
+		GameObject clone = Instantiate(template, m_Canvas.transform, false);
 		clone.name = "SquadSubgroupDragVisual";
 		clone.SetActive(true);
 
@@ -175,7 +184,7 @@ public sealed class SquadSubgroupDrag : MonoBehaviour,
 		m_DragVisual.anchorMin = new Vector2(0.5f, 0.5f);
 		m_DragVisual.anchorMax = new Vector2(0.5f, 0.5f);
 		m_DragVisual.pivot = new Vector2(0.5f, 0.5f);
-		m_DragVisual.sizeDelta = m_SourceRect.rect.size;
+		m_DragVisual.sizeDelta = visualSource.rect.size;
 		m_DragVisual.localScale = Vector3.one;
 		m_DragVisual.localRotation = Quaternion.identity;
 	}
