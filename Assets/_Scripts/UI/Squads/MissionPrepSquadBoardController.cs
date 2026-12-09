@@ -8,9 +8,11 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public sealed class MissionPrepSquadBoardController : MonoBehaviour
 {
-	private const float c_SubgroupWidth = 80f;
-	private const float c_UnitWidth = 36f;
-	private const float c_UnitHeight = 36f;
+	private const float c_SubgroupWidth = 96f;
+	private const float c_UnitWidth = 44f;
+	private const float c_UnitHeight = 44f;
+	private const float c_UnitNameHeight = 14f;
+	private const float c_UnitCellHeight = c_UnitHeight + c_UnitNameHeight;
 	private const float c_UnitSpacing = 2f;
 	private const float c_SquadIconSize = 56f;
 	private const float c_RowPlankWidth = 18f;
@@ -181,6 +183,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 				hash = hash * 31 + squad.UnitCount;
 				hash = hash * 31 + squad.Subgroups.Count;
+				hash = hash * 31 + (squad.DisplayName != null ? squad.DisplayName.GetHashCode() : 0);
 				hash = hash * 31 + (squad.AssignedVehicle.HasValue
 					? squad.AssignedVehicle.Value.GetHashCode()
 					: 0);
@@ -201,6 +204,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 					hash = hash * 31 + subgroup.Id.GetHashCode();
 					hash = hash * 31 + subgroup.UnitCount;
+					hash = hash * 31 + (subgroup.DisplayName != null ? subgroup.DisplayName.GetHashCode() : 0);
 					IReadOnlyList<UnitId> units = subgroup.UnitIds;
 					for (int u = 0; u < units.Count; u++)
 						hash = hash * 31 + units[u].GetHashCode();
@@ -1049,6 +1053,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			_subgroupId => TryDropSubgroupToSquad(_subgroupId, squadId),
 			_subgroupId => PreviewSubgroupToSquad(_subgroupId, squadId));
 
+		BuildSquadHeader(card.transform, _squad);
+
 		GameObject body = CreateBackground("SquadCardBody", card.transform, new Color(0f, 0f, 0f, 0f));
 		HorizontalLayoutGroup bodyLayout = body.AddComponent<HorizontalLayoutGroup>();
 		bodyLayout.spacing = 4f;
@@ -1152,6 +1158,78 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		}
 
 		m_CardById[_squad.Id] = card.transform as RectTransform;
+	}
+
+	private void BuildSquadHeader(Transform _parent, SquadDefinition _squad)
+	{
+		GameObject header = CreateBackground("SquadHeader", _parent, InventoryUiTheme.TitleBar);
+		SetLayout(header, -1f, 22f, true, false);
+
+		HorizontalLayoutGroup layout = header.AddComponent<HorizontalLayoutGroup>();
+		layout.spacing = 4f;
+		layout.padding = new RectOffset(4, 4, 2, 2);
+		layout.childControlWidth = true;
+		layout.childControlHeight = true;
+		layout.childForceExpandWidth = false;
+		layout.childForceExpandHeight = false;
+		layout.childAlignment = TextAnchor.MiddleLeft;
+
+		GameObject chip = CreateBackground("SquadHeaderNumber", header.transform, SquadCellIdleColor);
+		SetLayout(chip, 18f, 18f, false, false);
+		Image chipImage = chip.GetComponent<Image>();
+		if (chipImage != null)
+			chipImage.raycastTarget = false;
+		CreateTextStretch(
+			chip.transform,
+			_squad.DisplayNumber.ToString(),
+			10f,
+			TextAlignmentOptions.Midline,
+			InventoryUiTheme.PrimaryText);
+
+		string displayName = ResolveSquadDisplayName(_squad);
+		TMP_Text nameText = CreateText(
+			header.transform,
+			displayName,
+			11f,
+			TextAlignmentOptions.MidlineLeft,
+			InventoryUiTheme.PrimaryText,
+			true);
+		nameText.overflowMode = TextOverflowModes.Ellipsis;
+
+		CreateText(
+			header.transform,
+			$"{_squad.UnitCount}/{GetEffectiveMaxUnits(_squad)}",
+			9f,
+			TextAlignmentOptions.MidlineRight,
+			InventoryUiTheme.SectionHeaderText,
+			false,
+			46f);
+
+		Button button = header.AddComponent<Button>();
+		button.targetGraphic = header.GetComponent<Image>();
+		ColorBlock colors = button.colors;
+		colors.highlightedColor = InventoryUiTheme.CellHover;
+		colors.pressedColor = InventoryUiTheme.UnitCellSelected;
+		button.colors = colors;
+		button.onClick.AddListener(() => SelectSquad(_squad.Id));
+
+		SquadContextMenuTrigger menu = header.AddComponent<SquadContextMenuTrigger>();
+		menu.Configure(position => ShowSquadMenu(_squad.Id, position));
+
+		UiDescriptionHover hover = header.AddComponent<UiDescriptionHover>();
+		hover.Configure(
+			displayName,
+			$"Отряд {_squad.DisplayNumber} · {_squad.UnitCount} бойцов");
+	}
+
+	private static string ResolveSquadDisplayName(SquadDefinition _squad)
+	{
+		if (_squad == null)
+			return string.Empty;
+
+		return string.IsNullOrWhiteSpace(_squad.DisplayName)
+			? $"Отряд {_squad.DisplayNumber}"
+			: _squad.DisplayName;
 	}
 
 	private void BuildSquadIcon(Transform _parent, SquadDefinition _squad, bool _nested)
@@ -1295,12 +1373,25 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 				_unitId,
 				SquadOperationRequest.MoveUnits(new[] { _unitId }, squadId, subgroupId)));
 
-		Button plate = CreateButton(
+		Button plate;
+		SubgroupDefinition subgroupDefinition = _squad.FindSubgroup(subgroupId);
+		string plateLabel = _subgroup.DisplayNumber.ToString();
+		if (subgroupDefinition != null && !string.IsNullOrWhiteSpace(subgroupDefinition.DisplayName))
+			plateLabel += " · " + subgroupDefinition.DisplayName;
+
+		plate = CreateButton(
 			block.transform,
-			_subgroup.DisplayNumber.ToString(),
+			plateLabel,
 			() => SelectSubgroup(squadId, subgroupId),
 			22f,
 			c_GroupPlateHeight);
+		TMP_Text plateText = plate.GetComponentInChildren<TMP_Text>(true);
+		if (plateText != null)
+		{
+			plateText.fontSize = 9f;
+			plateText.overflowMode = TextOverflowModes.Ellipsis;
+		}
+
 		Image plateImage = plate.GetComponent<Image>();
 		if (plateImage != null)
 			plateImage.color = SquadCellIdleColor;
@@ -1333,7 +1424,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			grid = gridGo.AddComponent<GridLayoutGroup>();
 		grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
 		grid.constraintCount = Mathf.Max(1, _subgroup.GridColumns);
-		grid.cellSize = new Vector2(c_UnitWidth, c_UnitHeight);
+		grid.cellSize = new Vector2(c_UnitWidth, c_UnitCellHeight);
 		grid.spacing = new Vector2(c_UnitSpacing, c_UnitSpacing);
 		grid.padding = new RectOffset(0, 0, 0, 0);
 		grid.childAlignment = TextAnchor.UpperLeft;
@@ -1345,7 +1436,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		SetLayout(
 			gridGo,
 			-1f,
-			rows * c_UnitHeight + Mathf.Max(0, rows - 1) * c_UnitSpacing,
+			rows * c_UnitCellHeight + Mathf.Max(0, rows - 1) * c_UnitSpacing,
 			true,
 			false);
 
@@ -1403,18 +1494,99 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		SquadContextMenuTrigger unitMenu = buttonGo.AddComponent<SquadContextMenuTrigger>();
 		unitMenu.Configure(position => ShowUnitMenu(unitId, squadId, subgroupId, position));
 
+		CreateUnitNameLabel(buttonGo, unitId);
+
 		AddCardSelector(CardSelectorKind.Unit, squadId, subgroupId, _rowIndex, unitId, button);
+	}
+
+	private void CreateUnitNameLabel(GameObject _cell, UnitId _unitId)
+	{
+		string displayName = ResolveUnitName(_unitId);
+
+		GameObject band = CreateBackground(
+			"UnitNameBand",
+			_cell.transform,
+			new Color(0f, 0f, 0f, 0.35f));
+		Image bandImage = band.GetComponent<Image>();
+		if (bandImage != null)
+			bandImage.raycastTarget = false;
+
+		RectTransform bandRect = band.transform as RectTransform;
+		bandRect.anchorMin = new Vector2(0f, 0f);
+		bandRect.anchorMax = new Vector2(1f, 0f);
+		bandRect.pivot = new Vector2(0.5f, 0f);
+		bandRect.anchoredPosition = Vector2.zero;
+		bandRect.sizeDelta = new Vector2(0f, c_UnitNameHeight);
+		LayoutElement bandLayout = band.AddComponent<LayoutElement>();
+		bandLayout.ignoreLayout = true;
+
+		GameObject textGo = new GameObject("UnitName", typeof(RectTransform));
+		textGo.transform.SetParent(band.transform, false);
+		TextMeshProUGUI text = textGo.AddComponent<TextMeshProUGUI>();
+		text.text = displayName;
+		text.fontSize = 8f;
+		text.enableAutoSizing = true;
+		text.fontSizeMin = 6f;
+		text.fontSizeMax = 8f;
+		text.alignment = TextAlignmentOptions.Midline;
+		text.color = InventoryUiTheme.PrimaryText;
+		text.raycastTarget = false;
+		text.enableWordWrapping = false;
+		text.overflowMode = TextOverflowModes.Ellipsis;
+
+		RectTransform textRect = textGo.transform as RectTransform;
+		textRect.anchorMin = Vector2.zero;
+		textRect.anchorMax = Vector2.one;
+		textRect.offsetMin = new Vector2(1f, 0f);
+		textRect.offsetMax = new Vector2(-1f, 0f);
+
+		UiDescriptionHover hover = _cell.AddComponent<UiDescriptionHover>();
+		hover.Configure(
+			displayName,
+			BuildUnitHoverDescription(_unitId, displayName),
+			_cell.transform as RectTransform);
+	}
+
+	private static string BuildUnitHoverDescription(UnitId _unitId, string _callsign)
+	{
+		if (!UnitPersistentId.TryResolve(_unitId, out GameObject unitRoot) || unitRoot == null)
+			return string.Empty;
+
+		List<string> parts = new List<string>(3);
+		string fullName = UnitCellDisplayBinder.ResolveUnitName(unitRoot);
+		if (!string.IsNullOrWhiteSpace(fullName)
+		    && !string.Equals(fullName, _callsign, StringComparison.OrdinalIgnoreCase))
+			parts.Add(fullName);
+
+		string rank = UnitCellDisplayBinder.ResolveRankName(unitRoot);
+		if (!string.IsNullOrWhiteSpace(rank))
+			parts.Add(rank);
+
+		string preset = UnitCellDisplayBinder.ResolvePresetName(unitRoot);
+		if (!string.IsNullOrWhiteSpace(preset))
+			parts.Add(preset);
+
+		return string.Join(" · ", parts);
 	}
 
 	private void CreateEmptySlot(Transform _parent, SquadDefinition _squad, SquadSubgroupProjection _subgroup)
 	{
 		GameObject slot = CreateBackground("EmptySlot", _parent, new Color(1f, 1f, 1f, 0.06f));
-		CreateTextStretch(
-			slot.transform,
-			"+",
-			16f,
-			TextAlignmentOptions.Midline,
-			InventoryUiTheme.SectionHeaderText);
+		GameObject plus = new GameObject("Plus", typeof(RectTransform));
+		plus.transform.SetParent(slot.transform, false);
+		RectTransform plusRect = plus.transform as RectTransform;
+		plusRect.anchorMin = new Vector2(0f, c_UnitNameHeight / c_UnitCellHeight);
+		plusRect.anchorMax = Vector2.one;
+		plusRect.offsetMin = Vector2.zero;
+		plusRect.offsetMax = Vector2.zero;
+
+		TextMeshProUGUI plusText = plus.AddComponent<TextMeshProUGUI>();
+		plusText.text = "+";
+		plusText.fontSize = 16f;
+		plusText.alignment = TextAlignmentOptions.Midline;
+		plusText.color = InventoryUiTheme.SectionHeaderText;
+		plusText.raycastTarget = false;
+		plusText.enableWordWrapping = false;
 		SquadId squadId = _squad.Id;
 		SubgroupId subgroupId = _subgroup.Id;
 		MissionPrepSquadBoardDropZone zone = slot.AddComponent<MissionPrepSquadBoardDropZone>();

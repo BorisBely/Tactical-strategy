@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -61,6 +62,125 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 
 		Assert.That(SquadSystem.Instance.Repository.Count, Is.EqualTo(1));
 		Assert.That(board.BuiltCardCount, Is.EqualTo(1));
+	}
+
+	[UnityTest]
+	public IEnumerator Board_CardShowsSquadNameUnitLabelsAndSubgroupName()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 60 && spawner.UnitCells.Count < 2; i++)
+			yield return null;
+
+		List<UnitId> units = new List<UnitId>(2);
+		for (int i = 0; i < spawner.UnitCells.Count && units.Count < 2; i++)
+		{
+			MissionPrepUnitCellView cell = spawner.UnitCells[i];
+			if (cell != null && cell.BoundUnitRoot != null && !cell.IsVehicleCell)
+				units.Add(UnitPersistentId.EnsureFor(cell.BoundUnitRoot));
+		}
+
+		Assert.That(units.Count, Is.EqualTo(2));
+
+		SquadSystem system = SquadSystem.Instance;
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(units)).IsSuccess, Is.True);
+
+		SquadDefinition squad = system.Repository.GetSquadAt(0);
+		Assert.That(squad, Is.Not.Null);
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.SetIdentity(squad.Id, squad.DisplayNumber, "Альфа")).IsSuccess, Is.True);
+
+		SubgroupId subgroupId = squad.Subgroups[0].Id;
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.SetSubgroupIdentity(squad.Id, subgroupId, "Штурм")).IsSuccess, Is.True);
+		yield return null;
+
+		Assert.That(board.TryGetCardRoot(squad.Id, out RectTransform cardRoot), Is.True);
+
+		Transform header = FindChildByName(cardRoot, "SquadHeader");
+		Assert.That(header, Is.Not.Null);
+
+		bool headerHasName = false;
+		TextMeshProUGUI[] headerTexts = header.GetComponentsInChildren<TextMeshProUGUI>(true);
+		for (int i = 0; i < headerTexts.Length; i++)
+		{
+			if (headerTexts[i] != null && headerTexts[i].text == "Альфа")
+				headerHasName = true;
+		}
+
+		Assert.That(headerHasName, Is.True, "squad header must show DisplayName");
+
+		List<string> labels = new List<string>(2);
+		TextMeshProUGUI[] texts = cardRoot.GetComponentsInChildren<TextMeshProUGUI>(true);
+		for (int i = 0; i < texts.Length; i++)
+		{
+			if (texts[i] != null && texts[i].name == "UnitName" && !string.IsNullOrWhiteSpace(texts[i].text))
+				labels.Add(texts[i].text);
+		}
+
+		Assert.That(labels.Count, Is.EqualTo(2), "each mission unit cell must have a name label");
+		for (int i = 0; i < units.Count; i++)
+		{
+			Assert.That(UnitPersistentId.TryResolve(units[i], out GameObject unitRoot), Is.True);
+			UnitRosterDisplayState roster = unitRoot.GetComponent<UnitRosterDisplayState>();
+			Assert.That(roster, Is.Not.Null);
+			Assert.That(labels, Does.Contain(roster.DisplayName), "unit label must show roster callsign");
+		}
+
+		Transform emptySlot = FindChildByName(cardRoot, "EmptySlot");
+		Assert.That(emptySlot, Is.Not.Null);
+		TextMeshProUGUI[] emptyTexts = emptySlot.GetComponentsInChildren<TextMeshProUGUI>(true);
+		for (int i = 0; i < emptyTexts.Length; i++)
+			Assert.That(emptyTexts[i].name, Is.Not.EqualTo("UnitName"));
+
+		Transform subgroupRoot = FindChildByName(cardRoot, "Subgroup_1");
+		Assert.That(subgroupRoot, Is.Not.Null);
+		Transform plate = FindChildByName(subgroupRoot, "1 · ШтурмButton");
+		Assert.That(plate, Is.Not.Null, "subgroup plate must show DisplayName");
+	}
+
+	[UnityTest]
+	public IEnumerator Board_SquadHeader_FallsBackToNumberWhenUnnamed()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		board.CreateSquadDraft();
+		yield return null;
+
+		SquadDefinition squad = SquadSystem.Instance.Repository.GetSquadAt(0);
+		Assert.That(squad, Is.Not.Null);
+		Assert.That(board.TryGetCardRoot(squad.Id, out RectTransform cardRoot), Is.True);
+
+		Transform header = FindChildByName(cardRoot, "SquadHeader");
+		Assert.That(header, Is.Not.Null);
+
+		string expected = $"Отряд {squad.DisplayNumber}";
+		bool found = false;
+		TextMeshProUGUI[] texts = header.GetComponentsInChildren<TextMeshProUGUI>(true);
+		for (int i = 0; i < texts.Length; i++)
+		{
+			if (texts[i] != null && texts[i].text == expected)
+				found = true;
+		}
+
+		Assert.That(found, Is.True, "unnamed squad header must fall back to Отряд N");
 	}
 
 	[UnityTest]
@@ -747,7 +867,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(rowAdd.GetComponent<MissionPrepSquadBoardDropZone>(), Is.Not.Null);
 		LayoutElement rowAddLayout = rowAdd.GetComponent<LayoutElement>();
 		Assert.That(rowAddLayout, Is.Not.Null);
-		Assert.That(rowAddLayout.preferredWidth, Is.EqualTo(80f).Within(0.5f));
+		Assert.That(rowAddLayout.preferredWidth, Is.EqualTo(96f).Within(0.5f));
 		Assert.That(FindChildByName(cardRoot, "NewSubgroupDrop"), Is.Null);
 
 		Transform vehicleAdd = FindChildByName(cardRoot, "AddVehicleButton");
@@ -1378,7 +1498,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(addSubgroup.IsChildOf(squadRows), Is.True);
 		RectTransform addSubgroupRect = addSubgroup as RectTransform;
 		Assert.That(addSubgroupRect, Is.Not.Null);
-		Assert.That(addSubgroupRect.rect.width, Is.EqualTo(80f).Within(0.5f));
+		Assert.That(addSubgroupRect.rect.width, Is.EqualTo(96f).Within(0.5f));
 		Assert.That(addSubgroupRect.rect.width, Is.EqualTo(addSubgroupRect.rect.height).Within(0.5f));
 	}
 
