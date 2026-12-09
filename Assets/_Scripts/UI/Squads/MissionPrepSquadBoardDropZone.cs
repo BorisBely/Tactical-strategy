@@ -20,17 +20,8 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 	private Func<MissionPrepUnitCellView, bool> m_PreviewCell;
 	private Func<UnitId, bool> m_PreviewUnit;
 	private Func<SubgroupId, bool> m_PreviewSubgroup;
-	private Image m_Background;
-	private Color m_NormalColor = Color.white;
-	private Color m_ActiveColor = new Color(0.3f, 0.55f, 0.38f, 1f);
-	private Color m_InvalidColor = new Color(0.8f, 0.25f, 0.2f, 1f);
-	private bool m_Highlighted;
 	private Image m_InsertionLine;
 	private Image m_HighlightOverlay;
-
-	private const string c_HighlightOverlayName = "SquadDropHighlightOverlay";
-	private static readonly Color s_ValidOverlayColor = new Color(0.3f, 0.55f, 0.38f, 0.3f);
-	private static readonly Color s_InvalidOverlayColor = new Color(0.8f, 0.25f, 0.2f, 0.26f);
 
 	public void Configure(
 		Func<MissionPrepUnitCellView, bool> _acceptCell,
@@ -49,10 +40,7 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 		m_PreviewUnit = _previewUnit;
 		m_PreviewSubgroup = _previewSubgroup;
 		EnsureInsertionLine();
-		EnsureHighlightOverlay();
-		m_Background = GetComponent<Image>();
-		if (m_Background != null)
-			m_NormalColor = m_Background.color;
+		m_HighlightOverlay = SquadDropHighlightVisual.Ensure(transform);
 	}
 
 	public bool TryAccept(MissionPrepUnitCellView _cell)
@@ -108,65 +96,18 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 
 	public void SetDragHighlight(bool _active, bool _valid)
 	{
-		m_Highlighted = _active;
-		if (m_Background != null)
-		{
-			m_Background.color = _active
-				? (_valid ? m_ActiveColor : m_InvalidColor)
-				: m_NormalColor;
-		}
-
-		EnsureHighlightOverlay();
-		if (m_HighlightOverlay != null)
-		{
-			if (_active)
-				m_HighlightOverlay.color = _valid ? s_ValidOverlayColor : s_InvalidOverlayColor;
-
-			if (m_HighlightOverlay.gameObject.activeSelf != _active)
-				m_HighlightOverlay.gameObject.SetActive(_active);
-		}
+		if (_active && m_HighlightOverlay == null)
+			m_HighlightOverlay = SquadDropHighlightVisual.Ensure(transform);
 
 		if (m_InsertionLine != null)
 		{
 			m_InsertionLine.gameObject.SetActive(_active && _valid);
-			m_InsertionLine.color = new Color(0.42f, 0.85f, 0.5f, 0.95f);
+			m_InsertionLine.color = SquadDropHighlightVisual.ValidColor;
+			if (_active && _valid)
+				m_InsertionLine.transform.SetAsLastSibling();
 		}
-	}
 
-	private void EnsureHighlightOverlay()
-	{
-		if (m_HighlightOverlay != null)
-			return;
-
-		Transform existing = transform.Find(c_HighlightOverlayName);
-		GameObject overlayGo = existing != null
-			? existing.gameObject
-			: new GameObject(c_HighlightOverlayName, typeof(RectTransform), typeof(Image));
-
-		if (existing == null)
-			overlayGo.transform.SetParent(transform, false);
-
-		RectTransform rect = overlayGo.transform as RectTransform;
-		rect.anchorMin = Vector2.zero;
-		rect.anchorMax = Vector2.one;
-		rect.pivot = new Vector2(0.5f, 0.5f);
-		rect.offsetMin = Vector2.zero;
-		rect.offsetMax = Vector2.zero;
-		rect.SetAsFirstSibling();
-
-		LayoutElement layout = overlayGo.GetComponent<LayoutElement>();
-		if (layout == null)
-			layout = overlayGo.AddComponent<LayoutElement>();
-		layout.ignoreLayout = true;
-
-		m_HighlightOverlay = overlayGo.GetComponent<Image>();
-		if (m_HighlightOverlay == null)
-			m_HighlightOverlay = overlayGo.AddComponent<Image>();
-
-		InventorySlotUiUtility.EnsureImageCanRenderSolidColor(m_HighlightOverlay);
-		m_HighlightOverlay.raycastTarget = false;
-		m_HighlightOverlay.color = s_ValidOverlayColor;
-		overlayGo.SetActive(false);
+		SquadDropHighlightVisual.Apply(m_HighlightOverlay, _active, _valid);
 	}
 
 	private void EnsureInsertionLine()
@@ -199,7 +140,7 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 		lineLayout.ignoreLayout = true;
 
 		InventorySlotUiUtility.EnsureImageCanRenderSolidColor(m_InsertionLine);
-		m_InsertionLine.color = new Color(0.42f, 0.85f, 0.5f, 0.95f);
+		m_InsertionLine.color = SquadDropHighlightVisual.ValidColor;
 		m_InsertionLine.raycastTarget = false;
 		lineGo.SetActive(false);
 	}
@@ -258,20 +199,16 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 			return;
 		}
 
-		bool valid = true;
 		SquadBoardUnitDrag unitDrag = ResolveUnitDrag(_eventData);
 		if (unitDrag != null)
 		{
-			valid = CanAcceptUnitPreview(unitDrag.UnitId);
-		}
-		else
-		{
-			MissionPrepUnitCellDrag cellDrag = ResolveCellDrag(_eventData);
-			if (cellDrag != null)
-				valid = CanAcceptPreview(cellDrag.Cell);
+			SetDragHighlight(true, CanAcceptUnitPreview(unitDrag.UnitId));
+			return;
 		}
 
-		SetDragHighlight(true, valid);
+		MissionPrepUnitCellDrag cellDrag = ResolveCellDrag(_eventData);
+		if (cellDrag != null)
+			SetDragHighlight(true, CanAcceptPreview(cellDrag.Cell));
 	}
 
 	public void OnPointerExit(PointerEventData _eventData)
@@ -306,5 +243,76 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 		if (drag == null)
 			drag = _eventData.pointerDrag.GetComponentInParent<MissionPrepUnitCellDrag>();
 		return drag;
+	}
+}
+
+/// <summary>
+/// Единый неконфликтующий слой drop-подсветки: не меняет цвет фона или Button,
+/// а рисует приглушённую заливку и чёткую рамку поверх всего содержимого цели.
+/// </summary>
+internal static class SquadDropHighlightVisual
+{
+	private const string c_OverlayName = "SquadDropHighlightOverlay";
+
+	internal static readonly Color ValidColor = new Color(0.42f, 0.85f, 0.5f, 0.95f);
+	internal static readonly Color InvalidColor = new Color(0.95f, 0.35f, 0.3f, 0.95f);
+
+	internal static Image Ensure(Transform _host)
+	{
+		if (_host == null)
+			return null;
+
+		Transform existing = _host.Find(c_OverlayName);
+		GameObject overlayGo = existing != null
+			? existing.gameObject
+			: new GameObject(c_OverlayName, typeof(RectTransform), typeof(Image));
+
+		if (existing == null)
+			overlayGo.transform.SetParent(_host, false);
+
+		RectTransform rect = overlayGo.transform as RectTransform;
+		rect.anchorMin = Vector2.zero;
+		rect.anchorMax = Vector2.one;
+		rect.pivot = new Vector2(0.5f, 0.5f);
+		rect.offsetMin = Vector2.zero;
+		rect.offsetMax = Vector2.zero;
+
+		LayoutElement layout = overlayGo.GetComponent<LayoutElement>();
+		if (layout == null)
+			layout = overlayGo.AddComponent<LayoutElement>();
+		layout.ignoreLayout = true;
+
+		Image image = overlayGo.GetComponent<Image>();
+		if (image == null)
+			image = overlayGo.AddComponent<Image>();
+		InventorySlotUiUtility.EnsureImageCanRenderSolidColor(image);
+		image.raycastTarget = false;
+
+		Outline outline = overlayGo.GetComponent<Outline>();
+		if (outline == null)
+			outline = overlayGo.AddComponent<Outline>();
+		outline.effectDistance = new Vector2(1.5f, -1.5f);
+		outline.useGraphicAlpha = false;
+
+		overlayGo.SetActive(false);
+		return image;
+	}
+
+	internal static void Apply(Image _overlay, bool _active, bool _valid)
+	{
+		if (_overlay == null)
+			return;
+
+		Color frameColor = _valid ? ValidColor : InvalidColor;
+		_overlay.color = new Color(frameColor.r, frameColor.g, frameColor.b, 0.12f);
+
+		Outline outline = _overlay.GetComponent<Outline>();
+		if (outline != null)
+			outline.effectColor = frameColor;
+
+		if (_active)
+			_overlay.transform.SetAsLastSibling();
+		if (_overlay.gameObject.activeSelf != _active)
+			_overlay.gameObject.SetActive(_active);
 	}
 }

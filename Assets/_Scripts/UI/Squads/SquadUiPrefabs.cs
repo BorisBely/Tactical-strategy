@@ -2,9 +2,6 @@ using UnityEngine;
 
 public static class SquadUiPrefabs
 {
-	public const string OverlayCard = "Squads/SquadOverlayCard";
-	public const string OverlaySubgroup = "Squads/SquadOverlaySubgroup";
-	public const string OverlayUnit = "Squads/SquadOverlayUnit";
 	public const string MissionPrepCard = "Squads/MissionPrepSquadCard";
 	public const string MissionPrepSubgroup = "Squads/MissionPrepSubgroup";
 	public const string MissionPrepUnit = "Squads/MissionPrepUnit";

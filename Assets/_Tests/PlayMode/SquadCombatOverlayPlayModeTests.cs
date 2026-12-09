@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -87,6 +88,48 @@ public sealed class SquadCombatOverlayPlayModeTests
 		Assert.That(system.Selection.GetSquadState(system.Repository.GetSquadAt(0).Id),
 			Is.EqualTo(SquadSelectionState.Full));
 		Assert.That(RtsUnitSelectionManager.Instance.SelectedUnitCount, Is.EqualTo(2));
+	}
+
+	[UnityTest]
+	public IEnumerator Overlay_CardUsesMissionPrepLayout()
+	{
+		RtsUnitMember firstUnit = SpawnUnit(new Vector3(0f, 0f, -8f));
+		RtsUnitMember secondUnit = SpawnUnit(new Vector3(3f, 0f, -8f));
+		yield return null;
+		yield return null;
+
+		SquadSystem system = SquadSystem.Instance;
+		UnitId firstId = system.EnsureUnitId(firstUnit);
+		UnitId secondId = system.EnsureUnitId(secondUnit);
+
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { firstId, secondId })).IsSuccess, Is.True);
+
+		SquadCombatOverlayController overlay =
+			Object.FindAnyObjectByType<SquadCombatOverlayController>(FindObjectsInactive.Include);
+		Assert.That(overlay, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !overlay.IsInitialized; i++)
+			yield return null;
+
+		SquadId squadId = system.Repository.GetSquadAt(0).Id;
+		Assert.That(overlay.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
+
+		Assert.That(FindChildByName(cardRoot, "SquadCardHeader"), Is.Not.Null);
+		Assert.That(FindChildByName(cardRoot, "SquadIcon"), Is.Not.Null);
+		Assert.That(FindChildByName(cardRoot, "SubgroupPlate"), Is.Not.Null);
+
+		Transform unitButton = FindChildByName(cardRoot, "UnitButton");
+		Assert.That(unitButton, Is.Not.Null);
+		Assert.That(FindChildByName(unitButton, "UnitName"), Is.Not.Null);
+
+		RectTransform unitRect = unitButton as RectTransform;
+		Assert.That(unitRect.rect.width, Is.EqualTo(44f).Within(0.5f));
+		Assert.That(unitRect.rect.height, Is.EqualTo(44f).Within(0.5f));
+
+		TextMeshProUGUI callsign = FindChildByName(unitButton, "UnitName").GetComponent<TextMeshProUGUI>();
+		Assert.That(callsign, Is.Not.Null);
+		Assert.That(callsign.text, Is.Not.Empty);
 	}
 
 	[UnityTest]
@@ -393,8 +436,21 @@ public sealed class SquadCombatOverlayPlayModeTests
 			_root.GetComponentsInChildren<SquadCombatOverlayDropZone>(true);
 		for (int i = 0; i < zones.Length; i++)
 		{
-			if (zones[i].transform.name == _name)
+			if (zones[i].transform.name == _name
+			    || zones[i].transform.name.StartsWith(_name + "_", System.StringComparison.Ordinal))
 				return zones[i];
+		}
+
+		return null;
+	}
+
+	private static Transform FindChildByName(Transform _root, string _name)
+	{
+		Transform[] children = _root.GetComponentsInChildren<Transform>(true);
+		for (int i = 0; i < children.Length; i++)
+		{
+			if (children[i].name == _name)
+				return children[i];
 		}
 
 		return null;

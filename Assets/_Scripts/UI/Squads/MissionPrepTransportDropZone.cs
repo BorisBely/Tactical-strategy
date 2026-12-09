@@ -13,19 +13,14 @@ public sealed class MissionPrepTransportDropZone : MonoBehaviour,
 	private Func<SquadId, bool> m_Accept;
 	private Func<SquadId, bool> m_Preview;
 	private MissionPrepSquadBoardDropZone m_Fallback;
-	private Image m_Background;
-	private Color m_NormalColor = Color.white;
-	private static readonly Color s_ValidColor = new Color(0.3f, 0.55f, 0.38f, 1f);
-	private static readonly Color s_InvalidColor = new Color(0.8f, 0.25f, 0.2f, 1f);
+	private Image m_HighlightOverlay;
 
 	public void Configure(Func<SquadId, bool> _accept, Func<SquadId, bool> _preview = null)
 	{
 		m_Accept = _accept;
 		m_Preview = _preview;
 		m_Fallback = GetComponentInParent<MissionPrepSquadBoardDropZone>();
-		m_Background = GetComponent<Image>();
-		if (m_Background != null)
-			m_NormalColor = m_Background.color;
+		m_HighlightOverlay = SquadDropHighlightVisual.Ensure(transform);
 	}
 
 	public bool TryAcceptSquad(SquadId _squadId)
@@ -40,12 +35,10 @@ public sealed class MissionPrepTransportDropZone : MonoBehaviour,
 
 	public void SetDragHighlight(bool _active, bool _valid)
 	{
-		if (m_Background == null)
-			return;
+		if (_active && m_HighlightOverlay == null)
+			m_HighlightOverlay = SquadDropHighlightVisual.Ensure(transform);
 
-		m_Background.color = _active
-			? (_valid ? s_ValidColor : s_InvalidColor)
-			: m_NormalColor;
+		SquadDropHighlightVisual.Apply(m_HighlightOverlay, _active, _valid);
 	}
 
 	public void OnDrop(PointerEventData _eventData)
@@ -84,5 +77,10 @@ public sealed class MissionPrepTransportDropZone : MonoBehaviour,
 	{
 		SetDragHighlight(false, true);
 		m_Fallback?.OnPointerExit(_eventData);
+	}
+
+	private void OnDisable()
+	{
+		SetDragHighlight(false, true);
 	}
 }

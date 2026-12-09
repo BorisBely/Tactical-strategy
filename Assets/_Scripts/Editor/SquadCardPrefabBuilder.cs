@@ -13,9 +13,6 @@ public static class SquadCardPrefabBuilder
 	{
 		EnsureFolder();
 
-		BuildOverlayCard();
-		BuildOverlaySubgroup();
-		BuildOverlayUnit();
 		BuildMissionPrepCard();
 		BuildMissionPrepSubgroup();
 		BuildMissionPrepUnit();
@@ -23,79 +20,6 @@ public static class SquadCardPrefabBuilder
 		AssetDatabase.SaveAssets();
 		AssetDatabase.Refresh();
 		Debug.Log("Squad card prefabs rebuilt in " + c_Folder);
-	}
-
-	private static void BuildOverlayCard()
-	{
-		GameObject root = CreateImageRoot(
-			"SquadOverlayCard",
-			new Color(0.13f, 0.13f, 0.13f, 0.96f),
-			new Vector2(236f, 100f));
-
-		VerticalLayoutGroup layout = root.AddComponent<VerticalLayoutGroup>();
-		layout.spacing = 3f;
-		layout.padding = new RectOffset(3, 3, 3, 3);
-		layout.childControlWidth = true;
-		layout.childControlHeight = false;
-		layout.childForceExpandWidth = true;
-		layout.childForceExpandHeight = false;
-
-		ContentSizeFitter fitter = root.AddComponent<ContentSizeFitter>();
-		fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-		fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-		Save(root, "SquadOverlayCard");
-	}
-
-	private static void BuildOverlaySubgroup()
-	{
-		GameObject root = CreateImageRoot(
-			"SquadOverlaySubgroup",
-			InventoryUiTheme.UnitCellNormal,
-			new Vector2(54f, 60f));
-
-		VerticalLayoutGroup layout = root.AddComponent<VerticalLayoutGroup>();
-		layout.spacing = 2f;
-		layout.padding = new RectOffset(2, 2, 2, 2);
-		layout.childControlWidth = true;
-		layout.childControlHeight = false;
-		layout.childForceExpandWidth = true;
-		layout.childForceExpandHeight = false;
-
-		ContentSizeFitter fitter = root.AddComponent<ContentSizeFitter>();
-		fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-		fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-		LayoutElement element = root.AddComponent<LayoutElement>();
-		element.preferredWidth = 54f;
-		element.minWidth = 54f;
-		element.flexibleWidth = 0f;
-
-		CreateGrid(root.transform, 2, new Vector2(24f, 24f), new Vector2(2f, 2f));
-		Save(root, "SquadOverlaySubgroup");
-	}
-
-	private static void BuildOverlayUnit()
-	{
-		GameObject root = CreateImageRoot(
-			"SquadOverlayUnit",
-			InventoryUiTheme.CellBackground,
-			new Vector2(24f, 24f));
-
-		Button button = root.AddComponent<Button>();
-		button.targetGraphic = root.GetComponent<Image>();
-		ColorBlock colors = button.colors;
-		colors.highlightedColor = InventoryUiTheme.CellHover;
-		colors.pressedColor = InventoryUiTheme.UnitCellSelected;
-		button.colors = colors;
-
-		Outline outline = root.AddComponent<Outline>();
-		outline.effectDistance = new Vector2(1f, -1f);
-		outline.effectColor = new Color(0f, 0f, 0f, 0f);
-		outline.useGraphicAlpha = true;
-
-		CreateLabel(root.transform, "0", 10f);
-		Save(root, "SquadOverlayUnit");
 	}
 
 	private static void BuildMissionPrepCard()
@@ -128,26 +52,27 @@ public static class SquadCardPrefabBuilder
 		GameObject root = CreateImageRoot(
 			"MissionPrepSubgroup",
 			InventoryUiTheme.UnitCellNormal,
-			new Vector2(122f, 70f));
+			new Vector2(96f, 116f));
 
 		VerticalLayoutGroup layout = root.AddComponent<VerticalLayoutGroup>();
 		layout.spacing = 2f;
-		layout.padding = new RectOffset(3, 3, 2, 2);
+		layout.padding = new RectOffset(3, 3, 3, 3);
 		layout.childControlWidth = true;
-		layout.childControlHeight = false;
+		layout.childControlHeight = true;
 		layout.childForceExpandWidth = true;
 		layout.childForceExpandHeight = false;
+		layout.childAlignment = TextAnchor.UpperCenter;
 
 		ContentSizeFitter fitter = root.AddComponent<ContentSizeFitter>();
 		fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
 		fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
 		LayoutElement element = root.AddComponent<LayoutElement>();
-		element.preferredWidth = 122f;
-		element.minWidth = 122f;
+		element.preferredWidth = 96f;
+		element.minWidth = 96f;
 		element.flexibleWidth = 0f;
 
-		CreateGrid(root.transform, 2, new Vector2(56f, 22f), new Vector2(2f, 2f));
+		CreateGrid(root.transform, 2, new Vector2(44f, 44f), new Vector2(2f, 2f));
 		Save(root, "MissionPrepSubgroup");
 	}
 
@@ -156,7 +81,7 @@ public static class SquadCardPrefabBuilder
 		GameObject root = CreateImageRoot(
 			"MissionPrepUnit",
 			InventoryUiTheme.CellBackground,
-			new Vector2(56f, 22f));
+			new Vector2(44f, 44f));
 
 		Button button = root.AddComponent<Button>();
 		button.targetGraphic = root.GetComponent<Image>();

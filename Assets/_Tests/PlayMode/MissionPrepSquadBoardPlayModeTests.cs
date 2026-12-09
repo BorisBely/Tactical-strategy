@@ -159,7 +159,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		ExecuteEvents.Execute(unitDrag.gameObject, click, ExecuteEvents.pointerClickHandler);
 
 		Assert.That(SquadContextMenuController.IsVisible, Is.True);
-		Assert.That(SquadContextMenuController.TryClickItem("Р’ СЂРµР·РµСЂРІ"), Is.True);
+		Assert.That(SquadContextMenuController.TryClickItem("В резерв"), Is.True);
 		yield return null;
 
 		Assert.That(system.Repository.GetSquad(squadId).UnitCount, Is.EqualTo(1));
@@ -342,7 +342,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 			position = ScreenPoint(cardRoot)
 		};
 		ExecuteEvents.Execute(cardRoot.gameObject, rightClick, ExecuteEvents.pointerClickHandler);
-		Assert.That(SquadContextMenuController.TryClickItem("РќРѕРјРµСЂ +1"), Is.True);
+		Assert.That(SquadContextMenuController.TryClickItem("Номер +1"), Is.True);
 		yield return null;
 		Assert.That(system.Repository.GetSquad(squadId).DisplayNumber, Is.EqualTo(originalNumber + 1));
 
@@ -602,7 +602,10 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(emptySlot, Is.Not.Null);
 		Assert.That(group.GetComponent<Image>().color, Is.EqualTo(MissionPrepSquadBoardController.SquadCellBackgroundColor));
 		Assert.That(unitButton.GetComponent<Image>().color, Is.EqualTo(MissionPrepSquadBoardController.SquadCellIdleColor));
-		Assert.That(emptySlot.GetComponent<Image>().color.a, Is.EqualTo(0f));
+		Assert.That(emptySlot.GetComponent<Image>().color.a, Is.GreaterThan(0f));
+		Assert.That(emptySlot.GetComponent<Image>().color.a, Is.LessThan(0.1f));
+		Assert.That(FindChildByName(cardRoot, "SquadCardHeader"), Is.Not.Null);
+		Assert.That(FindChildByName(unitButton, "UnitName"), Is.Not.Null);
 
 		Button unitButtonComponent = unitButton.GetComponent<Button>();
 		Assert.That(unitButtonComponent, Is.Not.Null);
@@ -641,7 +644,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(vehicleCell.UnitNameText, Is.Not.Null);
 		Assert.That(vehicleCell.UnitNameText.text, Is.EqualTo(expectedName));
 		Assert.That(vehicleCell.UnitPresetText, Is.Not.Null);
-		Assert.That(vehicleCell.UnitPresetText.text, Does.Contain("РјРµСЃС‚"));
+		Assert.That(vehicleCell.UnitPresetText.text, Does.Contain("мест"));
 
 		SquadSystem system = SquadSystem.Instance;
 		UnitId unitId = UnitPersistentId.EnsureFor(unitCell.BoundUnitRoot);
@@ -668,7 +671,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 
 			if (texts[i].text == expectedName)
 				nameFound = true;
-			if (!string.IsNullOrEmpty(texts[i].text) && texts[i].text.Contains("РјРµСЃС‚"))
+			if (!string.IsNullOrEmpty(texts[i].text) && texts[i].text.Contains("мест"))
 				seatsFound = true;
 		}
 
@@ -1079,7 +1082,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(rowAdd.GetComponent<MissionPrepSquadBoardDropZone>(), Is.Not.Null);
 		LayoutElement rowAddLayout = rowAdd.GetComponent<LayoutElement>();
 		Assert.That(rowAddLayout, Is.Not.Null);
-		Assert.That(rowAddLayout.preferredWidth, Is.EqualTo(80f).Within(0.5f));
+		Assert.That(rowAddLayout.preferredWidth, Is.EqualTo(96f).Within(0.5f));
 		Assert.That(FindChildByName(cardRoot, "NewSubgroupDrop"), Is.Null);
 
 		Transform vehicleAdd = FindChildByName(cardRoot, "AddVehicleButton");
@@ -1155,24 +1158,33 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 
 		Transform icon = FindChildByName(guestCard, "SquadIcon");
 		Assert.That(icon, Is.Not.Null);
-		SquadCardDrag source = icon.GetComponent<SquadCardDrag>();
-		Assert.That(source, Is.Not.Null);
+		Assert.That(icon.GetComponent<SquadCardDrag>(), Is.Null);
+		SquadCardDrag source = guestCard.GetComponent<SquadCardDrag>();
+		Assert.That(source, Is.Not.Null, "whole card root must own squad dragging");
 
-		Vector2 start = ScreenPoint(icon as RectTransform);
+		Transform header = FindChildByName(guestCard, "SquadCardHeader");
+		Assert.That(header, Is.Not.Null);
+		Vector2 start = ScreenPoint(header as RectTransform);
 		PointerEventData data = new PointerEventData(EventSystem.current)
 		{
 			button = PointerEventData.InputButton.Left,
-			pointerDrag = source.gameObject,
+			pointerDrag = header.gameObject,
 			position = start,
 			pressPosition = start
 		};
-		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.beginDragHandler);
+		ExecuteEvents.ExecuteHierarchy(header.gameObject, data, ExecuteEvents.beginDragHandler);
+		Assert.That(data.pointerDrag, Is.EqualTo(source.gameObject), "header must bubble dragging to the whole card");
 
 		GameObject dragVisual = GameObject.Find("SquadCardDragVisual");
 		Assert.That(dragVisual, Is.Not.Null);
 		RectTransform visualRect = dragVisual.transform as RectTransform;
 		Assert.That(visualRect, Is.Not.Null);
-		Assert.That(visualRect.rect.width, Is.GreaterThan(100f));
+		Assert.That(visualRect.rect.width, Is.EqualTo(guestCard.rect.width).Within(2f));
+		Assert.That(visualRect.rect.height, Is.EqualTo(guestCard.rect.height).Within(2f));
+		Image visualBackground = dragVisual.GetComponent<Image>();
+		Assert.That(visualBackground, Is.Not.Null);
+		Assert.That(visualBackground.enabled, Is.True);
+		Assert.That(visualBackground.color.a, Is.GreaterThan(0.9f));
 
 		Vector3 beforeMove = visualRect.position;
 		data.dragging = true;
@@ -1181,7 +1193,14 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(Vector3.Distance(visualRect.position, beforeMove), Is.GreaterThan(1f));
 
 		data.position = ScreenPoint(transportZone.transform as RectTransform);
+		Color transportNormal = transportCell.GetComponent<Image>().color;
 		ExecuteEvents.Execute(transportZone.gameObject, data, ExecuteEvents.pointerEnterHandler);
+		Assert.That(transportCell.GetComponent<Image>().color, Is.EqualTo(transportNormal));
+		Transform transportOverlay = transportCell.Find("SquadDropHighlightOverlay");
+		Assert.That(transportOverlay, Is.Not.Null);
+		Assert.That(transportOverlay.gameObject.activeSelf, Is.True);
+		Assert.That(transportOverlay.GetSiblingIndex(), Is.EqualTo(transportOverlay.parent.childCount - 1));
+		Assert.That(transportOverlay.GetComponent<Outline>().effectColor.a, Is.GreaterThan(0.9f));
 		ExecuteEvents.Execute(transportZone.gameObject, data, ExecuteEvents.dropHandler);
 		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.endDragHandler);
 		yield return null;
@@ -1525,7 +1544,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		data.position = ScreenPoint(target.transform as RectTransform);
 		ExecuteEvents.Execute(target.gameObject, data, ExecuteEvents.pointerEnterHandler);
 		Assert.That(SquadDragHintController.IsVisible, Is.True);
-		Assert.That(SquadDragHintController.Text, Does.Contain("РџРµСЂРµРЅРѕСЃ РїРѕРґРіСЂСѓРїРїС‹"));
+		Assert.That(SquadDragHintController.Text, Does.Contain("Перенос подгруппы"));
 
 		ExecuteEvents.Execute(target.gameObject, data, ExecuteEvents.dropHandler);
 		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.endDragHandler);
@@ -1604,7 +1623,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		ExecuteEvents.Execute(target.gameObject, data, ExecuteEvents.pointerEnterHandler);
 
 		Assert.That(SquadDragHintController.IsVisible, Is.True);
-		Assert.That(SquadDragHintController.Text, Does.Contain("5 РёР· 4"));
+		Assert.That(SquadDragHintController.Text, Does.Contain("5 из 4"));
 		SquadDragHintController.Hide();
 	}
 
@@ -1802,7 +1821,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(addSubgroup.IsChildOf(squadRows), Is.True);
 		RectTransform addSubgroupRect = addSubgroup as RectTransform;
 		Assert.That(addSubgroupRect, Is.Not.Null);
-		Assert.That(addSubgroupRect.rect.width, Is.EqualTo(80f).Within(0.5f));
+		Assert.That(addSubgroupRect.rect.width, Is.EqualTo(96f).Within(0.5f));
 		Assert.That(addSubgroupRect.rect.width, Is.EqualTo(addSubgroupRect.rect.height).Within(0.5f));
 	}
 
@@ -2195,6 +2214,120 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		zone.SetDragHighlight(false, true);
 		data.position = new Vector2(-100f, -100f);
 		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.endDragHandler);
+		yield return null;
+	}
+
+	[UnityTest]
+	public IEnumerator EquipmentColumn_DropdownsHaveLabelsAndSharedTheme()
+	{
+		MissionPrepEquipmentPanelView panel =
+			Object.FindAnyObjectByType<MissionPrepEquipmentPanelView>(FindObjectsInactive.Include);
+		Assert.That(panel, Is.Not.Null);
+		MissionPrepScreenController screen =
+			Object.FindAnyObjectByType<MissionPrepScreenController>(FindObjectsInactive.Include);
+		Assert.That(screen, Is.Not.Null);
+
+		string[] wrappers = { "PrepPresetDropdown", "PrepArmorDropdown", "PrepCamouflageDropdown" };
+		string[] keys =
+		{
+			"mission_prep.equipment.preset_label",
+			"mission_prep.equipment.armor_label",
+			"mission_prep.equipment.camouflage_label"
+		};
+
+		for (int i = 0; i < wrappers.Length; i++)
+		{
+			Transform wrapper = FindChildByName(screen.transform, wrappers[i]);
+			Assert.That(wrapper, Is.Not.Null, wrappers[i]);
+
+			Transform labelTransform = FindChildByName(wrapper, "FieldLabel");
+			Assert.That(labelTransform, Is.Not.Null, wrappers[i] + " label");
+			TMP_Text label = labelTransform.GetComponent<TMP_Text>();
+			Assert.That(label, Is.Not.Null);
+			Assert.That(string.IsNullOrWhiteSpace(label.text), Is.False);
+
+			LocalizedTextMeshProUGUI localized = labelTransform.GetComponent<LocalizedTextMeshProUGUI>();
+			Assert.That(localized, Is.Not.Null);
+			Assert.That(localized.TryGetLocalizationKey(out string key), Is.True);
+			Assert.That(key, Is.EqualTo(keys[i]));
+
+			TMP_Dropdown dropdown = wrapper.GetComponentInChildren<TMP_Dropdown>(true);
+			Assert.That(dropdown, Is.Not.Null);
+			Assert.That(dropdown.colors.normalColor, Is.EqualTo(InventoryUiTheme.CellBackground));
+			Assert.That(dropdown.colors.highlightedColor, Is.EqualTo(InventoryUiTheme.CellHover));
+			Assert.That((wrapper as RectTransform).rect.height, Is.EqualTo(52f).Within(0.1f));
+		}
+
+		RectTransform scroll =
+			FindChildByName(screen.transform, "PrepPresetEquipmentPanelScroll") as RectTransform;
+		Assert.That(scroll, Is.Not.Null);
+		Assert.That(scroll.offsetMin.x, Is.EqualTo(8f).Within(0.1f));
+		Assert.That(scroll.offsetMax.y, Is.EqualTo(-180f).Within(0.1f));
+
+		VehicleController vehicle =
+			Object.FindAnyObjectByType<VehicleController>(FindObjectsInactive.Include);
+		Assert.That(vehicle, Is.Not.Null);
+		panel.BindToVehicle(vehicle);
+
+		for (int i = 0; i < wrappers.Length; i++)
+		{
+			Transform wrapper = FindChildByName(screen.transform, wrappers[i]);
+			Assert.That(wrapper.gameObject.activeSelf, Is.False, wrappers[i]);
+		}
+		Assert.That(scroll.offsetMax.y, Is.EqualTo(-6f).Within(0.1f));
+
+		yield return null;
+	}
+
+	[UnityTest]
+	public IEnumerator AvailableColumn_FilterAndPagerUseSharedChrome()
+	{
+		MissionPrepAvailableEquipmentCategoryFilter filter =
+			Object.FindAnyObjectByType<MissionPrepAvailableEquipmentCategoryFilter>(FindObjectsInactive.Include);
+		Assert.That(filter, Is.Not.Null);
+
+		Transform row = FindChildByName(filter.transform, "CategoryFilterRow");
+		Assert.That(row, Is.Not.Null);
+		HorizontalLayoutGroup layout = row.GetComponent<HorizontalLayoutGroup>();
+		Assert.That(layout, Is.Not.Null);
+		Assert.That(layout.childForceExpandWidth, Is.True);
+		Assert.That(layout.spacing, Is.EqualTo(4f).Within(0.01f));
+
+		filter.HandleCategoryClicked(MissionPrepAvailableEquipmentFilterCategory.Weapons);
+		Button[] buttons = row.GetComponentsInChildren<Button>(true);
+		int activeCount = 0;
+		for (int i = 0; i < buttons.Length; i++)
+		{
+			if (buttons[i].targetGraphic != null &&
+			    buttons[i].targetGraphic.color == InventoryUiTheme.UnitCellSelected)
+				activeCount++;
+		}
+		Assert.That(activeCount, Is.EqualTo(1));
+
+		filter.HandleCategoryClicked(MissionPrepAvailableEquipmentFilterCategory.Weapons);
+		for (int i = 0; i < buttons.Length; i++)
+		{
+			Assert.That(buttons[i].targetGraphic.color, Is.EqualTo(InventoryUiTheme.CellBackground));
+		}
+
+		Transform pager = FindChildByName(filter.transform, "AvailableEquipmentPager");
+		Assert.That(pager, Is.Not.Null);
+		Transform previous = FindChildByName(pager, "PrevPage");
+		Transform pageLabel = FindChildByName(pager, "PageLabel");
+		Transform next = FindChildByName(pager, "NextPage");
+		Assert.That(previous, Is.Not.Null);
+		Assert.That(pageLabel, Is.Not.Null);
+		Assert.That(next, Is.Not.Null);
+		Assert.That(pageLabel.GetSiblingIndex(), Is.EqualTo(previous.GetSiblingIndex() + 1));
+		Assert.That(next.GetSiblingIndex(), Is.EqualTo(pageLabel.GetSiblingIndex() + 1));
+
+		MissionPrepLoadoutCoordinator coordinator = MissionPrepLoadoutCoordinator.Instance;
+		Assert.That(coordinator, Is.Not.Null);
+		ScrollRect scroll = coordinator.AvailableEquipmentPanel.GetComponentInChildren<ScrollRect>(true);
+		Assert.That(scroll, Is.Not.Null);
+		Assert.That(scroll.viewport, Is.Not.Null);
+		float expectedReserve = coordinator.AvailableEquipmentPageCount > 1 ? 40f : 0f;
+		Assert.That(scroll.viewport.offsetMin.y, Is.EqualTo(expectedReserve).Within(0.1f));
 		yield return null;
 	}
 }

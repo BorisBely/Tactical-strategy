@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -29,6 +30,12 @@ public sealed class SquadCardDrag : MonoBehaviour,
 	private bool m_DropHandled;
 	private bool m_SuppressClick;
 	private ISquadCardDropTarget m_HighlightedZone;
+	private CanvasGroup m_SourceGroup;
+	private float m_SourceAlpha = 1f;
+	private bool m_SourceBlocksRaycasts = true;
+	private bool m_SourceInteractable = true;
+
+	private static readonly List<RaycastResult> s_RaycastBuffer = new List<RaycastResult>(32);
 
 	public SquadId DraggedSquadId => m_SquadId;
 
@@ -68,10 +75,13 @@ public sealed class SquadCardDrag : MonoBehaviour,
 		if (m_Canvas == null)
 			return;
 
-		m_Dragging = true;
 		m_DropHandled = false;
-		m_SuppressClick = true;
 		CreateDragVisual();
+		if (m_DragVisual == null)
+			return;
+
+		m_Dragging = true;
+		m_SuppressClick = true;
 		_eventData.pointerDrag = gameObject;
 		CaptureDragOffset(_eventData);
 		UpdateDragVisual(_eventData);
@@ -85,9 +95,7 @@ public sealed class SquadCardDrag : MonoBehaviour,
 
 		if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
 		{
-			ClearHighlight();
-			DestroyDragVisual();
-			m_Dragging = false;
+			CancelDrag();
 			return;
 		}
 
@@ -103,23 +111,37 @@ public sealed class SquadCardDrag : MonoBehaviour,
 			zone?.TryAcceptSquad(m_SquadId);
 		}
 
-		ClearHighlight();
-		DestroyDragVisual();
-		m_Dragging = false;
-		m_DropHandled = false;
+		CleanupDrag();
 	}
 
 	private void OnDisable()
 	{
+		CancelDrag();
+	}
+
+	private void CancelDrag()
+	{
+		CleanupDrag();
+		m_DropHandled = false;
+	}
+
+	private void CleanupDrag()
+	{
 		ClearHighlight();
 		DestroyDragVisual();
+		RestoreSource();
 		m_Dragging = false;
+		m_DropHandled = false;
 	}
 
 	private void CreateDragVisual()
 	{
 		RectTransform visualSource = m_VisualSource != null ? m_VisualSource : m_SourceRect;
 		if (visualSource == null)
+			return;
+
+		Vector2 sourceSize = visualSource.rect.size;
+		if (sourceSize.x < 8f || sourceSize.y < 8f)
 			return;
 
 		GameObject clone = Instantiate(visualSource.gameObject, m_Canvas.transform, false);
@@ -132,7 +154,7 @@ public sealed class SquadCardDrag : MonoBehaviour,
 			group = clone.AddComponent<CanvasGroup>();
 		group.blocksRaycasts = false;
 		group.interactable = false;
-		group.alpha = 0.92f;
+		group.alpha = 0.94f;
 
 		Canvas canvas = clone.GetComponent<Canvas>();
 		if (canvas == null)
@@ -144,26 +166,68 @@ public sealed class SquadCardDrag : MonoBehaviour,
 		if (raycaster != null)
 			Destroy(raycaster);
 
+		// The clone is positioned manually. A root ContentSizeFitter combined with
+		// zero LayoutElement preferences collapses only its background while children
+		// keep overflowing, so the ghost must retain the measured source rectangle.
+		ContentSizeFitter fitter = clone.GetComponent<ContentSizeFitter>();
+		if (fitter != null)
+			fitter.enabled = false;
+
 		LayoutElement layout = clone.GetComponent<LayoutElement>();
 		if (layout == null)
 			layout = clone.AddComponent<LayoutElement>();
 		layout.ignoreLayout = true;
-		layout.minWidth = 0f;
-		layout.minHeight = 0f;
-		layout.preferredWidth = 0f;
-		layout.preferredHeight = 0f;
+		layout.minWidth = -1f;
+		layout.minHeight = -1f;
+		layout.preferredWidth = -1f;
+		layout.preferredHeight = -1f;
+		layout.flexibleWidth = 0f;
+		layout.flexibleHeight = 0f;
 
 		m_DragVisual = clone.transform as RectTransform;
 		if (m_DragVisual == null)
+		{
+			Destroy(clone);
 			return;
+		}
 
 		m_DragVisual.SetAsLastSibling();
 		m_DragVisual.anchorMin = new Vector2(0.5f, 0.5f);
 		m_DragVisual.anchorMax = new Vector2(0.5f, 0.5f);
 		m_DragVisual.pivot = new Vector2(0.5f, 0.5f);
-		m_DragVisual.sizeDelta = visualSource.rect.size;
+		m_DragVisual.sizeDelta = sourceSize;
 		m_DragVisual.localScale = Vector3.one;
 		m_DragVisual.localRotation = Quaternion.identity;
+
+		Canvas.ForceUpdateCanvases();
+		LayoutRebuilder.ForceRebuildLayoutImmediate(m_DragVisual);
+		m_DragVisual.sizeDelta = sourceSize;
+		DimSource(visualSource);
+	}
+
+	private void DimSource(RectTransform _visualSource)
+	{
+		m_SourceGroup = _visualSource.GetComponent<CanvasGroup>();
+		if (m_SourceGroup == null)
+			m_SourceGroup = _visualSource.gameObject.AddComponent<CanvasGroup>();
+
+		m_SourceAlpha = m_SourceGroup.alpha;
+		m_SourceBlocksRaycasts = m_SourceGroup.blocksRaycasts;
+		m_SourceInteractable = m_SourceGroup.interactable;
+		m_SourceGroup.alpha = m_SourceAlpha * 0.35f;
+		m_SourceGroup.blocksRaycasts = false;
+		m_SourceGroup.interactable = false;
+	}
+
+	private void RestoreSource()
+	{
+		if (m_SourceGroup == null)
+			return;
+
+		m_SourceGroup.alpha = m_SourceAlpha;
+		m_SourceGroup.blocksRaycasts = m_SourceBlocksRaycasts;
+		m_SourceGroup.interactable = m_SourceInteractable;
+		m_SourceGroup = null;
 	}
 
 	private static void StripDragVisualBehaviours(GameObject _clone)
@@ -197,6 +261,22 @@ public sealed class SquadCardDrag : MonoBehaviour,
 		{
 			if (cellDrags[i] != null)
 				Destroy(cellDrags[i]);
+		}
+
+		MissionPrepSquadBoardDropZone[] boardZones =
+			_clone.GetComponentsInChildren<MissionPrepSquadBoardDropZone>(true);
+		for (int i = 0; i < boardZones.Length; i++)
+		{
+			if (boardZones[i] != null)
+				Destroy(boardZones[i]);
+		}
+
+		MissionPrepTransportDropZone[] transportZones =
+			_clone.GetComponentsInChildren<MissionPrepTransportDropZone>(true);
+		for (int i = 0; i < transportZones.Length; i++)
+		{
+			if (transportZones[i] != null)
+				Destroy(transportZones[i]);
 		}
 
 		SquadContextMenuTrigger[] menuTriggers = _clone.GetComponentsInChildren<SquadContextMenuTrigger>(true);
@@ -301,34 +381,54 @@ public sealed class SquadCardDrag : MonoBehaviour,
 		m_HighlightedZone = zone;
 		if (m_HighlightedZone != null)
 			m_HighlightedZone.SetDragHighlight(true, m_HighlightedZone.CanAcceptSquadPreview(m_SquadId));
+		else
+			SquadDragHintController.Hide();
 	}
 
 	private void ClearHighlight()
 	{
-		if (m_HighlightedZone == null)
-			return;
+		if (m_HighlightedZone != null)
+		{
+			m_HighlightedZone.SetDragHighlight(false, true);
+			m_HighlightedZone = null;
+		}
 
-		m_HighlightedZone.SetDragHighlight(false, true);
-		m_HighlightedZone = null;
+		SquadDragHintController.Hide();
 	}
 
-	private static ISquadCardDropTarget ResolveZone(PointerEventData _eventData)
+	private ISquadCardDropTarget ResolveZone(PointerEventData _eventData)
 	{
 		if (_eventData == null || EventSystem.current == null)
 			return null;
 
-		GameObject hit = _eventData.pointerCurrentRaycast.gameObject;
-		if (hit == null)
-			return null;
-
-		MonoBehaviour[] behaviours = hit.GetComponentsInParent<MonoBehaviour>(true);
-		for (int i = 0; i < behaviours.Length; i++)
+		s_RaycastBuffer.Clear();
+		EventSystem.current.RaycastAll(_eventData, s_RaycastBuffer);
+		for (int i = 0; i < s_RaycastBuffer.Count; i++)
 		{
-			if (behaviours[i] is ISquadCardDropTarget target)
-				return target;
+			GameObject hit = s_RaycastBuffer[i].gameObject;
+			if (hit == null || IsDragHit(hit.transform))
+				continue;
+
+			MonoBehaviour[] behaviours = hit.GetComponentsInParent<MonoBehaviour>(true);
+			for (int j = 0; j < behaviours.Length; j++)
+			{
+				if (behaviours[j] is ISquadCardDropTarget target)
+					return target;
+			}
 		}
 
 		return null;
+	}
+
+	private bool IsDragHit(Transform _hit)
+	{
+		if (_hit == null)
+			return true;
+		if (m_DragVisual != null && _hit.IsChildOf(m_DragVisual))
+			return true;
+		if (m_SourceRect != null && _hit.IsChildOf(m_SourceRect))
+			return true;
+		return m_VisualSource != null && _hit.IsChildOf(m_VisualSource);
 	}
 
 	public static SquadCardDrag ResolveDragSource(PointerEventData _eventData)
@@ -336,6 +436,8 @@ public sealed class SquadCardDrag : MonoBehaviour,
 		if (_eventData == null || _eventData.pointerDrag == null)
 			return null;
 
+		// OnBeginDrag replaces pointerDrag with the card root. Do not search parents:
+		// unit and subgroup drags live below this root and must not be mistaken for it.
 		return _eventData.pointerDrag.GetComponent<SquadCardDrag>();
 	}
 }
