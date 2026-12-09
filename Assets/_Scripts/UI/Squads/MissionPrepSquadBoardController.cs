@@ -14,6 +14,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	private const float c_UnitCellHeight = c_UnitHeight;
 	private const float c_UnitSpacing = 2f;
 	private const float c_SquadIconSize = 56f;
+	private const float c_SquadIconTopOffset = 23f;
 	private const float c_SquadHeaderHeight = 24f;
 	private const float c_RowPlankWidth = 18f;
 	private const float c_GroupPlateHeight = 18f;
@@ -1141,7 +1142,19 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			_subgroupId => TryDropSubgroupToSquad(_subgroupId, squadId),
 			_subgroupId => PreviewSubgroupToSquad(_subgroupId, squadId));
 
-		BuildSquadIcon(body.transform, _squad);
+		GameObject iconColumn = new GameObject("SquadIconColumn", typeof(RectTransform));
+		iconColumn.transform.SetParent(body.transform, false);
+		VerticalLayoutGroup iconColumnLayout = iconColumn.AddComponent<VerticalLayoutGroup>();
+		iconColumnLayout.spacing = 0f;
+		iconColumnLayout.padding = new RectOffset(0, 0, Mathf.RoundToInt(c_SquadIconTopOffset), 0);
+		iconColumnLayout.childControlWidth = true;
+		iconColumnLayout.childControlHeight = true;
+		iconColumnLayout.childForceExpandWidth = true;
+		iconColumnLayout.childForceExpandHeight = false;
+		iconColumnLayout.childAlignment = TextAnchor.UpperCenter;
+		SetLayout(iconColumn, c_SquadIconSize, -1f, false, false);
+
+		BuildSquadIcon(iconColumn.transform, _squad);
 
 		GameObject rowsGo = new GameObject("SquadRows", typeof(RectTransform));
 		rowsGo.transform.SetParent(body.transform, false);

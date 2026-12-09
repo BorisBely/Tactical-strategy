@@ -127,6 +127,18 @@ public sealed class SquadCombatOverlayPlayModeTests
 		Assert.That(unitRect.rect.width, Is.EqualTo(44f).Within(0.5f));
 		Assert.That(unitRect.rect.height, Is.EqualTo(44f).Within(0.5f));
 
+		Transform icon = FindChildByName(cardRoot, "SquadIcon");
+		Assert.That(icon, Is.Not.Null);
+		Canvas.ForceUpdateCanvases();
+		Vector3[] iconCorners = new Vector3[4];
+		Vector3[] unitCorners = new Vector3[4];
+		(icon as RectTransform).GetWorldCorners(iconCorners);
+		unitRect.GetWorldCorners(unitCorners);
+		Assert.That(
+			iconCorners[1].y,
+			Is.EqualTo(unitCorners[1].y).Within(0.5f),
+			"squad icon top must align with first unit top");
+
 		TextMeshProUGUI callsign = FindChildByName(unitButton, "UnitName").GetComponent<TextMeshProUGUI>();
 		Assert.That(callsign, Is.Not.Null);
 		Assert.That(callsign.text, Is.Not.Empty);

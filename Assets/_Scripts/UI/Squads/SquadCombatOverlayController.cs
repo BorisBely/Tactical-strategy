@@ -11,6 +11,7 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 	private const float c_PanelWidth = 400f;
 	private const float c_PanelMaxHeight = 860f;
 	private const float c_SquadIconSize = 56f;
+	private const float c_SquadIconTopOffset = 23f;
 	private const float c_SquadHeaderHeight = 24f;
 	private const float c_SubgroupWidth = 96f;
 	private const float c_SubgroupPlateHeight = 18f;
@@ -828,8 +829,20 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		bodyLayout.childAlignment = TextAnchor.UpperLeft;
 		SetLayout(body, -1f, -1f, true, false);
 
+		GameObject iconColumn = new GameObject("SquadIconColumn", typeof(RectTransform));
+		iconColumn.transform.SetParent(body.transform, false);
+		VerticalLayoutGroup iconColumnLayout = iconColumn.AddComponent<VerticalLayoutGroup>();
+		iconColumnLayout.spacing = 0f;
+		iconColumnLayout.padding = new RectOffset(0, 0, Mathf.RoundToInt(c_SquadIconTopOffset), 0);
+		iconColumnLayout.childControlWidth = true;
+		iconColumnLayout.childControlHeight = true;
+		iconColumnLayout.childForceExpandWidth = true;
+		iconColumnLayout.childForceExpandHeight = false;
+		iconColumnLayout.childAlignment = TextAnchor.UpperCenter;
+		SetLayout(iconColumn, c_SquadIconSize, -1f, false, false);
+
 		view.SquadButton = CreateButton(
-			body.transform,
+			iconColumn.transform,
 			_squad.DisplayNumber.ToString(),
 			() => SelectSquadFromUi(squadId),
 			c_SquadIconSize,

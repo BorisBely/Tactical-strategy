@@ -607,6 +607,18 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(FindChildByName(cardRoot, "SquadCardHeader"), Is.Not.Null);
 		Assert.That(FindChildByName(unitButton, "UnitName"), Is.Not.Null);
 
+		Transform icon = FindChildByName(cardRoot, "SquadIcon");
+		Assert.That(icon, Is.Not.Null);
+		Canvas.ForceUpdateCanvases();
+		Vector3[] iconCorners = new Vector3[4];
+		Vector3[] unitCorners = new Vector3[4];
+		(icon as RectTransform).GetWorldCorners(iconCorners);
+		(unitButton as RectTransform).GetWorldCorners(unitCorners);
+		Assert.That(
+			iconCorners[1].y,
+			Is.EqualTo(unitCorners[1].y).Within(0.5f),
+			"squad icon top must align with first unit top");
+
 		Button unitButtonComponent = unitButton.GetComponent<Button>();
 		Assert.That(unitButtonComponent, Is.Not.Null);
 		Assert.That(unitButtonComponent.colors.highlightedColor.r, Is.GreaterThan(0.99f));
