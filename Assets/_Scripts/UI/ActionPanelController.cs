@@ -435,7 +435,7 @@ public sealed class ActionPanelController : MonoBehaviour
 			new Entry { Label = "Not ready", KeyDisplay = "dbg", OnClick = OnClickDebugNotReady },
 			new Entry { Label = "High ready", KeyDisplay = "dbg", OnClick = OnClickDebugHighReady },
 			new Entry { Label = "Hip fire", KeyDisplay = "dbg", OnClick = OnClickDebugHipFire },
-			new Entry { Label = "Прицел", KeyDisplay = "dbg", OnClick = OnClickDebugAiming },
+			new Entry { Label = "Наблюдать", KeyDisplay = "dbg", OnClick = OnClickDebugAiming },
 			new Entry { Label = "Auto", KeyDisplay = "dbg", OnClick = OnClickDebugAuto },
 			new Entry { Label = "Накл.Л", KeyDisplay = "dbg", OnClick = OnClickDebugLeanLeft },
 			new Entry { Label = "Накл.П", KeyDisplay = "dbg", OnClick = OnClickDebugLeanRight },
@@ -898,7 +898,7 @@ public sealed class ActionPanelController : MonoBehaviour
 
 	private static void OnClickDebugHipFire() => SetSelectedDebugPose(WeaponPoseMode.HipFire);
 
-	private static void OnClickDebugAiming() => SetSelectedDebugPose(WeaponPoseMode.Aiming);
+	private static void OnClickDebugAiming() => ToggleSelectedObservation();
 
 	private static void OnClickDebugHighReady() => SetSelectedDebugPose(WeaponPoseMode.HighReady);
 
@@ -930,6 +930,14 @@ public sealed class ActionPanelController : MonoBehaviour
 		if (manager == null)
 			return;
 		manager.SetSelectedPeacefulCarryPose(_pose);
+	}
+
+	private static void ToggleSelectedObservation()
+	{
+		RtsUnitSelectionManager manager = RtsUnitSelectionManager.Instance;
+		if (manager == null)
+			return;
+		manager.ToggleSelectedObservation();
 	}
 
 	private static void OnClickCrouch()

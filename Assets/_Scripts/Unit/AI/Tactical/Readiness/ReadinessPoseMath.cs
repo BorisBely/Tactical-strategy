@@ -18,9 +18,8 @@ public static class ReadinessPoseMath
 			case ReadinessState.HighReady:
 				return WeaponPoseState.HighReady;
 			case ReadinessState.PreAim:
-				return WeaponPoseState.Aiming;
 			case ReadinessState.Aim:
-				return WeaponPoseState.Aiming;
+				return WeaponPoseState.HipFire;
 			default:
 				return WeaponPoseState.NotReady;
 		}

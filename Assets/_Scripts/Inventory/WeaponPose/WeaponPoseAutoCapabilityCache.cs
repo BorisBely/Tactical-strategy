@@ -19,6 +19,12 @@ public struct WeaponPoseAutoCapabilityCache
 	public float HipFirePreferredMeters;
 	public float AimingPreferredMeters;
 
+	/// <summary>Baked enter/exit HipFire range (x1.15 hysteresis). Squared values avoid per-frame sqrt.</summary>
+	public float HipFireEnterMeters;
+	public float HipFireExitMeters;
+	public float HipFireEnterSquared;
+	public float HipFireExitSquared;
+
 	public float HipFireSpreadMult;
 	public float AimingSpreadMult;
 

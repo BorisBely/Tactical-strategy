@@ -382,6 +382,9 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		if (!IsFireAllowedByWeaponPose())
 			return false;
 
+		if (!IsCurrentPoseRangeAllowedForFire(out _))
+			return false;
+
 		if (m_RequireReady && (m_ReadyHands == null || !m_ReadyHands.IsWeaponReadyToFire()))
 			return false;
 
@@ -592,6 +595,12 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		float expect = m_WeaponRuntime != null ? m_WeaponRuntime.GetSecondsPerShot(mode) : 0f;
 		float needAim = GetRequiredAimProgress01();
 		float dist = EstimateTargetDistanceMeters();
+		string range = m_ReadyHands != null
+			? $"obs={m_ReadyHands.IsObservationActive} hipRange={(m_ReadyHands.IsCurrentFirePoseRangeValid ? 1 : 0)} " +
+			  $"phase={m_ReadyHands.CurrentEngagementPhase} reason={m_ReadyHands.CurrentPoseDecisionReason} " +
+			  $"enterHip={UnitActionLog.F2(Mathf.Sqrt(m_ReadyHands.CurrentEnterHipSquared))} " +
+			  $"exitHip={UnitActionLog.F2(Mathf.Sqrt(m_ReadyHands.CurrentExitHipSquared))}"
+			: "obs=n/a hipRange=n/a";
 		string payload =
 			"result=" + _result +
 			" tgt=" + tgt +
@@ -603,6 +612,7 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 			" barrel=" + UnitActionLog.F1(m_DebugLastBarrelAimErrorDegrees) +
 			"/" + UnitActionLog.F1(m_DebugLastMaxBarrelAimErrorDegrees) +
 			" dist=" + UnitActionLog.F1(dist) +
+			" " + range +
 			" mode=" + mode +
 			" rpm=" + rpm.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
 		if (_result == WeaponShotAttemptResult.Success && m_HasLastShotCadence)
@@ -814,6 +824,8 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 			return "noAmmo";
 		if (!IsFireAllowedByWeaponPose())
 			return "pose=" + (m_ReadyHands != null ? m_ReadyHands.EffectivePoseState.ToString() : "?");
+		if (!IsCurrentPoseRangeAllowedForFire(out string rangeDenyReason))
+			return rangeDenyReason;
 		if (m_RequireReady && (m_ReadyHands == null || !m_ReadyHands.IsWeaponReadyToFire()))
 			return "notReady";
 		if (IsFireBlockedByBusyState())
@@ -835,6 +847,12 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 
 		if (!IsFireAllowedByWeaponPose())
 			return WeaponShotAttemptResult.NotReady;
+
+		if (!IsCurrentPoseRangeAllowedForFire(out string rangeDenyReason))
+		{
+			m_DebugLastAimGateFail = rangeDenyReason;
+			return WeaponShotAttemptResult.NotReady;
+		}
 
 		if (m_RequireReady && (m_ReadyHands == null || !m_ReadyHands.IsWeaponReadyToFire()))
 			return WeaponShotAttemptResult.NotReady;
@@ -910,6 +928,33 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		ClearDisciplineBurstOverride();
 		ResetBurstSpreadCounter();
 		m_FireDisciplineController?.InvalidateCurrentSeries();
+	}
+
+	/// <summary>
+	/// Final O(1) infantry distance gate from the ready layer. Turrets keep their own rules.
+	/// Observation always denies fire even though its visual pose is Aiming.
+	/// </summary>
+	private bool IsCurrentPoseRangeAllowedForFire(out string _denyReason)
+	{
+		_denyReason = null;
+		if (m_Equipment != null && m_Equipment.IsOperatingVehicleTurret)
+			return true;
+		if (m_ReadyHands == null)
+			return true;
+
+		if (m_ReadyHands.IsObservationActive)
+		{
+			_denyReason = "observationOnly";
+			return false;
+		}
+
+		if (!m_ReadyHands.IsCurrentFirePoseRangeValid)
+		{
+			_denyReason = "hipFireRange";
+			return false;
+		}
+
+		return true;
 	}
 
 	/// <summary>

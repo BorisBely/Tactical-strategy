@@ -98,6 +98,13 @@ public static class WeaponPoseAutoCapabilityBaker
 			aimBase += 6f;
 		cache.AimingPreferredMeters = Mathf.Max(cache.HipFirePreferredMeters + 1f, aimBase);
 
+		cache.HipFireEnterMeters = WeaponPoseRangeMath.ResolveEnterHipMeters(
+			cache.HipFirePreferredMeters,
+			cache.HipFireMaxMeters);
+		cache.HipFireExitMeters = WeaponPoseRangeMath.ResolveExitHipMeters(cache.HipFireEnterMeters);
+		cache.HipFireEnterSquared = cache.HipFireEnterMeters * cache.HipFireEnterMeters;
+		cache.HipFireExitSquared = cache.HipFireExitMeters * cache.HipFireExitMeters;
+
 		_ = baseAim;
 
 		return cache;

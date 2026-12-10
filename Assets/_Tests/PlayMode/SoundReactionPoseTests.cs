@@ -85,6 +85,10 @@ public sealed class SoundReactionPoseTests
 		SendGunshot(detection, new Vector3(0f, 0f, 10f));
 		yield return null;
 		Assert.That(hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.HighReady));
+		Assert.That(hands.EffectivePoseState, Is.Not.EqualTo(WeaponPoseState.Aiming),
+			"sound without an aim point must not enter combat Aiming");
+		Assert.That(hands.IsObservationActive, Is.False, "sound must not start observation");
+		Assert.That(hands.IsCurrentFirePoseRangeValid, Is.False, "sound must not authorize fire");
 	}
 
 	[UnityTest]

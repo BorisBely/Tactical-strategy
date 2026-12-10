@@ -650,6 +650,15 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		ForEachSelectedUnitWithGroupStagger((_unit, _stagger) => _unit.SetWeaponPoseModeWanted(_mode, _stagger));
 	}
 
+	public void ToggleSelectedObservation()
+	{
+		ForEachSelectedUnitWithGroupStagger((_unit, _stagger) =>
+		{
+			UnitWeaponReadyHandsLayer readyHands = _unit.GetComponent<UnitWeaponReadyHandsLayer>();
+			readyHands?.ToggleObservation();
+		});
+	}
+
 	public UnitWeaponReadyHandsLayer GetPrimarySelectedReadyHands()
 	{
 		List<RtsUnitMember> valid = GetValidSelectedUnits();

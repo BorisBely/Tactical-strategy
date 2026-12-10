@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// <summary>Inputs for Auto pose selection (PLAN §68–72).</summary>
+/// <summary>Inputs for Auto pose selection. Kept for compatibility; runtime uses <see cref="WeaponEngagementPosePolicy"/>.</summary>
 public struct WeaponAutoPoseContext
 {
 	public bool HasTarget;
@@ -10,53 +10,29 @@ public struct WeaponAutoPoseContext
 }
 
 /// <summary>
-/// Distance + alert Auto pose. Rank is already baked into preferred distances on the cache.
-/// No target: LowReady (calm) / HighReady (alert). With target: HipFire near, Aiming far.
+/// Legacy Auto pose helper. No target is always calm HipFire now; the shared engagement policy
+/// owns the live HipFire/Aiming chain. Borders come from <see cref="WeaponPoseRangeMath"/>.
 /// </summary>
 public static class WeaponAutoPoseResolver
 {
-	public const float EmergencyHipFireMeters = 3f;
-	public const float HysteresisBand = 0.15f;
+	public const float EmergencyHipFireMeters = WeaponPoseRangeMath.EmergencyHipFireMeters;
+	public const float HysteresisBand = WeaponPoseRangeMath.HysteresisBand;
 
 	public static WeaponPoseState Resolve(in WeaponPoseAutoCapabilityCache _cache, in WeaponAutoPoseContext _ctx)
 	{
 		if (!_ctx.HasTarget || _ctx.DistanceMeters < 0f)
-			return _ctx.HasCombatAlert ? WeaponPoseState.HighReady : WeaponPoseState.LowReady;
+			return WeaponPoseState.HipFire;
 
 		float distance = _ctx.DistanceMeters;
-		float hipPref = _cache.HipFirePreferredMeters > 0.1f ? _cache.HipFirePreferredMeters : 6f;
-		float aimPref = _cache.AimingPreferredMeters > 0.1f ? _cache.AimingPreferredMeters : 32f;
+		float enterHip = WeaponPoseRangeMath.ResolveEnterHipMeters(
+			_cache.HipFirePreferredMeters,
+			_cache.HipFireMaxMeters);
+		float exitHip = WeaponPoseRangeMath.ResolveExitHipMeters(enterHip);
 
-		if (_ctx.CurrentPose == WeaponPoseState.LowReady && distance <= EmergencyHipFireMeters)
+		if (_ctx.CurrentPose == WeaponPoseState.HipFire && distance <= exitHip)
 			return WeaponPoseState.HipFire;
-
-		WeaponPoseState desired = distance <= hipPref
-			? WeaponPoseState.HipFire
-			: WeaponPoseState.Aiming;
-
-		return ApplyHysteresis(_ctx.CurrentPose, desired, distance, hipPref, aimPref);
-	}
-
-	private static WeaponPoseState ApplyHysteresis(
-		WeaponPoseState _current,
-		WeaponPoseState _desired,
-		float _distance,
-		float _hipPref,
-		float _aimPref)
-	{
-		if (_current == _desired)
-			return _desired;
-
-		float hipStay = _hipPref * (1f + HysteresisBand);
-		float aimStay = _aimPref * (1f + HysteresisBand);
-
-		if (_current == WeaponPoseState.HipFire && _desired == WeaponPoseState.Aiming && _distance <= hipStay)
-			return WeaponPoseState.HipFire;
-		if (_current == WeaponPoseState.Aiming && _desired == WeaponPoseState.HipFire &&
-		    _distance >= _hipPref * (1f - HysteresisBand))
+		if (_ctx.CurrentPose == WeaponPoseState.Aiming && distance > enterHip)
 			return WeaponPoseState.Aiming;
-
-		_ = aimStay;
-		return _desired;
+		return distance <= enterHip ? WeaponPoseState.HipFire : WeaponPoseState.Aiming;
 	}
 }

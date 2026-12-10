@@ -161,6 +161,30 @@ public sealed class WeaponHoldStateMappingTests
 	}
 
 	[Test]
+	public void FireThresholds_HipFireAndAimingKeepExistingValues()
+	{
+		Assert.That(WeaponPoseFireThresholds.HipFireFireThreshold01, Is.EqualTo(0.35f).Within(0.0001f));
+		Assert.That(WeaponPoseFireThresholds.AimingFireThreshold01, Is.EqualTo(1f).Within(0.0001f));
+		Assert.That(
+			WeaponPoseFireThresholds.GetPoseFireThreshold01(WeaponPoseState.HipFire),
+			Is.EqualTo(0.35f).Within(0.0001f));
+		Assert.That(
+			WeaponPoseFireThresholds.GetPoseFireThreshold01(WeaponPoseState.Aiming),
+			Is.EqualTo(1f).Within(0.0001f));
+	}
+
+	[Test]
+	public void HipFire_CanShootFromPose_RangeGateIsSeparate()
+	{
+		Assert.That(WeaponPoseState.HipFire.CanShootFromPose(), Is.True,
+			"HipFire remains a technical fire pose; the engagement range gate limits it by distance");
+		Assert.That(WeaponPoseState.Aiming.CanShootFromPose(), Is.True);
+		Assert.That(WeaponPoseState.HighReady.CanShootFromPose(), Is.False);
+		Assert.That(WeaponPoseState.LowReady.CanShootFromPose(), Is.False);
+		Assert.That(WeaponPoseState.NotReady.CanShootFromPose(), Is.False);
+	}
+
+	[Test]
 	public void TransitionTable_CoversAllActivePoses()
 	{
 		WeaponPoseState[] poses =

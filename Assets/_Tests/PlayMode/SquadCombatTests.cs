@@ -67,8 +67,8 @@ public sealed class SquadCombatTests
 				loggedAt = now;
 				Debug.Log($"[FIRE] t={now:F0}s polls={polls} scale={Time.timeScale} gate={last} enemyInjuries={EnemyInjuries(pair.Enemy)}");
 			}
-			return last == WeaponShotAttemptResult.Success;
-		}, "first successful shot");
+			return last == WeaponShotAttemptResult.Success && EnemyInjuries(pair.Enemy) > 0;
+		}, "first successful wounding shot");
 
 		Assert.That(EnemyInjuries(pair.Enemy), Is.GreaterThan(0), "enemy took no injury, last=" + last);
 		Assert.That(MagazineAmmo(pair.Shooter.Runtime), Is.LessThan(ammoBefore), "ammo not consumed");
@@ -277,7 +277,7 @@ public sealed class SquadCombatTests
 	[UnityTest]
 	public IEnumerator HipFire_VisualAimAlignsBarrel_ToTarget()
 	{
-		EnemyPair pair = SpawnFaceoff();
+		EnemyPair pair = SpawnFaceoff(4f);
 		yield return null;
 		yield return null;
 
@@ -315,7 +315,7 @@ public sealed class SquadCombatTests
 			      !equippedPose.IsPoseBlendAnimating,
 			"hip fire pose settle", 5f);
 
-		Vector3 aimPoint = pair.EnemyRoot.transform.position + Vector3.up * 25f;
+		Vector3 aimPoint = pair.EnemyRoot.transform.position + Vector3.up * 1.2f;
 		pair.Shooter.Selector.SetSelectedTargetForDiagnostics(pair.Enemy.transform, aimPoint);
 		pair.Shooter.Selector.enabled = false;
 
@@ -328,6 +328,19 @@ public sealed class SquadCombatTests
 		Assert.That(equipped, Is.Not.Null, "no equipped weapon");
 		Transform fireOrigin = equipped.FireOriginTransform;
 		Assert.That(fireOrigin, Is.Not.Null, "no fire origin");
+		int stableFrames = 0;
+		yield return WaitUntil(
+			() =>
+			{
+				aiming.ApplyWeaponVisualAimCorrection(true);
+				Vector3 current = aimPoint - fireOrigin.position;
+				stableFrames = Vector3.Angle(equipped.AimForward, current) < 3f
+					? stableFrames + 1
+					: 0;
+				return stableFrames >= 3;
+			},
+			"HipFire barrel converge", 5f);
+		aiming.ApplyWeaponVisualAimCorrection(true);
 		Vector3 toTarget = aimPoint - fireOrigin.position;
 		float barrelAngle = Vector3.Angle(equipped.AimForward, toTarget);
 		Debug.Log(
@@ -357,6 +370,8 @@ public sealed class SquadCombatTests
 		Assert.That(fireResult, Is.EqualTo(WeaponShotAttemptResult.Success),
 			"HipFire barrel gate blocked the aligned shot: " + fireResult);
 
+		pair.Shooter.Selector.SetSelectedTargetForDiagnostics(null, Vector3.zero);
+		yield return null;
 		readyHands.SetPoseModeWanted(WeaponPoseMode.LowReady);
 		yield return WaitUntil(
 			() => equippedPose.TargetPose == WeaponPoseState.LowReady &&
@@ -395,6 +410,9 @@ public sealed class SquadCombatTests
 		Assert.That(animator, Is.Not.Null, "no Animator");
 
 		ForceNearPresentation(pair.ShooterRoot);
+
+		pair.Shooter.Selector.SetSelectedTargetForDiagnostics(null, Vector3.zero);
+		pair.Shooter.Selector.enabled = false;
 
 		readyHands.SetPoseModeWanted(WeaponPoseMode.HighReady, false);
 		yield return WaitUntil(
@@ -474,7 +492,7 @@ public sealed class SquadCombatTests
 	[UnityTest]
 	public IEnumerator HipFire_UsesAimingSplitTorsoPitch()
 	{
-		EnemyPair pair = SpawnFaceoff();
+		EnemyPair pair = SpawnFaceoff(2f);
 		yield return null;
 		yield return null;
 
@@ -502,12 +520,24 @@ public sealed class SquadCombatTests
 			      !equippedPose.IsPoseBlendAnimating,
 			"hip fire pose settle", 5f);
 
-		Vector3 highAimPoint = pair.EnemyRoot.transform.position + Vector3.up * 40f;
+		Vector3 highAimPoint = pair.EnemyRoot.transform.position + Vector3.up * 3.5f;
 		pair.Shooter.Selector.SetSelectedTargetForDiagnostics(pair.Enemy.transform, highAimPoint);
 		pair.Shooter.Selector.enabled = false;
 		for (int i = 0; i < 120; i++)
 			yield return null;
 
+		EquippedWeapon equipped = equipment.EquippedWeapon;
+		Assert.That(equipped, Is.Not.Null, "no equipped weapon");
+		Transform fireOrigin = equipped.FireOriginTransform;
+		Assert.That(fireOrigin, Is.Not.Null, "no fire origin");
+		yield return WaitUntil(
+			() =>
+			{
+				aiming.ApplyWeaponVisualAimCorrection(true);
+				float currentBarrel = Vector3.Angle(equipped.AimForward, highAimPoint - fireOrigin.position);
+				return currentBarrel < 5f && Mathf.Abs(aiming.ResidualPitchDegrees) < 5f;
+			},
+			"HipFire split torso pitch settle", 5f);
 		aiming.ApplyWeaponVisualAimCorrection(true);
 
 		int aimLayer = animator.GetLayerIndex("Aim_Point_U90-D90");
@@ -515,9 +545,7 @@ public sealed class SquadCombatTests
 		float aimWeight = animator.GetLayerWeight(aimLayer);
 		float aimPitch = animator.GetFloat("AimPitch");
 		float torsoPitch = animator.GetFloat("AimTorsoPitch");
-		EquippedWeapon equipped = equipment.EquippedWeapon;
-		Assert.That(equipped, Is.Not.Null, "no equipped weapon");
-		Vector3 toTarget = highAimPoint - equipped.FireOriginTransform.position;
+		Vector3 toTarget = highAimPoint - fireOrigin.position;
 		float barrelAngle = Vector3.Angle(equipped.AimForward, toTarget);
 		Debug.Log(
 			$"[HipFireAimLayer] aimW={aimWeight:F2} aimPitch={aimPitch:F3} " +
@@ -557,10 +585,15 @@ public sealed class SquadCombatTests
 		Assert.That(MagazineAmmo(pair.Shooter.Runtime), Is.GreaterThan(ammoAfterShots), "mag not refilled by reload");
 	}
 
-	private EnemyPair SpawnFaceoff()
+	/// <summary>
+	/// Spawns shooter/enemy on the Z axis. Default 25 m is a far target and therefore
+	/// exercises the automatic HipFire → Aiming chain; pass a close distance for HipFire tests.
+	/// </summary>
+	private EnemyPair SpawnFaceoff(float _distanceMeters = 25f)
 	{
-		Vector3 shooterPos = new Vector3(0f, 0f, -10f);
-		Vector3 enemyPos = new Vector3(0f, 0f, 15f);
+		float half = _distanceMeters * 0.5f;
+		Vector3 shooterPos = new Vector3(0f, 0f, -half);
+		Vector3 enemyPos = new Vector3(0f, 0f, half);
 
 		GameObject shooterGo = Object.Instantiate(
 			m_ArmedTemplate, shooterPos,
@@ -604,7 +637,7 @@ public sealed class SquadCombatTests
 		pair.ShooterRoot = shooterGo;
 		pair.EnemyRoot = enemyGo;
 
-		// Armed units default to the Aiming pose on equip; do NOT call
+		// Armed units default to calm HipFire; the chain raises Aiming for far targets. Do NOT call
 		// SetReadyWanted(true) here вЂ” it downgrades to HighReady, which cannot fire.
 		UnitWeaponReadyHandsLayer readyHands =
 			pair.Shooter.Member.GetComponentInChildren<UnitWeaponReadyHandsLayer>();

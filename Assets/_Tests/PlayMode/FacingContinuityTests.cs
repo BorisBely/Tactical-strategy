@@ -268,7 +268,7 @@ public sealed class FacingContinuityTests
 	}
 
 	[UnityTest]
-	public IEnumerator ArmedAimingNoTarget_YellowFinalWaypoint_Turns()
+	public IEnumerator ArmedObservationNoTarget_YellowFinalWaypoint_Turns()
 	{
 		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
 		DisableWeaponFire(unit);
@@ -280,7 +280,7 @@ public sealed class FacingContinuityTests
 		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
 		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
 
-		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		hands.SetObservationWanted(true);
 		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.Aiming,
 			"armed aiming pose", 5f);
 
@@ -308,7 +308,7 @@ public sealed class FacingContinuityTests
 	}
 
 	[UnityTest]
-	public IEnumerator ArmedAimingNoTarget_YellowFinalWaypoint_WithWait()
+	public IEnumerator ArmedObservationNoTarget_YellowFinalWaypoint_WithWait()
 	{
 		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
 		DisableWeaponFire(unit);
@@ -320,7 +320,7 @@ public sealed class FacingContinuityTests
 		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
 		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
 
-		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		hands.SetObservationWanted(true);
 		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.Aiming,
 			"armed aiming pose with wait", 5f);
 
@@ -340,7 +340,7 @@ public sealed class FacingContinuityTests
 	}
 
 	[UnityTest]
-	public IEnumerator ArmedAimingNoTarget_YellowFinalWaypoint_SetFacingAfterOrders()
+	public IEnumerator ArmedObservationNoTarget_YellowFinalWaypoint_SetFacingAfterOrders()
 	{
 		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
 		DisableWeaponFire(unit);
@@ -352,7 +352,7 @@ public sealed class FacingContinuityTests
 		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
 		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
 
-		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		hands.SetObservationWanted(true);
 		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.Aiming,
 			"armed aiming pose with set facing", 5f);
 
@@ -384,7 +384,7 @@ public sealed class FacingContinuityTests
 	}
 
 	[UnityTest]
-	public IEnumerator ArmedAimingNoTarget_YellowFinalWaypoint_TwoLegsSetFacing()
+	public IEnumerator ArmedObservationNoTarget_YellowFinalWaypoint_TwoLegsSetFacing()
 	{
 		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
 		DisableWeaponFire(unit);
@@ -396,7 +396,7 @@ public sealed class FacingContinuityTests
 		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
 		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
 
-		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		hands.SetObservationWanted(true);
 		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.Aiming,
 			"armed aiming pose two legs", 5f);
 
@@ -429,7 +429,7 @@ public sealed class FacingContinuityTests
 	}
 
 	[UnityTest]
-	public IEnumerator ArmedAimingNoTarget_YellowFinalWaypoint_180()
+	public IEnumerator ArmedObservationNoTarget_YellowFinalWaypoint_180()
 	{
 		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
 		DisableWeaponFire(unit);
@@ -441,7 +441,7 @@ public sealed class FacingContinuityTests
 		Assert.That(hands, Is.Not.Null, "armed unit has no ready-hands layer");
 		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
 
-		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		hands.SetObservationWanted(true);
 		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.Aiming,
 			"armed aiming pose 180", 5f);
 
@@ -469,7 +469,7 @@ public sealed class FacingContinuityTests
 	}
 
 	[UnityTest]
-	public IEnumerator ArmedAimingNoTarget_YellowFinalWaypoint_Selected()
+	public IEnumerator ArmedObservationNoTarget_YellowFinalWaypoint_Selected()
 	{
 		GameObject unit = SpawnArmed(new Vector3(0f, 0f, -6f), Quaternion.identity);
 		DisableWeaponFire(unit);
@@ -483,7 +483,7 @@ public sealed class FacingContinuityTests
 		Assert.That(member, Is.Not.Null, "unit has no RtsUnitMember");
 		Assert.That(manager, Is.Not.Null, "TestArena needs a selection manager");
 
-		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		hands.SetObservationWanted(true);
 		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.Aiming,
 			"armed aiming selected pose", 5f);
 		manager.SetSelection(new List<RtsUnitMember> { member });
@@ -713,7 +713,7 @@ public sealed class FacingContinuityTests
 		Assert.That(reload, Is.Not.Null, "armed unit has no reload controller");
 		Assert.That(driver, Is.Not.Null, "armed unit has no locomotion driver");
 
-		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		hands.SetObservationWanted(true);
 		yield return WaitUntil(() => hands.WantsCombatTargetFacing(), "aiming pose", 5f);
 
 		m_Target = new GameObject("FacingReloadTarget");
@@ -847,6 +847,7 @@ public sealed class FacingContinuityTests
 			"HighReady outside-cone target facing",
 			4f);
 
+		MakeTargetNonEngageable(m_Target);
 		Vector3 inside = Quaternion.Euler(0f, 20f, 0f) * new Vector3(0f, 0f, 10f);
 		m_Target.transform.position = inside;
 		selector.SetSelectedTargetForDiagnostics(
@@ -952,6 +953,7 @@ public sealed class FacingContinuityTests
 		selector.SetSelectedTargetForDiagnostics(
 			m_Target.transform,
 			targetPosition + Vector3.up * 1.2f);
+		MakeTargetNonEngageable(m_Target);
 		selector.enabled = false;
 
 		Assert.That(
@@ -1113,7 +1115,7 @@ public sealed class FacingContinuityTests
 	}
 
 	[UnityTest]
-	public IEnumerator AimingWalk_NoTarget_KeepsBarrelForward()
+	public IEnumerator ObservationWalk_NoTarget_KeepsBarrelForward()
 	{
 		GameObject shooter = SpawnArmed(Vector3.zero, Quaternion.identity);
 		yield return null;
@@ -1135,7 +1137,8 @@ public sealed class FacingContinuityTests
 		selector.SetSelectedTargetForDiagnostics(null, Vector3.zero);
 		selector.enabled = false;
 
-		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		ForceNearPresentation(shooter);
+		hands.SetObservationWanted(true);
 		yield return WaitUntil(
 			() => hands.EffectivePoseState == WeaponPoseState.Aiming,
 			"aiming pose",
@@ -1172,6 +1175,10 @@ public sealed class FacingContinuityTests
 		float barrelOffset = Mathf.DeltaAngle(bodyYaw, GetBarrelYaw(shooter));
 		int aimLayer = animator.GetLayerIndex("Aim_Point_U90-D90");
 		Assert.That(aimLayer, Is.GreaterThanOrEqualTo(0), "aim point layer not found");
+		yield return WaitUntil(
+			() => animator.GetLayerWeight(aimLayer) >= 0.9f,
+			"aim body layer settle during aiming walk",
+			5f);
 		float aimLayerWeight = animator.GetLayerWeight(aimLayer);
 
 		Debug.Log(
@@ -1187,7 +1194,9 @@ public sealed class FacingContinuityTests
 		Assert.That(
 			aimLayerWeight,
 			Is.GreaterThan(0.9f),
-			$"aim body layer did not hold during aiming walk (weight={aimLayerWeight:F2})");
+			$"aim body layer did not hold during aiming walk (weight={aimLayerWeight:F2} " +
+			$"pose={hands.EffectivePoseState} phase={hands.CurrentEngagementPhase} " +
+			$"obs={hands.IsObservationActive} wanted={hands.WantedMode})");
 		Assert.That(
 			shooter.transform.position.x,
 			Is.GreaterThan(1.5f),
@@ -1195,7 +1204,7 @@ public sealed class FacingContinuityTests
 	}
 
 	[UnityTest]
-	public IEnumerator AimingWalk_NoTarget_FootstepsStayOnForwardClip()
+	public IEnumerator ObservationWalk_NoTarget_FootstepsStayOnForwardClip()
 	{
 		GameObject shooter = SpawnArmed(Vector3.zero, Quaternion.identity);
 		yield return null;
@@ -1214,7 +1223,7 @@ public sealed class FacingContinuityTests
 
 		selector.SetSelectedTargetForDiagnostics(null, Vector3.zero);
 		selector.enabled = false;
-		hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		hands.SetObservationWanted(true);
 		yield return WaitUntil(
 			() => hands.EffectivePoseState == WeaponPoseState.Aiming,
 			"aiming pose",
@@ -1319,7 +1328,7 @@ public sealed class FacingContinuityTests
 				Assert.That(selector, Is.Not.Null, "armed unit has no TargetSelector");
 				Assert.That(drivers[i], Is.Not.Null, "armed unit has no locomotion driver");
 
-				hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+				hands.SetObservationWanted(true);
 				selector.SetSelectedTargetForDiagnostics(
 					m_Target.transform,
 					new Vector3(0f, 1.2f, 0f));
@@ -1423,7 +1432,7 @@ public sealed class FacingContinuityTests
 				Assert.That(selector, Is.Not.Null, "armed unit has no TargetSelector");
 				Assert.That(drivers[i], Is.Not.Null, "armed unit has no locomotion driver");
 
-				hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+				hands.SetObservationWanted(true);
 				selector.SetSelectedTargetForDiagnostics(
 					m_Target.transform,
 					new Vector3(0f, 1.2f, 0f));
@@ -1640,7 +1649,7 @@ public sealed class FacingContinuityTests
 						unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
 					TargetSelector selector = unit.GetComponentInChildren<TargetSelector>(true);
 					drivers[i] = unit.GetComponentInChildren<UnitNavLocomotionDriver>(true);
-					hands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+					hands.SetObservationWanted(true);
 					selector.SetSelectedTargetForDiagnostics(
 						m_Target.transform,
 						new Vector3(0f, 1.2f, 0f));
@@ -1978,6 +1987,7 @@ public sealed class FacingContinuityTests
 		selector.SetSelectedTargetForDiagnostics(
 			m_Target.transform,
 			m_Target.transform.position + Vector3.up * 1.2f);
+		MakeTargetNonEngageable(m_Target);
 		selector.enabled = false;
 
 		yield return new WaitForSeconds(0.75f);
@@ -1994,6 +2004,7 @@ public sealed class FacingContinuityTests
 		selector.SetSelectedTargetForDiagnostics(
 			m_Target.transform,
 			m_Target.transform.position + Vector3.up * 1.2f);
+		MakeTargetNonEngageable(m_Target);
 
 		yield return new WaitForSeconds(0.75f);
 
@@ -2093,6 +2104,7 @@ public sealed class FacingContinuityTests
 		selector.SetSelectedTargetForDiagnostics(
 			m_Target.transform,
 			m_Target.transform.position + Vector3.up * 1.2f);
+		MakeTargetNonEngageable(m_Target);
 		selector.enabled = false;
 
 		yield return new WaitForSeconds(0.75f);
@@ -2701,6 +2713,7 @@ public sealed class FacingContinuityTests
 			stance.RequestStanding();
 			yield return WaitUntil(() => stance.CurrentStance == LocomotionStance.Standing, "stand transition", 8f);
 
+			selector.SetSelectedTargetForDiagnostics(null, Vector3.zero);
 			hands.SetPoseModeWanted(WeaponPoseMode.HighReady, true);
 			yield return WaitUntil(() => hands.WantsCombatTargetFacing(), "high-ready restore", 5f);
 			int combatTargetFramesBefore = PerfDiagWork.FacingCombatTargetFrames;
@@ -3074,6 +3087,20 @@ public sealed class FacingContinuityTests
 		UnitWeaponFireController fire = _unit.GetComponentInChildren<UnitWeaponFireController>(true);
 		if (fire != null)
 			fire.enabled = false;
+	}
+
+	/// <summary>
+	/// Keeps the selected target and its aim point for aim-layer tests but makes it non-engageable,
+	/// so the engagement chain does not replace a manual HighReady request with combat Aiming.
+	/// </summary>
+	private static void MakeTargetNonEngageable(GameObject _target)
+	{
+		DamageableTarget damageable = _target.GetComponent<DamageableTarget>();
+		if (damageable == null)
+			damageable = _target.AddComponent<DamageableTarget>();
+		damageable.SetMaxHealth(1f);
+		damageable.ApplyDamage(1f, _target.transform.position, Vector3.up, Vector3.forward, null);
+		Assert.That(damageable.IsAlive, Is.False, "test target must be non-engageable");
 	}
 
 	private GameObject SpawnWall(Vector3 _position, Vector3 _scale)

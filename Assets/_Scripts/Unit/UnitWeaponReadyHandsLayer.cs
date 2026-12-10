@@ -91,11 +91,9 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	private UnitConsciousness m_Consciousness;
 	private string m_LastPoseLogKey;
 	private int m_PoseLogSilence;
-	private WeaponPoseState m_CachedAutoPose = WeaponPoseState.LowReady;
-	private float m_NextAutoPoseTime;
-	private bool m_CachedAutoHasTarget;
-	private Transform m_CachedAutoTarget;
-	private bool m_CachedAutoAlert;
+	private WeaponEngagementPoseState m_EngagementState;
+	private WeaponEngagementPoseOutput m_EngagementOutput;
+	private bool m_ObservationRequested;
 	private const float c_CombatAlertHoldSeconds = 4f;
 	private const float c_BarrelPitchLevelDeadzoneDeg = 2f;
 	private const float c_AlertFacingDurationSeconds = 2f;
@@ -105,6 +103,14 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	public WeaponPoseMode WantedMode => m_WantedMode;
 	public WeaponPoseState EffectivePoseState => ResolveEffectivePose();
 	public WeaponPoseAutoCapabilityCache PoseCapabilityCache => m_CapabilityCache;
+	public bool IsObservationActive => m_EngagementOutput.IsObservationActive;
+	public bool IsCurrentFirePoseRangeValid => m_EngagementOutput.IsCurrentFirePoseRangeValid;
+	public WeaponPoseDecisionReason CurrentPoseDecisionReason => m_EngagementOutput.Reason;
+	public WeaponEngagementPhase CurrentEngagementPhase => m_EngagementOutput.Phase;
+	public float CurrentTargetDistanceSquared => m_EngagementOutput.DistanceSquared;
+	public float CurrentEnterHipSquared => m_EngagementOutput.EnterHipSquared;
+	public float CurrentExitHipSquared => m_EngagementOutput.ExitHipSquared;
+	public float CurrentAcquireRemainingSeconds => m_EngagementOutput.AcquireRemainingSeconds;
 	/// <summary>
 	/// Fire-capable hold (HipFire / Aiming). Not the facing gate —
 	/// HighReady is raised combat but cannot shoot.
@@ -134,6 +140,20 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		       $"pendingRestore={HasPendingReadyRestore} " +
 		       $"run={m_RestoreReadyAfterRun} sprint={m_RestoreReadyAfterSprint} turn={m_RestoreReadyAfterTurn} " +
 		       $"{FormatLocomotionBits()}";
+	}
+
+	/// <summary>Read-only diagnostics; formatted only when a caller asks (no per-frame allocations).</summary>
+	public string FormatEngagementPoseDebug()
+	{
+		float distance = m_EngagementOutput.DistanceSquared >= 0f
+			? Mathf.Sqrt(m_EngagementOutput.DistanceSquared)
+			: -1f;
+		float enterHip = Mathf.Sqrt(Mathf.Max(0f, m_EngagementOutput.EnterHipSquared));
+		float exitHip = Mathf.Sqrt(Mathf.Max(0f, m_EngagementOutput.ExitHipSquared));
+		return $"pose={ResolveEffectivePose()} phase={m_EngagementOutput.Phase} reason={m_EngagementOutput.Reason} " +
+		       $"observation={m_EngagementOutput.IsObservationActive} distance={distance:F1} " +
+		       $"enterHip={enterHip:F1} exitHip={exitHip:F1} acquireRemaining={m_EngagementOutput.AcquireRemainingSeconds:F2} " +
+		       $"hipRangeValid={m_EngagementOutput.IsCurrentFirePoseRangeValid} wanted={m_WantedMode}";
 	}
 
 	public bool IsEquippedWeaponUserNotReady()
@@ -228,20 +248,21 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Game default: armed units enter Aiming. Unarmed stay in peaceful NotReady.
+	/// Game default: armed units rest at HipFire. The engagement chain raises to Aiming only for a far engageable target.
+	/// Unarmed stay in peaceful NotReady.
 	/// </summary>
 	public void ApplyDefaultEquippedPose()
 	{
 		if (IsWeaponEquipped())
 		{
-			SetPoseModeWanted(WeaponPoseMode.Aiming, false);
+			SetPoseModeWanted(WeaponPoseMode.HipFire, false);
 			return;
 		}
 
 		ApplyPeacefulCarry(WeaponPoseState.NotReady);
 	}
 
-	/// <summary>Ctrl+E / non-combat menu: toggle peaceful NotReady. Exiting returns to Aiming.</summary>
+	/// <summary>Ctrl+E / non-combat menu: toggle peaceful NotReady. Exiting returns to HipFire.</summary>
 	public void TogglePeacefulNotReady()
 	{
 		if (m_IsPeacefulNotReady)
@@ -263,7 +284,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		ApplyPeacefulCarry(WeaponPoseState.NotReady);
 	}
 
-	/// <summary>E / combat menu: peaceful/HipFire/Auto → LowReady, then LowReady → HighReady → Aiming → HipFire → LowReady.</summary>
+	/// <summary>E / combat menu: peaceful/HipFire/Auto → LowReady, then LowReady → HighReady → HipFire → LowReady.</summary>
 	public void CycleCombatPose()
 	{
 		if (!IsWeaponEquipped() && !m_RocketLauncherFireReadyOverride)
@@ -338,7 +359,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			debounce: false);
 		RefreshEffectivePose(true);
 		PushAnimatorPoseParameters();
-		m_Vision?.NotifyWeaponReadyChanged(GetEffectiveIsReady());
 	}
 
 	public void SuppressReadyForSprintIfNeeded()
@@ -445,6 +465,43 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	public void SetToggleInputBlocked(bool _blocked) => m_BlockToggleInput = _blocked;
 	public void SetKeyboardInputEnabled(bool _enabled) => m_EnableKeyboardInput = _enabled;
 
+	/// <summary>
+	/// Manual observation through the weapon / optic without a combat target.
+	/// Visual pose is Aiming, but fire stays denied while <see cref="IsObservationActive"/> is true.
+	/// </summary>
+	public bool SetObservationWanted(bool _wanted)
+	{
+		if (!_wanted)
+		{
+			if (!m_ObservationRequested)
+				return false;
+			m_ObservationRequested = false;
+			RefreshEffectivePose(true);
+			return true;
+		}
+
+		if (m_ObservationRequested)
+			return true;
+		if (!CanUseObservation(out string reason))
+		{
+			LogPoseTransition($"SKIP observe reason={reason}", debounce: true);
+			return false;
+		}
+
+		if (m_IsPeacefulNotReady)
+		{
+			m_IsPeacefulNotReady = false;
+			m_PeacefulCarryPose = WeaponPoseState.NotReady;
+			m_WantedMode = WeaponPoseMode.HipFire;
+		}
+
+		m_ObservationRequested = true;
+		RefreshEffectivePose(true);
+		return IsObservationActive;
+	}
+
+	public bool ToggleObservation() => SetObservationWanted(!m_ObservationRequested);
+
 	public void BeginRocketLauncherFireReadyOverride()
 	{
 		if (m_RocketLauncherFireReadyOverride)
@@ -497,7 +554,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			m_CombatCondition,
 			m_AcceptableHitRadiusMeters);
 
-		m_NextAutoPoseTime = 0f;
+		m_ObservationRequested = false;
+		ResetEngagementState();
 		m_WantedMode = ClampModeToCapabilities(m_WantedMode);
 		RefreshEffectivePose(true);
 		m_LastAttachmentFingerprint = ComputeAttachmentFingerprint();
@@ -575,6 +633,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		m_LastEquipped = null;
 		m_RestoreReadyAfterSprint = false;
 		m_RestoreReadyAfterRun = false;
+		m_ObservationRequested = false;
+		ResetEngagementState();
 		m_ReadyTransitionAudioArmed = false;
 		if (m_Equipment != null)
 			m_Equipment.EquipmentChanged += HandleEquipmentChanged;
@@ -593,6 +653,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private void OnDisable()
 	{
+		m_ObservationRequested = false;
+		ResetEngagementState();
 		if (m_Equipment != null)
 			m_Equipment.EquipmentChanged -= HandleEquipmentChanged;
 		if (m_FireController != null)
@@ -705,6 +767,9 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private bool TryBeginLocomotionPoseSuppress(LocomotionPoseSuppressReason _reason, string _source)
 	{
+		if (_reason == LocomotionPoseSuppressReason.Turn && m_ObservationRequested)
+			return false;
+
 		WeaponPoseState current = ResolveEffectivePose();
 		if (!TryGetLocomotionSuppressPose(_reason, current, out WeaponPoseState target, out _))
 			return false;
@@ -802,11 +867,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			case WeaponPoseMode.LowReady:
 				return WeaponPoseMode.HighReady;
 			case WeaponPoseMode.HighReady:
-				return WeaponPoseMode.Aiming;
-			case WeaponPoseMode.Aiming:
 				return WeaponPoseMode.HipFire;
 			case WeaponPoseMode.HipFire:
-				return WeaponPoseMode.LowReady;
 			default:
 				return WeaponPoseMode.LowReady;
 		}
@@ -816,6 +878,13 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private void HandleFiringCommandStarted()
 	{
+		if (m_ObservationRequested)
+		{
+			m_ObservationRequested = false;
+			ApplyPoseModeWanted(WeaponPoseMode.HipFire, false, true);
+			return;
+		}
+
 		TrySwitchNotReadyTo(WeaponPoseState.HipFire);
 	}
 
@@ -961,6 +1030,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		m_IsPeacefulNotReady = true;
 		m_PeacefulCarryPose = WeaponPoseState.NotReady;
 		m_WantedMode = WeaponPoseMode.LowReady;
+		m_ObservationRequested = false;
+		ResetEngagementState();
 		WeaponPoseState previous = m_EffectivePose;
 		m_EffectivePose = ResolvePeacefulCarryHoldPose();
 		if (previous != m_EffectivePose)
@@ -983,7 +1054,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	{
 		m_IsPeacefulNotReady = false;
 		m_PeacefulCarryPose = WeaponPoseState.NotReady;
-		ApplyPoseModeWanted(WeaponPoseMode.Aiming, false, true);
+		ApplyPoseModeWanted(WeaponPoseMode.HipFire, false, true);
 	}
 
 	private void TryApplyPendingLowReady()
@@ -1080,13 +1151,22 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	private void RefreshEffectivePose(bool _forceNotify)
 	{
 		WeaponPoseState previous = m_EffectivePose;
-		m_EffectivePose = m_IsPeacefulNotReady
-			? ResolvePeacefulCarryHoldPose()
-			: ComputePoseFromWantedMode(m_WantedMode);
+		WeaponEngagementPoseOutput output = EvaluateEngagementPolicy();
+
+		if (output.ExitPeaceful && m_IsPeacefulNotReady)
+		{
+			m_IsPeacefulNotReady = false;
+			m_PeacefulCarryPose = WeaponPoseState.NotReady;
+		}
+
+		m_EffectivePose = ResolvePolicyPose(in output);
 		if (_forceNotify || previous != m_EffectivePose)
 		{
 			PlayPoseEnterSoundIfNeeded(previous, m_EffectivePose);
 			NotifyPoseConsumers();
+			if (previous != m_EffectivePose)
+				MarkAimPresentationDirty();
+			m_Vision?.NotifyWeaponReadyChanged(m_EffectivePose.CanFireFromPose());
 			PushAnimatorPoseParameters();
 			if (previous != m_EffectivePose && m_PoseLogSilence == 0)
 			{
@@ -1094,27 +1174,87 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 					? $" CONFLICT restore pending run={m_RestoreReadyAfterRun} sprint={m_RestoreReadyAfterSprint} turn={m_RestoreReadyAfterTurn} saveWanted={m_ModeBeforeSuppression}"
 					: string.Empty;
 				LogPoseTransition(
-					$"TRANSITION refresh {previous}→{m_EffectivePose} wanted={m_WantedMode} auto={m_WantedMode == WeaponPoseMode.Auto}{conflict}",
+					$"TRANSITION refresh {previous}→{m_EffectivePose} wanted={m_WantedMode} phase={output.Phase} reason={output.Reason}{conflict}",
 					debounce: false);
 			}
 		}
 	}
 
-	private WeaponPoseState ComputePoseFromWantedMode(WeaponPoseMode _mode)
+	/// <summary>
+	/// Single policy tick. Called from the existing Update / immediate pose requests only,
+	/// never from <see cref="EffectivePoseState"/> reads.
+	/// </summary>
+	private WeaponEngagementPoseOutput EvaluateEngagementPolicy()
 	{
-		switch (_mode)
+		if (!m_CapabilityCache.IsValid)
+			RebuildPoseCapabilityCache();
+
+		EnsureCombatRefs();
+		Transform selected = m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
+		Transform engageable = m_TargetSelector != null ? m_TargetSelector.GetEngageableSelectedTarget() : null;
+
+		bool special = IsSpecialPoseContext();
+		bool suppressed = IsEngagementPolicySuppressed();
+		if (!suppressed &&
+		    !special &&
+		    engageable != null &&
+		    m_WantedMode.IsManualCombatMode() &&
+		    m_WantedMode != WeaponPoseMode.HipFire)
 		{
-			case WeaponPoseMode.HighReady:
-				return WeaponPoseState.HighReady;
-			case WeaponPoseMode.HipFire:
-				return WeaponPoseState.HipFire;
-			case WeaponPoseMode.Aiming:
-				return WeaponPoseState.Aiming;
-			case WeaponPoseMode.Auto:
-				return ResolveAutoPose();
-			default:
-				return WeaponPoseState.LowReady;
+			m_WantedMode = WeaponPoseMode.HipFire;
 		}
+
+		bool hasSelected = selected != null;
+		bool hasEngageable = engageable != null;
+		int targetId = engageable != null
+			? engageable.GetEntityId().GetHashCode()
+			: hasSelected
+				? selected.GetEntityId().GetHashCode()
+				: 0;
+		float distanceSquared = -1f;
+		if (hasEngageable && m_TargetSelector.HasSelectedAimPoint)
+		{
+			Vector3 toTarget = m_TargetSelector.SelectedAimPointWorld - transform.position;
+			distanceSquared = toTarget.sqrMagnitude;
+		}
+
+		bool peaceful = m_IsPeacefulNotReady;
+
+		var input = new WeaponEngagementPoseInput
+		{
+			HasSelectedTarget = hasSelected,
+			HasEngageableTarget = hasEngageable,
+			TargetId = targetId,
+			DistanceSquared = distanceSquared,
+			ObservationRequested = m_ObservationRequested,
+			Suppressed = suppressed,
+			Peaceful = peaceful,
+			SpecialPose = special,
+			ManualHoldRequested = m_WantedMode == WeaponPoseMode.LowReady || m_WantedMode == WeaponPoseMode.HighReady,
+			ManualPose = ResolveManualPoseForPolicy(),
+			CurrentPose = ResolveEffectivePose(),
+			EnterHipSquared = m_CapabilityCache.HipFireEnterSquared,
+			ExitHipSquared = m_CapabilityCache.HipFireExitSquared,
+			AcquireSeconds = WeaponPoseRangeMath.DefaultAcquireSeconds,
+			TimeSeconds = Time.time,
+		};
+
+		WeaponEngagementPoseOutput output = WeaponEngagementPosePolicy.Evaluate(in input, ref m_EngagementState);
+		if (output.ClearObservationRequest)
+			m_ObservationRequested = false;
+		m_EngagementOutput = output;
+		return output;
+	}
+
+	private WeaponPoseState ResolvePolicyPose(in WeaponEngagementPoseOutput _output)
+	{
+		if (m_Animator != null && m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Prone)
+			return WeaponPoseState.Aiming;
+		if (m_IsPeacefulNotReady)
+			return ResolvePeacefulCarryHoldPose();
+		if (m_ProximityBlocksReady)
+			return WeaponPoseState.HighReady;
+		return _output.Pose;
 	}
 
 	private WeaponPoseState ResolvePeacefulCarryHoldPose()
@@ -1123,46 +1263,165 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		return WeaponPoseState.NotReady;
 	}
 
-	private WeaponPoseState ResolveAutoPose()
+	private WeaponPoseState ResolveManualPoseForPolicy()
 	{
-		if (!m_CapabilityCache.IsValid)
-			RebuildPoseCapabilityCache();
-
-		bool hasTarget = false;
-		float distance = -1f;
-		Transform target = null;
-		if (m_TargetSelector != null)
+		switch (m_WantedMode)
 		{
-			target = m_TargetSelector.SelectedTarget;
-			if (target != null)
+			case WeaponPoseMode.HighReady:
+				return WeaponPoseState.HighReady;
+			case WeaponPoseMode.HipFire:
+				return WeaponPoseState.HipFire;
+			case WeaponPoseMode.LowReady:
+				return WeaponPoseState.LowReady;
+			case WeaponPoseMode.Aiming:
+				return WeaponPoseState.Aiming;
+			case WeaponPoseMode.Auto:
+			default:
+				return WeaponPoseState.HipFire;
+		}
+	}
+
+	private bool IsEngagementPolicySuppressed()
+	{
+		if (UnitLifeStateMath.Resolve(m_Health, m_Consciousness) != UnitLifeState.Alive)
+			return true;
+		if (m_ProximityBlocksReady)
+			return true;
+		if (IsFastMoveModeNow())
+			return true;
+		if (IsWeaponActionBusy())
+			return true;
+		if (IsWeaponPoseChangeBlockedByBusyAction())
+			return true;
+		if (m_BusyState != null &&
+		    (m_BusyState.HasReason(UnitBusyState.BusyReason.StanceTransition) ||
+		     m_BusyState.HasReason(UnitBusyState.BusyReason.ProximityRelax)))
+			return true;
+		return false;
+	}
+
+	private bool IsSpecialPoseContext()
+	{
+		if (m_Animator != null && m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Prone)
+			return true;
+		if (m_RocketLauncherFireReadyOverride)
+			return true;
+		if (m_Equipment != null && m_Equipment.IsOperatingVehicleTurret)
+			return true;
+		if (m_VehicleMountState != null && m_VehicleMountState.IsMounted)
+			return true;
+		return false;
+	}
+
+	private bool CanUseObservation(out string _reason)
+	{
+		if (PerformanceIsolation.DisableCombatStack)
+		{
+			_reason = "perf";
+			return false;
+		}
+
+		if (UnitLifeStateMath.Resolve(m_Health, m_Consciousness) != UnitLifeState.Alive)
+		{
+			_reason = "incapacitated";
+			return false;
+		}
+
+		if (!IsWeaponEquipped() || m_Equipment == null ||
+		    m_Equipment.EquippedDefinition == null ||
+		    m_Equipment.EquippedDefinition.EquipmentKind != EquipmentKind.Weapon)
+		{
+			_reason = "noInfantryWeapon";
+			return false;
+		}
+
+		if (m_Equipment.IsOperatingVehicleTurret)
+		{
+			_reason = "turret";
+			return false;
+		}
+
+		if (m_VehicleMountState != null && m_VehicleMountState.IsMounted)
+		{
+			_reason = "vehicle";
+			return false;
+		}
+
+		if (m_RocketLauncherFireReadyOverride)
+		{
+			_reason = "rocket";
+			return false;
+		}
+
+		if (m_Animator != null && m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Prone)
+		{
+			_reason = "prone";
+			return false;
+		}
+
+		if (m_FallenDragController != null && m_FallenDragController.IsDragging)
+		{
+			_reason = "dragging";
+			return false;
+		}
+
+		if (m_FiremanCarryController != null && m_FiremanCarryController.IsCarryingFallen)
+		{
+			_reason = "carrying";
+			return false;
+		}
+
+		if (m_TargetSelector != null && m_TargetSelector.GetEngageableSelectedTarget() != null)
+		{
+			_reason = "engageableTarget";
+			return false;
+		}
+
+		if (m_ProximityBlocksReady)
+		{
+			_reason = "proximity";
+			return false;
+		}
+
+		if (IsFastMoveModeNow())
+		{
+			_reason = "fastMove";
+			return false;
+		}
+
+		if (IsWeaponActionBusy() || IsWeaponPoseChangeBlockedByBusyAction())
+		{
+			_reason = "weaponAction";
+			return false;
+		}
+
+		if (m_BusyState != null)
+		{
+			UnitBusyState.BusyReason blocked =
+				UnitBusyState.BusyReason.StanceTransition |
+				UnitBusyState.BusyReason.Reload |
+				UnitBusyState.BusyReason.Throw |
+				UnitBusyState.BusyReason.RocketLauncher |
+				UnitBusyState.BusyReason.SelfStabilization |
+				UnitBusyState.BusyReason.StabilizeOther |
+				UnitBusyState.BusyReason.CarryingFallen |
+				UnitBusyState.BusyReason.DraggingFallen |
+				UnitBusyState.BusyReason.ProximityRelax;
+			if ((m_BusyState.Reasons & blocked) != 0)
 			{
-				hasTarget = true;
-				distance = Vector3.Distance(transform.position, target.position);
-				NotifyCombatAlert();
+				_reason = "busy=" + (m_BusyState.Reasons & blocked);
+				return false;
 			}
 		}
 
-		bool hasAlert = HasCombatAlert;
-		bool due = Time.time >= m_NextAutoPoseTime;
-		bool identityChanged = hasTarget != m_CachedAutoHasTarget
-			|| target != m_CachedAutoTarget
-			|| hasAlert != m_CachedAutoAlert;
-		if (!due && !identityChanged)
-			return m_CachedAutoPose;
+		_reason = "ok";
+		return true;
+	}
 
-		m_CachedAutoPose = m_CapabilityCache.ResolveAutoPose(new WeaponAutoPoseContext
-		{
-			HasTarget = hasTarget,
-			DistanceMeters = distance,
-			HasCombatAlert = hasAlert,
-			CurrentPose = m_EffectivePose,
-		});
-		m_CachedAutoHasTarget = hasTarget;
-		m_CachedAutoTarget = target;
-		m_CachedAutoAlert = hasAlert;
-		m_NextAutoPoseTime = Time.time + PerceptionWorkStagger.NextIntervalSeconds(
-			gameObject.GetEntityId().GetHashCode());
-		return m_CachedAutoPose;
+	private void ResetEngagementState()
+	{
+		m_EngagementState = default;
+		m_EngagementOutput = default;
 	}
 
 	private void ApplyPoseModeWanted(WeaponPoseMode _mode, bool _forceWalkIfNeeded, bool _refreshImmediately)
@@ -1174,6 +1433,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			m_EffectivePose = WeaponPoseState.LowReady;
 			m_IsPeacefulNotReady = false;
 			m_PeacefulCarryPose = WeaponPoseState.NotReady;
+			m_ObservationRequested = false;
 			m_RestoreReadyAfterSprint = false;
 			m_RestoreReadyAfterRun = false;
 			PushAnimatorPoseParameters();
@@ -1182,13 +1442,17 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 		m_IsPeacefulNotReady = false;
 		m_PeacefulCarryPose = WeaponPoseState.NotReady;
+		m_ObservationRequested = false;
 
 		WeaponPoseState previousPose = m_EffectivePose;
 		bool modeChanged = m_WantedMode != _mode;
-		if (modeChanged && _mode == WeaponPoseMode.Auto)
-			m_NextAutoPoseTime = 0f;
 		m_WantedMode = _mode;
-		m_EffectivePose = ComputePoseFromWantedMode(_mode);
+
+		WeaponEngagementPoseOutput output = EvaluateEngagementPolicy();
+		m_EffectivePose = ResolvePolicyPose(in output);
+		if (_mode == WeaponPoseMode.Aiming && m_EffectivePose != WeaponPoseState.Aiming)
+			m_WantedMode = WeaponPoseMode.HipFire;
+
 		bool poseChanged = previousPose != m_EffectivePose;
 
 		if ((modeChanged || poseChanged) && m_WeaponReloadController != null && m_WeaponReloadController.IsReloadBusy)
@@ -1218,7 +1482,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 				? $" CONFLICT restore pending run={m_RestoreReadyAfterRun} sprint={m_RestoreReadyAfterSprint} turn={m_RestoreReadyAfterTurn} saveWanted={m_ModeBeforeSuppression}"
 				: string.Empty;
 			LogPoseTransition(
-				$"TRANSITION {previousPose}→{m_EffectivePose} wanted={_mode} modeChanged={modeChanged} forceWalk={_forceWalkIfNeeded}{conflict}",
+				$"TRANSITION {previousPose}→{m_EffectivePose} wanted={_mode} modeChanged={modeChanged} forceWalk={_forceWalkIfNeeded} phase={output.Phase} reason={output.Reason}{conflict}",
 				debounce: false);
 		}
 
