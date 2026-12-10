@@ -4886,7 +4886,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 				$"{WeaponFireDisciplineModeUtility.GetDisplayName(after)}. " +
 				"Взаимодействие: режим огня (Semi/Burst/FullAuto/Auto) задаёт, что разрешено оружию; " +
 				"дисциплина задаёт длину серий, паузы и порог прицела. " +
-				"Оба в Auto — юнит сам выбирает стиль и механику под дистанцию.",
+				"Ручной выбор дисциплины действует несколько секунд, затем юнит снова сам выбирает режим (Auto).",
 				this);
 			PlayFireModeSwitchSound();
 		}, _groupStaggerDelaySeconds);

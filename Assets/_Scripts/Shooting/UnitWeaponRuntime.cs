@@ -16,12 +16,15 @@ public sealed class UnitWeaponRuntime : MonoBehaviour
 	[SerializeField] private EquippedWeaponTransientState m_TransientState = new EquippedWeaponTransientState();
 	[Tooltip("Огневая дисциплина юнита: экономный / точный / подавляющий / авто. Заменяет ручной выбор режимов прицеливания.")]
 	[SerializeField] private WeaponFireDisciplineMode m_SelectedFireDisciplineMode = WeaponFireDisciplineMode.Auto;
+	[Tooltip("Сколько секунд держится ручной выбор дисциплины, после чего юнит снова сам выбирает режим (Auto).")]
+	[SerializeField, Min(1f)] private float m_ManualDisciplineHoldSeconds = 6f;
 	#endregion
 
 	#region Private Fields
 	private ItemInstanceState m_BoundItemState;
 	private WeaponRuntimeState m_BoundWeaponState;
 	private bool m_ExternalWeaponBound;
+	private float m_ManualDisciplineHoldUntil;
 	#endregion
 
 	#region Public Properties
@@ -29,13 +32,27 @@ public sealed class UnitWeaponRuntime : MonoBehaviour
 	public EquippedWeaponTransientState TransientState => m_TransientState;
 	public ItemInstanceState BoundItemState => m_BoundItemState;
 	public WeaponDefinition CurrentWeaponDefinition => m_BoundWeaponState != null ? m_BoundWeaponState.WeaponDefinition : null;
-	public WeaponFireDisciplineMode SelectedFireDisciplineMode => m_SelectedFireDisciplineMode;
+	public WeaponFireDisciplineMode SelectedFireDisciplineMode
+	{
+		get
+		{
+			ExpireManualDisciplineIfNeeded();
+			return m_SelectedFireDisciplineMode;
+		}
+	}
 	/// <summary>Производный aim-mode для accuracy/логов из текущей дисциплины и дистанции.</summary>
-	public WeaponAimMode SelectedAimMode => WeaponFireDisciplineModeUtility.MapToAimMode(
-		m_SelectedFireDisciplineMode == WeaponFireDisciplineMode.Auto
-			? WeaponFireDisciplineMode.Precision
-			: m_SelectedFireDisciplineMode,
-		0f);
+	public WeaponAimMode SelectedAimMode
+	{
+		get
+		{
+			WeaponFireDisciplineMode discipline = SelectedFireDisciplineMode;
+			return WeaponFireDisciplineModeUtility.MapToAimMode(
+				discipline == WeaponFireDisciplineMode.Auto
+					? WeaponFireDisciplineMode.Precision
+					: discipline,
+				0f);
+		}
+	}
 	public MagazineRuntimeState CurrentMagazine => m_BoundWeaponState != null ? m_BoundWeaponState.CurrentMagazine : null;
 	public bool HasLoadedMagazine => m_BoundWeaponState != null && m_BoundWeaponState.HasMagazine;
 	public bool HasAmmoInMagazine => m_BoundWeaponState != null && m_BoundWeaponState.HasAmmoInMagazine;
@@ -58,6 +75,10 @@ public sealed class UnitWeaponRuntime : MonoBehaviour
 	{
 		if (m_UnitEquipment != null)
 			m_UnitEquipment.EquipmentChanged += HandleEquipmentChanged;
+
+		if (m_SelectedFireDisciplineMode != WeaponFireDisciplineMode.Auto &&
+		    m_ManualDisciplineHoldUntil <= 0f)
+			m_ManualDisciplineHoldUntil = Time.time + Mathf.Max(1f, m_ManualDisciplineHoldSeconds);
 
 		RefreshFromEquipment();
 	}
@@ -252,6 +273,7 @@ public sealed class UnitWeaponRuntime : MonoBehaviour
 	public bool TryCycleToNextFireDisciplineMode(out WeaponFireDisciplineMode _selectedDisciplineMode)
 	{
 		m_SelectedFireDisciplineMode = WeaponFireDisciplineModeUtility.GetNextMode(m_SelectedFireDisciplineMode);
+		ArmManualDisciplineHold();
 		_selectedDisciplineMode = m_SelectedFireDisciplineMode;
 		return true;
 	}
@@ -259,6 +281,7 @@ public sealed class UnitWeaponRuntime : MonoBehaviour
 	public void SetSelectedFireDisciplineMode(WeaponFireDisciplineMode _mode)
 	{
 		m_SelectedFireDisciplineMode = _mode;
+		ArmManualDisciplineHold();
 	}
 
 	/// <summary>Совместимость со старым API: цикл дисциплины вместо aim mode.</summary>
@@ -364,6 +387,34 @@ public sealed class UnitWeaponRuntime : MonoBehaviour
 	#endregion
 
 	#region Private Methods
+	private void ArmManualDisciplineHold()
+	{
+		m_ManualDisciplineHoldUntil = m_SelectedFireDisciplineMode == WeaponFireDisciplineMode.Auto
+			? 0f
+			: Time.time + Mathf.Max(1f, m_ManualDisciplineHoldSeconds);
+	}
+
+	private void ExpireManualDisciplineIfNeeded()
+	{
+		if (m_SelectedFireDisciplineMode == WeaponFireDisciplineMode.Auto)
+		{
+			m_ManualDisciplineHoldUntil = 0f;
+			return;
+		}
+
+		if (m_ManualDisciplineHoldUntil <= 0f)
+		{
+			m_ManualDisciplineHoldUntil = Time.time + Mathf.Max(1f, m_ManualDisciplineHoldSeconds);
+			return;
+		}
+
+		if (Time.time < m_ManualDisciplineHoldUntil)
+			return;
+
+		m_SelectedFireDisciplineMode = WeaponFireDisciplineMode.Auto;
+		m_ManualDisciplineHoldUntil = 0f;
+	}
+
 	private void HandleEquipmentChanged()
 	{
 		RefreshFromEquipment();
