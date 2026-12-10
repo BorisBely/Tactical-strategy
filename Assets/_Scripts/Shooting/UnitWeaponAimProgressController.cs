@@ -435,7 +435,9 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour, IUnitWeapon
 			return;
 		}
 
-		if (UnitWeaponCombatActivity.ShouldTickAimProgress(m_WeaponRuntime, CanAccumulateAim()))
+		bool hasSelectedTarget = m_TargetSelector != null && m_TargetSelector.SelectedTarget != null;
+		if (UnitWeaponCombatActivity.ShouldTickAimProgress(m_WeaponRuntime, CanAccumulateAim()) ||
+		    hasSelectedTarget)
 			UnitWeaponCombatTickScheduler.Activate(this);
 		else
 			UnitWeaponCombatTickScheduler.Deactivate(this);

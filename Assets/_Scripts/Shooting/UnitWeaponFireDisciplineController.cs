@@ -413,7 +413,9 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour, IUnitWea
 	private void RefreshDisciplineTickActivity()
 	{
 		bool canEngage = CanEngage();
-		if (UnitWeaponCombatActivity.ShouldTickFireDiscipline(canEngage, (int)m_Phase))
+		bool hasSelectedTarget = m_TargetSelector != null && m_TargetSelector.SelectedTarget != null;
+		if (UnitWeaponCombatActivity.ShouldTickFireDiscipline(canEngage, (int)m_Phase) ||
+		    hasSelectedTarget)
 			UnitWeaponCombatTickScheduler.Activate(this);
 		else
 			UnitWeaponCombatTickScheduler.Deactivate(this);
