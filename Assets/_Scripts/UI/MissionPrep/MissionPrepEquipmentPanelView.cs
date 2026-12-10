@@ -195,15 +195,33 @@ public sealed class MissionPrepEquipmentPanelView : MonoBehaviour
 		SetSiblingActiveIfPresent("UnitPreset", _visible);
 		SetSiblingActiveIfPresent("UnitPreset (1)", _visible);
 		SetSiblingActiveIfPresent("UnitCamouflage", _visible);
+		LayoutEquipmentChrome();
 	}
 
 	private void SetSiblingActiveIfPresent(string _name, bool _visible)
 	{
-		Transform t = transform.Find(_name);
-		if (t == null && transform.parent != null)
-			t = transform.parent.Find(_name);
-		if (t != null)
-			t.gameObject.SetActive(_visible);
+		Transform content = ResolveEquipmentContent();
+		Transform target = content.Find(_name) ?? FindDeepChild(content, _name);
+		if (target != null)
+			target.gameObject.SetActive(_visible);
+	}
+
+	private Transform ResolveEquipmentContent()
+	{
+		Transform current = transform;
+		while (current != null)
+		{
+			if (current.name == "ColumnContent")
+				return current;
+
+			Transform nested = current.Find("ColumnContent");
+			if (nested != null)
+				return nested;
+
+			current = current.parent;
+		}
+
+		return transform;
 	}
 
 	public void ClearUnitBinding()
@@ -773,37 +791,53 @@ public sealed class MissionPrepEquipmentPanelView : MonoBehaviour
 	}
 
 	/// <summary>
-	/// After ColumnContent reparent, dropdown wrappers kept old positive-Y offsets and floated away.
-	/// Pin preset/armor/camo + scroll under the collapse strip.
+	/// Единая раскладка редакторских контролов и списка. Скрытые контролы машины
+	/// не оставляют пустую полосу над инвентарём.
 	/// </summary>
 	private void LayoutEquipmentChrome()
 	{
-		const float dropdownHeight = 40f;
-		const float gap = 4f;
+		const float controlBlockHeight = 52f;
+		const float gap = 6f;
+		const float horizontalInset = 8f;
 		float top = gap;
 
 		RectTransform presetWrap = ResolveDropdownWrapper(m_PresetDropdown, "PrepPresetDropdown");
-		if (presetWrap != null)
-		{
-			PinTopStrip(presetWrap, top, dropdownHeight);
-			top += dropdownHeight + gap;
-		}
+		ConfigureDropdownField(
+			presetWrap,
+			m_PresetDropdown,
+			"mission_prep.equipment.preset_label",
+			"Пресет",
+			top,
+			controlBlockHeight,
+			horizontalInset);
+		if (presetWrap != null && presetWrap.gameObject.activeSelf)
+			top += controlBlockHeight + gap;
 
 		RectTransform armorWrap = ResolveDropdownWrapper(m_ArmorDropdown, "PrepArmorDropdown");
-		if (armorWrap != null)
-		{
-			PinTopStrip(armorWrap, top, dropdownHeight);
-			top += dropdownHeight + gap;
-		}
+		ConfigureDropdownField(
+			armorWrap,
+			m_ArmorDropdown,
+			"mission_prep.equipment.armor_label",
+			"Броня",
+			top,
+			controlBlockHeight,
+			horizontalInset);
+		if (armorWrap != null && armorWrap.gameObject.activeSelf)
+			top += controlBlockHeight + gap;
 
 		RectTransform camoWrap = ResolveDropdownWrapper(m_CamouflageDropdown, "PrepCamouflageDropdown");
-		if (camoWrap != null)
-		{
-			PinTopStrip(camoWrap, top, dropdownHeight);
-			top += dropdownHeight + gap;
-		}
+		ConfigureDropdownField(
+			camoWrap,
+			m_CamouflageDropdown,
+			"mission_prep.equipment.camouflage_label",
+			"Камуфляж",
+			top,
+			controlBlockHeight,
+			horizontalInset);
+		if (camoWrap != null && camoWrap.gameObject.activeSelf)
+			top += controlBlockHeight + gap;
 
-		Transform content = transform.Find("ColumnContent");
+		Transform content = ResolveEquipmentContent();
 		if (content == null)
 			content = transform;
 
@@ -827,14 +861,16 @@ public sealed class MissionPrepEquipmentPanelView : MonoBehaviour
 			scroll.anchorMin = Vector2.zero;
 			scroll.anchorMax = Vector2.one;
 			scroll.pivot = new Vector2(0.5f, 0.5f);
-			scroll.anchoredPosition = new Vector2(0f, -top * 0.5f);
-			scroll.sizeDelta = new Vector2(0f, -top);
+			scroll.offsetMin = new Vector2(horizontalInset, 0f);
+			scroll.offsetMax = new Vector2(-horizontalInset, -top);
+			if (scroll.TryGetComponent(out Image background))
+				InventoryUiTheme.ApplyImageColor(background, InventoryUiTheme.ScrollInset);
 		}
 	}
 
 	private RectTransform ResolveDropdownWrapper(TMP_Dropdown _dropdown, string _wrapperName)
 	{
-		Transform content = transform.Find("ColumnContent") ?? transform;
+		Transform content = ResolveEquipmentContent() ?? transform;
 		Transform named = content.Find(_wrapperName) ?? FindDeepChild(content, _wrapperName);
 		if (named != null)
 			return named as RectTransform;
@@ -849,30 +885,126 @@ public sealed class MissionPrepEquipmentPanelView : MonoBehaviour
 		return _dropdown.transform as RectTransform;
 	}
 
-	private static void PinTopStrip(RectTransform _rt, float _topInset, float _height)
+	public static void ConfigureDropdownField(
+		RectTransform _wrapper,
+		TMP_Dropdown _dropdown,
+		string _labelKey,
+		string _fallback,
+		float _topInset,
+		float _height,
+		float _horizontalInset)
 	{
-		if (_rt == null)
+		if (_wrapper == null)
 			return;
 
-		_rt.anchorMin = new Vector2(0f, 1f);
-		_rt.anchorMax = new Vector2(1f, 1f);
-		_rt.pivot = new Vector2(0.5f, 1f);
-		_rt.anchoredPosition = new Vector2(0f, -_topInset);
-		_rt.sizeDelta = new Vector2(0f, _height);
-		_rt.localScale = Vector3.one;
+		const float labelHeight = 16f;
+		const float dropdownHeight = 32f;
 
-		// Inner TMP_Dropdown should fill the wrapper.
-		if (_rt.childCount > 0)
+		_wrapper.anchorMin = new Vector2(0f, 1f);
+		_wrapper.anchorMax = new Vector2(1f, 1f);
+		_wrapper.pivot = new Vector2(0.5f, 1f);
+		_wrapper.offsetMin = new Vector2(_horizontalInset, -_topInset - _height);
+		_wrapper.offsetMax = new Vector2(-_horizontalInset, -_topInset);
+		_wrapper.localScale = Vector3.one;
+
+		Transform labelTransform = _wrapper.Find("FieldLabel");
+		GameObject labelGo = labelTransform != null
+			? labelTransform.gameObject
+			: new GameObject("FieldLabel", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+		if (labelTransform == null)
+			labelGo.transform.SetParent(_wrapper, false);
+
+		RectTransform labelRect = labelGo.transform as RectTransform;
+		labelRect.anchorMin = new Vector2(0f, 1f);
+		labelRect.anchorMax = new Vector2(1f, 1f);
+		labelRect.pivot = new Vector2(0.5f, 1f);
+		labelRect.offsetMin = new Vector2(2f, -labelHeight);
+		labelRect.offsetMax = new Vector2(-2f, 0f);
+
+		TMP_Text label = labelGo.GetComponent<TMP_Text>();
+		label.fontSize = 11f;
+		label.fontStyle = FontStyles.Normal;
+		label.color = InventoryUiTheme.SectionHeaderText;
+		label.alignment = TextAlignmentOptions.MidlineLeft;
+		label.textWrappingMode = TextWrappingModes.NoWrap;
+		label.overflowMode = TextOverflowModes.Ellipsis;
+		label.raycastTarget = false;
+		label.text = LocalizationManager.Get(_labelKey, _fallback);
+
+		LocalizedTextMeshProUGUI localized = labelGo.GetComponent<LocalizedTextMeshProUGUI>();
+		if (localized == null)
+			localized = labelGo.AddComponent<LocalizedTextMeshProUGUI>();
+		localized.SetLocalizationKey(_labelKey);
+
+		if (_dropdown == null)
+			return;
+
+		RectTransform dropdownRect = _dropdown.transform as RectTransform;
+		dropdownRect.anchorMin = new Vector2(0f, 0f);
+		dropdownRect.anchorMax = new Vector2(1f, 0f);
+		dropdownRect.pivot = new Vector2(0.5f, 0f);
+		dropdownRect.offsetMin = Vector2.zero;
+		dropdownRect.offsetMax = new Vector2(0f, dropdownHeight);
+		dropdownRect.localScale = Vector3.one;
+		ApplyDropdownTheme(_dropdown);
+	}
+
+	private static void ApplyDropdownTheme(TMP_Dropdown _dropdown)
+	{
+		Image background = _dropdown.targetGraphic as Image;
+		if (background == null)
+			background = _dropdown.GetComponent<Image>();
+		if (background != null)
 		{
-			RectTransform inner = _rt.GetChild(0) as RectTransform;
-			if (inner != null && inner.GetComponent<TMP_Dropdown>() != null)
-			{
-				inner.anchorMin = Vector2.zero;
-				inner.anchorMax = Vector2.one;
-				inner.offsetMin = Vector2.zero;
-				inner.offsetMax = Vector2.zero;
-				inner.pivot = new Vector2(0.5f, 0.5f);
-			}
+			InventorySlotUiUtility.EnsureImageCanRenderSolidColor(background);
+			background.sprite = InventorySlotUiUtility.GetSolidUISprite();
+			background.type = Image.Type.Simple;
+			background.color = Color.white;
+			background.raycastTarget = true;
+			_dropdown.targetGraphic = background;
+		}
+
+		_dropdown.transition = Selectable.Transition.ColorTint;
+		ColorBlock colors = _dropdown.colors;
+		colors.normalColor = InventoryUiTheme.CellBackground;
+		colors.highlightedColor = InventoryUiTheme.CellHover;
+		colors.pressedColor = InventoryUiTheme.UnitCellSelected;
+		colors.selectedColor = InventoryUiTheme.CellBackground;
+		colors.disabledColor = new Color(0.11f, 0.11f, 0.11f, 0.7f);
+		colors.colorMultiplier = 1f;
+		colors.fadeDuration = 0.08f;
+		_dropdown.colors = colors;
+
+		ConfigureDropdownText(_dropdown.captionText, true);
+		ConfigureDropdownText(_dropdown.itemText, false);
+
+		Transform arrow = _dropdown.transform.Find("Arrow");
+		if (arrow != null && arrow.TryGetComponent(out Image arrowImage))
+		{
+			arrowImage.color = InventoryUiTheme.SectionHeaderText;
+			arrowImage.raycastTarget = false;
+		}
+
+		if (_dropdown.template != null && _dropdown.template.TryGetComponent(out Image templateImage))
+			InventoryUiTheme.ApplyImageColor(templateImage, InventoryUiTheme.PanelBackground);
+	}
+
+	private static void ConfigureDropdownText(TMP_Text _text, bool _caption)
+	{
+		if (_text == null)
+			return;
+
+		_text.fontSize = 13f;
+		_text.color = InventoryUiTheme.PrimaryText;
+		_text.alignment = TextAlignmentOptions.MidlineLeft;
+		_text.textWrappingMode = TextWrappingModes.NoWrap;
+		_text.overflowMode = TextOverflowModes.Ellipsis;
+		_text.raycastTarget = false;
+
+		if (_caption)
+		{
+			_text.rectTransform.offsetMin = new Vector2(10f, 2f);
+			_text.rectTransform.offsetMax = new Vector2(-28f, -2f);
 		}
 	}
 

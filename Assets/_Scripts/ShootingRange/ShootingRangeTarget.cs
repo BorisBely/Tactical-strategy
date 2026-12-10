@@ -53,6 +53,7 @@ public sealed class ShootingRangeTarget : MonoBehaviour
 			m_Renderer = GetComponent<Renderer>();
 
 		EnsureDamageableConfigured();
+		EnsureHostileVisualAffiliation();
 		m_PropertyBlock = new MaterialPropertyBlock();
 	}
 
@@ -301,6 +302,13 @@ public sealed class ShootingRangeTarget : MonoBehaviour
 			m_Damageable = gameObject.AddComponent<DamageableTarget>();
 
 		m_Damageable.SetMaxHealth(100000f, true);
+	}
+
+	private void EnsureHostileVisualAffiliation()
+	{
+		VisualIdentityEvidence evidence = VisualIdentityEvidence.GetOrCreate(gameObject);
+		if (evidence != null && evidence.PrimaryAffiliation == VisualAffiliation.Unknown)
+			evidence.SetPrimaryAffiliation(VisualAffiliation.Enemy);
 	}
 
 	private void ApplyColliderState()

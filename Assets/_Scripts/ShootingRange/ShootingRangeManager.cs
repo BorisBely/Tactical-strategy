@@ -43,6 +43,7 @@ public sealed class ShootingRangeManager : MonoBehaviour
 	#region Private Fields
 	private readonly List<ShootingRangeTarget> m_Targets = new List<ShootingRangeTarget>(16);
 	private readonly List<UnitCombatStats> m_SelectedCombatStatsBuffer = new List<UnitCombatStats>(16);
+	private readonly List<UnitTeam> m_PlayerTeamBuffer = new List<UnitTeam>(16);
 	private Regex m_NameRegex;
 
 	private static readonly Color s_ColorConcrete = new Color(0.55f, 0.55f, 0.55f, 1f);
@@ -277,7 +278,7 @@ public sealed class ShootingRangeManager : MonoBehaviour
 	public string GetPlayerUnitRankLabel()
 	{
 		if (!TryCollectSelectedPlayerCombatStats(out IReadOnlyList<UnitCombatStats> combatStatsList))
-			return "— (select unit)";
+			return "— (выберите юнита)";
 
 		return BuildSelectedUnitRankLabel(combatStatsList);
 	}
@@ -285,6 +286,47 @@ public sealed class ShootingRangeManager : MonoBehaviour
 	public string GetHitCounterModeLabel()
 	{
 		return ShootingRangeTargetHitCounterModeUtility.GetDisplayLabel(m_HitCounterMode);
+	}
+
+	public UseOfForceLevel GetPlayerUseOfForceLevel()
+	{
+		return UseOfForceSideCommands.Peek(UnitTeamId.Player);
+	}
+
+	public UseOfForceLevel CyclePlayerUseOfForce()
+	{
+		UseOfForceLevel level = UseOfForceSideCommands.Cycle(UnitTeamId.Player);
+		EnsurePlayerAiEngagesRangeTargets();
+		return level;
+	}
+
+	private void EnsurePlayerAiEngagesRangeTargets()
+	{
+		UnitTeam.CopyActive(m_PlayerTeamBuffer);
+		for (int i = 0; i < m_PlayerTeamBuffer.Count; i++)
+		{
+			UnitTeam team = m_PlayerTeamBuffer[i];
+			if (team == null || team.Team != UnitTeamId.Player)
+				continue;
+			if (!team.TryGetComponent(out UnitAIController ai) || ai == null || ai.enabled)
+				continue;
+
+			ai.enabled = true;
+			ai.SetAttack(team.transform.position, null);
+		}
+	}
+
+	public static string GetUseOfForceDisplayLabel(UseOfForceLevel _level)
+	{
+		return _level switch
+		{
+			UseOfForceLevel.SelfDefense => "Самооборона",
+			UseOfForceLevel.RestrictedDefense => "Ограниченная оборона",
+			UseOfForceLevel.MissionCombat => "Боевая задача",
+			UseOfForceLevel.FullEngagement => "Полная вовлечённость",
+			UseOfForceLevel.NoFriendlyFire => "Без огня по своим",
+			_ => _level.ToString()
+		};
 	}
 
 	public bool TryCycleHitCounterMode(out string _newModeLabel)
@@ -567,7 +609,7 @@ public sealed class ShootingRangeManager : MonoBehaviour
 	private static string BuildSelectedUnitRankLabel(IReadOnlyList<UnitCombatStats> _combatStatsList)
 	{
 		if (_combatStatsList == null || _combatStatsList.Count == 0)
-			return "— (select unit)";
+			return "— (выберите юнита)";
 
 		if (_combatStatsList.Count == 1)
 		{
@@ -581,7 +623,7 @@ public sealed class ShootingRangeManager : MonoBehaviour
 		{
 			if (_combatStatsList[i]?.RankPreset != sharedRank)
 			{
-				return $"mixed · ×{_combatStatsList.Count}";
+				return $"смешанно · ×{_combatStatsList.Count}";
 			}
 		}
 

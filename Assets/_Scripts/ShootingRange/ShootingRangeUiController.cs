@@ -43,6 +43,7 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 	[SerializeField] private Button m_DisableAllButton;
 	[SerializeField] private Button m_CycleRankButton;
 	[SerializeField] private Button m_CycleHitCounterButton;
+	[SerializeField] private Button m_CycleRoeButton;
 	#endregion
 
 	#region Private Fields
@@ -84,6 +85,7 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 		RefreshAllRows();
 		RefreshRankButtonLabel();
 		RefreshHitCounterButtonLabel();
+		RefreshRoeButtonLabel();
 		RebuildClickableButtons();
 	}
 
@@ -99,6 +101,7 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 		RefreshQuickToggleButtons();
 		RefreshRankButtonLabel();
 		RefreshHitCounterButtonLabel();
+		RefreshRoeButtonLabel();
 		RebuildClickableButtons();
 	}
 
@@ -162,6 +165,7 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 		RefreshQuickToggleButtons();
 		RefreshRankButtonLabel();
 		RefreshHitCounterButtonLabel();
+		RefreshRoeButtonLabel();
 		RebuildClickableButtons();
 	}
 	#endregion
@@ -224,11 +228,12 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 			fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
 			fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-			CreateTitle(m_PanelRoot, "Shooting Range");
+			CreateTitle(m_PanelRoot, "Полигон");
 			CreateGlobalButtonsRow(m_PanelRoot);
 			CreateQuickToggleButtonsGrid(m_PanelRoot);
 			CreateRankButtonRow(m_PanelRoot);
 			CreateHitCounterButtonRow(m_PanelRoot);
+			CreateRoeButtonRow(m_PanelRoot);
 			CreateInjuryDebugButtonsGrid(m_PanelRoot);
 			m_TargetListRoot = CreateScrollList(m_PanelRoot);
 		}
@@ -276,8 +281,8 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 		rowElement.preferredHeight = 30f;
 
 		TextMeshProUGUI label = CreateText(rowGo.transform, _target.DisplayName, 190f, TextAlignmentOptions.MidlineLeft);
-		Button toggleButton = CreateButton(rowGo.transform, "Toggle", 64f);
-		Button resetButton = CreateButton(rowGo.transform, "Reset", 64f);
+		Button toggleButton = CreateButton(rowGo.transform, "Выкл", 64f);
+		Button resetButton = CreateButton(rowGo.transform, "Сброс", 64f);
 
 		var row = new TargetRowUi
 		{
@@ -340,12 +345,12 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 			return;
 
 		ShootingRangeTarget target = _row.Target;
-		string statusLabel = target.IsUserEnabled ? "ON" : "OFF";
+		string statusLabel = target.IsUserEnabled ? "ВКЛ" : "ВЫКЛ";
 		if (target.HasHitCounter)
 			_row.Label.text = $"{target.DisplayName}  {statusLabel}  {target.CurrentHitCount}/{target.RequiredHitCount}";
 		else
 			_row.Label.text = $"{target.DisplayName}  {statusLabel}";
-		SetButtonLabel(_row.ToggleButton, target.IsUserEnabled ? "OFF" : "ON");
+		SetButtonLabel(_row.ToggleButton, target.IsUserEnabled ? "Выкл" : "Вкл");
 		_row.ResetButton.interactable = true;
 	}
 
@@ -382,6 +387,12 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 			m_CycleHitCounterButton.onClick.RemoveAllListeners();
 			m_CycleHitCounterButton.onClick.AddListener(HandleCycleHitCounter);
 		}
+
+		if (m_CycleRoeButton != null)
+		{
+			m_CycleRoeButton.onClick.RemoveAllListeners();
+			m_CycleRoeButton.onClick.AddListener(HandleCycleRoe);
+		}
 	}
 
 	private void UnwireGlobalButtons()
@@ -396,6 +407,8 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 			m_CycleRankButton.onClick.RemoveListener(HandleCycleRank);
 		if (m_CycleHitCounterButton != null)
 			m_CycleHitCounterButton.onClick.RemoveListener(HandleCycleHitCounter);
+		if (m_CycleRoeButton != null)
+			m_CycleRoeButton.onClick.RemoveListener(HandleCycleRoe);
 	}
 
 	private void UnwireQuickResetButtons()
@@ -494,6 +507,12 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 		}
 	}
 
+	private void HandleCycleRoe()
+	{
+		m_Manager?.CyclePlayerUseOfForce();
+		RefreshRoeButtonLabel();
+	}
+
 	private void HandleAddPlayerInjury(PlayerDebugInjuryType _injuryType)
 	{
 		m_Manager?.TryAddPlayerDebugInjury(_injuryType);
@@ -511,7 +530,7 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 
 		bool canCycle = m_Manager.CanCyclePlayerUnitRank();
 		m_CycleRankButton.interactable = canCycle;
-		SetButtonLabel(m_CycleRankButton, $"Rank: {m_Manager.GetPlayerUnitRankLabel()}");
+		SetButtonLabel(m_CycleRankButton, $"Ранг: {m_Manager.GetPlayerUnitRankLabel()}");
 	}
 
 	private void RefreshHitCounterButtonLabel()
@@ -519,7 +538,20 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 		if (m_CycleHitCounterButton == null || m_Manager == null)
 			return;
 
-		SetButtonLabel(m_CycleHitCounterButton, $"Hits: {m_Manager.GetHitCounterModeLabel()}");
+		SetButtonLabel(m_CycleHitCounterButton, $"Попадания: {m_Manager.GetHitCounterModeLabel()}");
+	}
+
+	private void RefreshRoeButtonLabel()
+	{
+		if (m_CycleRoeButton == null)
+			return;
+
+		UseOfForceLevel level = m_Manager != null
+			? m_Manager.GetPlayerUseOfForceLevel()
+			: UseOfForceSideCommands.Peek(UnitTeamId.Player);
+		SetButtonLabel(
+			m_CycleRoeButton,
+			"Правила огня (игрок): " + ShootingRangeManager.GetUseOfForceDisplayLabel(level));
 	}
 
 	private void CreateQuickToggleButtonsGrid(Transform _parent)
@@ -530,14 +562,14 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 		rowGo.transform.SetParent(_parent, false);
 
 		LayoutElement rowElement = rowGo.GetComponent<LayoutElement>();
-		rowElement.minHeight = 64f;
-		rowElement.preferredHeight = 64f;
+		rowElement.minHeight = 96f;
+		rowElement.preferredHeight = 96f;
 
 		GridLayoutGroup grid = rowGo.GetComponent<GridLayoutGroup>();
-		grid.cellSize = new Vector2(58f, 28f);
+		grid.cellSize = new Vector2(68f, 28f);
 		grid.spacing = new Vector2(4f, 4f);
 		grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-		grid.constraintCount = 5;
+		grid.constraintCount = 4;
 		grid.childAlignment = TextAnchor.UpperCenter;
 
 		for (int i = 0; i < c_QuickResetDistancesMeters.Length; i++)
@@ -567,7 +599,7 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 			bool isEnabled = m_Manager.TryGetTargetByDistanceMeters(distanceMeters, out ShootingRangeTarget target)
 			                 && target != null
 			                 && target.IsUserEnabled;
-			SetButtonLabel(button, isEnabled ? $"{distanceMeters}m ON" : $"{distanceMeters}m OFF");
+			SetButtonLabel(button, isEnabled ? $"{distanceMeters}м ВКЛ" : $"{distanceMeters}м ВЫКЛ");
 		}
 	}
 
@@ -601,7 +633,7 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 		rowElement.minHeight = 32f;
 		rowElement.preferredHeight = 32f;
 
-		m_CycleRankButton = CreateButton(rowGo.transform, "Rank: —", 0f);
+		m_CycleRankButton = CreateButton(rowGo.transform, "Ранг: —", 0f);
 	}
 
 	private void CreateHitCounterButtonRow(Transform _parent)
@@ -621,14 +653,34 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 		rowElement.minHeight = 32f;
 		rowElement.preferredHeight = 32f;
 
-		m_CycleHitCounterButton = CreateButton(rowGo.transform, "Hits: Off", 0f);
+		m_CycleHitCounterButton = CreateButton(rowGo.transform, "Попадания: Выкл", 0f);
+	}
+
+	private void CreateRoeButtonRow(Transform _parent)
+	{
+		GameObject rowGo = new GameObject("RoeButtonRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+		rowGo.transform.SetParent(_parent, false);
+
+		HorizontalLayoutGroup layout = rowGo.GetComponent<HorizontalLayoutGroup>();
+		layout.spacing = 6f;
+		layout.childAlignment = TextAnchor.MiddleCenter;
+		layout.childControlWidth = true;
+		layout.childControlHeight = true;
+		layout.childForceExpandWidth = true;
+		layout.childForceExpandHeight = false;
+
+		LayoutElement rowElement = rowGo.GetComponent<LayoutElement>();
+		rowElement.minHeight = 32f;
+		rowElement.preferredHeight = 32f;
+
+		m_CycleRoeButton = CreateButton(rowGo.transform, "Правила огня (игрок): Самооборона", 0f);
 	}
 
 	private void CreateInjuryDebugButtonsGrid(Transform _parent)
 	{
 		UnwireInjuryDebugButtons();
 
-		CreateText(_parent, "Debug Injuries", 0f, TextAlignmentOptions.Center, 14f);
+		CreateText(_parent, "Отладка травм", 0f, TextAlignmentOptions.Center, 14f);
 
 		GameObject rowGo = new GameObject("InjuryDebugButtons", typeof(RectTransform), typeof(GridLayoutGroup), typeof(LayoutElement));
 		rowGo.transform.SetParent(_parent, false);
@@ -644,11 +696,11 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 		grid.constraintCount = 2;
 		grid.childAlignment = TextAnchor.UpperCenter;
 
-		AddInjuryDebugButton(rowGo.transform, "Arm Bleeding", PlayerDebugInjuryType.ArmBleeding);
-		AddInjuryDebugButton(rowGo.transform, "Leg Fracture", PlayerDebugInjuryType.LegFracture);
-		AddInjuryDebugButton(rowGo.transform, "Lung Damage", PlayerDebugInjuryType.LungDamage);
-		AddInjuryDebugButton(rowGo.transform, "Wounded", PlayerDebugInjuryType.RandomWound);
-		AddInjuryDebugButton(rowGo.transform, "Clear Injuries", null);
+		AddInjuryDebugButton(rowGo.transform, "Кровотечение руки", PlayerDebugInjuryType.ArmBleeding);
+		AddInjuryDebugButton(rowGo.transform, "Перелом ноги", PlayerDebugInjuryType.LegFracture);
+		AddInjuryDebugButton(rowGo.transform, "Повреждение лёгких", PlayerDebugInjuryType.LungDamage);
+		AddInjuryDebugButton(rowGo.transform, "Ранение", PlayerDebugInjuryType.RandomWound);
+		AddInjuryDebugButton(rowGo.transform, "Очистить травмы", null);
 	}
 
 	private void AddInjuryDebugButton(Transform _parent, string _label, PlayerDebugInjuryType? _injuryType)
@@ -692,9 +744,9 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 		layout.childForceExpandWidth = true;
 		layout.childForceExpandHeight = false;
 
-		m_ResetAllButton = CreateButton(rowGo.transform, "Reset All", 0f);
-		m_EnableAllButton = CreateButton(rowGo.transform, "Enable All", 0f);
-		m_DisableAllButton = CreateButton(rowGo.transform, "Disable All", 0f);
+		m_ResetAllButton = CreateButton(rowGo.transform, "Сбросить все", 0f);
+		m_EnableAllButton = CreateButton(rowGo.transform, "Включить все", 0f);
+		m_DisableAllButton = CreateButton(rowGo.transform, "Выключить все", 0f);
 	}
 
 	private static RectTransform CreateScrollList(Transform _parent)
@@ -843,6 +895,7 @@ public sealed class ShootingRangeUiController : MonoBehaviour
 		AddClickableButton(m_DisableAllButton);
 		AddClickableButton(m_CycleRankButton);
 		AddClickableButton(m_CycleHitCounterButton);
+		AddClickableButton(m_CycleRoeButton);
 
 		for (int i = 0; i < m_QuickToggleButtons.Count; i++)
 			AddClickableButton(m_QuickToggleButtons[i]);

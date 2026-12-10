@@ -185,8 +185,8 @@ public static class MissionPrepColumnsEditorSetup
 			return;
 
 		Transform content = FindDeepChild(_available, "ColumnContent") ?? _available;
-		const float filterHeight = 36f;
-		const float scrollTopInset = 44f;
+		const float horizontalInset = 8f;
+		const float scrollTopInset = 48f;
 
 		// CollapseToggle already shows the column name — hide duplicate content title.
 		for (int i = 0; i < content.childCount; i++)
@@ -199,11 +199,21 @@ public static class MissionPrepColumnsEditorSetup
 		RectTransform filterRt = FindDeepChild(content, "CategoryFilterRow") as RectTransform;
 		if (filterRt != null)
 		{
-			filterRt.anchorMin = new Vector2(0.5f, 1f);
-			filterRt.anchorMax = new Vector2(0.5f, 1f);
+			filterRt.anchorMin = new Vector2(0f, 1f);
+			filterRt.anchorMax = new Vector2(1f, 1f);
 			filterRt.pivot = new Vector2(0.5f, 1f);
-			filterRt.anchoredPosition = new Vector2(0f, -4f);
-			filterRt.sizeDelta = new Vector2(392f, filterHeight);
+			filterRt.offsetMin = new Vector2(horizontalInset, -40f);
+			filterRt.offsetMax = new Vector2(-horizontalInset, -6f);
+
+			HorizontalLayoutGroup layout = filterRt.GetComponent<HorizontalLayoutGroup>();
+			if (layout == null)
+				layout = filterRt.gameObject.AddComponent<HorizontalLayoutGroup>();
+			layout.spacing = 4f;
+			layout.padding = new RectOffset(0, 0, 0, 0);
+			layout.childControlWidth = true;
+			layout.childControlHeight = true;
+			layout.childForceExpandWidth = true;
+			layout.childForceExpandHeight = true;
 		}
 
 		RectTransform availableScroll =
@@ -213,8 +223,10 @@ public static class MissionPrepColumnsEditorSetup
 			availableScroll.anchorMin = Vector2.zero;
 			availableScroll.anchorMax = Vector2.one;
 			availableScroll.pivot = new Vector2(0.5f, 0.5f);
-			availableScroll.anchoredPosition = new Vector2(0f, -scrollTopInset * 0.5f);
-			availableScroll.sizeDelta = new Vector2(0f, -scrollTopInset);
+			availableScroll.offsetMin = new Vector2(horizontalInset, 0f);
+			availableScroll.offsetMax = new Vector2(-horizontalInset, -scrollTopInset);
+			if (availableScroll.TryGetComponent(out Image background))
+				InventoryUiTheme.ApplyImageColor(background, InventoryUiTheme.ScrollInset);
 		}
 	}
 
@@ -231,32 +243,51 @@ public static class MissionPrepColumnsEditorSetup
 				child.gameObject.SetActive(false);
 		}
 
-		PinTopStrip(content.Find("PrepPresetDropdown") as RectTransform, 4f, 40f);
-		PinTopStrip(content.Find("PrepArmorDropdown") as RectTransform, 48f, 40f);
-		PinTopStrip(content.Find("PrepCamouflageDropdown") as RectTransform, 92f, 40f);
+		const float blockHeight = 52f;
+		const float gap = 6f;
+		const float inset = 8f;
+		float top = gap;
+		ConfigureEditorDropdown(content, "PrepPresetDropdown", "mission_prep.equipment.preset_label", "Пресет", top, blockHeight, inset);
+		top += blockHeight + gap;
+		ConfigureEditorDropdown(content, "PrepArmorDropdown", "mission_prep.equipment.armor_label", "Броня", top, blockHeight, inset);
+		top += blockHeight + gap;
+		ConfigureEditorDropdown(content, "PrepCamouflageDropdown", "mission_prep.equipment.camouflage_label", "Камуфляж", top, blockHeight, inset);
+		top += blockHeight + gap;
 
-		const float scrollTopInset = 136f;
 		RectTransform scroll = content.Find("PrepPresetEquipmentPanelScroll") as RectTransform;
 		if (scroll != null)
 		{
 			scroll.anchorMin = Vector2.zero;
 			scroll.anchorMax = Vector2.one;
 			scroll.pivot = new Vector2(0.5f, 0.5f);
-			scroll.anchoredPosition = new Vector2(0f, -scrollTopInset * 0.5f);
-			scroll.sizeDelta = new Vector2(0f, -scrollTopInset);
+			scroll.offsetMin = new Vector2(inset, 0f);
+			scroll.offsetMax = new Vector2(-inset, -top);
+			if (scroll.TryGetComponent(out Image background))
+				InventoryUiTheme.ApplyImageColor(background, InventoryUiTheme.ScrollInset);
 		}
 	}
 
-	private static void PinTopStrip(RectTransform _rt, float _topInset, float _height)
+	private static void ConfigureEditorDropdown(
+		Transform _content,
+		string _wrapperName,
+		string _labelKey,
+		string _fallback,
+		float _top,
+		float _height,
+		float _inset)
 	{
-		if (_rt == null)
+		RectTransform wrapper = FindDeepChild(_content, _wrapperName) as RectTransform;
+		if (wrapper == null)
 			return;
 
-		_rt.anchorMin = new Vector2(0f, 1f);
-		_rt.anchorMax = new Vector2(1f, 1f);
-		_rt.pivot = new Vector2(0.5f, 1f);
-		_rt.anchoredPosition = new Vector2(0f, -_topInset);
-		_rt.sizeDelta = new Vector2(0f, _height);
+		MissionPrepEquipmentPanelView.ConfigureDropdownField(
+			wrapper,
+			wrapper.GetComponentInChildren<TMP_Dropdown>(true),
+			_labelKey,
+			_fallback,
+			_top,
+			_height,
+			_inset);
 	}
 
 	private static void HideDuplicateColumnTitles(Transform _content)

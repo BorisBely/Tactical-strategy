@@ -45,13 +45,13 @@ public static class ShootingRangeTargetHitCounterModeUtility
 	{
 		return _mode switch
 		{
-			ShootingRangeTargetHitCounterMode.None => "Off",
+			ShootingRangeTargetHitCounterMode.None => "Выкл",
 			ShootingRangeTargetHitCounterMode.One => "1",
 			ShootingRangeTargetHitCounterMode.Two => "2",
 			ShootingRangeTargetHitCounterMode.Three => "3",
 			ShootingRangeTargetHitCounterMode.Five => "5",
 			ShootingRangeTargetHitCounterMode.Ten => "10",
-			_ => "Off"
+			_ => "Выкл"
 		};
 	}
 }

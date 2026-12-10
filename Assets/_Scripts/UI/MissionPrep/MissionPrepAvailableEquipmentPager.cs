@@ -11,7 +11,7 @@ using UnityEngine.UI;
 public sealed class MissionPrepAvailableEquipmentPager : MonoBehaviour
 {
 	private const string c_PagerObjectName = "AvailableEquipmentPager";
-	private const float c_ViewportBottomReserve = 24f;
+	private const float c_ViewportBottomReserve = 40f;
 
 	private MissionPrepLoadoutCoordinator m_Coordinator;
 	private Button m_PreviousButton;
@@ -77,24 +77,23 @@ public sealed class MissionPrepAvailableEquipmentPager : MonoBehaviour
 			return;
 
 		RectTransform rootRect = transform as RectTransform;
-		rootRect.anchorMin = new Vector2(1f, 0f);
+		rootRect.anchorMin = new Vector2(0f, 0f);
 		rootRect.anchorMax = new Vector2(1f, 0f);
-		rootRect.pivot = new Vector2(1f, 0f);
-		rootRect.anchoredPosition = new Vector2(-4f, 4f);
-		rootRect.sizeDelta = new Vector2(200f, 28f);
+		rootRect.pivot = new Vector2(0.5f, 0f);
+		rootRect.offsetMin = new Vector2(8f, 6f);
+		rootRect.offsetMax = new Vector2(-8f, 34f);
 
 		Image background = GetComponent<Image>();
 		if (background == null)
 			background = gameObject.AddComponent<Image>();
-		InventorySlotUiUtility.EnsureImageCanRenderSolidColor(background);
-		background.color = new Color(0.07f, 0.07f, 0.07f, 0.86f);
+		InventoryUiTheme.ApplyImageColor(background, InventoryUiTheme.TitleBar);
 		background.raycastTarget = false;
 
 		HorizontalLayoutGroup layout = GetComponent<HorizontalLayoutGroup>();
 		if (layout == null)
 			layout = gameObject.AddComponent<HorizontalLayoutGroup>();
-		layout.spacing = 2f;
-		layout.padding = new RectOffset(2, 2, 2, 2);
+		layout.spacing = 4f;
+		layout.padding = new RectOffset(4, 4, 2, 2);
 		layout.childAlignment = TextAnchor.MiddleRight;
 		layout.childControlWidth = true;
 		layout.childControlHeight = true;
@@ -102,20 +101,21 @@ public sealed class MissionPrepAvailableEquipmentPager : MonoBehaviour
 		layout.childForceExpandHeight = false;
 
 		m_PreviousButton = CreateButton("PrevPage", "<", () => m_Coordinator?.ChangeAvailableEquipmentPage(-1));
-		m_NextButton = CreateButton("NextPage", ">", () => m_Coordinator?.ChangeAvailableEquipmentPage(1));
 
 		GameObject labelGo = new GameObject("PageLabel", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
 		labelGo.transform.SetParent(transform, false);
 		LayoutElement labelLayout = labelGo.AddComponent<LayoutElement>();
-		labelLayout.preferredWidth = 56f;
-		labelLayout.preferredHeight = 22f;
+		labelLayout.preferredWidth = 64f;
+		labelLayout.preferredHeight = 24f;
 
 		m_PageLabel = labelGo.GetComponent<TextMeshProUGUI>();
-		m_PageLabel.fontSize = 11f;
+		m_PageLabel.fontSize = 12f;
 		m_PageLabel.alignment = TextAlignmentOptions.Midline;
 		m_PageLabel.color = InventoryUiTheme.PrimaryText;
 		m_PageLabel.text = "1 / 1";
 		m_PageLabel.raycastTarget = false;
+
+		m_NextButton = CreateButton("NextPage", ">", () => m_Coordinator?.ChangeAvailableEquipmentPage(1));
 
 		transform.SetAsLastSibling();
 		ReserveViewportBottom();
@@ -128,11 +128,11 @@ public sealed class MissionPrepAvailableEquipmentPager : MonoBehaviour
 
 		LayoutElement layout = go.AddComponent<LayoutElement>();
 		layout.preferredWidth = 28f;
-		layout.preferredHeight = 22f;
+		layout.preferredHeight = 24f;
 
 		Image image = go.GetComponent<Image>();
 		InventorySlotUiUtility.EnsureImageCanRenderSolidColor(image);
-		image.color = InventoryUiTheme.CellBackground;
+		image.color = Color.white;
 
 		GameObject labelGo = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
 		labelGo.transform.SetParent(go.transform, false);
@@ -143,7 +143,7 @@ public sealed class MissionPrepAvailableEquipmentPager : MonoBehaviour
 		labelRect.offsetMax = Vector2.zero;
 
 		TextMeshProUGUI text = labelGo.GetComponent<TextMeshProUGUI>();
-		text.fontSize = 12f;
+		text.fontSize = 14f;
 		text.alignment = TextAlignmentOptions.Midline;
 		text.color = InventoryUiTheme.PrimaryText;
 		text.raycastTarget = false;
@@ -152,14 +152,18 @@ public sealed class MissionPrepAvailableEquipmentPager : MonoBehaviour
 		Button button = go.GetComponent<Button>();
 		button.targetGraphic = image;
 		ColorBlock colors = button.colors;
+		colors.normalColor = InventoryUiTheme.CellBackground;
 		colors.highlightedColor = InventoryUiTheme.CellHover;
 		colors.pressedColor = InventoryUiTheme.UnitCellSelected;
+		colors.selectedColor = InventoryUiTheme.CellBackground;
+		colors.disabledColor = new Color(0.11f, 0.11f, 0.11f, 0.6f);
+		colors.fadeDuration = 0.06f;
 		button.colors = colors;
 		button.onClick.AddListener(_onClick);
 		return button;
 	}
 
-	private void ReserveViewportBottom()
+	private void ReserveViewportBottom(bool _reserve = true)
 	{
 		if (m_Coordinator == null || m_Coordinator.AvailableEquipmentPanel == null)
 			return;
@@ -171,11 +175,8 @@ public sealed class MissionPrepAvailableEquipmentPager : MonoBehaviour
 			return;
 
 		Vector2 offsetMin = scroll.viewport.offsetMin;
-		if (offsetMin.y < c_ViewportBottomReserve)
-		{
-			offsetMin.y = c_ViewportBottomReserve;
-			scroll.viewport.offsetMin = offsetMin;
-		}
+		offsetMin.y = _reserve ? c_ViewportBottomReserve : 0f;
+		scroll.viewport.offsetMin = offsetMin;
 	}
 
 	private void Refresh()
@@ -190,6 +191,7 @@ public sealed class MissionPrepAvailableEquipmentPager : MonoBehaviour
 		if (gameObject.activeSelf != visible)
 			gameObject.SetActive(visible);
 
+		ReserveViewportBottom(visible);
 		m_PageLabel.text = (pageIndex + 1) + " / " + pageCount;
 
 		if (m_PreviousButton != null)

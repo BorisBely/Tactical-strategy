@@ -40,10 +40,6 @@ public sealed class MissionPrepAvailableEquipmentCategoryFilter : MonoBehaviour
 	[SerializeField] private RectTransform m_HoldZone;
 	[SerializeField] private MissionPrepLoadoutCoordinator m_Coordinator;
 
-	[Header("Цвета состояний кнопки")]
-	[SerializeField] private Color m_NormalColor = new Color(0.22f, 0.22f, 0.22f, 1f);
-	[SerializeField] private Color m_PreviewColor = new Color(0.32f, 0.42f, 0.52f, 1f);
-	[SerializeField] private Color m_ActiveColor = new Color(0.18f, 0.52f, 0.32f, 1f);
 	#endregion
 
 	#region Private Fields
@@ -256,6 +252,7 @@ public sealed class MissionPrepAvailableEquipmentCategoryFilter : MonoBehaviour
 
 	private void ApplyButtonVisuals()
 	{
+		LayoutChrome();
 		if (m_Buttons == null)
 			return;
 
@@ -271,15 +268,105 @@ public sealed class MissionPrepAvailableEquipmentCategoryFilter : MonoBehaviour
 
 			bool isPinned = m_PinnedCategory == binding.Category;
 			bool isPreview = m_HoverCategory == binding.Category;
+			graphic.color = isPinned
+				? InventoryUiTheme.UnitCellSelected
+				: isPreview
+					? InventoryUiTheme.CellHover
+					: InventoryUiTheme.CellBackground;
 
-			if (isPinned && !m_HoverCategory.HasValue)
-				graphic.color = m_ActiveColor;
-			else if (isPreview)
-				graphic.color = m_PreviewColor;
-			else if (isPinned)
-				graphic.color = m_ActiveColor;
-			else
-				graphic.color = m_NormalColor;
+			TMP_Text label = binding.Button != null
+				? binding.Button.GetComponentInChildren<TMP_Text>(true)
+				: null;
+			if (label != null)
+				label.fontStyle = isPinned || isPreview ? FontStyles.Bold : FontStyles.Normal;
+		}
+	}
+
+	private void LayoutChrome()
+	{
+		TryResolveReferences();
+
+		if (m_ButtonsRow != null)
+		{
+			m_ButtonsRow.anchorMin = new Vector2(0f, 1f);
+			m_ButtonsRow.anchorMax = new Vector2(1f, 1f);
+			m_ButtonsRow.pivot = new Vector2(0.5f, 1f);
+			m_ButtonsRow.offsetMin = new Vector2(8f, -40f);
+			m_ButtonsRow.offsetMax = new Vector2(-8f, -6f);
+			m_ButtonsRow.localScale = Vector3.one;
+
+			HorizontalLayoutGroup layout = m_ButtonsRow.GetComponent<HorizontalLayoutGroup>();
+			if (layout == null)
+				layout = m_ButtonsRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+			layout.spacing = 4f;
+			layout.padding = new RectOffset(0, 0, 0, 0);
+			layout.childAlignment = TextAnchor.MiddleCenter;
+			layout.childControlWidth = true;
+			layout.childControlHeight = true;
+			layout.childForceExpandWidth = true;
+			layout.childForceExpandHeight = true;
+		}
+
+		if (m_ListZone != null)
+		{
+			m_ListZone.anchorMin = Vector2.zero;
+			m_ListZone.anchorMax = Vector2.one;
+			m_ListZone.pivot = new Vector2(0.5f, 0.5f);
+			m_ListZone.offsetMin = new Vector2(8f, 0f);
+			m_ListZone.offsetMax = new Vector2(-8f, -48f);
+			if (m_ListZone.TryGetComponent(out Image scrollBackground))
+				InventoryUiTheme.ApplyImageColor(scrollBackground, InventoryUiTheme.ScrollInset);
+		}
+
+		if (m_Buttons == null)
+			return;
+
+		for (int i = 0; i < m_Buttons.Length; i++)
+		{
+			Button button = m_Buttons[i]?.Button;
+			if (button == null)
+				continue;
+
+			LayoutElement element = button.GetComponent<LayoutElement>();
+			if (element == null)
+				element = button.gameObject.AddComponent<LayoutElement>();
+			element.minWidth = 0f;
+			element.preferredWidth = 0f;
+			element.flexibleWidth = 1f;
+			element.minHeight = 0f;
+			element.preferredHeight = 0f;
+			element.flexibleHeight = 1f;
+
+			if (button.targetGraphic is Image image)
+			{
+				InventorySlotUiUtility.EnsureImageCanRenderSolidColor(image);
+				image.sprite = InventorySlotUiUtility.GetSolidUISprite();
+				image.type = Image.Type.Simple;
+			}
+
+			button.transition = Selectable.Transition.ColorTint;
+			ColorBlock colors = button.colors;
+			colors.normalColor = Color.white;
+			colors.highlightedColor = Color.white;
+			colors.pressedColor = new Color(0.82f, 0.82f, 0.82f, 1f);
+			colors.selectedColor = Color.white;
+			colors.disabledColor = new Color(1f, 1f, 1f, 0.4f);
+			colors.colorMultiplier = 1f;
+			colors.fadeDuration = 0.06f;
+			button.colors = colors;
+
+			TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+			if (label == null)
+				continue;
+
+			label.fontSize = 11f;
+			label.color = InventoryUiTheme.PrimaryText;
+			label.alignment = TextAlignmentOptions.Midline;
+			label.textWrappingMode = TextWrappingModes.NoWrap;
+			label.overflowMode = TextOverflowModes.Ellipsis;
+			label.raycastTarget = false;
+			label.rectTransform.offsetMin = new Vector2(3f, 1f);
+			label.rectTransform.offsetMax = new Vector2(-3f, -1f);
 		}
 	}
 
