@@ -94,12 +94,35 @@ public sealed class UnitWeaponRecoil : MonoBehaviour
 
 	public bool IsCameraNearForVisualKick() => IsNearCameraForVisualDetail();
 
+	/// <summary>
+	/// Recoil rotation in world space: muzzle climb around the barrel-right axis, yaw around world up.
+	/// Hand_R local axes change with the hold pose and do not match the barrel, so they are not used.
+	/// </summary>
+	public Quaternion BuildHandRotationOffsetWorld()
+	{
+		Transform fireOrigin = ResolveFireOriginTransform();
+		Vector3 barrelForward = fireOrigin != null ? fireOrigin.forward : transform.forward;
+
+		Vector3 pitchAxis = Vector3.Cross(barrelForward, Vector3.up);
+		if (pitchAxis.sqrMagnitude < 1e-6f)
+			pitchAxis = transform.right;
+		else
+			pitchAxis.Normalize();
+
+		float pitch = (m_CurrentState.climbPitch + m_CurrentState.punchPitch) * m_HandPitch;
+		float yaw = m_CurrentState.punchYaw * m_HandYaw;
+
+		return Quaternion.AngleAxis(yaw, Vector3.up) * Quaternion.AngleAxis(pitch, pitchAxis);
+	}
+
 	public Quaternion BuildHandRotationOffset()
 	{
-		return Quaternion.Euler(
-			-(m_CurrentState.climbPitch + m_CurrentState.punchPitch) * m_HandPitch,
-			m_CurrentState.punchYaw * m_HandYaw,
-			0f);
+		Quaternion worldOffset = BuildHandRotationOffsetWorld();
+		Transform hand = ResolveRightHandTransform();
+		Transform parent = hand != null ? hand.parent : null;
+		if (parent == null)
+			return worldOffset;
+		return Quaternion.Inverse(parent.rotation) * worldOffset * parent.rotation;
 	}
 
 	/// <summary>
@@ -144,7 +167,7 @@ public sealed class UnitWeaponRecoil : MonoBehaviour
 	}
 
 	public float RecoilRotationDeltaDegrees =>
-		Quaternion.Angle(Quaternion.identity, BuildHandRotationOffset());
+		Quaternion.Angle(Quaternion.identity, BuildHandRotationOffsetWorld());
 
 	public float ShotPitchDegrees => m_ShotPitch;
 	public float ShotYawScale => m_ShotYawScale;

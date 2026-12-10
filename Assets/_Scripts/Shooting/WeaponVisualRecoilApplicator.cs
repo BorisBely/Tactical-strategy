@@ -49,19 +49,19 @@ public sealed class WeaponVisualRecoilApplicator : MonoBehaviour
 		if (hand == null)
 			return;
 
-		Quaternion recoilRot = m_Recoil.BuildHandRotationOffset();
+		Quaternion recoilRotWorld = m_Recoil.BuildHandRotationOffsetWorld();
 		Vector3 punchParent = m_Recoil.BuildHandParentSpaceTranslation(hand);
 
 		Quaternion baseRot = hand.localRotation;
+		Quaternion baseWorldRot = hand.rotation;
 		Vector3 basePos = hand.localPosition;
-		Quaternion finalRot = baseRot * recoilRot;
 		Vector3 finalPos = basePos + punchParent;
 
-		hand.localRotation = finalRot;
 		hand.localPosition = finalPos;
+		hand.rotation = recoilRotWorld * baseWorldRot;
 
 		LastHandBaseLocalRotation = baseRot;
-		LastHandFinalLocalRotation = finalRot;
+		LastHandFinalLocalRotation = hand.localRotation;
 		LastHandBaseLocalPosition = basePos;
 		LastHandFinalLocalPosition = finalPos;
 		AppliedThisFrame = true;

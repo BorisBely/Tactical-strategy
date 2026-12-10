@@ -9,6 +9,7 @@ public sealed class WeaponArmRecoilLight : MonoBehaviour
 	[SerializeField] private Animator m_Animator;
 	[SerializeField] private UnitEquipment m_Equipment;
 	[SerializeField] private UnitWeaponRecoil m_Recoil;
+	[SerializeField] private UnitWeaponRuntime m_WeaponRuntime;
 	[SerializeField, Range(0f, 1f)] private float m_ShoulderCarry = 0.22f;
 	[SerializeField, Range(0f, 1f)] private float m_ElbowCarry = 0.5f;
 	#endregion
@@ -35,6 +36,8 @@ public sealed class WeaponArmRecoilLight : MonoBehaviour
 			m_Equipment = GetComponent<UnitEquipment>();
 		if (m_Recoil == null)
 			m_Recoil = GetComponent<UnitWeaponRecoil>();
+		if (m_WeaponRuntime == null)
+			m_WeaponRuntime = GetComponent<UnitWeaponRuntime>();
 		CacheArmBones();
 	}
 
@@ -57,7 +60,7 @@ public sealed class WeaponArmRecoilLight : MonoBehaviour
 		if (m_RightUpperArm == null || m_RightLowerArm == null || m_RightHand == null)
 			return;
 
-		Vector3 kickWorld = m_Recoil.GetCurrentKickTranslationWorld();
+		Vector3 kickWorld = m_Recoil.GetCurrentKickTranslationWorld() * ResolveArmRecoilScale();
 		if (kickWorld.sqrMagnitude < c_EpsilonSqr)
 			return;
 
@@ -86,6 +89,7 @@ public sealed class WeaponArmRecoilLight : MonoBehaviour
 		float elbowCarry = Mathf.Clamp(Mathf.Max(m_ElbowCarry, shoulderCarry), 0f, 1f);
 
 		Vector3 handTarget = m_RightHand.position;
+		Quaternion handTargetRotation = m_RightHand.rotation;
 		Vector3 elbowTarget = m_RightLowerArm.position + _kickWorld * elbowCarry;
 
 		if (m_RightShoulder != null)
@@ -103,6 +107,16 @@ public sealed class WeaponArmRecoilLight : MonoBehaviour
 		Vector3 desiredLower = handTarget - m_RightLowerArm.position;
 		if (currentLower.sqrMagnitude > c_EpsilonSqr && desiredLower.sqrMagnitude > c_EpsilonSqr)
 			m_RightLowerArm.rotation = Quaternion.FromToRotation(currentLower, desiredLower) * m_RightLowerArm.rotation;
+
+		m_RightHand.SetPositionAndRotation(handTarget, handTargetRotation);
+	}
+
+	private float ResolveArmRecoilScale()
+	{
+		if (m_WeaponRuntime == null)
+			m_WeaponRuntime = GetComponent<UnitWeaponRuntime>();
+		WeaponDefinition definition = m_WeaponRuntime != null ? m_WeaponRuntime.CurrentWeaponDefinition : null;
+		return definition != null ? Mathf.Max(0f, definition.ArmRecoilMultiplier) : 1f;
 	}
 	#endregion
 }
