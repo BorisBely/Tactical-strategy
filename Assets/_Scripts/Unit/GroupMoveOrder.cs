@@ -10,8 +10,7 @@ public readonly struct GroupMoveOrder
 		int _frontage,
 		float _spacing,
 		UnitClickToMove.MoveTier _moveTier,
-		int[] _memberIds,
-		GroupFormationPreset _preset = GroupFormationPreset.Auto)
+		int[] _memberIds)
 	{
 		OrderId = _orderId;
 		Destination = _destination;
@@ -21,7 +20,6 @@ public readonly struct GroupMoveOrder
 		Spacing = _spacing;
 		MoveTier = _moveTier;
 		MemberIds = _memberIds ?? System.Array.Empty<int>();
-		Preset = _preset;
 	}
 
 	public int OrderId { get; }
@@ -32,7 +30,22 @@ public readonly struct GroupMoveOrder
 	public float Spacing { get; }
 	public UnitClickToMove.MoveTier MoveTier { get; }
 	public int[] MemberIds { get; }
-	public GroupFormationPreset Preset { get; }
+
+	public GroupMoveOrder WithMoveTier(UnitClickToMove.MoveTier _moveTier)
+	{
+		if (_moveTier == MoveTier)
+			return this;
+
+		return new GroupMoveOrder(
+			OrderId,
+			Destination,
+			Forward,
+			UnitCount,
+			Frontage,
+			Spacing,
+			_moveTier,
+			MemberIds);
+	}
 }
 
 public readonly struct GroupMoveQueuedContext
@@ -55,4 +68,9 @@ public readonly struct GroupMoveQueuedContext
 	public int Slot { get; }
 	public Vector3 LocalOffset { get; }
 	public Vector3 ResolvedDestination { get; }
+
+	public GroupMoveQueuedContext WithOrder(GroupMoveOrder _order)
+	{
+		return new GroupMoveQueuedContext(_order, Slot, LocalOffset, ResolvedDestination);
+	}
 }

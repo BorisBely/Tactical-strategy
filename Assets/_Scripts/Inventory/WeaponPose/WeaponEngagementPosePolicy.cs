@@ -40,6 +40,8 @@ public struct WeaponEngagementPoseInput
 	public float DistanceSquared;
 	public bool ObservationRequested;
 	public bool Suppressed;
+	/// <summary>Reload / bolt / magazine action owns the upper body; Aiming drops to HipFire for its duration.</summary>
+	public bool WeaponActionBusy;
 	public bool Peaceful;
 	public bool SpecialPose;
 	public bool ManualHoldRequested;
@@ -113,7 +115,10 @@ public static class WeaponEngagementPosePolicy
 		if (_input.Suppressed)
 		{
 			ResetCombatHistory(ref _state);
-			output.Pose = _input.CurrentPose;
+			bool lowerAimingForWeaponAction = _input.WeaponActionBusy &&
+			                                  !_input.Peaceful &&
+			                                  _input.CurrentPose == WeaponPoseState.Aiming;
+			output.Pose = lowerAimingForWeaponAction ? WeaponPoseState.HipFire : _input.CurrentPose;
 			output.Phase = WeaponEngagementPhase.Suppressed;
 			output.Reason = WeaponPoseDecisionReason.Suppressed;
 			output.IsCurrentFirePoseRangeValid = false;

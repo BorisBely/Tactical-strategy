@@ -8190,10 +8190,10 @@ MonoBehaviour:
   m_WalkSpeed: 1.19
   m_WalkSpeedReady: 1.15
   m_WalkSpeedNoWeapon: 1.57
-  m_RunSpeed: 4.43
+  m_RunSpeed: 4.69
   m_RunSpeedReady: 3.06
   m_RunSpeedNoWeapon: 3.41
-  m_SprintSpeed: 4.8
+  m_SprintSpeed: 5.88
   m_SprintSpeedNoWeapon: 5.84
   m_CrouchWalkSpeed: 0.72
   m_CrouchWalkSpeedReady: 0.77

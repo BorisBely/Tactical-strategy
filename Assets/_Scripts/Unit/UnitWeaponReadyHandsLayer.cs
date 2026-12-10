@@ -66,8 +66,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	private WeaponPoseAutoCapabilityCache m_CapabilityCache;
 	private ItemDefinition m_LastEquipped;
 	private bool m_BlockToggleInput;
-	private bool m_RestoreReadyAfterSprint;
-	private bool m_RestoreReadyAfterRun;
+	private FastMoveReadyPolicy m_FastMovePolicy;
 	private bool m_RestoreReadyAfterTurn;
 	private bool m_ProximityBlocksReady;
 	private bool m_RocketLauncherFireReadyOverride;
@@ -89,6 +88,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	private UnitVehicleMountState m_VehicleMountState;
 	private UnitHealth m_Health;
 	private UnitConsciousness m_Consciousness;
+	private UnitStamina m_Stamina;
 	private string m_LastPoseLogKey;
 	private int m_PoseLogSilence;
 	private WeaponEngagementPoseState m_EngagementState;
@@ -122,7 +122,17 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	public bool HasCombatAlert => Time.time < m_CombatAlertUntilTime;
 	public bool IsKeyboardInputEnabled => m_EnableKeyboardInput;
 	public bool HasPendingReadyRestore =>
-		m_RestoreReadyAfterSprint || m_RestoreReadyAfterRun || m_RestoreReadyAfterTurn;
+		m_FastMovePolicy.IsActive || m_RestoreReadyAfterTurn;
+	public bool IsFastMoveReadyLocked => m_FastMovePolicy.IsActive;
+	public bool IsFastMoveBlockedByExhaustion => m_Stamina != null && m_Stamina.IsExhausted;
+	public int FastMoveBeginCount => m_FastMovePolicy.BeginCount;
+	public int FastMoveRestoreCount => m_FastMovePolicy.ExitRestoreCount;
+	public int FastMoveClearCount => m_FastMovePolicy.ClearCount;
+	public int FastMovePlayerInterruptCount => m_FastMovePolicy.PlayerInterruptCount;
+	public bool HasFastMoveSnapshot => m_FastMovePolicy.HasSnapshot;
+	public WeaponPoseMode SavedWantedModeForFastMove => m_FastMovePolicy.SavedWantedMode;
+	public bool SavedPeacefulNotReadyForFastMove => m_FastMovePolicy.SavedPeacefulNotReady;
+	public FastMoveExitReason LastFastMoveExitReason => m_FastMovePolicy.LastExitReason;
 	#endregion
 
 	#region Public Methods
@@ -138,7 +148,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		return $"effective={ResolveEffectivePose()} ikSide={ResolveStandIdlePoseSource()} " +
 		       $"weaponReady={ResolveWeaponReadyParameter()} followEffective={followEffective} " +
 		       $"pendingRestore={HasPendingReadyRestore} " +
-		       $"run={m_RestoreReadyAfterRun} sprint={m_RestoreReadyAfterSprint} turn={m_RestoreReadyAfterTurn} " +
+		       $"fastLock={m_FastMovePolicy.IsActive} savedWanted={FormatFastSnapshot()} " +
+		       $"turn={m_RestoreReadyAfterTurn} lastFastExit={m_FastMovePolicy.LastExitReason} " +
 		       $"{FormatLocomotionBits()}";
 	}
 
@@ -153,7 +164,20 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		return $"pose={ResolveEffectivePose()} phase={m_EngagementOutput.Phase} reason={m_EngagementOutput.Reason} " +
 		       $"observation={m_EngagementOutput.IsObservationActive} distance={distance:F1} " +
 		       $"enterHip={enterHip:F1} exitHip={exitHip:F1} acquireRemaining={m_EngagementOutput.AcquireRemainingSeconds:F2} " +
-		       $"hipRangeValid={m_EngagementOutput.IsCurrentFirePoseRangeValid} wanted={m_WantedMode}";
+		       $"hipRangeValid={m_EngagementOutput.IsCurrentFirePoseRangeValid} wanted={m_WantedMode} " +
+		       $"fastLock={m_FastMovePolicy.IsActive} savedWanted={FormatFastSnapshot()} " +
+		       $"lastFastExit={m_FastMovePolicy.LastExitReason} " +
+		       $"fastCounters=begin:{m_FastMovePolicy.BeginCount}/restore:{m_FastMovePolicy.ExitRestoreCount}/" +
+		       $"clear:{m_FastMovePolicy.ClearCount}/player:{m_FastMovePolicy.PlayerInterruptCount}";
+	}
+
+	private string FormatFastSnapshot()
+	{
+		if (!m_FastMovePolicy.HasSnapshot)
+			return "none";
+		return m_FastMovePolicy.SavedPeacefulNotReady
+			? $"{m_FastMovePolicy.SavedWantedMode}+peaceful"
+			: m_FastMovePolicy.SavedWantedMode.ToString();
 	}
 
 	public bool IsEquippedWeaponUserNotReady()
@@ -198,10 +222,10 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	{
 		if (!IsWeaponEquipped() && !m_RocketLauncherFireReadyOverride)
 			return false;
-		if (IsSprintingNow())
-			return false;
 		if (m_Equipment != null && m_Equipment.IsOperatingVehicleTurret)
 			return true;
+		if (m_FastMovePolicy.IsActive || IsFastMoveModeNow())
+			return false;
 		return CanFireFromSettledCombatPose();
 	}
 
@@ -321,6 +345,11 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	{
 		if (_target != WeaponPoseState.HighReady && _target != WeaponPoseState.HipFire)
 			return false;
+		if (m_FastMovePolicy.IsActive || IsFastMoveModeNow())
+		{
+			LogPoseTransition($"SKIP notReady→{_target} reason=fastMove", debounce: true);
+			return false;
+		}
 		if (!CanReactFromNotReady(out string reason))
 		{
 			LogPoseTransition($"SKIP notReady→{_target} reason={reason}", debounce: true);
@@ -336,16 +365,16 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	public void CancelDeferredReadyRestores()
 	{
-		if (m_RestoreReadyAfterSprint || m_RestoreReadyAfterRun || m_RestoreReadyAfterTurn)
+		if (m_FastMovePolicy.IsActive)
+			EndFastMoveReadySuppression(FastMoveExitReason.BlockingAction);
+
+		if (m_RestoreReadyAfterTurn)
 		{
 			LogPoseTransition(
-				$"CANCEL restore flags run={m_RestoreReadyAfterRun} sprint={m_RestoreReadyAfterSprint} turn={m_RestoreReadyAfterTurn} " +
-				$"pose={ResolveEffectivePose()} wanted={m_WantedMode} saveWanted={m_ModeBeforeSuppression}",
+				$"CANCEL turn restore pose={ResolveEffectivePose()} wanted={m_WantedMode} saveWanted={m_ModeBeforeSuppression}",
 				debounce: false);
 		}
 
-		m_RestoreReadyAfterSprint = false;
-		m_RestoreReadyAfterRun = false;
 		m_RestoreReadyAfterTurn = false;
 	}
 
@@ -355,76 +384,92 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			return;
 		m_ProximityBlocksReady = _blocked;
 		LogPoseTransition(
-			$"proximity block={_blocked} pose={ResolveEffectivePose()} wanted={m_WantedMode} restoreRun={m_RestoreReadyAfterRun}",
+			$"proximity block={_blocked} pose={ResolveEffectivePose()} wanted={m_WantedMode} fastLock={m_FastMovePolicy.IsActive}",
 			debounce: false);
 		RefreshEffectivePose(true);
 		PushAnimatorPoseParameters();
 	}
 
-	public void SuppressReadyForSprintIfNeeded()
+	/// <summary>
+	/// Single run/sprint enter. Saves WantedMode once, cancels Observe and freezes the
+	/// engagement acquire history. Idempotent for Run↔Sprint and repeated orders.
+	/// </summary>
+	public FastMovePolicyDecision BeginFastMoveReadySuppression()
 	{
-		if (m_RestoreReadyAfterSprint)
-			return;
-		if (!IsWeaponEquipped())
-		{
-			m_RestoreReadyAfterSprint = false;
-			return;
-		}
+		FastMovePolicyDecision decision = m_FastMovePolicy.Begin(
+			m_WantedMode,
+			m_IsPeacefulNotReady,
+			IsWeaponEquipped(),
+			UnitLifeStateMath.Resolve(m_Health, m_Consciousness) == UnitLifeState.Alive,
+			m_VehicleMountState != null && m_VehicleMountState.IsMounted,
+			m_Stamina != null && m_Stamina.IsExhausted);
 
-		if (!TryBeginLocomotionPoseSuppress(LocomotionPoseSuppressReason.Run, "sprint"))
-			return;
-		m_RestoreReadyAfterSprint = true;
-	}
+		if (decision != FastMovePolicyDecision.Begin)
+			return decision;
 
-	public void SuppressReadyForRunIfNeeded()
-	{
-		if (m_RestoreReadyAfterRun)
-			return;
-		if (!IsWeaponEquipped())
-		{
-			m_RestoreReadyAfterRun = false;
-			return;
-		}
-
-		if (!TryBeginLocomotionPoseSuppress(LocomotionPoseSuppressReason.Run, "run"))
-			return;
-		m_RestoreReadyAfterRun = true;
-	}
-
-	public void TryRestoreReadyAfterSprint(bool _isStillSprinting)
-	{
-		if (_isStillSprinting || !m_RestoreReadyAfterSprint)
-			return;
-		m_RestoreReadyAfterSprint = false;
-		WeaponPoseState from = ResolveEffectivePose();
-		LogPoseTransition(
-			$"RESTORE sprint {from} → wanted={m_ModeBeforeSuppression} stillSprint={_isStillSprinting} runPending={m_RestoreReadyAfterRun}",
-			debounce: false);
+		m_ObservationRequested = false;
+		m_EngagementState = default;
+		m_EngagementOutput = default;
+		m_FireController?.StopFiring();
 		m_LastPoseLogKey = null;
-		if (IsWeaponEquipped())
-		{
-			m_PoseLogSilence++;
-			ApplyPoseModeWanted(m_ModeBeforeSuppression, false, true);
-			m_PoseLogSilence--;
-		}
+		LogPoseTransition(
+			$"FAST_BEGIN savedWanted={FormatFastSnapshot()} pose={ResolveEffectivePose()} {FormatLocomotionBits()}",
+			debounce: false);
+
+		if (!IsWeaponEquipped())
+			return decision;
+
+		m_PoseLogSilence++;
+		RefreshEffectivePose(true);
+		m_PoseLogSilence--;
+		return decision;
 	}
 
-	public void TryRestoreReadyAfterRun(bool _isStillRunning)
+	/// <summary>
+	/// Single idempotent run/sprint exit. Restores the saved WantedMode for ordinary
+	/// movement endings; player/blocking/life reasons clear the snapshot without restore.
+	/// </summary>
+	public FastMoveEndResult EndFastMoveReadySuppression(FastMoveExitReason _reason)
 	{
-		if (_isStillRunning || !m_RestoreReadyAfterRun)
-			return;
-		m_RestoreReadyAfterRun = false;
-		WeaponPoseState from = ResolveEffectivePose();
-		LogPoseTransition(
-			$"RESTORE run {from} → wanted={m_ModeBeforeSuppression} stillRun={_isStillRunning} sprintPending={m_RestoreReadyAfterSprint}",
-			debounce: false);
+		FastMoveEndResult result = m_FastMovePolicy.End(_reason);
+		if (result.Decision == FastMoveEndDecision.None)
+			return result;
+
 		m_LastPoseLogKey = null;
-		if (IsWeaponEquipped())
+
+		if (result.Decision == FastMoveEndDecision.Restore)
 		{
-			m_PoseLogSilence++;
-			ApplyPoseModeWanted(m_ModeBeforeSuppression, false, true);
-			m_PoseLogSilence--;
+			m_WantedMode = result.RestoreMode;
+			m_IsPeacefulNotReady = result.RestorePeacefulNotReady;
+			m_PeacefulCarryPose = WeaponPoseState.NotReady;
+			m_ObservationRequested = false;
+			m_EngagementState = default;
+			m_EngagementOutput = default;
 		}
+
+		LogPoseTransition(
+			$"FAST_END reason={_reason} decision={result.Decision} restoreWanted={result.RestoreMode}+peaceful:{result.RestorePeacefulNotReady} " +
+			$"pose={ResolveEffectivePose()} wanted={m_WantedMode}",
+			debounce: false);
+
+		if (!IsWeaponEquipped())
+			return result;
+
+		m_PoseLogSilence++;
+		RefreshEffectivePose(true);
+		m_PoseLogSilence--;
+		return result;
+	}
+
+	/// <summary>Explicit RTS player ready/fire interrupt: clears the snapshot without restoring it.</summary>
+	public void PlayerInterruptFastMove(FastMoveExitReason _reason)
+	{
+		EndFastMoveReadySuppression(_reason);
+	}
+
+	public void ClearFastMoveWithoutRestore(FastMoveExitReason _reason)
+	{
+		EndFastMoveReadySuppression(_reason);
 	}
 
 	/// <summary>Returns true when a turn suppress is active (applied now or already pending restore).</summary>
@@ -623,6 +668,10 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			m_Health = GetComponent<UnitHealth>();
 		if (m_Consciousness == null)
 			m_Consciousness = GetComponent<UnitConsciousness>();
+		if (m_Stamina == null)
+			m_Stamina = GetComponent<UnitStamina>();
+		if (m_Stamina == null)
+			m_Stamina = GetComponentInParent<UnitStamina>();
 
 		if (GetComponent<UnitProximityReadyController>() == null)
 			gameObject.AddComponent<UnitProximityReadyController>();
@@ -631,13 +680,19 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	private void OnEnable()
 	{
 		m_LastEquipped = null;
-		m_RestoreReadyAfterSprint = false;
-		m_RestoreReadyAfterRun = false;
+		m_FastMovePolicy.Reset();
+		m_RestoreReadyAfterTurn = false;
 		m_ObservationRequested = false;
 		ResetEngagementState();
 		m_ReadyTransitionAudioArmed = false;
 		if (m_Equipment != null)
 			m_Equipment.EquipmentChanged += HandleEquipmentChanged;
+		if (m_Health != null)
+			m_Health.Changed += HandleLifeChanged;
+		if (m_Consciousness != null)
+			m_Consciousness.ConsciousnessChanged += HandleConsciousnessChanged;
+		if (m_VehicleMountState != null)
+			m_VehicleMountState.MountStateChanged += HandleMountStateChanged;
 		if (m_FireController != null)
 		{
 			m_FireController.FiringCommandStarted += HandleFiringCommandStarted;
@@ -654,9 +709,16 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	private void OnDisable()
 	{
 		m_ObservationRequested = false;
+		m_FastMovePolicy.Reset();
 		ResetEngagementState();
 		if (m_Equipment != null)
 			m_Equipment.EquipmentChanged -= HandleEquipmentChanged;
+		if (m_Health != null)
+			m_Health.Changed -= HandleLifeChanged;
+		if (m_Consciousness != null)
+			m_Consciousness.ConsciousnessChanged -= HandleConsciousnessChanged;
+		if (m_VehicleMountState != null)
+			m_VehicleMountState.MountStateChanged -= HandleMountStateChanged;
 		if (m_FireController != null)
 		{
 			m_FireController.FiringCommandStarted -= HandleFiringCommandStarted;
@@ -682,15 +744,14 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			m_LastEquipped = current;
 			if (!m_RocketLauncherFireReadyOverride)
 			{
-				if (m_RestoreReadyAfterRun || m_RestoreReadyAfterSprint)
+				if (m_FastMovePolicy.IsActive)
 				{
 					LogPoseTransition(
-						$"EQUIP reset cancels restore run={m_RestoreReadyAfterRun} sprint={m_RestoreReadyAfterSprint}",
+						$"EQUIP reset clears fast lock savedWanted={FormatFastSnapshot()}",
 						debounce: false);
+					ClearFastMoveWithoutRestore(FastMoveExitReason.WeaponChanged);
 				}
 
-				m_RestoreReadyAfterSprint = false;
-				m_RestoreReadyAfterRun = false;
 				ApplyDefaultEquippedPose();
 			}
 
@@ -725,7 +786,30 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	#endregion
 
 	#region Private Methods
-	private void HandleEquipmentChanged() => RebuildPoseCapabilityCache();
+	private void HandleEquipmentChanged()
+	{
+		RebuildPoseCapabilityCache();
+		if (m_FastMovePolicy.IsActive)
+			ClearFastMoveWithoutRestore(FastMoveExitReason.WeaponChanged);
+	}
+
+	private void HandleLifeChanged()
+	{
+		if (UnitLifeStateMath.Resolve(m_Health, m_Consciousness) != UnitLifeState.Alive)
+			ClearFastMoveWithoutRestore(FastMoveExitReason.Life);
+	}
+
+	private void HandleConsciousnessChanged(bool _conscious)
+	{
+		if (!_conscious)
+			ClearFastMoveWithoutRestore(FastMoveExitReason.Life);
+	}
+
+	private void HandleMountStateChanged()
+	{
+		if (m_VehicleMountState != null && m_VehicleMountState.IsMounted)
+			ClearFastMoveWithoutRestore(FastMoveExitReason.Mount);
+	}
 
 	private int ComputeAttachmentFingerprint()
 	{
@@ -759,7 +843,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private enum LocomotionPoseSuppressReason
 	{
-		Run,
 		Turn,
 	}
 
@@ -767,7 +850,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private bool TryBeginLocomotionPoseSuppress(LocomotionPoseSuppressReason _reason, string _source)
 	{
-		if (_reason == LocomotionPoseSuppressReason.Turn && m_ObservationRequested)
+		if (m_ObservationRequested)
 			return false;
 
 		WeaponPoseState current = ResolveEffectivePose();
@@ -798,30 +881,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		if (_current.IsPeacefulCarryPose())
 		{
 			_skipReason = "peaceful-stay";
-			return false;
-		}
-
-		if (_reason == LocomotionPoseSuppressReason.Run)
-		{
-			if (_current == WeaponPoseState.LowReady)
-			{
-				_skipReason = "LowReady-no-downgrade";
-				return false;
-			}
-
-			if (_current.IsHipFireHold())
-			{
-				_target = WeaponPoseState.NotReady;
-				return true;
-			}
-
-			if (_current.IsCombatPose())
-			{
-				_target = WeaponPoseState.HighReady;
-				return true;
-			}
-
-			_skipReason = "no-run-mapping";
 			return false;
 		}
 
@@ -878,6 +937,12 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private void HandleFiringCommandStarted()
 	{
+		if (m_FastMovePolicy.IsActive)
+		{
+			m_FireController?.StopFiring();
+			return;
+		}
+
 		if (m_ObservationRequested)
 		{
 			m_ObservationRequested = false;
@@ -895,7 +960,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private void HandleCombatAlertHeard(SoundEventType _type, Vector3 _position)
 	{
-		if (!TrySwitchNotReadyTo(WeaponPoseState.HighReady))
+		if (!m_FastMovePolicy.IsActive && !TrySwitchNotReadyTo(WeaponPoseState.HighReady))
 			return;
 		if (HasExplicitLookDirection())
 			return;
@@ -935,6 +1000,12 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		if (!IsWeaponEquipped())
 		{
 			_reason = "unarmed";
+			return false;
+		}
+
+		if (m_FastMovePolicy.IsActive || IsFastMoveModeNow())
+		{
+			_reason = "fastMove";
 			return false;
 		}
 
@@ -998,7 +1069,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			_reason = "sprint";
 			return false;
 		}
-
 		if (ResolveEffectivePose() != WeaponPoseState.NotReady)
 		{
 			_reason = "pose=" + ResolveEffectivePose();
@@ -1130,6 +1200,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private bool GetEffectiveIsReady()
 	{
+		if (m_FastMovePolicy.IsActive)
+			return false;
 		if (m_Animator != null && m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Prone)
 			return true;
 		if (m_ProximityBlocksReady)
@@ -1139,13 +1211,14 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private WeaponPoseState ResolveEffectivePose()
 	{
-		if (m_Animator != null && m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Prone)
-			return WeaponPoseState.Aiming;
-		if (m_IsPeacefulNotReady)
-			return ResolvePeacefulCarryHoldPose();
-		if (m_ProximityBlocksReady)
-			return WeaponPoseState.HighReady;
-		return m_EffectivePose;
+		bool prone = m_Animator != null && m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Prone;
+		return FastMovePoseOverlay.Resolve(
+			m_FastMovePolicy.IsActive,
+			prone,
+			m_IsPeacefulNotReady,
+			m_ProximityBlocksReady,
+			m_EffectivePose,
+			ResolvePeacefulCarryHoldPose());
 	}
 
 	private void RefreshEffectivePose(bool _forceNotify)
@@ -1171,7 +1244,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			if (previous != m_EffectivePose && m_PoseLogSilence == 0)
 			{
 				string conflict = HasPendingReadyRestore
-					? $" CONFLICT restore pending run={m_RestoreReadyAfterRun} sprint={m_RestoreReadyAfterSprint} turn={m_RestoreReadyAfterTurn} saveWanted={m_ModeBeforeSuppression}"
+					? $" CONFLICT restore pending fastLock={m_FastMovePolicy.IsActive} savedWanted={FormatFastSnapshot()} turn={m_RestoreReadyAfterTurn} saveWanted={m_ModeBeforeSuppression}"
 					: string.Empty;
 				LogPoseTransition(
 					$"TRANSITION refresh {previous}→{m_EffectivePose} wanted={m_WantedMode} phase={output.Phase} reason={output.Reason}{conflict}",
@@ -1228,6 +1301,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			DistanceSquared = distanceSquared,
 			ObservationRequested = m_ObservationRequested,
 			Suppressed = suppressed,
+			WeaponActionBusy = IsWeaponActionBusy(),
 			Peaceful = peaceful,
 			SpecialPose = special,
 			ManualHoldRequested = m_WantedMode == WeaponPoseMode.LowReady || m_WantedMode == WeaponPoseMode.HighReady,
@@ -1248,13 +1322,14 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private WeaponPoseState ResolvePolicyPose(in WeaponEngagementPoseOutput _output)
 	{
-		if (m_Animator != null && m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Prone)
-			return WeaponPoseState.Aiming;
-		if (m_IsPeacefulNotReady)
-			return ResolvePeacefulCarryHoldPose();
-		if (m_ProximityBlocksReady)
-			return WeaponPoseState.HighReady;
-		return _output.Pose;
+		bool prone = m_Animator != null && m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Prone;
+		return FastMovePoseOverlay.Resolve(
+			m_FastMovePolicy.IsActive,
+			prone,
+			m_IsPeacefulNotReady,
+			m_ProximityBlocksReady,
+			_output.Pose,
+			ResolvePeacefulCarryHoldPose());
 	}
 
 	private WeaponPoseState ResolvePeacefulCarryHoldPose()
@@ -1286,6 +1361,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		if (UnitLifeStateMath.Resolve(m_Health, m_Consciousness) != UnitLifeState.Alive)
 			return true;
 		if (m_ProximityBlocksReady)
+			return true;
+		if (m_FastMovePolicy.IsActive)
 			return true;
 		if (IsFastMoveModeNow())
 			return true;
@@ -1434,8 +1511,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			m_IsPeacefulNotReady = false;
 			m_PeacefulCarryPose = WeaponPoseState.NotReady;
 			m_ObservationRequested = false;
-			m_RestoreReadyAfterSprint = false;
-			m_RestoreReadyAfterRun = false;
 			PushAnimatorPoseParameters();
 			return;
 		}
@@ -1461,7 +1536,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		if (m_EffectivePose.CanFireFromPose() && _forceWalkIfNeeded && IsFastMoveModeNow())
 		{
 			LogPoseTransition(
-				$"CONFLICT ForceWalk pose={m_EffectivePose} canFire during run/sprint wanted={_mode} restoreRun={m_RestoreReadyAfterRun} restoreSprint={m_RestoreReadyAfterSprint}",
+				$"CONFLICT ForceWalk pose={m_EffectivePose} canFire during run/sprint wanted={_mode} fastLock={m_FastMovePolicy.IsActive} savedWanted={FormatFastSnapshot()}",
 				debounce: false);
 			ForceWalkMoveModeOnAllLocomotionDrivers();
 		}
@@ -1479,7 +1554,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		if ((modeChanged || poseChanged) && m_PoseLogSilence == 0)
 		{
 			string conflict = HasPendingReadyRestore
-				? $" CONFLICT restore pending run={m_RestoreReadyAfterRun} sprint={m_RestoreReadyAfterSprint} turn={m_RestoreReadyAfterTurn} saveWanted={m_ModeBeforeSuppression}"
+				? $" CONFLICT restore pending fastLock={m_FastMovePolicy.IsActive} savedWanted={FormatFastSnapshot()} turn={m_RestoreReadyAfterTurn} saveWanted={m_ModeBeforeSuppression}"
 				: string.Empty;
 			LogPoseTransition(
 				$"TRANSITION {previousPose}→{m_EffectivePose} wanted={_mode} modeChanged={modeChanged} forceWalk={_forceWalkIfNeeded} phase={output.Phase} reason={output.Reason}{conflict}",
@@ -1606,6 +1681,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	{
 		bool allow = IsWeaponEquipped() || m_RocketLauncherFireReadyOverride;
 		if (!allow)
+			return false;
+		if (m_FastMovePolicy.IsActive)
 			return false;
 		if (m_Animator != null && m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Prone)
 			return true;

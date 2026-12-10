@@ -1,7 +1,7 @@
 # Run + Sprint: СЃРѕСЃС‚РѕСЏРЅРёСЏ, РіРѕС‚РѕРІРЅРѕСЃС‚СЊ, СЃС‚СЂРµР»СЊР±Р° Рё РїР»Р°РЅ РІРЅРµРґСЂРµРЅРёСЏ
 
 > Р”Р°С‚Р°: 2026-12-10
-> РЎС‚Р°С‚СѓСЃ: **РїР»Р°РЅ РґРѕРїРѕР»РЅРµРЅ Рё СЃРѕРіР»Р°СЃРѕРІР°РЅ СЃ Aim Chain; СЂРµР°Р»РёР·Р°С†РёСЏ РїР»Р°РЅР° 2 РЅРµ РЅР°С‡Р°С‚Р°; РїР»Р°РЅ 1 СѓР¶Рµ РІ СЂР°Р±РѕС‚Рµ**
+> РЎС‚Р°С‚СѓСЃ: **С‡Р°СЃС‚РёС‡РЅРѕ СЂРµР°Р»РёР·РѕРІР°РЅ 2026-12-11; СЃРј. В§22 вЂ” С‡С‚Рѕ СЃРґРµР»Р°РЅРѕ, С‡С‚Рѕ РѕСЃС‚Р°Р»РѕСЃСЊ, СЃС‚Р°С‚СѓСЃ С‚РµСЃС‚РѕРІ**
 > РћР±Р»Р°СЃС‚СЊ: RTS-РІРІРѕРґ, РјР°СЂС€СЂСѓС‚С‹, РґРІРёР¶РµРЅРёРµ, РіРѕС‚РѕРІРЅРѕСЃС‚СЊ РѕСЂСѓР¶РёСЏ, СЂСѓС‡РЅРѕР№ РѕРіРѕРЅСЊ, РіСЂСѓРїРїР°, С‚РµСЃС‚С‹
 > Р“Р»Р°РІРЅР°СЏ С†РµР»СЊ: **Р»РѕРіРёС‡РЅРѕРµ Рё РїСЂРµРґСЃРєР°Р·СѓРµРјРѕРµ РїРѕРІРµРґРµРЅРёРµ СЋРЅРёС‚Р° Р±РµР· РЅРѕРІРѕРіРѕ СЂРµРіСѓР»СЏСЂРЅРѕРіРѕ РєРѕРЅС‚СЂРѕР»Р»РµСЂР° Рё Р±РµР· СЂРѕСЃС‚Р° РЅР°РіСЂСѓР·РєРё РЅР° РІРѕСЃРїСЂРёСЏС‚РёРµ, С„РёР·РёРєСѓ Рё РЅР°РІРёРіР°С†РёСЋ**.
 
@@ -891,3 +891,70 @@ Unity.exe -batchmode -projectPath "D:\UnityProjects\My project 001" -runTests -t
 - РЅРµ РґС‘СЂРіР°РµС‚ РїРѕР·Сѓ РїСЂРё Runв†”Sprint, pending Рё РїРѕРІС‚РѕСЂРЅС‹С… СЃРѕР±С‹С‚РёСЏС…;
 - РїСЂРµРґСЃРєР°Р·СѓРµРјРѕ РІР·Р°РёРјРѕРґРµР№СЃС‚РІСѓРµС‚ СЃ РіСЂСѓРїРїРѕР№, РѕР¶РёРґР°РЅРёРµРј, СЃС‚Р°РјРёРЅРѕР№, proximity, Observe Рё stance;
 - РёСЃРїРѕР»СЊР·СѓРµС‚ СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёРµ РґРІРёР¶РµРЅРёРµ, РІРѕСЃРїСЂРёСЏС‚РёРµ, СЃС‚СЂРµР»СЊР±Сѓ Рё Animator Р±РµР· РґРѕРїРѕР»РЅРёС‚РµР»СЊРЅРѕР№ СЂРµРіСѓР»СЏСЂРЅРѕР№ РЅР°РіСЂСѓР·РєРё.
+
+## 22. Статус реализации на 2026-12-11
+
+### 22.1. Сделано
+
+**Чистые policy и EditMode**
+- `Assets/_Scripts/Unit/FastMoveReadyPolicy.cs`: snapshot WantedMode + peaceful NotReady, Begin/Keep/End, restore/clear reasons, player interrupt counters, `FastMovePoseOverlay` (fast-lock выше prone/peaceful/proximity).
+- `Assets/_Scripts/Unit/MoveClickTierPolicy.cs`: Walk/Run/Sprint-классификация, окна двойного/тройного клика, same-point 0.75 м, проверка per-slot destinations, X-модификатор.
+- `FastMoveReadyPolicyTests` (27 кейсов), `MoveClickTierPolicyTests` (12), `GroupMoveSessionTierTests` (5).
+
+**Маршрут, tier, группа**
+- `GroupMoveOrder.WithMoveTier`, `GroupMoveQueuedContext.WithOrder`.
+- `GroupMoveSession`: изменяемый `Order`, `SetMoveTier`, `IsCohesionSyncEnabled`, сброс multipliers; ReferencePath/слоты не перестраиваются.
+- `QueuedGroupMoveCoordinator.SetOrderTier`.
+- `RtsUnitMember.TryUpgradeMoveTargetToTier` + совместимый `TryUpgradeMoveTargetToRun`: active/smoothing/queued/group context, без ResetPath/SetDestination/CalculatePath.
+- `ResolveScheduledNavTier`: pending Run-приказ исполняется как Sprint после тройного клика.
+- `ApplyLocomotionRouteOrder`: tier-only путь для активного сегмента.
+- `PropagateLocomotionToRemainingRoute`: обновляет и групповые контексты.
+- Sprint-линия отдельного цвета/ширины.
+- Скорости: Run 4.69, Sprint 5.88 в коде, `Unit.prefab`, `SampleScene`, `FormationTestArena`, `TestArena`.
+
+**Ввод**
+- Тройной ПКМ: 0.35 с, второй и третий клик только по той же точке 0.75 м; четвёртый+ не создаёт дубликат.
+- X + ПКМ (configurable `m_SprintModifierKey = Key.X`): Sprint с одиночным/двойным/тройным кликом.
+- Пункт меню «Спринт».
+- Пункт паузы: Shift = очередь waypoint, Sprint = тройной ПКМ или X+ПКМ (EN/RU).
+
+**Готовность, движение, игрок**
+- `UnitWeaponReadyHandsLayer`: единый fast-lock, snapshot один раз, эффективный NotReady, запрет огня для Run и Sprint, очистка Observe/acquire, ClearWithoutRestore для weapon/life/mount/blocking action, counters и debug-поля.
+- `UnitNavLocomotionDriver`: единый Begin/End, path-preserving `SetMoveTier`, pending tier > Walk, Exhausted reason, один Exit на прибытие/HardStop.
+- `RtsUnitMember.RequestPlayerCombatInterrupt`: Walk + HipFire, весь queued-маршрут Walk, групповая сессия Walk, hard-busy gates; возвращает true только если fast-lock реально был.
+- `StartFiring`/`TryFireSingleShot` вызывают interrupt до FireController.
+- Смена стойки завершает fast-move; уже истощённый юнит не получает transient fast-lock.
+- `UnitClickToMove`/`UnitStamina` передают причины выхода.
+
+**Тесты**
+- EditMode: **429/429 passed**.
+- Новый `FastMoveReadyPlayModeTests`: **19/19 passed** (lock/restore, Run-Sprint, near/far target, direct fire, fire command, player ready/fire, proximity, crouch, group session + group interrupt, triple-click real input, X+ПКМ, long lock, exhausted normalization).
+- Затронутые suite: `FacingContinuityTests` 81/82 (один тест исправлен в harness), `SquadCombatTests` 31/33 до финальной правки двух aim-тестов, остальные group/move/route/combat suites без новых падений.
+- Исправлены harness-проблемы plan 1: reload aim-pitch test читает `DesiredAimPitch` и форсирует presentation; HighReady/SquadCombat diagnostic aim tests отключают `UnitWeaponAimProgressController`, иначе он очищает диагностическую цель; HipFire split-torso ожидания приведены к текущему frame.
+
+### 22.2. Осталось
+
+1. **Финальный прогон затронутых PlayMode после последних правок**:
+   - `FastMoveReadyPlayModeTests` (19),
+   - `WeaponEngagementPosePlayModeTests` (14),
+   - `FacingContinuityTests`,
+   - `SquadCombatTests` (особенно `HipFire_UsesAimingSplitTorsoPitch`),
+   - `GroupFormationPlayModeTests`, `SquadMoveTests`, `RoutePlanHoldTests`, `WeaponHoldSuppressionTests`, `SquadSelectionPlayModeTests`.
+2. **Полный PlayMode-регресс**. Общий batch-прогон зависает на тяжёлом `FacingBoneMatrixDiagnosticsTests` (параллельная диагностика); запускать через Test Runner или фильтром без него.
+3. **Дописать недостающие сценарии §16.4/16.5**, если считаем их обязательными:
+   - death/unconscious/mount > ClearWithoutRestore (код есть, PlayMode-теста нет);
+   - weapon changed > ClearWithoutRestore;
+   - Observe > fast > stop (есть старый pose-тест, отдельно не перепрогоняли);
+   - ImmediateThreat без hard life event;
+   - group player fire в сессии;
+   - реальный `UnitWeaponFireDisciplineController` во время fast (сейчас проверен прямой `StartFiring`);
+   - `SoundReactionPoseTests`/`RoutePlanHoldTests`/`SquadMoveTests`/`GroupFormationPlayModeTests` — дописать fast-кейсы, если требуется буквальное следование §16.5.
+4. **Ручная приёмка §17** (18 сценариев) с логами tier/ammo/EffectivePose/WantedMode/exit reason.
+5. **Производительность §15**: baseline + fast-move Profiler, 3 повтора, p95, GC Alloc, счётчики PathReset/SetDestination, отсутствие новых Physics/LOS/LOF, 0 path recalculation на tier-only.
+6. **Согласование с параллельной работой**: в рабочем дереве есть незакоммиченные изменения `UnitWeaponAiming`/aim-point freeze и диагностический `FacingBoneMatrixDiagnosticsTests`; после их мержа повторить пересекающиеся aim/pose/fire-тесты один раз.
+7. **Проверка в Editor**: прогнать тесты не только в batchmode, но и в открытом редакторе, особенно presentation/aim и ручную таблицу.
+8. **Возможные code-review вопросы перед приёмкой**:
+   - `IsWeaponReadyToFire` теперь запрещает и Run, не только Sprint (проверить не-fast Run-кейсы);
+   - групповая семантика: вся сессия Walk, но HipFire только у явно commanded юнита;
+   - взаимодействие fast-lock с параллельными `UnitWeaponAiming` изменениями;
+   - отсутствие лишних уведомлений при повторном Begin/Keep.

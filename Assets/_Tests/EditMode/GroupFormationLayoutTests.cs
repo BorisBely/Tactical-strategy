@@ -245,7 +245,6 @@ public sealed class GroupFormationLayoutTests
 					frontage,
 					k_Spacing,
 					slots,
-					GroupFormationPreset.Auto,
 					0f);
 
 				int rows = GroupFormationLayout.ResolveRowCount(unitCount, frontage);
@@ -271,96 +270,6 @@ public sealed class GroupFormationLayoutTests
 						index++;
 					}
 				}
-			}
-		}
-	}
-
-	[Test]
-	public void BuildSlots_FilePreset_BuildsExactColumn()
-	{
-		foreach (int unitCount in k_UnitCounts)
-		{
-			List<Vector3> slots = BuildPreset(unitCount, GroupFormationPreset.File);
-			Assert.That(slots.Count, Is.EqualTo(unitCount), $"N={unitCount}");
-			for (int i = 0; i < slots.Count; i++)
-			{
-				Assert.That(slots[i].x, Is.EqualTo(0f).Within(k_Tolerance), $"N={unitCount}");
-				Assert.That(slots[i].z, Is.EqualTo(-i * k_Spacing).Within(k_Tolerance), $"N={unitCount}");
-			}
-		}
-	}
-
-	[Test]
-	public void BuildSlots_LinePreset_BuildsExactCenteredLine()
-	{
-		foreach (int unitCount in k_UnitCounts)
-		{
-			List<Vector3> slots = BuildPreset(unitCount, GroupFormationPreset.Line);
-			Assert.That(slots.Count, Is.EqualTo(unitCount), $"N={unitCount}");
-			for (int i = 0; i < slots.Count; i++)
-			{
-				float expectedX = (i - (unitCount - 1) * 0.5f) * k_Spacing;
-				Assert.That(slots[i].z, Is.EqualTo(0f).Within(k_Tolerance), $"N={unitCount}");
-				Assert.That(slots[i].x, Is.EqualTo(expectedX).Within(k_Tolerance), $"N={unitCount}");
-			}
-		}
-	}
-
-	[Test]
-	public void BuildSlots_SquadColumnPreset_BuildsTwoWedgesWithoutOverlap()
-	{
-		foreach (int unitCount in new[] { 5, 6, 7, 8, 9 })
-		{
-			List<Vector3> slots = BuildPreset(unitCount, GroupFormationPreset.SquadColumn);
-			Assert.That(slots.Count, Is.EqualTo(unitCount), $"N={unitCount}");
-			Assert.That(slots[0], Is.EqualTo(Vector3.zero), $"N={unitCount}");
-			Assert.That(MinPairwiseDistance(slots), Is.GreaterThanOrEqualTo(k_Spacing - k_Tolerance), $"N={unitCount}");
-
-			int frontCount = (unitCount + 1) / 2;
-			float frontMinZ = float.MaxValue;
-			float rearMaxZ = float.MinValue;
-			for (int i = 0; i < frontCount; i++)
-				frontMinZ = Mathf.Min(frontMinZ, slots[i].z);
-			for (int i = frontCount; i < slots.Count; i++)
-				rearMaxZ = Mathf.Max(rearMaxZ, slots[i].z);
-
-			Assert.That(rearMaxZ, Is.LessThan(frontMinZ - k_Tolerance), $"N={unitCount}");
-		}
-	}
-
-	[Test]
-	public void BuildSlots_WedgePreset_PointsForwardAndKeepsSpacing()
-	{
-		foreach (int unitCount in new[] { 5, 6, 7, 8, 9 })
-		{
-			List<Vector3> slots = BuildPreset(unitCount, GroupFormationPreset.Wedge);
-			Assert.That(slots.Count, Is.EqualTo(unitCount), $"N={unitCount}");
-			Assert.That(slots[0], Is.EqualTo(Vector3.zero), $"N={unitCount}");
-			Assert.That(MinPairwiseDistance(slots), Is.GreaterThanOrEqualTo(k_Spacing - k_Tolerance), $"N={unitCount}");
-
-			for (int i = 1; i < slots.Count; i++)
-				Assert.That(slots[i].z, Is.LessThan(0f), $"N={unitCount}, slot={i}");
-		}
-	}
-
-	[Test]
-	public void BuildSlots_Presets_AreDeterministic()
-	{
-		foreach (int unitCount in k_UnitCounts)
-		{
-			foreach (GroupFormationPreset preset in new[]
-			         {
-				         GroupFormationPreset.Auto,
-				         GroupFormationPreset.File,
-				         GroupFormationPreset.SquadColumn,
-				         GroupFormationPreset.Wedge,
-				         GroupFormationPreset.Line,
-			         })
-			{
-				Assert.That(
-					BuildPreset(unitCount, preset),
-					Is.EqualTo(BuildPreset(unitCount, preset)),
-					$"N={unitCount}, preset={preset}");
 			}
 		}
 	}
@@ -469,106 +378,6 @@ public sealed class GroupFormationLayoutTests
 	}
 
 	[Test]
-	public void ResolvePresetFrontage_MatchesExpectedValues()
-	{
-		foreach (int unitCount in k_UnitCounts)
-		{
-			Assert.That(
-				GroupFormationLayout.ResolvePresetFrontage(GroupFormationPreset.File, unitCount),
-				Is.EqualTo(1),
-				$"N={unitCount}");
-			Assert.That(
-				GroupFormationLayout.ResolvePresetFrontage(GroupFormationPreset.Line, unitCount),
-				Is.EqualTo(unitCount),
-				$"N={unitCount}");
-			Assert.That(
-				GroupFormationLayout.ResolvePresetFrontage(GroupFormationPreset.SquadColumn, unitCount),
-				Is.EqualTo(Mathf.Clamp(2, 1, unitCount)),
-				$"N={unitCount}");
-			Assert.That(
-				GroupFormationLayout.ResolvePresetFrontage(GroupFormationPreset.Wedge, unitCount),
-				Is.EqualTo(Mathf.Clamp(Mathf.CeilToInt(unitCount * 0.5f), 1, unitCount)),
-				$"N={unitCount}");
-			Assert.That(
-				GroupFormationLayout.ResolvePresetFrontage(GroupFormationPreset.Auto, unitCount),
-				Is.EqualTo(GroupFormationLayout.ResolveCompactFrontage(unitCount)),
-				$"N={unitCount}");
-		}
-	}
-
-	[Test]
-	public void ResolvePresetRowCount_MatchesExpectedValues()
-	{
-		foreach (int unitCount in k_UnitCounts)
-		{
-			Assert.That(
-				GroupFormationLayout.ResolvePresetRowCount(GroupFormationPreset.File, unitCount, 1),
-				Is.EqualTo(unitCount),
-				$"N={unitCount}");
-			Assert.That(
-				GroupFormationLayout.ResolvePresetRowCount(GroupFormationPreset.Line, unitCount, unitCount),
-				Is.EqualTo(1),
-				$"N={unitCount}");
-			Assert.That(
-				GroupFormationLayout.ResolvePresetRowCount(GroupFormationPreset.Wedge, unitCount, 1),
-				Is.EqualTo(1 + unitCount / 2),
-				$"N={unitCount}");
-
-			int frontCount = (unitCount + 1) / 2;
-			int rearCount = unitCount / 2;
-			int expectedSquadColumnRows = (1 + frontCount / 2) + (rearCount > 0 ? 1 + rearCount / 2 : 0);
-			Assert.That(
-				GroupFormationLayout.ResolvePresetRowCount(GroupFormationPreset.SquadColumn, unitCount, 2),
-				Is.EqualTo(expectedSquadColumnRows),
-				$"N={unitCount}");
-
-			Assert.That(
-				GroupFormationLayout.ResolvePresetRowCount(
-					GroupFormationPreset.Auto,
-					unitCount,
-					GroupFormationLayout.ResolveCompactFrontage(unitCount)),
-				Is.EqualTo(GroupFormationLayout.ResolveRowCount(
-					unitCount,
-					GroupFormationLayout.ResolveCompactFrontage(unitCount))),
-				$"N={unitCount}");
-		}
-	}
-
-	[Test]
-	public void CyclePreset_FromAuto_StartsAtSquadColumnOrFile()
-	{
-		Assert.That(
-			GroupFormationLayout.CyclePreset(GroupFormationPreset.Auto, 1),
-			Is.EqualTo(GroupFormationPreset.SquadColumn));
-		Assert.That(
-			GroupFormationLayout.CyclePreset(GroupFormationPreset.Auto, -1),
-			Is.EqualTo(GroupFormationPreset.File));
-	}
-
-	[Test]
-	public void CyclePreset_ClampsAtExtremes()
-	{
-		Assert.That(
-			GroupFormationLayout.CyclePreset(GroupFormationPreset.File, -1),
-			Is.EqualTo(GroupFormationPreset.File));
-		Assert.That(
-			GroupFormationLayout.CyclePreset(GroupFormationPreset.Line, 1),
-			Is.EqualTo(GroupFormationPreset.Line));
-		Assert.That(
-			GroupFormationLayout.CyclePreset(GroupFormationPreset.File, 1),
-			Is.EqualTo(GroupFormationPreset.SquadColumn));
-		Assert.That(
-			GroupFormationLayout.CyclePreset(GroupFormationPreset.SquadColumn, 1),
-			Is.EqualTo(GroupFormationPreset.Wedge));
-		Assert.That(
-			GroupFormationLayout.CyclePreset(GroupFormationPreset.Wedge, 1),
-			Is.EqualTo(GroupFormationPreset.Line));
-		Assert.That(
-			GroupFormationLayout.CyclePreset(GroupFormationPreset.Line, -1),
-			Is.EqualTo(GroupFormationPreset.Wedge));
-	}
-
-	[Test]
 	public void BuildSlots_CompactFrontage_ProducesBalancedCompactShape()
 	{
 		foreach (int unitCount in k_UnitCounts)
@@ -593,25 +402,6 @@ public sealed class GroupFormationLayoutTests
 		var slots = new List<Vector3>();
 		GroupFormationLayout.BuildSlots(_unitCount, _frontage, k_Spacing, slots);
 		return slots;
-	}
-
-	private static List<Vector3> BuildPreset(int _unitCount, GroupFormationPreset _preset)
-	{
-		var slots = new List<Vector3>();
-		GroupFormationLayout.BuildSlots(_unitCount, 1, k_Spacing, slots, _preset);
-		return slots;
-	}
-
-	private static float MinPairwiseDistance(List<Vector3> _slots)
-	{
-		float min = float.MaxValue;
-		for (int a = 0; a < _slots.Count; a++)
-		{
-			for (int b = a + 1; b < _slots.Count; b++)
-				min = Mathf.Min(min, Vector3.Distance(_slots[a], _slots[b]));
-		}
-
-		return min;
 	}
 
 	private static List<int> ResolveRowCountsByDepth(List<Vector3> _slots)

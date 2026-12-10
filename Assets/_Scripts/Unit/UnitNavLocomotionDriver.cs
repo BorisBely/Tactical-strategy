@@ -89,13 +89,13 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	[Tooltip("Стоя шаг без оружия. WalkFwdLoop.")]
 	[SerializeField, Min(0.1f)] private float m_WalkSpeedNoWeapon = 1.57f;
 	[Tooltip("Бег с оружием, не ready. Run_F.")]
-	[SerializeField, Min(0.1f)] private float m_RunSpeed = 4.43f;
+	[SerializeField, Min(0.1f)] private float m_RunSpeed = 4.69f;
 	[Tooltip("Бег с оружием, ready/aim. Jog_Aim_F_Loop.")]
 	[SerializeField, Min(0.1f)] private float m_RunSpeedReady = 3.06f;
 	[Tooltip("Бег без оружия. RunFwdLoop.")]
 	[SerializeField, Min(0.1f)] private float m_RunSpeedNoWeapon = 3.41f;
 	[Tooltip("Спринт с оружием. Rifle SprintFwdLoop.")]
-	[SerializeField, Min(0.1f)] private float m_SprintSpeed = 4.80f;
+	[SerializeField, Min(0.1f)] private float m_SprintSpeed = 5.88f;
 	[Tooltip("Спринт без оружия. SprintFwdLoop.")]
 	[SerializeField, Min(0.1f)] private float m_SprintSpeedNoWeapon = 5.84f;
 	[Tooltip("Присед шаг с оружием, не ready. CrouchWalk.")]
@@ -353,34 +353,87 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 	public void ForceWalkMoveMode()
 	{
+		ForceWalkMoveMode(FastMoveExitReason.WalkOrder);
+	}
+
+	public void ForceWalkMoveMode(FastMoveExitReason _reason)
+	{
+		if (m_HasPendingNavOrder && m_PendingNavOverridesMode)
+			m_PendingNavMode = MoveTier.Walk;
+
+		bool wasFast = m_Mode == MoveTier.Run || m_Mode == MoveTier.Sprint;
 		if (m_Mode == MoveTier.Walk)
+		{
+			if (m_ReadyHands != null && m_ReadyHands.IsFastMoveReadyLocked)
+				m_ReadyHands.EndFastMoveReadySuppression(_reason);
 			return;
+		}
 
 		m_Mode = MoveTier.Walk;
 		SnapAnimatorNavSpeedToCurrentVelocity();
 		if (m_Agent != null)
 			ApplyTierSpeed();
-		m_ReadyHands?.TryRestoreReadyAfterSprint(false);
-		m_ReadyHands?.TryRestoreReadyAfterRun(false);
+		if (wasFast)
+			m_ReadyHands?.EndFastMoveReadySuppression(_reason);
 	}
 
 	public void SetMoveTier(MoveTier _moveTier)
 	{
-		if (_moveTier == MoveTier.Sprint)
-			m_ReadyHands?.SuppressReadyForSprintIfNeeded();
-		if (_moveTier == MoveTier.Run)
-			m_ReadyHands?.SuppressReadyForRunIfNeeded();
+		_moveTier = NormalizeFastMoveTier(_moveTier);
 
 		if (m_Mode == _moveTier)
+		{
+			if (_moveTier == MoveTier.Run || _moveTier == MoveTier.Sprint)
+				m_ReadyHands?.BeginFastMoveReadySuppression();
+			else if (m_ReadyHands != null && m_ReadyHands.IsFastMoveReadyLocked)
+				m_ReadyHands.EndFastMoveReadySuppression(FastMoveExitReason.WalkOrder);
 			return;
+		}
 
+		bool wasFast = m_Mode == MoveTier.Run || m_Mode == MoveTier.Sprint;
+		bool isFast = _moveTier == MoveTier.Run || _moveTier == MoveTier.Sprint;
 		m_Mode = _moveTier;
+
+		if (isFast)
+		{
+			EnsureStandingForFastMoveIfNeeded();
+			m_ReadyHands?.BeginFastMoveReadySuppression();
+		}
+
 		if (m_Agent != null)
 			ApplyTierSpeed();
-		if (_moveTier != MoveTier.Sprint)
-			m_ReadyHands?.TryRestoreReadyAfterSprint(false);
-		if (_moveTier != MoveTier.Run)
-			m_ReadyHands?.TryRestoreReadyAfterRun(false);
+
+		if (!isFast && wasFast)
+			m_ReadyHands?.EndFastMoveReadySuppression(FastMoveExitReason.WalkOrder);
+	}
+
+	private MoveTier NormalizeFastMoveTier(MoveTier _moveTier)
+	{
+		if (_moveTier == MoveTier.Walk)
+			return MoveTier.Walk;
+		if (m_ReadyHands != null && m_ReadyHands.IsFastMoveBlockedByExhaustion)
+			return MoveTier.Walk;
+		return _moveTier;
+	}
+
+	private void ApplyFastMoveReadyForTier(MoveTier _moveTier)
+	{
+		if (m_ReadyHands == null)
+			return;
+
+		if (_moveTier == MoveTier.Run || _moveTier == MoveTier.Sprint)
+		{
+			FastMovePolicyDecision decision = m_ReadyHands.BeginFastMoveReadySuppression();
+			if (decision == FastMovePolicyDecision.NormalizeToWalk)
+			{
+				m_Mode = MoveTier.Walk;
+				ApplyTierSpeed();
+			}
+			return;
+		}
+
+		if (m_ReadyHands.IsFastMoveReadyLocked)
+			m_ReadyHands.EndFastMoveReadySuppression(FastMoveExitReason.WalkOrder);
 	}
 
 	public bool TrySetDestination(Vector3 _worldPosition)
@@ -485,10 +538,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		m_HasLastIssuedDestination = false;
 		m_LastIssuedReason = UnitNavigationReason.None;
 		m_LastIssueFrame = -1;
+		m_ReadyHands?.EndFastMoveReadySuppression(FastMoveExitReason.HardStop);
 		if (!IsNavAgentOperational())
 		{
-			m_ReadyHands?.TryRestoreReadyAfterSprint(false);
-			m_ReadyHands?.TryRestoreReadyAfterRun(false);
 			if (hadMove)
 				LogNavMove("stop", transform.position, transform.position, m_Mode, true, "no_agent");
 			return;
@@ -496,8 +548,6 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 		m_Agent.isStopped = true;
 		m_Agent.ResetPath();
-		m_ReadyHands?.TryRestoreReadyAfterSprint(false);
-		m_ReadyHands?.TryRestoreReadyAfterRun(false);
 		if (hadMove)
 			LogNavMove("stop", transform.position, transform.position, m_Mode, true, null);
 		ForceNavHotPathRefresh();
@@ -875,8 +925,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 					else
 						PerfDiagWork.NoteNavAnimatorEarlySkip();
 				}
-				TryRestoreReadyAfterSprintWhenStopped();
-				TryRestoreReadyAfterRunWhenStopped();
+				TryEndFastMoveWhenStopped();
 				SyncNavStateFromRuntime();
 			}
 			finally
@@ -1139,6 +1188,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (IsHealingBlocked())
 			return NavIssueResult.Failed;
 
+		_moveTier = NormalizeFastMoveTier(_moveTier);
+		ApplyFastMoveReadyForTier(_moveTier);
+
 		CancelArrivalSettle();
 		InvalidateMoveDirectionCache();
 
@@ -1193,11 +1245,6 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			return NavIssueResult.Coalesced;
 		}
 
-		if (_moveTier == MoveTier.Sprint)
-			m_ReadyHands?.SuppressReadyForSprintIfNeeded();
-		if (_moveTier == MoveTier.Run)
-			m_ReadyHands?.SuppressReadyForRunIfNeeded();
-
 		if (IsStanceTransitionMovementBlocked())
 		{
 			m_PendingNavDestination = _destination;
@@ -1208,10 +1255,6 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			m_HasLastIssuedDestination = true;
 			m_LastIssuedTier = _moveTier;
 			m_LastIssuedReason = _reason;
-			if (_moveTier != MoveTier.Sprint)
-				m_ReadyHands?.TryRestoreReadyAfterSprint(false);
-			if (_moveTier != MoveTier.Run)
-				m_ReadyHands?.TryRestoreReadyAfterRun(false);
 			string deferred = TacticalNavIssue.Format(
 				requestId,
 				_reason,
@@ -1252,10 +1295,6 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		m_LastIssuedReason = _reason;
 		m_LastIssueFrame = Time.frameCount;
 		PrimeAnimatorForMoveStart();
-		if (_moveTier != MoveTier.Sprint)
-			m_ReadyHands?.TryRestoreReadyAfterSprint(false);
-		if (_moveTier != MoveTier.Run)
-			m_ReadyHands?.TryRestoreReadyAfterRun(false);
 
 		string issued = TacticalNavIssue.Format(
 			requestId,
@@ -1281,13 +1320,11 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (IsHealingBlocked())
 			return;
 
+		_moveTier = NormalizeFastMoveTier(_moveTier);
+		ApplyFastMoveReadyForTier(_moveTier);
+
 		CancelArrivalSettle();
 		InvalidateMoveDirectionCache();
-
-		if (_moveTier == MoveTier.Sprint)
-			m_ReadyHands?.SuppressReadyForSprintIfNeeded();
-		if (_moveTier == MoveTier.Run)
-			m_ReadyHands?.SuppressReadyForRunIfNeeded();
 
 		if (IsStanceTransitionMovementBlocked())
 		{
@@ -1295,10 +1332,6 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			m_PendingNavOverridesMode = true;
 			m_PendingNavMode = _moveTier;
 			m_HasPendingNavOrder = true;
-			if (_moveTier != MoveTier.Sprint)
-				m_ReadyHands?.TryRestoreReadyAfterSprint(false);
-			if (_moveTier != MoveTier.Run)
-				m_ReadyHands?.TryRestoreReadyAfterRun(false);
 			return;
 		}
 
@@ -1309,12 +1342,12 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			EnsureStandingForFastMoveIfNeeded();
 			ApplyTierSpeed();
 		}
+		else if (_moveTier == MoveTier.Run || _moveTier == MoveTier.Sprint)
+		{
+			EnsureStandingForFastMoveIfNeeded();
+		}
 
 		m_Agent.SetDestination(_destination);
-		if (_moveTier != MoveTier.Sprint)
-			m_ReadyHands?.TryRestoreReadyAfterSprint(false);
-		if (_moveTier != MoveTier.Run)
-			m_ReadyHands?.TryRestoreReadyAfterRun(false);
 	}
 
 	private void UpdateMoveTierForStanceChanges()
@@ -1340,10 +1373,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		    (stance == LocomotionStance.Crouch && m_LastStance == LocomotionStance.Prone))
 		{
 			m_Mode = MoveTier.Walk;
-			if (!HasPendingSprintOrder())
-				m_ReadyHands?.TryRestoreReadyAfterSprint(false);
-			if (!HasPendingRunOrder())
-				m_ReadyHands?.TryRestoreReadyAfterRun(false);
+			if (!HasPendingSprintOrder() && !HasPendingRunOrder())
+				m_ReadyHands?.EndFastMoveReadySuppression(FastMoveExitReason.StanceChange);
 		}
 
 		m_LastStance = stance;
@@ -2512,49 +2543,37 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		m_Agent.isStopped = false;
 
 		if (m_PendingNavOverridesMode)
-			m_Mode = m_PendingNavMode;
+			m_Mode = NormalizeFastMoveTier(m_PendingNavMode);
 
+		ApplyFastMoveReadyForTier(m_Mode);
 		EnsureStandingForFastMoveIfNeeded();
 		ApplyTierSpeed();
 		m_Agent.ResetPath();
 		m_Agent.SetDestination(m_PendingNavDestination);
 		InvalidateMoveDirectionCache();
 		PrimeAnimatorForMoveStart();
-		if (m_Mode != MoveTier.Sprint)
-			m_ReadyHands?.TryRestoreReadyAfterSprint(false);
-		if (m_Mode != MoveTier.Run)
-			m_ReadyHands?.TryRestoreReadyAfterRun(false);
 		ForceNavHotPathRefresh();
 	}
 
-	private void TryRestoreReadyAfterSprintWhenStopped()
+	private void TryEndFastMoveWhenStopped()
 	{
-		if (m_Mode != MoveTier.Sprint || m_ReadyHands == null || m_Agent == null)
+		if (m_Agent == null)
 			return;
-		if (HasPendingSprintOrder())
+
+		bool fastTier = m_Mode == MoveTier.Run || m_Mode == MoveTier.Sprint;
+		bool lockActive = m_ReadyHands != null && m_ReadyHands.IsFastMoveReadyLocked;
+		if (!fastTier && !lockActive)
 			return;
+		if (HasPendingSprintOrder() || HasPendingRunOrder())
+			return;
+
 		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
 		if (nav.HasIncompletePath)
 			return;
 		if (nav.PlanarSpeed > m_StopVelocityEpsilon || nav.HasMoveIntent)
 			return;
 
-		ForceWalkMoveMode();
-	}
-
-	private void TryRestoreReadyAfterRunWhenStopped()
-	{
-		if (m_Mode != MoveTier.Run || m_ReadyHands == null || m_Agent == null)
-			return;
-		if (HasPendingRunOrder())
-			return;
-		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
-		if (nav.HasIncompletePath)
-			return;
-		if (nav.PlanarSpeed > m_StopVelocityEpsilon || nav.HasMoveIntent)
-			return;
-
-		ForceWalkMoveMode();
+		ForceWalkMoveMode(FastMoveExitReason.Arrived);
 	}
 
 	private bool HasPendingSprintOrder()

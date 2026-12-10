@@ -1223,7 +1223,11 @@
     },
     {
       "key": "pause.help.shift_rmb",
-      "value": "Shift + ПКМ - Приказ на спринт"
+      "value": "Shift + ПКМ - Добавить точку в очередь"
+    },
+    {
+      "key": "pause.help.sprint",
+      "value": "Тройной ПКМ или удержание X + ПКМ - Приказ на спринт"
     },
     {
       "key": "pause.help.double_rmb",
@@ -1300,6 +1304,18 @@
     {
       "key": "mission_prep.equipment.title",
       "value": "Инвентарь"
+    },
+    {
+      "key": "mission_prep.equipment.preset_label",
+      "value": "Пресет"
+    },
+    {
+      "key": "mission_prep.equipment.armor_label",
+      "value": "Броня"
+    },
+    {
+      "key": "mission_prep.equipment.camouflage_label",
+      "value": "Камуфляж"
     },
     {
       "key": "mission_prep.equipment.preset_dropdown_placeholder",

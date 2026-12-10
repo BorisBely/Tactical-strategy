@@ -60,7 +60,7 @@ public sealed class GroupFormationPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator SquadColumnPreset_GroupReachesTargetWithPresetOrder()
+	public IEnumerator Group_ReachesTargetAndCompletesSession()
 	{
 		var units = new List<RtsUnitMember>(5);
 		for (int i = 0; i < 5; i++)
@@ -76,20 +76,18 @@ public sealed class GroupFormationPlayModeTests
 			target,
 			UnitClickToMove.MoveTier.Walk,
 			_enqueue: false,
-			_waitGroup: 0,
-			_preset: GroupFormationPreset.SquadColumn);
+			_waitGroup: 0);
 
 		Assert.That(issued, Is.EqualTo(units.Count));
 		GroupMoveSession session = units[0].ActiveGroupMoveSession;
 		Assert.That(session, Is.Not.Null, "group session was not created");
-		Assert.That(session.Order.Preset, Is.EqualTo(GroupFormationPreset.SquadColumn));
 
 		yield return WaitUntil(
 			() => AllNear(units, target, 8f),
-			"squad column preset arrival");
+			"group arrival");
 		yield return WaitUntil(
 			() => session.IsComplete,
-			"squad column preset session completion");
+			"group session completion");
 
 		Assert.That(session.IsComplete, Is.True);
 	}

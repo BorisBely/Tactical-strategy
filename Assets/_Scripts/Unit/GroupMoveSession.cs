@@ -52,7 +52,7 @@ public sealed class GroupMoveSession
 		ReferencePath = BuildReferencePath(_referenceStart, _order.Destination, _areaMask);
 	}
 
-	public GroupMoveOrder Order { get; }
+	public GroupMoveOrder Order { get; private set; }
 	public float StartTime { get; }
 	public float NextUpdateTime { get; set; }
 	public bool IsComplete { get; private set; }
@@ -64,6 +64,9 @@ public sealed class GroupMoveSession
 	public readonly List<Vector3> LocalOffsets = new List<Vector3>(8);
 	public readonly List<Vector3> ResolvedDestinations = new List<Vector3>(8);
 	public readonly List<Vector3> ReferencePath;
+
+	/// <summary>Sprint intentionally stretches the group; Walk/Run keep cohesion sync.</summary>
+	public bool IsCohesionSyncEnabled => Order.MoveTier != UnitClickToMove.MoveTier.Sprint;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 	public static int TestRecoveryAttempts { get; private set; }
@@ -134,6 +137,39 @@ public sealed class GroupMoveSession
 			m_States[i].SegmentHint = 0;
 	}
 
+	/// <summary>
+	/// Tier-only change for the rest of the active group command. Does not rebuild the
+	/// reference path, formation slots or member lists. O(members) only on this event.
+	/// </summary>
+	public void SetMoveTier(UnitClickToMove.MoveTier _moveTier)
+	{
+		if (IsComplete || Order.MoveTier == _moveTier)
+			return;
+
+		Order = Order.WithMoveTier(_moveTier);
+
+		for (int i = 0; i < Members.Count; i++)
+		{
+			if (i < m_States.Count)
+				m_States[i].Multiplier = 1f;
+
+			Members[i]?.AssignFormationSpeedMultiplier(1f);
+		}
+	}
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+	public float GetMemberMultiplierForTests(int _index)
+	{
+		return _index >= 0 && _index < m_States.Count ? m_States[_index].Multiplier : -1f;
+	}
+
+	public void SetMemberMultiplierForTests(int _index, float _multiplier)
+	{
+		if (_index >= 0 && _index < m_States.Count)
+			m_States[_index].Multiplier = _multiplier;
+	}
+#endif
+
 	public void Complete()
 	{
 		if (IsComplete)
@@ -179,7 +215,7 @@ public sealed class GroupMoveSession
 			return;
 		}
 
-		bool sprint = Order.MoveTier == UnitClickToMove.MoveTier.Sprint;
+		bool sprint = !IsCohesionSyncEnabled;
 		bool grace = _now - StartTime < Mathf.Max(0f, _config.StartGraceSeconds);
 		float finishDistance = Mathf.Max(0.25f, _config.FinishDistanceMeters);
 

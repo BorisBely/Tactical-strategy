@@ -1079,7 +1079,11 @@
     },
     {
       "key": "pause.help.shift_rmb",
-      "value": "Shift + RMB - Sprint move order"
+      "value": "Shift + RMB - Queue a waypoint"
+    },
+    {
+      "key": "pause.help.sprint",
+      "value": "Triple RMB or hold X + RMB - Sprint move order"
     },
     {
       "key": "pause.help.double_rmb",
@@ -1156,6 +1160,18 @@
     {
       "key": "mission_prep.equipment.title",
       "value": "Inventory"
+    },
+    {
+      "key": "mission_prep.equipment.preset_label",
+      "value": "Preset"
+    },
+    {
+      "key": "mission_prep.equipment.armor_label",
+      "value": "Armor"
+    },
+    {
+      "key": "mission_prep.equipment.camouflage_label",
+      "value": "Camouflage"
     },
     {
       "key": "mission_prep.equipment.preset_dropdown_placeholder",

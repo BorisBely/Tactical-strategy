@@ -22,6 +22,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 	[SerializeField] private UnitAnimatorStance m_Stance;
 	[SerializeField] private UnitWeaponReadyHandsLayer m_ReadyHands;
 	[SerializeField] private UnitWeaponFireController m_FireController;
+	private UnitBusyState m_BusyState;
 	[SerializeField] private UnitMagazineLoadingController m_MagazineLoadingController;
 	[SerializeField] private UnitWeaponReloadController m_WeaponReloadController;
 	[SerializeField] private UnitSelfStabilizationController m_SelfStabilizationController;
@@ -60,6 +61,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private const float c_PathLineWalkWidth = 0.06f;
 	private const float c_PathLineCrouchWidth = 0.045f;
 	private const float c_PathLineRunWidth = 0.085f;
+	private const float c_PathLineSprintWidth = 0.105f;
 	private const float c_PathLinePreviewWidthScale = 0.67f;
 	private const float c_PathLinePreviewAlpha = 0.35f;
 	private const float c_PathLineNormalAlpha = 0.8f;
@@ -497,7 +499,17 @@ public sealed class RtsUnitMember : MonoBehaviour
 	{
 		float alpha = _preview ? c_PathLinePreviewAlpha : c_PathLineNormalAlpha;
 		float widthScale = _preview ? c_PathLinePreviewWidthScale : 1f;
-		bool isRun = _moveTier == UnitClickToMove.MoveTier.Run || _moveTier == UnitClickToMove.MoveTier.Sprint;
+
+		if (_moveTier == UnitClickToMove.MoveTier.Sprint)
+		{
+			return new RouteSegmentVisualStyle
+			{
+				Color = new Color(1f, 0.32f, 0.05f, alpha),
+				Width = c_PathLineSprintWidth * widthScale,
+			};
+		}
+
+		bool isRun = _moveTier == UnitClickToMove.MoveTier.Run;
 		if (isRun)
 		{
 			return new RouteSegmentVisualStyle
@@ -1509,8 +1521,29 @@ public sealed class RtsUnitMember : MonoBehaviour
 		}
 
 		ScheduleRtsCommand(
-			() => IssueRouteMoveOrderImmediate(_worldPosition, _moveTier, _continuous),
+			() => IssueRouteMoveOrderImmediate(
+				_worldPosition,
+				ResolveScheduledNavTier(_worldPosition, _moveTier),
+				_continuous),
 			_groupStaggerDelaySeconds);
+	}
+
+	private UnitClickToMove.MoveTier ResolveScheduledNavTier(
+		Vector3 _destination,
+		UnitClickToMove.MoveTier _requestedTier)
+	{
+		if (!m_HasActiveDestination || m_Waypoints.Count == 0)
+			return _requestedTier;
+		if (!IsNearDestination(m_Waypoints[0], _destination, 0.75f))
+			return _requestedTier;
+
+		UnitClickToMove.MoveTier currentTier = m_IsExecutingSmoothingArc
+			? m_SmoothingMoveTier
+			: m_ActiveMoveTier;
+
+		return MoveTierRank(currentTier) > MoveTierRank(_requestedTier)
+			? currentTier
+			: _requestedTier;
 	}
 
 	private void IssueRouteMoveOrderImmediate(
@@ -1541,7 +1574,10 @@ public sealed class RtsUnitMember : MonoBehaviour
 		}
 
 		bool isRunOrSprint = _moveTier == UnitClickToMove.MoveTier.Run || _moveTier == UnitClickToMove.MoveTier.Sprint;
-		if (isRunOrSprint && TryGetComponent(out UnitStamina stamina) && stamina.IsExhausted)
+		UnitStamina stamina = GetComponent<UnitStamina>();
+		if (stamina == null)
+			stamina = GetComponentInParent<UnitStamina>();
+		if (isRunOrSprint && stamina != null && stamina.IsExhausted)
 			_moveTier = UnitClickToMove.MoveTier.Walk;
 
 		isRunOrSprint = _moveTier == UnitClickToMove.MoveTier.Run || _moveTier == UnitClickToMove.MoveTier.Sprint;
@@ -1848,7 +1884,30 @@ public sealed class RtsUnitMember : MonoBehaviour
 	/// </summary>
 	public bool TryUpgradeMoveTargetToRun(Vector3 _destination, float _destinationEpsilon = 0.75f)
 	{
+		return TryUpgradeMoveTargetToTier(
+			_destination,
+			UnitClickToMove.MoveTier.Run,
+			_destinationEpsilon);
+	}
+
+	/// <summary>
+	/// Tier-only change for an existing route point. Never resets the NavMesh path or adds a
+	/// waypoint; updates the active leg, smoothing tier, queued command and group context.
+	/// </summary>
+	public bool TryUpgradeMoveTargetToTier(
+		Vector3 _destination,
+		UnitClickToMove.MoveTier _tier,
+		float _destinationEpsilon = 0.75f,
+		bool _allowDowngrade = false)
+	{
 		if (m_Waypoints.Count == 0)
+			return false;
+
+		if (IsRunOrSprintMoveTier(_tier) &&
+		    TryGetComponent(out UnitStamina stamina) && stamina.IsExhausted)
+			return false;
+		if (IsRunOrSprintMoveTier(_tier) && GetComponentInParent<UnitStamina>() is UnitStamina parentStamina &&
+		    parentStamina.IsExhausted)
 			return false;
 
 		for (int waypointIndex = m_Waypoints.Count - 1; waypointIndex >= 0; waypointIndex--)
@@ -1858,16 +1917,20 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 			if (m_HasActiveDestination && waypointIndex == 0)
 			{
-				if (m_ActiveMoveTier == UnitClickToMove.MoveTier.Run)
+				int rank = MoveTierRank(m_ActiveMoveTier);
+				int targetRank = MoveTierRank(_tier);
+				if (m_ActiveMoveTier == _tier || (!_allowDowngrade && rank > targetRank))
 					return true;
+				if (m_LocomotionDriver == null)
+					return false;
 
-				m_ActiveMoveTier = UnitClickToMove.MoveTier.Run;
-				m_ActiveRouteStance = LocomotionStance.Standing;
-				ClearSmoothingArcState();
-				ClearFacingOverride();
-				IssueMoveOrderForCurrentWaypoint(m_Waypoints[0], UnitClickToMove.MoveTier.Run);
+				ApplyTierOnlyToActiveRoute(_tier);
 				RebuildPathLine();
 				MarkFacingArrowsDirty();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+				LogRouteDebugEvent(
+					$"TIER_UPGRADE active tier={_tier} dest={FormatRoutePoint(m_Waypoints[0])} {BuildRouteDebugSnapshot()}");
+#endif
 				return true;
 			}
 
@@ -1876,15 +1939,82 @@ public sealed class RtsUnitMember : MonoBehaviour
 				return false;
 
 			QueuedCommand cmd = m_CommandQueue[commandIndex];
-			cmd.MoveTier = UnitClickToMove.MoveTier.Run;
-			cmd.RouteStance = LocomotionStance.Standing;
-			m_CommandQueue[commandIndex] = cmd;
+			int queuedRank = MoveTierRank(cmd.MoveTier);
+			int queuedTargetRank = MoveTierRank(_tier);
+			if (cmd.MoveTier == _tier || (!_allowDowngrade && queuedRank > queuedTargetRank))
+				return true;
+
+			SetQueuedCommandTier(commandIndex, _tier, LocomotionStance.Standing);
 			RebuildPathLine();
 			MarkFacingArrowsDirty();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+			LogRouteDebugEvent(
+				$"TIER_UPGRADE queued index={commandIndex} tier={_tier} dest={FormatRoutePoint(_destination)} {BuildRouteDebugSnapshot()}");
+#endif
 			return true;
 		}
 
 		return false;
+	}
+
+	private void ApplyTierOnlyToActiveRoute(UnitClickToMove.MoveTier _tier)
+	{
+		m_ActiveMoveTier = _tier;
+		if (m_IsExecutingSmoothingArc)
+			m_SmoothingMoveTier = _tier;
+		m_ActiveRouteStance = LocomotionStance.Standing;
+
+		if (m_LocomotionDriver != null)
+			m_LocomotionDriver.SetMoveTier(NavMoveTierBridge.ToDriver(_tier));
+
+		TryUpdateActiveGroupSessionTier(_tier);
+	}
+
+	private void TryUpdateActiveGroupSessionTier(UnitClickToMove.MoveTier _tier)
+	{
+		GroupMoveSession session = m_GroupMoveSession;
+		if (session == null || m_Waypoints.Count == 0)
+			return;
+
+		int index = session.Members.IndexOf(this);
+		if (index < 0 || index >= session.ResolvedDestinations.Count)
+			return;
+		if (!IsNearDestination(session.ResolvedDestinations[index], m_Waypoints[0], 0.75f))
+			return;
+
+		session.SetMoveTier(_tier);
+	}
+
+	private void SetQueuedCommandTier(
+		int _index,
+		UnitClickToMove.MoveTier _tier,
+		LocomotionStance _stance)
+	{
+		QueuedCommand cmd = m_CommandQueue[_index];
+		cmd.MoveTier = _tier;
+		cmd.RouteStance = _stance;
+
+		if (cmd.GroupMoveContext.HasValue)
+		{
+			GroupMoveOrder order = cmd.GroupMoveContext.Order.WithMoveTier(_tier);
+			cmd.GroupMoveContext = cmd.GroupMoveContext.WithOrder(order);
+			QueuedGroupMoveCoordinator.SetOrderTier(order.OrderId, _tier);
+		}
+
+		m_CommandQueue[_index] = cmd;
+	}
+
+	private static int MoveTierRank(UnitClickToMove.MoveTier _tier)
+	{
+		switch (_tier)
+		{
+			case UnitClickToMove.MoveTier.Sprint:
+				return 2;
+			case UnitClickToMove.MoveTier.Run:
+				return 1;
+			default:
+				return 0;
+		}
 	}
 
 	public int WaypointCount => m_Waypoints.Count;
@@ -3187,6 +3317,19 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	private void ApplyLocomotionRouteOrder(in LocomotionRouteOrder _order)
 	{
+		bool tierOnlyActive = m_HasActiveDestination &&
+		                      m_Waypoints.Count > 0 &&
+		                      m_LocomotionDriver != null &&
+		                      m_ActiveRouteStance == _order.Stance;
+
+		if (tierOnlyActive)
+		{
+			ApplyTierOnlyToActiveRoute(_order.MoveTier);
+			PropagateLocomotionToRemainingRoute(_order.MoveTier, _order.Stance);
+			RebuildPathLine();
+			return;
+		}
+
 		m_ActiveMoveTier = _order.MoveTier;
 		m_ActiveRouteStance = _order.Stance;
 		// Stance must be immediate: ScheduleRtsCommand cancels any prior pending command,
@@ -3204,9 +3347,14 @@ public sealed class RtsUnitMember : MonoBehaviour
 	/// (grenade/rocket/reload/refill/wait/facing) must still execute — permanently switch the
 	/// rest of the route to Walk instead of skipping them or only pausing run.
 	/// </summary>
-	private void EndRouteRunForBlockingOrder(string _reason)
+	private void EndRouteRunForBlockingOrder(
+		string _reason,
+		FastMoveExitReason _fastReason = FastMoveExitReason.BlockingAction)
 	{
-		if (!IsRunOrSprintMoveTier(m_ActiveMoveTier) && !IsActiveRunOrSprintMovement)
+		bool lockActive = m_ReadyHands != null && m_ReadyHands.IsFastMoveReadyLocked;
+		if (!IsRunOrSprintMoveTier(m_ActiveMoveTier) &&
+		    !IsActiveRunOrSprintMovement &&
+		    !lockActive)
 			return;
 
 		bool hasRemainingRoute = m_HasActiveDestination || m_Waypoints.Count > 0 || m_CommandQueue.Count > 0;
@@ -3221,14 +3369,16 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (hasRemainingRoute)
 			PropagateLocomotionToRemainingRoute(UnitClickToMove.MoveTier.Walk, m_ActiveRouteStance);
 
+		m_GroupMoveSession?.SetMoveTier(UnitClickToMove.MoveTier.Walk);
+
 		if (m_ClickToMove != null)
-			m_ClickToMove.ForceWalkMoveMode();
+			m_ClickToMove.ForceWalkMoveMode(_fastReason);
 		else if (m_LocomotionDriver != null)
-			m_LocomotionDriver.ForceWalkMoveMode();
+			m_LocomotionDriver.ForceWalkMoveMode(_fastReason);
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 		LogRouteOrderEvent(
-			$"RUN_END reason={_reason} sticky=false remainingRoute={hasRemainingRoute}");
+			$"RUN_END reason={_reason} fastReason={_fastReason} sticky=false remainingRoute={hasRemainingRoute}");
 #endif
 		RebuildPathLine();
 	}
@@ -3243,12 +3393,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		LocomotionStance _stance)
 	{
 		for (int i = 0; i < m_CommandQueue.Count; i++)
-		{
-			QueuedCommand cmd = m_CommandQueue[i];
-			cmd.MoveTier = _moveTier;
-			cmd.RouteStance = _stance;
-			m_CommandQueue[i] = cmd;
-		}
+			SetQueuedCommandTier(i, _moveTier, _stance);
 	}
 
 	private void ApplyStanceImmediate(LocomotionStance _stance)
@@ -4487,6 +4632,17 @@ public sealed class RtsUnitMember : MonoBehaviour
 		}
 	}
 
+	public UnitClickToMove.MoveTier ActiveMoveTierForDiagnostics => m_ActiveMoveTier;
+	public UnitClickToMove.MoveTier SmoothingMoveTierForDiagnostics => m_SmoothingMoveTier;
+	public int QueuedCommandCountForDiagnostics => m_CommandQueue.Count;
+
+	public UnitClickToMove.MoveTier GetQueuedCommandTierForDiagnostics(int _index)
+	{
+		return _index >= 0 && _index < m_CommandQueue.Count
+			? m_CommandQueue[_index].MoveTier
+			: UnitClickToMove.MoveTier.Walk;
+	}
+
 	private void ClearFacingOverride(string _reason = "unspecified")
 	{
 		m_YellowBodyFacingHold = false;
@@ -4574,6 +4730,103 @@ public sealed class RtsUnitMember : MonoBehaviour
 			m_LocomotionDriver.ForceWalkMoveMode();
 	}
 
+	/// <summary>
+	/// Explicit RTS player ready/fire command. Clears the fast-lock snapshot, converts the
+	/// whole remaining route and group session to Walk, then lets the Aim Chain own the pose
+	/// starting from HipFire. Automatic systems must never call this.
+	/// </summary>
+	public bool RequestPlayerCombatInterrupt(FastMoveExitReason _reason)
+	{
+		if (m_ReadyHands == null || !m_ReadyHands.IsWeaponEquipped())
+			return false;
+		if (UnitFallenStateUtility.IsFallenOrDead(this))
+			return false;
+		if (UnitVehicleMountState.IsUnitMounted(this))
+			return false;
+		if (IsHardBusyForCombatInterrupt())
+			return false;
+		if (!m_ReadyHands.IsFastMoveReadyLocked)
+			return false;
+
+		m_ReadyHands.PlayerInterruptFastMove(_reason);
+
+		m_ActiveMoveTier = UnitClickToMove.MoveTier.Walk;
+		if (m_IsExecutingSmoothingArc)
+			m_SmoothingMoveTier = UnitClickToMove.MoveTier.Walk;
+		m_ActiveRouteStance = LocomotionStance.Standing;
+		PropagateLocomotionToRemainingRoute(UnitClickToMove.MoveTier.Walk, LocomotionStance.Standing);
+
+		if (m_GroupMoveSession != null)
+		{
+			var members = m_GroupMoveSession.Members;
+			for (int i = 0; i < members.Count; i++)
+			{
+				RtsUnitMember member = members[i];
+				if (member != null && !ReferenceEquals(member, this))
+					member.ConvertRouteToWalkForGroupFastInterrupt(_reason);
+			}
+		}
+
+		m_GroupMoveSession?.SetMoveTier(UnitClickToMove.MoveTier.Walk);
+
+		if (m_LocomotionDriver != null)
+			m_LocomotionDriver.ForceWalkMoveMode(_reason);
+		else if (m_ClickToMove != null)
+			m_ClickToMove.ForceWalkMoveMode(_reason);
+
+		m_FireController?.StopFiring();
+		m_ReadyHands.SetPoseModeWanted(WeaponPoseMode.HipFire, false);
+
+		RebuildPathLine();
+		MarkFacingArrowsDirty();
+		return true;
+	}
+
+	private bool IsHardBusyForCombatInterrupt()
+	{
+		if (m_BusyState == null)
+			m_BusyState = GetComponent<UnitBusyState>();
+		if (m_BusyState == null)
+			m_BusyState = GetComponentInParent<UnitBusyState>();
+		if (m_BusyState == null)
+			return false;
+
+		const UnitBusyState.BusyReason mask =
+			UnitBusyState.BusyReason.StanceTransition |
+			UnitBusyState.BusyReason.Reload |
+			UnitBusyState.BusyReason.Throw |
+			UnitBusyState.BusyReason.RocketLauncher |
+			UnitBusyState.BusyReason.SelfStabilization |
+			UnitBusyState.BusyReason.StabilizeOther |
+			UnitBusyState.BusyReason.CarryingFallen |
+			UnitBusyState.BusyReason.DraggingFallen;
+
+		return (m_BusyState.Reasons & mask) != 0;
+	}
+
+	/// <summary>
+	/// Group-wide part of a player interrupt: every session member drops to Walk and clears
+	/// its fast snapshot. Only the explicitly commanded member raises HipFire afterwards.
+	/// </summary>
+	private void ConvertRouteToWalkForGroupFastInterrupt(FastMoveExitReason _reason)
+	{
+		m_ReadyHands?.ClearFastMoveWithoutRestore(_reason);
+
+		m_ActiveMoveTier = UnitClickToMove.MoveTier.Walk;
+		if (m_IsExecutingSmoothingArc)
+			m_SmoothingMoveTier = UnitClickToMove.MoveTier.Walk;
+		m_ActiveRouteStance = LocomotionStance.Standing;
+		PropagateLocomotionToRemainingRoute(UnitClickToMove.MoveTier.Walk, LocomotionStance.Standing);
+
+		if (m_LocomotionDriver != null)
+			m_LocomotionDriver.ForceWalkMoveMode(_reason);
+		else if (m_ClickToMove != null)
+			m_ClickToMove.ForceWalkMoveMode(_reason);
+
+		RebuildPathLine();
+		MarkFacingArrowsDirty();
+	}
+
 	public void RequestStance(LocomotionStance _stance, float _groupStaggerDelaySeconds = 0f)
 	{
 		if (_stance == LocomotionStance.Prone && !LocomotionProneFeature.Enabled)
@@ -4581,6 +4834,11 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		ScheduleRtsCommand(() =>
 		{
+			if (_stance != LocomotionStance.Standing &&
+			    IsActiveRunOrSprintMovement &&
+			    (m_Stance == null || m_Stance.CurrentStance != _stance))
+				EndRouteRunForBlockingOrder("stanceChange", FastMoveExitReason.StanceChange);
+
 			if (_stance == LocomotionStance.Prone)
 				m_MagazineLoadingController?.StopLoading();
 
@@ -4763,6 +5021,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 	{
 		ScheduleRtsCommand(() =>
 		{
+			RequestPlayerCombatInterrupt(FastMoveExitReason.PlayerFire);
 			if (m_FireController != null)
 				m_FireController.StartFiring();
 		});
@@ -4782,6 +5041,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		WeaponShotAttemptResult result = WeaponShotAttemptResult.NoWeapon;
 		ScheduleRtsCommand(() =>
 		{
+			RequestPlayerCombatInterrupt(FastMoveExitReason.PlayerFire);
 			if (m_FireController != null)
 				result = m_FireController.TryFireSingleShot();
 		});
@@ -5736,7 +5996,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		// Facing (incl. green LookAt) cannot stay in route-menu Run — permanent Walk for remaining route.
 		if (_arrow.Mode != FacingArrowMode.TurnOnArrival)
-			EndRouteRunForBlockingOrder("facingArrow:" + _arrow.Mode);
+			EndRouteRunForBlockingOrder("facingArrow:" + _arrow.Mode, FastMoveExitReason.WalkOrder);
 
 		if (_arrow.Mode != FacingArrowMode.TurnOnArrival)
 			PrepareLocomotionForArrowFacing();
@@ -6184,7 +6444,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private void BeginYellowDeferredTurn()
 	{
 		ClearOldTargetAngle("deferred.rescan");
-		EndRouteRunForBlockingOrder("facingArrow:YellowDeferred");
+		EndRouteRunForBlockingOrder("facingArrow:YellowDeferred", FastMoveExitReason.WalkOrder);
 		PrepareLocomotionForArrowFacing();
 		m_ActiveArrowPriorityMode = FacingArrowMode.TurnOverDistance;
 		m_FacingTurnMode = FacingArrowMode.TurnOverDistance;
@@ -7521,7 +7781,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		LogRouteWaitEvent(
 			$"WAIT_ENTER mode=afterArrival group={_waitGroup} icon={FormatRoutePointSafe(_iconWorldPosition)}");
 #endif
-		EndRouteRunForBlockingOrder("waitAfterArrival");
+		EndRouteRunForBlockingOrder("waitAfterArrival", FastMoveExitReason.RouteWait);
 		m_IsWaitingAtRouteGate = true;
 		m_WaitGateEnterTime = Time.time;
 		m_ActiveWaitGroup = NormalizeWaitGroup(_waitGroup);
@@ -7555,7 +7815,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 			$"WAIT_ENTER mode=routeBinding group={_waitGroup} pos={FormatRoutePointSafe(_worldPosition)} " +
 			$"seg={m_ActiveDestinationWaitSegmentIndex} t={m_ActiveDestinationWaitSegmentT:F3}");
 #endif
-		EndRouteRunForBlockingOrder("waitRouteBinding");
+		EndRouteRunForBlockingOrder("waitRouteBinding", FastMoveExitReason.RouteWait);
 		m_IsWaitingAtRouteGate = true;
 		m_WaitGateEnterTime = Time.time;
 		m_ActiveWaitGroup = NormalizeWaitGroup(_waitGroup);
@@ -8379,6 +8639,28 @@ public sealed class RtsUnitMember : MonoBehaviour
 			? $"syncMembers={m_GroupMoveSession.Members.Count}"
 			: "sync=none";
 
+		string savedWanted = "none";
+		if (m_ReadyHands != null && m_ReadyHands.HasFastMoveSnapshot)
+		{
+			savedWanted = m_ReadyHands.SavedPeacefulNotReadyForFastMove
+				? "NotReady+peaceful"
+				: m_ReadyHands.SavedWantedModeForFastMove.ToString();
+		}
+
+		string fastInfo = m_ReadyHands != null
+			? $"fastLock={m_ReadyHands.IsFastMoveReadyLocked} savedWanted={savedWanted} " +
+			  $"lastFastExit={m_ReadyHands.LastFastMoveExitReason} " +
+			  $"fireGate={(m_ReadyHands.IsWeaponReadyToFire() ? "ok" : "deny")}"
+			: "fastLock=n/a";
+
+		string groupTier = m_GroupMoveSession != null
+			? $"groupTier={m_GroupMoveSession.Order.MoveTier} sync={(m_GroupMoveSession.IsCohesionSyncEnabled ? "on" : "off")}"
+			: "groupTier=none";
+
+		float playback = m_LocomotionDriver != null
+			? m_LocomotionDriver.AnimatorPlaybackSpeedMultiplier
+			: 1f;
+
 		string wp0 = m_Waypoints.Count > 0 ? FormatRoutePoint(m_Waypoints[0]) : "none";
 		string wp1 = m_Waypoints.Count > 1 ? FormatRoutePoint(m_Waypoints[1]) : "none";
 		string arrowInfo;
@@ -8420,6 +8702,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 			$"gate={m_IsWaitingAtRouteGate} wg={m_ActiveWaitGroup} arriveWait={m_ActiveDestinationWaitGroup} " +
 			$"{BuildRouteOrderQueueSnapshot()} " +
 			$"intermediate={IsIntermediateRouteSegment()} suppressEarly={suppressEarly} " +
+			$"tier={m_ActiveMoveTier} smoothTier={m_SmoothingMoveTier} previewTier={m_PreviewMoveTier} " +
+			$"{fastInfo} {groupTier} playback={playback:F2} " +
 			$"{syncInfo}{arrowInfo} rem={remaining:F2} spd={speed:F2} hasPath={hasPath} stopped={isStopped} pending={pathPending} " +
 			$"yaw={bodyYaw:F1} moveYaw={(float.IsNaN(moveYaw) ? "-" : moveYaw.ToString("F1"))} {driverInfo} " +
 			$"arc={m_IsExecutingSmoothingArc} rotate={m_IsRotatingToFacing} wp0={wp0} wp1={wp1}";

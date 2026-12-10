@@ -209,60 +209,6 @@ public sealed class GroupDestinationResolverTests
 	}
 
 	[Test]
-	public void ResolveLayout_PresetAllValid_KeepsRequestedPreset()
-	{
-		var local = new List<Vector3>();
-		var world = new List<Vector3>();
-		var statuses = new List<GroupSlotResolveStatus>();
-
-		GroupLayoutResolution result = GroupDestinationResolver.ResolveLayout(
-			6,
-			2,
-			2f,
-			Vector3.zero,
-			Vector3.forward,
-			-1,
-			0.5f,
-			2,
-			local,
-			world,
-			statuses,
-			MakeSampler(_point => true),
-			GroupFormationPreset.SquadColumn);
-
-		Assert.That(result.ValidCount, Is.EqualTo(6));
-		Assert.That(result.EffectivePreset, Is.EqualTo(GroupFormationPreset.SquadColumn));
-		Assert.That(result.HasFailures, Is.False);
-	}
-
-	[Test]
-	public void ResolveLayout_PresetDoesNotFit_FallsBackToAuto()
-	{
-		var local = new List<Vector3>();
-		var world = new List<Vector3>();
-		var statuses = new List<GroupSlotResolveStatus>();
-
-		GroupLayoutResolution result = GroupDestinationResolver.ResolveLayout(
-			4,
-			2,
-			2f,
-			Vector3.zero,
-			Vector3.forward,
-			-1,
-			0.5f,
-			0,
-			local,
-			world,
-			statuses,
-			MakeSampler(_point => Mathf.Abs(_point.x) <= 2.5f),
-			GroupFormationPreset.Line);
-
-		Assert.That(result.ValidCount, Is.EqualTo(4));
-		Assert.That(result.EffectivePreset, Is.EqualTo(GroupFormationPreset.Auto));
-		Assert.That(result.HasFailures, Is.False);
-	}
-
-	[Test]
 	public void ResolveLayout_CollapsedSlots_AreRejectedAsDuplicates()
 	{
 		var local = new List<Vector3>();
@@ -450,14 +396,13 @@ public sealed class GroupMovePreviewTests
 	}
 
 	[Test]
-	public void Matches_PresetChange_IsFalse()
+	public void Matches_OrganicStrengthChange_IsFalse()
 	{
 		var preview = new GroupMovePreview
 		{
 			IsBuilt = true,
 			UnitCount = 4,
 			Frontage = 2,
-			Preset = GroupFormationPreset.Auto,
 			OrganicStrength = 1f,
 			Spacing = 1.5f,
 			Anchor = Vector3.zero,
@@ -472,8 +417,8 @@ public sealed class GroupMovePreviewTests
 				false,
 				0.15f,
 				5f,
-				GroupFormationPreset.SquadColumn),
-			Is.False);
+				1f),
+			Is.True);
 
 		Assert.That(
 			preview.Matches(
@@ -483,7 +428,6 @@ public sealed class GroupMovePreviewTests
 				false,
 				0.15f,
 				5f,
-				GroupFormationPreset.Auto,
 				0.5f),
 			Is.False);
 	}

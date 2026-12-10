@@ -132,6 +132,27 @@ public static class QueuedGroupMoveCoordinator
 		s_Cleanup.Clear();
 	}
 
+	/// <summary>
+	/// Keeps buffered and active group commands consistent with a tier-only route change
+	/// (triple-click / player interrupt). Does not reorder or rebuild any path.
+	/// </summary>
+	public static void SetOrderTier(int _orderId, UnitClickToMove.MoveTier _moveTier)
+	{
+		if (s_Pending.TryGetValue(_orderId, out PendingGroup pending))
+		{
+			pending.Order = pending.Order.WithMoveTier(_moveTier);
+			pending.Session?.SetMoveTier(_moveTier);
+		}
+
+		IReadOnlyList<GroupMoveSession> sessions = GroupMoveSessionRegistry.Sessions;
+		for (int i = 0; i < sessions.Count; i++)
+		{
+			GroupMoveSession session = sessions[i];
+			if (session != null && session.Order.OrderId == _orderId)
+				session.SetMoveTier(_moveTier);
+		}
+	}
+
 	private static void CreateSession(PendingGroup _pending, float _now)
 	{
 		if (_pending.Members.Count < 2)

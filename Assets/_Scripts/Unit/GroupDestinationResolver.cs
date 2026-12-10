@@ -15,19 +15,16 @@ public readonly struct GroupLayoutResolution
 	public GroupLayoutResolution(
 		int _effectiveFrontage,
 		int _validCount,
-		int _totalCount,
-		GroupFormationPreset _effectivePreset = GroupFormationPreset.Auto)
+		int _totalCount)
 	{
 		EffectiveFrontage = _effectiveFrontage;
 		ValidCount = _validCount;
 		TotalCount = _totalCount;
-		EffectivePreset = _effectivePreset;
 	}
 
 	public int EffectiveFrontage { get; }
 	public int ValidCount { get; }
 	public int TotalCount { get; }
-	public GroupFormationPreset EffectivePreset { get; }
 	public bool HasFailures => ValidCount < TotalCount;
 }
 
@@ -128,7 +125,6 @@ public static class GroupDestinationResolver
 		List<Vector3> _localSlots,
 		List<Vector3> _worldDestinations,
 		List<GroupSlotResolveStatus> _statuses,
-		GroupFormationPreset _preset = GroupFormationPreset.Auto,
 		float _organicStrength = 1f)
 	{
 		return ResolveLayout(
@@ -144,7 +140,6 @@ public static class GroupDestinationResolver
 			_worldDestinations,
 			_statuses,
 			SampledNavMeshPoint,
-			_preset,
 			_organicStrength);
 	}
 
@@ -161,7 +156,6 @@ public static class GroupDestinationResolver
 		List<Vector3> _worldDestinations,
 		List<GroupSlotResolveStatus> _statuses,
 		GroupNavMeshSampler _sampler,
-		GroupFormationPreset _preset = GroupFormationPreset.Auto,
 		float _organicStrength = 1f)
 	{
 		_localSlots?.Clear();
@@ -195,20 +189,21 @@ public static class GroupDestinationResolver
 		var bestStatus = new List<GroupSlotResolveStatus>(_unitCount);
 		int bestValid = -1;
 		int bestFrontage = frontage;
-		GroupFormationPreset bestPreset = _preset;
 
 		Vector3 anchor = _anchor;
 		if (_sampler(anchor, radius * 2f, _areaMask, out Vector3 sampledAnchor))
 			anchor = sampledAnchor;
 
-		bool solved = false;
-		if (_preset != GroupFormationPreset.Auto)
+		for (int reduction = 0; reduction <= maxReduction; reduction++)
 		{
+			int attemptFrontage = Mathf.Max(1, frontage - reduction);
+			if (reduction > 0 && attemptFrontage == frontage)
+				break;
+
 			int valid = BuildAndProjectAttempt(
 				_unitCount,
-				frontage,
+				attemptFrontage,
 				spacing,
-				_preset,
 				organicStrength,
 				anchor,
 				right,
@@ -225,8 +220,7 @@ public static class GroupDestinationResolver
 			if (valid > bestValid)
 			{
 				bestValid = valid;
-				bestFrontage = frontage;
-				bestPreset = _preset;
+				bestFrontage = attemptFrontage;
 				bestLocal.Clear();
 				bestLocal.AddRange(localScratch);
 				bestWorld.Clear();
@@ -235,64 +229,20 @@ public static class GroupDestinationResolver
 				bestStatus.AddRange(statusScratch);
 			}
 
-			solved = valid == _unitCount;
-		}
-
-		if (!solved)
-		{
-			for (int reduction = 0; reduction <= maxReduction; reduction++)
-			{
-				int attemptFrontage = Mathf.Max(1, frontage - reduction);
-				if (reduction > 0 && attemptFrontage == frontage)
-					break;
-
-				int valid = BuildAndProjectAttempt(
-					_unitCount,
-					attemptFrontage,
-					spacing,
-					GroupFormationPreset.Auto,
-					organicStrength,
-					anchor,
-					right,
-					forward,
-					_areaMask,
-					radius,
-					minimumSeparation,
-					_sampler,
-					localScratch,
-					worldScratch,
-					statusScratch,
-					accepted);
-
-				if (valid > bestValid)
-				{
-					bestValid = valid;
-					bestFrontage = attemptFrontage;
-					bestPreset = GroupFormationPreset.Auto;
-					bestLocal.Clear();
-					bestLocal.AddRange(localScratch);
-					bestWorld.Clear();
-					bestWorld.AddRange(worldScratch);
-					bestStatus.Clear();
-					bestStatus.AddRange(statusScratch);
-				}
-
-				if (valid == _unitCount)
-					break;
-			}
+			if (valid == _unitCount)
+				break;
 		}
 
 		_localSlots.AddRange(bestLocal);
 		_worldDestinations.AddRange(bestWorld);
 		_statuses.AddRange(bestStatus);
-		return new GroupLayoutResolution(bestFrontage, bestValid, _unitCount, bestPreset);
+		return new GroupLayoutResolution(bestFrontage, bestValid, _unitCount);
 	}
 
 	private static int BuildAndProjectAttempt(
 		int _unitCount,
 		int _frontage,
 		float _spacing,
-		GroupFormationPreset _preset,
 		float _organicStrength,
 		Vector3 _anchor,
 		Vector3 _right,
@@ -311,7 +261,6 @@ public static class GroupDestinationResolver
 			_frontage,
 			_spacing,
 			_localScratch,
-			_preset,
 			_organicStrength);
 		_worldScratch.Clear();
 		_statusScratch.Clear();

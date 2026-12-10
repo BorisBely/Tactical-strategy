@@ -120,7 +120,10 @@ public sealed class UnitClickToMove : MonoBehaviour
 	#endregion
 
 	#region Public Methods
-	public void ForceWalkMoveMode() => m_LocomotionDriver.ForceWalkMoveMode();
+	public void ForceWalkMoveMode() => ForceWalkMoveMode(FastMoveExitReason.WalkOrder);
+
+	public void ForceWalkMoveMode(FastMoveExitReason _reason) =>
+		m_LocomotionDriver.ForceWalkMoveMode(_reason);
 
 	public bool TrySetDestination(Vector3 _worldPosition) =>
 		m_LocomotionDriver.TrySetDestination(_worldPosition);

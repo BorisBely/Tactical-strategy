@@ -254,7 +254,9 @@ public class UnitStamina : MonoBehaviour
 	{
 		m_ForceWalkActive = true;
 		if (m_ClickToMove != null)
-			m_ClickToMove.ForceWalkMoveMode();
+			m_ClickToMove.ForceWalkMoveMode(FastMoveExitReason.Exhausted);
+		else if (m_NavDriver != null)
+			m_NavDriver.ForceWalkMoveMode(FastMoveExitReason.Exhausted);
 	}
 
 	private void ClearForceWalk()

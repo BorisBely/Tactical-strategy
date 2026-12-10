@@ -435,7 +435,7 @@ public sealed class ActionPanelController : MonoBehaviour
 			new Entry { Label = "Not ready", KeyDisplay = "dbg", OnClick = OnClickDebugNotReady },
 			new Entry { Label = "High ready", KeyDisplay = "dbg", OnClick = OnClickDebugHighReady },
 			new Entry { Label = "Hip fire", KeyDisplay = "dbg", OnClick = OnClickDebugHipFire },
-			new Entry { Label = "Наблюдать", KeyDisplay = "dbg", OnClick = OnClickDebugAiming },
+			new Entry { Label = "Наблюдать", KeyDisplay = "O", OnClick = OnClickDebugAiming },
 			new Entry { Label = "Auto", KeyDisplay = "dbg", OnClick = OnClickDebugAuto },
 			new Entry { Label = "Накл.Л", KeyDisplay = "dbg", OnClick = OnClickDebugLeanLeft },
 			new Entry { Label = "Накл.П", KeyDisplay = "dbg", OnClick = OnClickDebugLeanRight },

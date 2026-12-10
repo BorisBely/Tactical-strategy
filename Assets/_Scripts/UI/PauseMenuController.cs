@@ -15,6 +15,7 @@ public sealed class PauseMenuController : MonoBehaviour
 		new CommandHint("pause.help.ctrl_lmb"),
 		new CommandHint("pause.help.rmb"),
 		new CommandHint("pause.help.shift_rmb"),
+		new CommandHint("pause.help.sprint"),
 		new CommandHint("pause.help.double_rmb"),
 		new CommandHint("pause.help.e"),
 		new CommandHint("pause.help.z"),

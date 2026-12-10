@@ -244,6 +244,55 @@ public sealed class WeaponEngagementPosePolicyTests
 	}
 
 	[Test]
+	public void WeaponActionBusy_Aiming_LowersToHipFire()
+	{
+		AimAt(12f, targetId: 33);
+		Assert.That(m_CurrentPose, Is.EqualTo(WeaponPoseState.Aiming));
+
+		WeaponEngagementPoseOutput reload = Step(
+			true,
+			true,
+			12f,
+			targetId: 33,
+			suppressed: true,
+			weaponActionBusy: true,
+			deltaSeconds: 0.1f);
+		AssertPose(reload, WeaponPoseState.HipFire, WeaponPoseDecisionReason.Suppressed);
+		Assert.That(reload.IsCurrentFirePoseRangeValid, Is.False);
+		Assert.That(reload.IsObservationActive, Is.False);
+	}
+
+	[Test]
+	public void WeaponActionBusy_NonAimingPose_IsPreserved()
+	{
+		SetCurrentPose(WeaponPoseState.HighReady);
+		WeaponEngagementPoseOutput reload = Step(
+			true,
+			true,
+			5f,
+			targetId: 34,
+			suppressed: true,
+			weaponActionBusy: true,
+			deltaSeconds: 0.1f);
+		AssertPose(reload, WeaponPoseState.HighReady, WeaponPoseDecisionReason.Suppressed);
+	}
+
+	[Test]
+	public void NonWeaponSuppression_Aiming_KeepsCurrentPose()
+	{
+		AimAt(12f, targetId: 35);
+		WeaponEngagementPoseOutput suppressed = Step(
+			true,
+			true,
+			12f,
+			targetId: 35,
+			suppressed: true,
+			weaponActionBusy: false,
+			deltaSeconds: 0.1f);
+		AssertPose(suppressed, WeaponPoseState.Aiming, WeaponPoseDecisionReason.Suppressed);
+	}
+
+	[Test]
 	public void EquipOrCacheReset_DoesNotReuseOldDistanceHistory()
 	{
 		Step(true, true, 5f, targetId: 28);
@@ -526,7 +575,8 @@ public sealed class WeaponEngagementPosePolicyTests
 		int targetId = 0,
 		float deltaSeconds = 0f,
 		bool suppressed = false,
-		bool special = false)
+		bool special = false,
+		bool weaponActionBusy = false)
 	{
 		m_Time += deltaSeconds;
 		float distanceSquared = hasEngageable && distanceMeters >= 0f
@@ -540,7 +590,8 @@ public sealed class WeaponEngagementPosePolicyTests
 			c_EnterHipMeters * c_EnterHipMeters,
 			c_ExitHipMeters * c_ExitHipMeters,
 			suppressed,
-			special);
+			special,
+			weaponActionBusy);
 	}
 
 	private WeaponEngagementPoseOutput Evaluate(
@@ -551,7 +602,8 @@ public sealed class WeaponEngagementPosePolicyTests
 		float enterHipSquared,
 		float exitHipSquared,
 		bool suppressed = false,
-		bool special = false)
+		bool special = false,
+		bool weaponActionBusy = false)
 	{
 		var input = new WeaponEngagementPoseInput
 		{
@@ -561,6 +613,7 @@ public sealed class WeaponEngagementPosePolicyTests
 			DistanceSquared = distanceSquared,
 			ObservationRequested = m_ObservationRequested,
 			Suppressed = suppressed,
+			WeaponActionBusy = weaponActionBusy,
 			Peaceful = m_Peaceful,
 			SpecialPose = special,
 			ManualHoldRequested = m_ManualHold,
