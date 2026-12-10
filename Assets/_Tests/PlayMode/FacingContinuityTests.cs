@@ -941,6 +941,10 @@ public sealed class FacingContinuityTests
 		Assert.That(animator, Is.Not.Null, "armed unit has no animator");
 
 		ForceNearPresentation(shooter);
+		UnitWeaponAimProgressController aimProgress =
+			shooter.GetComponentInChildren<UnitWeaponAimProgressController>(true);
+		if (aimProgress != null)
+			aimProgress.enabled = false;
 		hands.SetPoseModeWanted(WeaponPoseMode.HighReady, true);
 		yield return WaitUntil(
 			() => hands.EffectivePoseState == WeaponPoseState.HighReady &&

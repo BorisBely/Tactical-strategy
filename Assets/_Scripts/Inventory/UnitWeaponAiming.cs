@@ -219,6 +219,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	private Quaternion m_BaseWeaponLocalRotation = Quaternion.identity;
 	private Transform m_BarrelTransform;
 
+	private Transform m_LastValidAimPointTarget;
+	private Vector3 m_LastValidAimPointWorld;
+	private bool m_HasLastValidAimPoint;
+
 	private int m_AimLayerIndex = -1;
 	private int m_ObsoleteAimCrouchLayerIndex = -1;
 	private int m_AimTorsoLayerIndex = -1;
@@ -419,6 +423,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		m_HasSpinLastBarrelFwd = false;
 		m_BarrelTransform = null;
 		m_LastEquippedDefinition = null;
+		ClearLastValidAimPoint();
 		if (m_Animator != null)
 		{
 			m_Animator.SetFloat(s_AimPitch, 0f);
@@ -433,6 +438,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 
 	private void OnDisable()
 	{
+		ClearLastValidAimPoint();
 		RestoreWeaponVisualAim();
 	}
 
@@ -830,16 +836,15 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		m_AimSaturation = AimSaturation.None;
 
 		bool hasTarget = m_TargetSelector != null &&
-		                 m_TargetSelector.HasSelectedAimPoint &&
 		                 m_TargetSelector.SelectedTarget != null &&
 		                 m_AimAtVisibleTarget;
-		if (!hasTarget || m_BarrelTransform == null)
+		if (!hasTarget || m_BarrelTransform == null ||
+		    !TryGetAimPointWorld(m_TargetSelector.SelectedTarget, out Vector3 aimPoint))
 		{
 			PublishAimSolverDebug();
 			return;
 		}
 
-		Vector3 aimPoint = m_TargetSelector.GetEngageableAimPointWorld();
 		Vector3 barrelFwd = GetAimBarrelForward();
 		Vector3 toTarget = aimPoint - m_BarrelTransform.position;
 		if (toTarget.sqrMagnitude < 1e-6f || barrelFwd.sqrMagnitude < 1e-6f)
@@ -1893,6 +1898,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	{
 		m_LastEquippedDefinition = null;
 		m_BarrelTransform = null;
+		ClearLastValidAimPoint();
 		m_SmoothedLayerWeight = 0f;
 		m_SmoothedPitch01 = 0f;
 		if (m_Animator != null)
@@ -2219,6 +2225,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		float fireBlend = GetFireCapableAimBlend01();
 		Transform target = m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
 		bool hasTarget = target != null;
+		bool hasAimPoint = TryGetAimPointWorld(target, out Vector3 aimPoint);
 
 		bool stanceBlocks = m_BlockAimDuringStanceTransition && m_BusyState != null && m_BusyState.IsBusy &&
 		                    (m_BusyState.Reasons & UnitBusyState.BusyReason.StanceTransition) != 0;
@@ -2235,28 +2242,26 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		// Гранатомёт: подъём AimPitch к цели уже на фазе aim (не только fire).
 		bool rocketLauncherCombatAim = rocketLauncherNeedsAimLayer &&
 		                              hasTarget &&
+		                              hasAimPoint &&
 		                              m_AimAtVisibleTarget &&
 		                              !stanceBlocks &&
 		                              !throwBlocks &&
 		                              !magazineLoadingBlocks;
 
-		bool combatAim = (m_RequireReadyAndTarget && fireBlend > 0.001f && hasTarget && m_AimAtVisibleTarget && !stanceBlocks && !reloadBlocks && !throwBlocks && !magazineLoadingBlocks)
+		bool combatAim = (m_RequireReadyAndTarget && fireBlend > 0.001f && hasTarget && hasAimPoint && m_AimAtVisibleTarget && !stanceBlocks && !reloadBlocks && !throwBlocks && !magazineLoadingBlocks)
 		                 || rocketLauncherCombatAim;
-		bool keepAimPitchDuringReload = reloadBlocks &&
-		                                fireBlend > 0.001f &&
-		                                hasTarget &&
-		                                m_AimAtVisibleTarget &&
-		                                !throwBlocks &&
-		                                !magazineLoadingBlocks;
 		// Hold DesiredAimPitch / AimPitch float across StanceTransition. Layer weight may still drop.
 		bool keepAimPitchDuringStance = stanceBlocks &&
 		                                fireBlend > 0.001f &&
 		                                hasTarget &&
+		                                hasAimPoint &&
 		                                m_AimAtVisibleTarget &&
 		                                !throwBlocks &&
 		                                !magazineLoadingBlocks;
 		bool aimPitchPose = PoseUsesAimPitch(ResolveAimPointPose());
-		bool aimPitchActive = aimPitchPose && (combatAim || keepAimPitchDuringReload || keepAimPitchDuringStance);
+		// Reload/bolt/mag loading plays authored aim-layer clips; do not track the target with
+		// AimPitch/spine while those clips run (the aim layer weight stays 1 for the clips).
+		bool aimPitchActive = !reloadBlocks && aimPitchPose && (combatAim || keepAimPitchDuringStance);
 		int currentStance = m_Animator != null ? m_Animator.GetInteger(s_Stance) : 0;
 
 		bool canUseAimLayerForStance = currentStance == (int)LocomotionStance.Standing || currentStance == (int)LocomotionStance.Crouch;
@@ -2322,6 +2327,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		                     m_AimTorsoLayerIndex >= 0 &&
 		                     m_SpineHorizontalAim != null &&
 		                     aimPitchActive &&
+		                     hasAimPoint &&
 		                     canUseAimLayerForStance &&
 		                     !rocketLauncherNeedsAimLayer;
 
@@ -2338,12 +2344,11 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 
 		bool spineAimActive = false;
 		float spineAimTarget = 0f;
-		if (aimPitchActive && TryResolveAimPitchOrigin(out Vector3 pitchOrigin))
+		if (aimPitchActive && hasAimPoint && TryResolveAimPitchOrigin(out Vector3 pitchOrigin))
 		{
 			if (!splitTorsoAim && fireBlend < 0.08f)
 				m_SmoothedPitch01 = ReadBarrelPitch01();
 
-			Vector3 aimPoint = GetTargetAimPointWorld(target);
 			m_DebugAimPointWorld = aimPoint;
 			TickDesiredAim(aimPoint, pitchOrigin, combatAim && IsFiringForSteadyAim());
 			m_DebugWeaponAimPitchDegrees = m_DesiredAimPitchDegrees;
@@ -2370,6 +2375,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		}
 		else
 		{
+			m_DebugAimPointWorld = Vector3.zero;
 			m_DebugWalkPitchCompensationDegrees = 0f;
 			TickDesiredAimIdle(pitchSmoothUse);
 			m_AimTorsoPitch01 = 0f;
@@ -2436,11 +2442,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 
 	private Vector3 GetTargetAimPointWorld(Transform _targetRoot)
 	{
-		if (m_TargetSelector != null &&
-		    _targetRoot != null &&
-		    _targetRoot == m_TargetSelector.SelectedTarget &&
-		    m_TargetSelector.HasSelectedAimPoint)
-			return m_TargetSelector.GetEngageableAimPointWorld();
+		if (_targetRoot != null && m_TargetSelector != null && _targetRoot == m_TargetSelector.SelectedTarget)
+			return TryGetAimPointWorld(_targetRoot, out Vector3 aimPoint) ? aimPoint : Vector3.zero;
 
 		if (_targetRoot != null && _targetRoot.TryGetComponent(out UnitVision uv))
 		{
@@ -2452,6 +2455,67 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		}
 
 		return _targetRoot != null ? _targetRoot.position + Vector3.up * 1.2f : Vector3.zero;
+	}
+
+	private bool TryGetAimPointWorld(Transform _targetRoot, out Vector3 _aimPoint)
+	{
+		_aimPoint = Vector3.zero;
+		if (_targetRoot == null)
+		{
+			ClearLastValidAimPoint();
+			return false;
+		}
+
+		if (m_TargetSelector == null || m_TargetSelector.SelectedTarget != _targetRoot)
+			return false;
+
+		if (m_LastValidAimPointTarget != _targetRoot)
+		{
+			m_LastValidAimPointTarget = _targetRoot;
+			m_LastValidAimPointWorld = Vector3.zero;
+			m_HasLastValidAimPoint = false;
+		}
+
+		if (m_TargetSelector.TryGetEngageableAimPointWorld(out Vector3 liveAimPoint) &&
+		    liveAimPoint.sqrMagnitude > 1e-6f)
+		{
+			CacheLastValidAimPoint(_targetRoot, liveAimPoint);
+			_aimPoint = liveAimPoint;
+			return true;
+		}
+
+		if (m_HasLastValidAimPoint)
+		{
+			_aimPoint = m_LastValidAimPointWorld;
+			return true;
+		}
+
+		Vector3 storedAimPoint = m_TargetSelector.SelectedAimPointWorld;
+		if (storedAimPoint.sqrMagnitude > 1e-6f)
+		{
+			CacheLastValidAimPoint(_targetRoot, storedAimPoint);
+			_aimPoint = storedAimPoint;
+			return true;
+		}
+
+		return false;
+	}
+
+	private void CacheLastValidAimPoint(Transform _target, Vector3 _aimPoint)
+	{
+		if (_target == null || _aimPoint.sqrMagnitude < 1e-6f)
+			return;
+
+		m_LastValidAimPointTarget = _target;
+		m_LastValidAimPointWorld = _aimPoint;
+		m_HasLastValidAimPoint = true;
+	}
+
+	private void ClearLastValidAimPoint()
+	{
+		m_LastValidAimPointTarget = null;
+		m_LastValidAimPointWorld = Vector3.zero;
+		m_HasLastValidAimPoint = false;
 	}
 
 	private bool IsFiringForSteadyAim()

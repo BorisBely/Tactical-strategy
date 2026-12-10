@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -17,11 +18,16 @@ public sealed class WeaponEngagementPosePlayModeTests
 	private readonly List<GameObject> m_Spawned = new List<GameObject>(4);
 	private GameObject m_ArmedTemplate;
 	private GameObject m_UnitTemplate;
+	private InputTestFixture m_Input;
+	private Keyboard m_Keyboard;
 
 	[UnitySetUp]
 	public IEnumerator SetUp()
 	{
 		m_Spawned.Clear();
+		m_Input = new InputTestFixture();
+		m_Input.Setup();
+		m_Keyboard = InputSystem.AddDevice<Keyboard>();
 		SceneManager.LoadScene(k_ArenaPath, LoadSceneMode.Single);
 		yield return null;
 		yield return null;
@@ -39,6 +45,8 @@ public sealed class WeaponEngagementPosePlayModeTests
 			if (m_Spawned[i] != null)
 				Object.Destroy(m_Spawned[i]);
 		m_Spawned.Clear();
+		m_Input?.TearDown();
+		m_Input = null;
 	}
 
 	[UnityTest]
@@ -142,6 +150,68 @@ public sealed class WeaponEngagementPosePlayModeTests
 	}
 
 	[UnityTest]
+	public IEnumerator FarTarget_ReloadLowersToHipFire_AndStopsAimTracking()
+	{
+		TestUnit unit = SpawnArmedShooter(Vector3.zero);
+		GameObject enemy = SpawnEnemy(new Vector3(0f, 0f, 25f));
+		UnitPresentationHub hub = UnitPresentationHub.Ensure(unit.Root);
+		hub.SetForcePresentation(true);
+		hub.SetLodOverride(PresentationLodBand.Near, true);
+		hub.RegisterWithScheduler();
+		yield return null;
+		yield return null;
+
+		unit.Selector.SetSelectedTargetForDiagnostics(
+			enemy.transform,
+			enemy.transform.position + Vector3.up * 10f);
+		unit.Selector.enabled = false;
+		yield return WaitUntil(
+			() => unit.Hands.EffectivePoseState == WeaponPoseState.Aiming &&
+			      unit.Hands.IsCurrentFirePoseRangeValid,
+			"far Aiming before reload");
+
+		yield return new WaitForSeconds(0.35f);
+		UnitWeaponAiming aiming = unit.Root.GetComponentInChildren<UnitWeaponAiming>(true);
+		Assert.That(aiming, Is.Not.Null, "unit has no UnitWeaponAiming");
+		float aimPitchBefore = aiming.DesiredAimPitchDegrees;
+		Assert.That(Mathf.Abs(aimPitchBefore), Is.GreaterThan(0.5f),
+			"test setup needs a non-neutral aim pitch");
+
+		Assert.That(unit.Reload.TryStartReload(), Is.True, "reload did not start");
+		yield return WaitUntil(() => unit.Reload.IsReloadBusy, "reload busy");
+		yield return WaitUntil(
+			() => unit.Hands.EffectivePoseState == WeaponPoseState.HipFire,
+			"reload lowers Aiming to HipFire",
+			2f);
+
+		WeaponShotAttemptResult shot = unit.Fire.TryFireSingleShot();
+		Assert.That(shot, Is.Not.EqualTo(WeaponShotAttemptResult.Success),
+			"reload allowed a shot");
+
+		yield return new WaitForSeconds(0.5f);
+		Assert.That(unit.Reload.IsReloadBusy, Is.True, "reload finished too early for the aim assertion");
+		Assert.That(unit.Hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.HipFire),
+			"pose returned to Aiming before reload finished");
+		Assert.That(Mathf.Abs(aiming.DesiredAimPitchDegrees), Is.LessThan(0.5f),
+			"aim pitch kept tracking the target during reload");
+		Assert.That(Mathf.Abs(aiming.AimTorsoPitch01), Is.LessThan(0.05f),
+			"torso aim pitch kept tracking the target during reload");
+
+		int torsoLayer = unit.Animator.GetLayerIndex("AimPitchTorso");
+		if (torsoLayer >= 0)
+		{
+			Assert.That(unit.Animator.GetLayerWeight(torsoLayer), Is.LessThan(0.05f),
+				"torso aim layer stayed active during reload");
+		}
+
+		yield return WaitUntil(() => !unit.Reload.IsReloadBusy, "reload finish", 20f);
+		yield return WaitUntil(
+			() => unit.Hands.EffectivePoseState == WeaponPoseState.Aiming,
+			"Aiming restored after reload",
+			5f);
+	}
+
+	[UnityTest]
 	public IEnumerator FarTarget_DirectHipFireAttempt_IsDeniedWithoutAmmoLoss()
 	{
 		TestUnit unit = SpawnArmedShooter(Vector3.zero);
@@ -235,6 +305,35 @@ public sealed class WeaponEngagementPosePlayModeTests
 	}
 
 	[UnityTest]
+	public IEnumerator ObservationHotkey_TogglesSelectedUnit()
+	{
+		TestUnit unit = SpawnArmedShooter(Vector3.zero);
+		yield return null;
+		yield return null;
+
+		RtsUnitSelectionManager manager = Object.FindAnyObjectByType<RtsUnitSelectionManager>();
+		Assert.That(manager, Is.Not.Null, "TestArena needs a selection manager");
+		RtsUnitMember member = unit.Root.GetComponentInChildren<RtsUnitMember>();
+		Assert.That(member, Is.Not.Null, "armed unit has no RtsUnitMember");
+		manager.SetSelection(new List<RtsUnitMember> { member });
+		yield return null;
+
+		m_Input.Press(m_Keyboard.oKey);
+		yield return null;
+		m_Input.Release(m_Keyboard.oKey);
+		yield return null;
+
+		Assert.That(unit.Hands.IsObservationActive, Is.True, "O did not enable observation");
+
+		m_Input.Press(m_Keyboard.oKey);
+		yield return null;
+		m_Input.Release(m_Keyboard.oKey);
+		yield return null;
+
+		Assert.That(unit.Hands.IsObservationActive, Is.False, "O did not disable observation");
+	}
+
+	[UnityTest]
 	public IEnumerator Observation_CloseEngageableTarget_ExitsToHipFire()
 	{
 		TestUnit unit = SpawnArmedShooter(Vector3.zero);
@@ -319,7 +418,9 @@ public sealed class WeaponEngagementPosePlayModeTests
 			Fire = go.GetComponentInChildren<UnitWeaponFireController>(),
 			Selector = go.GetComponentInChildren<TargetSelector>(),
 			Runtime = go.GetComponentInChildren<UnitWeaponRuntime>(),
+			Reload = go.GetComponentInChildren<UnitWeaponReloadController>(true),
 			Locomotion = go.GetComponentInChildren<UnitNavLocomotionDriver>(),
+			Animator = go.GetComponentInChildren<Animator>(),
 		};
 	}
 
@@ -422,6 +523,8 @@ public sealed class WeaponEngagementPosePlayModeTests
 		public UnitWeaponFireController Fire;
 		public TargetSelector Selector;
 		public UnitWeaponRuntime Runtime;
+		public UnitWeaponReloadController Reload;
 		public UnitNavLocomotionDriver Locomotion;
+		public Animator Animator;
 	}
 }
