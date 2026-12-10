@@ -107,6 +107,13 @@ public static class WeaponFireDisciplinePlanner
 			ref seriesShots,
 			ref pauseSeconds);
 
+		if (_selectedFireMode == WeaponFireMode.FullAuto &&
+		    effectiveFireMode == WeaponFireMode.FullAuto)
+		{
+			int extended = Mathf.CeilToInt(seriesShots * c_FullAutoSeriesScale);
+			seriesShots = Mathf.Max(seriesShots + 1, extended);
+		}
+
 		return new WeaponFireDisciplinePlan(
 			_selectedDiscipline,
 			effectiveDiscipline,
@@ -125,6 +132,7 @@ public static class WeaponFireDisciplinePlanner
 
 	#region Private Methods
 	private const float c_OffsetDisplacementSlack = 0.85f;
+	private const float c_FullAutoSeriesScale = 2f;
 
 	private static void ClampSeriesByPredictedOffset(
 		WeaponDefinition _weaponDefinition,
