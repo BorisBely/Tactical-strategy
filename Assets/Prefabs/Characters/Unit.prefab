@@ -7942,6 +7942,7 @@ GameObject:
   - component: {fileID: 6642000100000005}
   - component: {fileID: 1730537781041943614}
   - component: {fileID: 288863674849753714}
+  - component: {fileID: 7352844169593932326}
   m_Layer: 7
   m_Name: Unit
   m_TagString: Untagged
@@ -10731,6 +10732,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 630421a64ff2afb4ab962dff18c9984c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: _Scripts::UnitLifeGate
+--- !u!114 &7352844169593932326
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9176879924895076622}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9268bba1557e894793ae96f50cf234d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: _Scripts::WeaponArmRecoilLight
+  m_Animator: {fileID: 5771954729034314130}
+  m_Equipment: {fileID: 5322687323565292150}
+  m_Recoil: {fileID: 8412401315927888462}
+  m_ShoulderCarry: 0.22
+  m_ElbowCarry: 0.5
 --- !u!1 &9207668543881882153
 GameObject:
   m_ObjectHideFlags: 0
