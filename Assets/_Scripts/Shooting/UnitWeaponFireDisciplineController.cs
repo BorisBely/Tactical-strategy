@@ -57,10 +57,12 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour, IUnitWea
 	private float m_AimingStartedTime;
 	private float m_PauseStartedTime;
 	private float m_AppliedPauseSeconds;
+	private bool m_ContinuousFullAuto;
 	#endregion
 
 	#region Public Properties
 	public bool HasActivePlan => m_HasPlan;
+	public bool IsContinuousFullAuto => m_ContinuousFullAuto;
 	public WeaponFireDisciplinePlan CurrentPlan => m_CurrentPlan;
 	public WeaponFireMode PlannedEffectiveFireMode => m_HasPlan ? m_CurrentPlan.EffectiveFireMode : WeaponFireMode.SemiAuto;
 	public WeaponAimMode PlannedEffectiveAimMode => m_HasPlan ? m_CurrentPlan.EffectiveAimMode : WeaponAimMode.FullAim;
@@ -268,6 +270,10 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour, IUnitWea
 				m_CurrentPlan.WorkingRangeMeters);
 		}
 
+		m_ContinuousFullAuto =
+			selectedFireMode == WeaponFireMode.FullAuto &&
+			m_CurrentPlan.EffectiveFireMode == WeaponFireMode.FullAuto;
+
 		m_HasPlan = true;
 		m_LastDistanceBand = m_CurrentPlan.DistanceBand;
 		m_HasDistanceBand = true;
@@ -343,6 +349,9 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour, IUnitWea
 			m_FireController.StartFiring();
 		}
 
+		if (m_ContinuousFullAuto)
+			return;
+
 		if (m_ShotsFiredInSeries < m_CurrentPlan.SeriesShotCount)
 			return;
 
@@ -389,6 +398,9 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour, IUnitWea
 			return;
 
 		m_ShotsFiredInSeries++;
+		if (m_ContinuousFullAuto)
+			return;
+
 		if (m_ShotsFiredInSeries >= m_CurrentPlan.SeriesShotCount)
 			FinishSeriesAndEnterPause();
 	}
@@ -440,6 +452,7 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour, IUnitWea
 	{
 		m_Phase = Phase.Idle;
 		m_HasPlan = false;
+		m_ContinuousFullAuto = false;
 		m_ShotsFiredInSeries = 0;
 		m_PauseUntilTime = 0f;
 		m_DebugPauseRemainingSeconds = 0f;
@@ -575,7 +588,8 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour, IUnitWea
 			" rpm=" + rpm.ToString("0", System.Globalization.CultureInfo.InvariantCulture) +
 			" expect=" + UnitActionLog.F3(expect) +
 			" series=" + m_CurrentPlan.SeriesShotCount +
-			" pause=" + UnitActionLog.F2(m_CurrentPlan.SeriesPauseSeconds);
+			" pause=" + UnitActionLog.F2(m_CurrentPlan.SeriesPauseSeconds) +
+			" continuous=" + m_ContinuousFullAuto;
 	}
 
 	private void LogCadenceEvent(string _payload)
@@ -606,7 +620,7 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour, IUnitWea
 		m_DebugRequiredAimProgress = m_CurrentPlan.RequiredAimProgress01;
 		m_DebugSeriesShotCount = m_CurrentPlan.SeriesShotCount;
 		m_DebugShotsFiredInSeries = m_ShotsFiredInSeries;
-		m_DebugSeriesPauseSeconds = m_CurrentPlan.SeriesPauseSeconds;
+		m_DebugSeriesPauseSeconds = m_ContinuousFullAuto ? 0f : m_CurrentPlan.SeriesPauseSeconds;
 	}
 
 	private void LogPhaseIfChanged()

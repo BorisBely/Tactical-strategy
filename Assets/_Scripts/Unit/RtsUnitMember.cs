@@ -4846,7 +4846,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 			Debug.Log(
 				$"{name}: режим огня {WeaponFireModeUtility.GetDisplayName(before)} → {afterLabel}. " +
 				$"Дисциплина сейчас: {disciplineLabel}. " +
-				"Режим огня = что разрешено селектором; дисциплина = длина очередей, паузы и порог прицела.",
+				"FullAuto = непрерывный огонь; Semi/Burst/Auto = серии, паузы и порог прицела по дисциплине.",
 				this);
 			PlayFireModeSwitchSound();
 		}, _groupStaggerDelaySeconds);
