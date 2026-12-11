@@ -15,6 +15,7 @@ public sealed class GroupFormationPlayModeTests
 
 	private readonly List<GameObject> m_Spawned = new List<GameObject>(8);
 	private GameObject m_UnitPrefab;
+	private GameObject m_ArmedUnitPrefab;
 	private GameObject m_VehiclePrefab;
 
 	[UnitySetUp]
@@ -44,6 +45,8 @@ public sealed class GroupFormationPlayModeTests
 
 		m_UnitPrefab = FindInActiveScene("UnitTemplate");
 		Assert.That(m_UnitPrefab, Is.Not.Null, "FormationTestArena needs inactive UnitTemplate");
+		m_ArmedUnitPrefab = FindInActiveScene("ArmedUnitTemplate");
+		Assert.That(m_ArmedUnitPrefab, Is.Not.Null, "FormationTestArena needs inactive ArmedUnitTemplate");
 		m_VehiclePrefab = AssetDatabaseLoadPrefab(k_VehiclePrefabPath);
 	}
 
@@ -265,6 +268,59 @@ public sealed class GroupFormationPlayModeTests
 	}
 
 	[UnityTest]
+	public IEnumerator MountDuringFast_ClearsLockWithoutRestore()
+	{
+		var units = new List<RtsUnitMember>(2)
+		{
+			SpawnArmedUnit(new Vector3(19.5f, 0f, -6f)),
+			SpawnArmedUnit(new Vector3(20.5f, 0f, -6f)),
+		};
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer hands = units[0].GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no weapon ready layer");
+
+		RtsUnitSelectionManager.Instance.SetSelection(new List<RtsUnitMember>(units));
+		int issued = RtsUnitSelectionManager.Instance.IssueGroupMove(
+			units,
+			new Vector3(20f, 0f, 4f),
+			UnitClickToMove.MoveTier.Run);
+		Assert.That(issued, Is.EqualTo(2));
+		yield return WaitUntil(() => hands.IsFastMoveReadyLocked, "fast lock before mount", 10f);
+
+		int restoreBefore = hands.FastMoveRestoreCount;
+
+		Assert.That(m_VehiclePrefab, Is.Not.Null, "vehicle prefab not found");
+		GameObject vehicleObject = Object.Instantiate(
+			m_VehiclePrefab,
+			new Vector3(20f, 0f, -9f),
+			Quaternion.identity);
+		vehicleObject.SetActive(true);
+		m_Spawned.Add(vehicleObject);
+		VehicleController vehicle = vehicleObject.GetComponentInChildren<VehicleController>();
+		Assert.That(vehicle, Is.Not.Null, "vehicle prefab has no VehicleController");
+		yield return null;
+		yield return null;
+
+		Assert.That(vehicle.Seats.TryGetSeat(VehicleSeatId.Driver, out VehicleSeatLayout.SeatBinding seat), Is.True);
+		Assert.That(seat.Anchor, Is.Not.Null, "driver seat has no anchor");
+
+		UnitVehicleMountState mountState = UnitVehicleMountState.GetOrAdd(units[0]);
+		mountState.Mount(vehicle, VehicleSeatId.Driver, seat.Anchor, false);
+
+		Assert.That(UnitVehicleMountState.IsUnitMounted(units[0]), Is.True);
+		Assert.That(hands.IsFastMoveReadyLocked, Is.False, "mount kept the fast lock");
+		Assert.That(hands.LastFastMoveExitReason, Is.EqualTo(FastMoveExitReason.Mount));
+		Assert.That(hands.FastMoveClearCount, Is.EqualTo(1));
+		Assert.That(hands.FastMoveRestoreCount, Is.EqualTo(restoreBefore),
+			"mount restored the old wanted mode");
+
+		mountState.DismountWorldPosition(new Vector3(19.5f, 0f, -6f), Quaternion.identity);
+		yield return null;
+	}
+
+	[UnityTest]
 	public IEnumerator ShiftQueuedGroupMove_CreatesSessionOnActivation()
 	{
 		var units = new List<RtsUnitMember>(2)
@@ -373,6 +429,17 @@ public sealed class GroupFormationPlayModeTests
 		m_Spawned.Add(go);
 		RtsUnitMember member = go.GetComponentInChildren<RtsUnitMember>();
 		Assert.That(member, Is.Not.Null, "Unit.prefab has no RtsUnitMember");
+		return member;
+	}
+
+	private RtsUnitMember SpawnArmedUnit(Vector3 _position)
+	{
+		GameObject go = Object.Instantiate(m_ArmedUnitPrefab, _position, Quaternion.identity);
+		go.SetActive(true);
+		go.name = m_ArmedUnitPrefab.name + "_FormationFastClone";
+		m_Spawned.Add(go);
+		RtsUnitMember member = go.GetComponentInChildren<RtsUnitMember>();
+		Assert.That(member, Is.Not.Null, "ArmedUnitTemplate has no RtsUnitMember");
 		return member;
 	}
 

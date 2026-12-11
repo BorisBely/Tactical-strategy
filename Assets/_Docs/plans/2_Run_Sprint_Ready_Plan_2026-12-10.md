@@ -892,69 +892,76 @@ Unity.exe -batchmode -projectPath "D:\UnityProjects\My project 001" -runTests -t
 - РїСЂРµРґСЃРєР°Р·СѓРµРјРѕ РІР·Р°РёРјРѕРґРµР№СЃС‚РІСѓРµС‚ СЃ РіСЂСѓРїРїРѕР№, РѕР¶РёРґР°РЅРёРµРј, СЃС‚Р°РјРёРЅРѕР№, proximity, Observe Рё stance;
 - РёСЃРїРѕР»СЊР·СѓРµС‚ СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёРµ РґРІРёР¶РµРЅРёРµ, РІРѕСЃРїСЂРёСЏС‚РёРµ, СЃС‚СЂРµР»СЊР±Сѓ Рё Animator Р±РµР· РґРѕРїРѕР»РЅРёС‚РµР»СЊРЅРѕР№ СЂРµРіСѓР»СЏСЂРЅРѕР№ РЅР°РіСЂСѓР·РєРё.
 
-## 22. Статус реализации на 2026-12-11
+## 22. РЎС‚Р°С‚СѓСЃ СЂРµР°Р»РёР·Р°С†РёРё РЅР° 2026-12-11
 
-### 22.1. Сделано
+### 22.1. РЎРґРµР»Р°РЅРѕ
 
-**Чистые policy и EditMode**
-- `Assets/_Scripts/Unit/FastMoveReadyPolicy.cs`: snapshot WantedMode + peaceful NotReady, Begin/Keep/End, restore/clear reasons, player interrupt counters, `FastMovePoseOverlay` (fast-lock выше prone/peaceful/proximity).
-- `Assets/_Scripts/Unit/MoveClickTierPolicy.cs`: Walk/Run/Sprint-классификация, окна двойного/тройного клика, same-point 0.75 м, проверка per-slot destinations, X-модификатор.
-- `FastMoveReadyPolicyTests` (27 кейсов), `MoveClickTierPolicyTests` (12), `GroupMoveSessionTierTests` (5).
+**Р§РёСЃС‚С‹Рµ policy Рё EditMode**
+- `Assets/_Scripts/Unit/FastMoveReadyPolicy.cs`: snapshot WantedMode + peaceful NotReady, Begin/Keep/End, restore/clear reasons, player interrupt counters, `FastMovePoseOverlay` (fast-lock РІС‹С€Рµ prone/peaceful/proximity).
+- `Assets/_Scripts/Unit/MoveClickTierPolicy.cs`: Walk/Run/Sprint-РєР»Р°СЃСЃРёС„РёРєР°С†РёСЏ, РѕРєРЅР° РґРІРѕР№РЅРѕРіРѕ/С‚СЂРѕР№РЅРѕРіРѕ РєР»РёРєР°, same-point 0.75 Рј, РїСЂРѕРІРµСЂРєР° per-slot destinations, X-РјРѕРґРёС„РёРєР°С‚РѕСЂ.
+- `FastMoveReadyPolicyTests` (27 РєРµР№СЃРѕРІ), `MoveClickTierPolicyTests` (12), `GroupMoveSessionTierTests` (5).
 
-**Маршрут, tier, группа**
+**РњР°СЂС€СЂСѓС‚, tier, РіСЂСѓРїРїР°**
 - `GroupMoveOrder.WithMoveTier`, `GroupMoveQueuedContext.WithOrder`.
-- `GroupMoveSession`: изменяемый `Order`, `SetMoveTier`, `IsCohesionSyncEnabled`, сброс multipliers; ReferencePath/слоты не перестраиваются.
+- `GroupMoveSession`: РёР·РјРµРЅСЏРµРјС‹Р№ `Order`, `SetMoveTier`, `IsCohesionSyncEnabled`, СЃР±СЂРѕСЃ multipliers; ReferencePath/СЃР»РѕС‚С‹ РЅРµ РїРµСЂРµСЃС‚СЂР°РёРІР°СЋС‚СЃСЏ.
 - `QueuedGroupMoveCoordinator.SetOrderTier`.
-- `RtsUnitMember.TryUpgradeMoveTargetToTier` + совместимый `TryUpgradeMoveTargetToRun`: active/smoothing/queued/group context, без ResetPath/SetDestination/CalculatePath.
-- `ResolveScheduledNavTier`: pending Run-приказ исполняется как Sprint после тройного клика.
-- `ApplyLocomotionRouteOrder`: tier-only путь для активного сегмента.
-- `PropagateLocomotionToRemainingRoute`: обновляет и групповые контексты.
-- Sprint-линия отдельного цвета/ширины.
-- Скорости: Run 4.69, Sprint 5.88 в коде, `Unit.prefab`, `SampleScene`, `FormationTestArena`, `TestArena`.
+- `RtsUnitMember.TryUpgradeMoveTargetToTier` + СЃРѕРІРјРµСЃС‚РёРјС‹Р№ `TryUpgradeMoveTargetToRun`: active/smoothing/queued/group context, Р±РµР· ResetPath/SetDestination/CalculatePath.
+- `ResolveScheduledNavTier`: pending Run-РїСЂРёРєР°Р· РёСЃРїРѕР»РЅСЏРµС‚СЃСЏ РєР°Рє Sprint РїРѕСЃР»Рµ С‚СЂРѕР№РЅРѕРіРѕ РєР»РёРєР°.
+- `ApplyLocomotionRouteOrder`: tier-only РїСѓС‚СЊ РґР»СЏ Р°РєС‚РёРІРЅРѕРіРѕ СЃРµРіРјРµРЅС‚Р°.
+- `PropagateLocomotionToRemainingRoute`: РѕР±РЅРѕРІР»СЏРµС‚ Рё РіСЂСѓРїРїРѕРІС‹Рµ РєРѕРЅС‚РµРєСЃС‚С‹.
+- Sprint-Р»РёРЅРёСЏ РѕС‚РґРµР»СЊРЅРѕРіРѕ С†РІРµС‚Р°/С€РёСЂРёРЅС‹.
+- РЎРєРѕСЂРѕСЃС‚Рё: Run 4.69, Sprint 5.88 РІ РєРѕРґРµ, `Unit.prefab`, `SampleScene`, `FormationTestArena`, `TestArena`.
 
-**Ввод**
-- Тройной ПКМ: 0.35 с, второй и третий клик только по той же точке 0.75 м; четвёртый+ не создаёт дубликат.
-- X + ПКМ (configurable `m_SprintModifierKey = Key.X`): Sprint с одиночным/двойным/тройным кликом.
-- Пункт меню «Спринт».
-- Пункт паузы: Shift = очередь waypoint, Sprint = тройной ПКМ или X+ПКМ (EN/RU).
+**Р’РІРѕРґ**
+- РўСЂРѕР№РЅРѕР№ РџРљРњ: 0.35 СЃ, РІС‚РѕСЂРѕР№ Рё С‚СЂРµС‚РёР№ РєР»РёРє С‚РѕР»СЊРєРѕ РїРѕ С‚РѕР№ Р¶Рµ С‚РѕС‡РєРµ 0.75 Рј; С‡РµС‚РІС‘СЂС‚С‹Р№+ РЅРµ СЃРѕР·РґР°С‘С‚ РґСѓР±Р»РёРєР°С‚.
+- X + РџРљРњ (configurable `m_SprintModifierKey = Key.X`): Sprint СЃ РѕРґРёРЅРѕС‡РЅС‹Рј/РґРІРѕР№РЅС‹Рј/С‚СЂРѕР№РЅС‹Рј РєР»РёРєРѕРј.
+- РџСѓРЅРєС‚ РјРµРЅСЋ В«РЎРїСЂРёРЅС‚В».
+- РџСѓРЅРєС‚ РїР°СѓР·С‹: Shift = РѕС‡РµСЂРµРґСЊ waypoint, Sprint = С‚СЂРѕР№РЅРѕР№ РџРљРњ РёР»Рё X+РџРљРњ (EN/RU).
 
-**Готовность, движение, игрок**
-- `UnitWeaponReadyHandsLayer`: единый fast-lock, snapshot один раз, эффективный NotReady, запрет огня для Run и Sprint, очистка Observe/acquire, ClearWithoutRestore для weapon/life/mount/blocking action, counters и debug-поля.
-- `UnitNavLocomotionDriver`: единый Begin/End, path-preserving `SetMoveTier`, pending tier > Walk, Exhausted reason, один Exit на прибытие/HardStop.
-- `RtsUnitMember.RequestPlayerCombatInterrupt`: Walk + HipFire, весь queued-маршрут Walk, групповая сессия Walk, hard-busy gates; возвращает true только если fast-lock реально был.
-- `StartFiring`/`TryFireSingleShot` вызывают interrupt до FireController.
-- Смена стойки завершает fast-move; уже истощённый юнит не получает transient fast-lock.
-- `UnitClickToMove`/`UnitStamina` передают причины выхода.
+**Р“РѕС‚РѕРІРЅРѕСЃС‚СЊ, РґРІРёР¶РµРЅРёРµ, РёРіСЂРѕРє**
+- `UnitWeaponReadyHandsLayer`: РµРґРёРЅС‹Р№ fast-lock, snapshot РѕРґРёРЅ СЂР°Р·, СЌС„С„РµРєС‚РёРІРЅС‹Р№ NotReady, Р·Р°РїСЂРµС‚ РѕРіРЅСЏ РґР»СЏ Run Рё Sprint, РѕС‡РёСЃС‚РєР° Observe/acquire, ClearWithoutRestore РґР»СЏ weapon/life/mount/blocking action, counters Рё debug-РїРѕР»СЏ.
+- `UnitNavLocomotionDriver`: РµРґРёРЅС‹Р№ Begin/End, path-preserving `SetMoveTier`, pending tier > Walk, Exhausted reason, РѕРґРёРЅ Exit РЅР° РїСЂРёР±С‹С‚РёРµ/HardStop.
+- `RtsUnitMember.RequestPlayerCombatInterrupt`: Walk + HipFire, РІРµСЃСЊ queued-РјР°СЂС€СЂСѓС‚ Walk, РіСЂСѓРїРїРѕРІР°СЏ СЃРµСЃСЃРёСЏ Walk, hard-busy gates; РІРѕР·РІСЂР°С‰Р°РµС‚ true С‚РѕР»СЊРєРѕ РµСЃР»Рё fast-lock СЂРµР°Р»СЊРЅРѕ Р±С‹Р».
+- `StartFiring`/`TryFireSingleShot` РІС‹Р·С‹РІР°СЋС‚ interrupt РґРѕ FireController.
+- РЎРјРµРЅР° СЃС‚РѕР№РєРё Р·Р°РІРµСЂС€Р°РµС‚ fast-move; СѓР¶Рµ РёСЃС‚РѕС‰С‘РЅРЅС‹Р№ СЋРЅРёС‚ РЅРµ РїРѕР»СѓС‡Р°РµС‚ transient fast-lock.
+- `UnitClickToMove`/`UnitStamina` РїРµСЂРµРґР°СЋС‚ РїСЂРёС‡РёРЅС‹ РІС‹С…РѕРґР°.
 
-**Тесты**
-- EditMode: **429/429 passed**.
-- Новый `FastMoveReadyPlayModeTests`: **19/19 passed** (lock/restore, Run-Sprint, near/far target, direct fire, fire command, player ready/fire, proximity, crouch, group session + group interrupt, triple-click real input, X+ПКМ, long lock, exhausted normalization).
-- Затронутые suite: `FacingContinuityTests` 81/82 (один тест исправлен в harness), `SquadCombatTests` 31/33 до финальной правки двух aim-тестов, остальные group/move/route/combat suites без новых падений.
-- Исправлены harness-проблемы plan 1: reload aim-pitch test читает `DesiredAimPitch` и форсирует presentation; HighReady/SquadCombat diagnostic aim tests отключают `UnitWeaponAimProgressController`, иначе он очищает диагностическую цель; HipFire split-torso ожидания приведены к текущему frame.
+**РўРµСЃС‚С‹ (РёС‚РѕРі 2026-12-11)**
+- EditMode: **429/429 passed** (РїРѕР»РЅС‹Р№ РЅР°Р±РѕСЂ). `PerfDiagAllocTests` РїРѕР»СѓС‡РёР» `[OneTimeSetUp]`-РїСЂРѕРіСЂРµРІ РїРµСЂРІРѕРіРѕ `GC.GetTotalMemory(false)`, С‡С‚РѕР±С‹ 8 РљР‘ РёРЅРёС†РёР°Р»РёР·Р°С†РёРё Mono РЅРµ СЃС‡РёС‚Р°Р»РёСЃСЊ СѓС‚РµС‡РєРѕР№.
+- PlayMode: **201/201 passed** РІ batchmode СЃ С„РёР»СЊС‚СЂРѕРј `!FacingBoneMatrixDiagnosticsTests`. РЎР°Рј `FacingBoneMatrixDiagnosticsTests` РІ batch Р·Р°РІРёСЃР°РµС‚ вЂ” Р·Р°РїСѓСЃРєР°С‚СЊ РѕС‚РґРµР»СЊРЅРѕ РІ Editor/Test Runner.
+- Р—Р°С‚СЂРѕРЅСѓС‚С‹Рµ РЅР°Р±РѕСЂС‹ Р·РµР»С‘РЅС‹Рµ: `FastMoveReadyPlayModeTests` 30/30, `WeaponEngagementPosePlayModeTests` 14/14, `FacingContinuityTests` 61/61, `SquadCombatTests` 8/8, `GroupFormationPlayModeTests` 9/9, `SquadMoveTests` 6/6, `RoutePlanHoldTests` 6/6, `SoundReactionPoseTests` 6/6, `WeaponHoldSuppressionTests` 2/2, `SquadSelectionPlayModeTests` 5/5.
+- РџСЂРµР¶РЅРёРµ harness-РїР°РґРµРЅРёСЏ plan 1 (FacingContinuity/SquadCombat) РІ С‚РµРєСѓС‰РµРј HEAD Р±РѕР»СЊС€Рµ РЅРµ РІРѕСЃРїСЂРѕРёР·РІРѕРґСЏС‚СЃСЏ.
 
-### 22.2. Осталось
+**Р—Р°РєСЂС‹С‚С‹Рµ СЃС†РµРЅР°СЂРёРё В§16.4/16.5 (РЅРѕРІС‹Рµ PlayMode-РєРµР№СЃС‹)**
+- `FastMoveReadyPlayModeTests`:
+  - death/unconscious/weapon changed в†’ ClearWithoutRestore Р±РµР· СЃС‚Р°СЂРѕРіРѕ restore;
+  - Observe в†’ fast в†’ stop: observation РЅРµ РІРѕР·РІСЂР°С‰Р°РµС‚СЃСЏ;
+  - ImmediateThreat Р±РµР· hard life event: tier/lock/pose/ammo РЅРµ РјРµРЅСЏСЋС‚СЃСЏ;
+  - СЂРµР°Р»СЊРЅС‹Р№ `UnitWeaponFireDisciplineController` РІРѕ РІСЂРµРјСЏ fast: РїР»Р°РЅ СЃР±СЂР°СЃС‹РІР°РµС‚СЃСЏ, РЅРµС‚ `StartFiring`, СЂР°СЃС…РѕРґР° РїР°С‚СЂРѕРЅРѕРІ Рё player interrupt;
+  - СЂСѓС‡РЅРѕР№ fire РїРѕ Р±Р»РёР·РєРѕР№ С†РµР»Рё РёР· Run в†’ Walk + HipFire, РІС‹СЃС‚СЂРµР» С‚РѕР»СЊРєРѕ РїРѕСЃР»Рµ pose/aim gates;
+  - interrupt в†’ РЅРѕРІС‹Р№ fast Р±РµСЂС‘С‚ СЃРІРµР¶РёР№ HipFire snapshot;
+  - РєР°Р»РёР±СЂРѕРІРєР° Run 4.69 / Sprint 5.88;
+  - far-target РєРµР№СЃ РїСЂРѕРІРµСЂСЏРµС‚, С‡С‚Рѕ snapshot С…СЂР°РЅРёС‚ WantedMode, Р° РЅРµ effective Aiming;
+  - РїРµСЂРµС…РѕРґ РЅР° РїСЂРѕРјРµР¶СѓС‚РѕС‡РЅРѕР№ С‚РѕС‡РєРµ СЃ TurnOnArrival-СЂР°Р·РІРѕСЂРѕС‚РѕРј РЅРµ СЃРЅРёРјР°РµС‚ fast-lock Рё РЅРµ РїСѓР±Р»РёРєСѓРµС‚ HipFire;
+  - СЃРµСЂРёСЏ Runв†’Sprintв†’Run РґРµСЂР¶РёС‚ РѕРґРёРЅ lock/snapshot Рё NotReady РЅР° РІСЃРµС… РєР°РґСЂР°С….
+- `SoundReactionPoseTests`: fast-lock РїРµСЂРµР¶РёРІР°РµС‚ Р·РІСѓРє, РїРѕР·Р° РѕСЃС‚Р°С‘С‚СЃСЏ NotReady.
+- `RoutePlanHoldTests`: fast-РјР°СЂС€СЂСѓС‚ СЃ РЅР°РјРµСЂРµРЅРЅС‹Рј wait РґР°С‘С‚ РѕРґРёРЅ Exit СЃ `RouteWait` Рё restore, СЃР»РµРґСѓСЋС‰РёР№ fast Р±РµСЂС‘С‚ РЅРѕРІС‹Р№ snapshot.
+- `SquadMoveTests`: Runв†’Sprintв†’Walk РјРµРЅСЏРµС‚ С‚РѕР»СЊРєРѕ tier/sync; ReferencePath, СЃР»РѕС‚С‹ Рё resolved destinations РЅРµ РїРµСЂРµСЃС‚СЂР°РёРІР°СЋС‚СЃСЏ.
+- `GroupFormationPlayModeTests`: mount РІРѕ РІСЂРµРјСЏ fast в†’ ClearWithoutRestore (`Mount`).
 
-1. **Финальный прогон затронутых PlayMode после последних правок**:
-   - `FastMoveReadyPlayModeTests` (19),
-   - `WeaponEngagementPosePlayModeTests` (14),
-   - `FacingContinuityTests`,
-   - `SquadCombatTests` (особенно `HipFire_UsesAimingSplitTorsoPitch`),
-   - `GroupFormationPlayModeTests`, `SquadMoveTests`, `RoutePlanHoldTests`, `WeaponHoldSuppressionTests`, `SquadSelectionPlayModeTests`.
-2. **Полный PlayMode-регресс**. Общий batch-прогон зависает на тяжёлом `FacingBoneMatrixDiagnosticsTests` (параллельная диагностика); запускать через Test Runner или фильтром без него.
-3. **Дописать недостающие сценарии §16.4/16.5**, если считаем их обязательными:
-   - death/unconscious/mount > ClearWithoutRestore (код есть, PlayMode-теста нет);
-   - weapon changed > ClearWithoutRestore;
-   - Observe > fast > stop (есть старый pose-тест, отдельно не перепрогоняли);
-   - ImmediateThreat без hard life event;
-   - group player fire в сессии;
-   - реальный `UnitWeaponFireDisciplineController` во время fast (сейчас проверен прямой `StartFiring`);
-   - `SoundReactionPoseTests`/`RoutePlanHoldTests`/`SquadMoveTests`/`GroupFormationPlayModeTests` — дописать fast-кейсы, если требуется буквальное следование §16.5.
-4. **Ручная приёмка §17** (18 сценариев) с логами tier/ammo/EffectivePose/WantedMode/exit reason.
-5. **Производительность §15**: baseline + fast-move Profiler, 3 повтора, p95, GC Alloc, счётчики PathReset/SetDestination, отсутствие новых Physics/LOS/LOF, 0 path recalculation на tier-only.
-6. **Согласование с параллельной работой**: в рабочем дереве есть незакоммиченные изменения `UnitWeaponAiming`/aim-point freeze и диагностический `FacingBoneMatrixDiagnosticsTests`; после их мержа повторить пересекающиеся aim/pose/fire-тесты один раз.
-7. **Проверка в Editor**: прогнать тесты не только в batchmode, но и в открытом редакторе, особенно presentation/aim и ручную таблицу.
-8. **Возможные code-review вопросы перед приёмкой**:
-   - `IsWeaponReadyToFire` теперь запрещает и Run, не только Sprint (проверить не-fast Run-кейсы);
-   - групповая семантика: вся сессия Walk, но HipFire только у явно commanded юнита;
-   - взаимодействие fast-lock с параллельными `UnitWeaponAiming` изменениями;
-   - отсутствие лишних уведомлений при повторном Begin/Keep.
+**Code-review В§22.2.8**
+- `IsWeaponReadyToFire` Р·Р°РїСЂРµС‰Р°РµС‚ Рё Run, Рё Sprint, РІРєР»СЋС‡Р°СЏ pending fast-lock; РЅРµ-fast Run-РєРµР№СЃС‹ РїРѕРєСЂС‹С‚С‹ СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёРјРё fire-С‚РµСЃС‚Р°РјРё.
+- Р“СЂСѓРїРїРѕРІР°СЏ СЃРµРјР°РЅС‚РёРєР° РїРѕРґС‚РІРµСЂР¶РґРµРЅР°: РІСЃСЏ `GroupMoveSession` СѓС…РѕРґРёС‚ РІ Walk, HipFire РїРѕР»СѓС‡Р°РµС‚ С‚РѕР»СЊРєРѕ СЏРІРЅРѕ commanded СЋРЅРёС‚.
+- РџСЂРё fast-lock Aim Chain РїРµСЂРµРІРѕРґРёС‚СЃСЏ РІ Suppressed, `ResetCombatHistory` РѕС‡РёС‰Р°РµС‚ acquire/target history; fast-lock РІ overlay РІР°Р¶РЅРµРµ prone/peaceful/proximity.
+- РџРѕРІС‚РѕСЂРЅС‹Р№ Begin/Keep РЅРµ РїСѓР±Р»РёРєСѓРµС‚ pose/vision/presentation СѓРІРµРґРѕРјР»РµРЅРёСЏ Рё РЅРµ РїРµСЂРµР·Р°РїРёСЃС‹РІР°РµС‚ snapshot.
+- РСЃРїСЂР°РІР»РµРЅРѕ: player interrupt Р·Р°РґР°С‘С‚ HipFire РґРѕ РµРґРёРЅСЃС‚РІРµРЅРЅРѕРіРѕ refresh, РїРѕСЌС‚РѕРјСѓ РЅРµС‚ С†РµРїРѕС‡РєРё NotReady в†’ СЃС‚Р°СЂС‹Р№ WantedMode в†’ HipFire РІ РѕРґРЅРѕРј РєР°РґСЂРµ.
+- РСЃРїСЂР°РІР»РµРЅРѕ: СЃРјРµСЂС‚СЊ/knockout РЅРµ РјРѕРіСѓС‚ РІРѕСЃСЃС‚Р°РЅРѕРІРёС‚СЊ СЃС‚Р°СЂСѓСЋ РїРѕР·Сѓ С‡РµСЂРµР· `HardStop` вЂ” `EndFastMoveReadySuppression` РєРѕРЅРІРµСЂС‚РёСЂСѓРµС‚ restore-reason РІ `Life`/`Mount` РїРѕ С„Р°РєС‚РёС‡РµСЃРєРѕРјСѓ life/mount state.
+- РСЃРїСЂР°РІР»РµРЅРѕ: mount РѕС‡РёС‰Р°РµС‚ fast СЏРІРЅРѕ РёР· `UnitVehicleMountState.Mount`, РїРѕС‚РѕРјСѓ С‡С‚Рѕ РєРѕРјРїРѕРЅРµРЅС‚ РґРѕР±Р°РІР»СЏРµС‚СЃСЏ РІ СЂР°РЅС‚Р°Р№РјРµ Рё СЃРѕР±С‹С‚РёРµ `MountStateChanged` РјРѕРіР»Рѕ Р±С‹С‚СЊ РїСЂРѕРїСѓС‰РµРЅРѕ РїРѕРґРїРёСЃРєРѕР№ ready layer.
+- РСЃРїСЂР°РІР»РµРЅРѕ: РїСЂРѕРјРµР¶СѓС‚РѕС‡РЅС‹Р№ facing-turn Р±РѕР»СЊС€Рµ РЅРµ РІС‹Р·С‹РІР°РµС‚ `driver.HardStop()`; РґРѕР±Р°РІР»РµРЅ `PauseNavForRouteTransition`, Р° `TryEndFastMoveWhenStopped` РЅРµ Р·Р°РІРµСЂС€Р°РµС‚ fast, РїРѕРєР° РІРїРµСЂРµРґРё РµСЃС‚СЊ fast-СЃРµРіРјРµРЅС‚, РёРґС‘С‚ СЂР°Р·РІРѕСЂРѕС‚/smoothing arc РёР»Рё Р°РєС‚РёРІРЅР°СЏ С‚РѕС‡РєР° РµС‰С‘ РЅРµ РґРѕСЃС‚РёРіРЅСѓС‚Р°. Р­С‚Рѕ СѓР±РёСЂР°РµС‚ РєР°РґСЂ HipFire РїСЂРё РїРµСЂРµС…РѕРґР°С… Runв†”Sprint Рё РЅР° СЃС‚С‹РєР°С… СЃРµРіРјРµРЅС‚РѕРІ.
+
+### 22.2. РћСЃС‚Р°Р»РѕСЃСЊ
+
+1. **Р СѓС‡РЅР°СЏ РїСЂРёС‘РјРєР° В§17** (18 СЃС†РµРЅР°СЂРёРµРІ) РІ Editor/РёРіСЂРµ: С„РёРєСЃРёСЂРѕРІР°С‚СЊ tier, ammo, EffectivePose, WantedMode, exit reason Рё fireGate; РїСЂРѕРІРµСЂРёС‚СЊ Sprint-Р»РёРЅРёСЋ, СЃРєРѕСЂРѕСЃС‚Рё, РіСЂСѓРїРїСѓ Рё Console РЅР° РѕС‚СЃСѓС‚СЃС‚РІРёРµ CONFLICT/gate-СЃРїР°РјР°.
+2. **РџСЂРѕРёР·РІРѕРґРёС‚РµР»СЊРЅРѕСЃС‚СЊ В§15**: baseline + fast-move Profiler/counters, РјРёРЅРёРјСѓРј 3 РїРѕРІС‚РѕСЂР°, p95, GC Alloc, `navSetDestination`/`navResetPath`/`navPathQueries`, С‡РёСЃР»Рѕ Physics/LOS/LOF, 0 path recalculation РЅР° tier-only. `PerfBenchRunner` СѓР¶Рµ РґР°С‘С‚ Idle/Move/Combat/AiCombat Рё JSON СЃ p50/p95/GC/PerfDiag; РґР»СЏ РїРѕР»РЅРѕРіРѕ В§15 РЅСѓР¶РµРЅ РѕС‚РґРµР»СЊРЅС‹Р№ fast-СЃС†РµРЅР°СЂРёР№ (Runв†”Sprint, ready/fire interrupt, РіСЂСѓРїРїР°) Р»РёР±Рѕ СЂСѓС‡РЅРѕР№ Profiler-РїСЂРѕРіРѕРЅ. Wall-clock assertions РІ Р°РІС‚РѕС‚РµСЃС‚С‹ РЅРµ РґРѕР±Р°РІР»СЏС‚СЊ.
+3. **РџСЂРѕРІРµСЂРєР° РІ Editor, РЅРµ С‚РѕР»СЊРєРѕ batchmode**: presentation/aim/IK, `FacingBoneMatrixDiagnosticsTests`, РІРёР·СѓР°Р»СЊРЅС‹Р№ fast-lock Рё С‚Р°Р±Р»РёС†Р° В§17.
+4. **Р¤РёРЅР°Р»СЊРЅР°СЏ СЂСѓС‡РЅР°СЏ РІРёР·СѓР°Р»СЊРЅР°СЏ РїСЂРѕРІРµСЂРєР°**: РѕС‚СЃСѓС‚СЃС‚РІРёРµ Р»РёС€РЅРёС… NotReadyв†’HipFireв†’Aiming С†РµРїРѕС‡РµРє, РєРѕСЂСЂРµРєС‚РЅС‹Р№ Sprint-clip/Р»РёРЅРёСЏ, РїРѕРІРµРґРµРЅРёРµ РіСЂСѓРїРїС‹ РїРѕСЃР»Рµ tier-only СЃРјРµРЅС‹.

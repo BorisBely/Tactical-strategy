@@ -333,6 +333,28 @@ public sealed class RtsUnitMember : MonoBehaviour
 	public bool IsRotatingToRouteFacing => m_IsRotatingToFacing;
 
 	/// <summary>
+	/// A fast route still has a segment ahead or is in a facing/smoothing hand-off.
+	/// A momentary zero-speed frame at that point must not end fast-lock or restore the pose.
+	/// </summary>
+	public bool ShouldHoldFastMoveThroughRouteTransition
+	{
+		get
+		{
+			if (m_IsWaitingAtRouteGate)
+				return false;
+			if (m_IsRotatingToFacing || m_IsExecutingSmoothingArc || m_DeferredAdvanceAfterArrowTurn)
+				return true;
+			if (!m_HasActiveDestination)
+				return m_CommandQueue.Count > 0 && IsRunOrSprintMoveTier(m_CommandQueue[0].MoveTier);
+			if (!IsRunOrSprintMoveTier(m_ActiveMoveTier))
+				return false;
+			if (m_Waypoints.Count > 0 && !IsNearDestination(transform.position, m_Waypoints[0], 0.75f))
+				return true;
+			return m_CommandQueue.Count > 0 || m_Waypoints.Count > 1;
+		}
+	}
+
+	/// <summary>
 	/// Route facing is allowed to own the root right now. Unlike <see cref="IsRotatingToRouteFacing"/>
 	/// this excludes deferred Run/Sprint intent and route facing that yielded to a combat target.
 	/// </summary>
@@ -5017,6 +5039,15 @@ public sealed class RtsUnitMember : MonoBehaviour
 		m_IsExecutingRouteOrder = false;
 	}
 
+	/// <summary>
+	/// Vehicle boarding owns the pose. Mount state can be added at runtime, so the mount
+	/// path clears the fast snapshot explicitly instead of relying on the ready-layer event.
+	/// </summary>
+	public void ClearFastMoveForVehicleMount()
+	{
+		m_ReadyHands?.ClearFastMoveWithoutRestore(FastMoveExitReason.Mount);
+	}
+
 	public void StartFiring()
 	{
 		ScheduleRtsCommand(() =>
@@ -6173,7 +6204,14 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	private void StopNavAgentForArrivalFacing()
 	{
-		if (m_LocomotionDriver != null)
+		if (m_LocomotionDriver == null)
+			return;
+
+		bool keepFastMove = IsRunOrSprintMoveTier(m_ActiveMoveTier) &&
+		                    (m_CommandQueue.Count > 0 || m_Waypoints.Count > 1);
+		if (keepFastMove)
+			m_LocomotionDriver.PauseNavForRouteTransition();
+		else
 			m_LocomotionDriver.HardStop();
 	}
 

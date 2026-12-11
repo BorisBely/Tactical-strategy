@@ -15,6 +15,7 @@ public sealed class RoutePlanHoldTests
 
 	private readonly List<GameObject> m_Spawned = new List<GameObject>(4);
 	private GameObject m_UnitPrefab;
+	private GameObject m_ArmedPrefab;
 
 	[UnitySetUp]
 	public IEnumerator SetUp()
@@ -30,6 +31,8 @@ public sealed class RoutePlanHoldTests
 		m_UnitPrefab = FindInActiveScene("UnitTemplate");
 		Assert.That(m_UnitPrefab, Is.Not.Null, "TestArena needs inactive UnitTemplate");
 		Assert.That(m_UnitPrefab.activeSelf, Is.False, "UnitTemplate must stay inactive");
+		m_ArmedPrefab = FindInActiveScene("ArmedUnitTemplate");
+		Assert.That(m_ArmedPrefab, Is.Not.Null, "TestArena needs inactive ArmedUnitTemplate");
 	}
 
 	[TearDown]
@@ -110,6 +113,46 @@ public sealed class RoutePlanHoldTests
 			() => unit.ActiveWaitGroup == 0 && !unit.HasActiveDestination && !unit.HasQueuedCommands,
 			"planned route completion");
 		Assert.That(PlanarDistance(unit.transform.position, pointC), Is.LessThan(k_ArriveDistance));
+	}
+
+	[UnityTest]
+	public IEnumerator FastRouteWait_ExitsFastAndNextRunTakesFreshSnapshot()
+	{
+		RtsUnitMember unit = SpawnArmedUnit(new Vector3(0f, 0f, -10f));
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		Assert.That(hands, Is.Not.Null, "armed unit has no weapon ready layer");
+		yield return null;
+		yield return null;
+
+		hands.SetPoseModeWanted(WeaponPoseMode.HighReady, false);
+		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.HighReady,
+			"high ready before fast wait");
+
+		unit.EnqueueWaypoint(new Vector3(0f, 0f, -2f), UnitClickToMove.MoveTier.Run, null);
+		unit.EnqueueWaypoint(
+			new Vector3(0f, 0f, 6f), UnitClickToMove.MoveTier.Run, null,
+			RtsUnitMember.FacingArrowMode.TurnOverDistance, 1, null, false, 0f, null,
+			_waitAtSegmentStart: true);
+
+		yield return WaitUntil(() => hands.IsFastMoveReadyLocked, "fast lock before route wait", 10f);
+		yield return WaitUntil(() => unit.ActiveWaitGroup == 1, "route wait at first point", 20f);
+
+		Assert.That(hands.IsFastMoveReadyLocked, Is.False, "fast lock survived an intentional wait");
+		Assert.That(hands.LastFastMoveExitReason, Is.EqualTo(FastMoveExitReason.RouteWait));
+		Assert.That(hands.FastMoveRestoreCount, Is.EqualTo(1));
+		yield return WaitUntil(() => hands.EffectivePoseState == WeaponPoseState.HighReady,
+			"wanted mode restored while waiting", 5f);
+
+		unit.HardStop();
+		yield return null;
+		int beginBefore = hands.FastMoveBeginCount;
+		unit.EnqueueWaypoint(new Vector3(0f, 0f, 10f), UnitClickToMove.MoveTier.Sprint, null);
+		yield return WaitUntil(() => hands.IsFastMoveReadyLocked, "fresh fast lock after wait", 10f);
+
+		Assert.That(hands.FastMoveBeginCount, Is.EqualTo(beginBefore + 1));
+		Assert.That(hands.SavedWantedModeForFastMove, Is.EqualTo(WeaponPoseMode.HighReady),
+			"next fast move reused the wait snapshot");
+		unit.HardStop();
 	}
 
 	[UnityTest]
@@ -287,6 +330,17 @@ public sealed class RoutePlanHoldTests
 		}
 
 		return null;
+	}
+
+	private RtsUnitMember SpawnArmedUnit(Vector3 _position)
+	{
+		GameObject go = Object.Instantiate(m_ArmedPrefab, _position, Quaternion.identity);
+		go.SetActive(true);
+		go.name = m_ArmedPrefab.name + "_RoutePlanFastClone";
+		m_Spawned.Add(go);
+		RtsUnitMember member = go.GetComponentInChildren<RtsUnitMember>();
+		Assert.That(member, Is.Not.Null, "ArmedUnitTemplate has no RtsUnitMember");
+		return member;
 	}
 
 	private RtsUnitMember SpawnUnit(Vector3 _position)

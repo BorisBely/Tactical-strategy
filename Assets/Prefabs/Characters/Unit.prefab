@@ -8849,6 +8849,7 @@ MonoBehaviour:
     m_MalfunctionRackAttemptIndex: 0
     m_MalfunctionBoltAnimInProgress: 0
   m_SelectedFireDisciplineMode: 3
+  m_ManualDisciplineHoldSeconds: 6
 --- !u!114 &383407823447829567
 MonoBehaviour:
   m_ObjectHideFlags: 0

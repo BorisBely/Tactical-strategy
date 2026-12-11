@@ -105,6 +105,30 @@ public sealed class SoundReactionPoseTests
 	}
 
 	[UnityTest]
+	public IEnumerator FastMoveLock_SurvivesSoundAlert()
+	{
+		UnitWeaponReadyHandsLayer hands = GetHands();
+		RtsUnitMember member = m_Spawned.GetComponentInChildren<RtsUnitMember>(true);
+		Assert.That(member, Is.Not.Null, "armed template has no RtsUnitMember");
+
+		member.EnqueueWaypoint(new Vector3(0f, 0f, 12f), UnitClickToMove.MoveTier.Sprint, null);
+		yield return WaitUntil(() => hands.IsFastMoveReadyLocked, "fast lock before sound alert");
+		Assert.That(hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady));
+
+		SendGunshot(GetDetection(), new Vector3(0f, 0f, 6f));
+		yield return null;
+		yield return null;
+
+		Assert.That(hands.IsFastMoveReadyLocked, Is.True, "sound alert broke the fast lock");
+		Assert.That(hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady));
+		Assert.That(hands.IsWeaponReadyToFire(), Is.False);
+		Assert.That(member.ActiveMoveTierForDiagnostics, Is.EqualTo(UnitClickToMove.MoveTier.Sprint));
+
+		member.HardStop();
+		yield return WaitUntil(() => !hands.IsFastMoveReadyLocked, "fast lock release after sound test");
+	}
+
+	[UnityTest]
 	public IEnumerator BusyReason_BlocksNotReadyTransition()
 	{
 		UnitWeaponReadyHandsLayer hands = GetHands();
@@ -168,6 +192,18 @@ public sealed class SoundReactionPoseTests
 			Time = Time.time
 		};
 		_detection.ReceiveWorldSound(in evt, 1f);
+	}
+
+	private static IEnumerator WaitUntil(System.Func<bool> _condition, string _what, float _timeout = 25f)
+	{
+		float elapsed = 0f;
+		while (!_condition() && elapsed < _timeout)
+		{
+			yield return new WaitForSeconds(0.05f);
+			elapsed += 0.05f;
+		}
+
+		Assert.That(_condition(), Is.True, "timeout waiting: " + _what);
 	}
 
 	private static GameObject FindInActiveScene(string _name)

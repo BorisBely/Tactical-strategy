@@ -10,6 +10,14 @@ public sealed class PerfDiagAllocTests
 {
 	private const int k_Bucket = PerfDiagBucket.NavFacingTotal;
 
+	[OneTimeSetUp]
+	public void WarmUpHeapCounter()
+	{
+		// The first GC.GetTotalMemory(false) in a domain can initialize Mono
+		// memory statistics and allocate ~8 KB. Prime it before any measured scope.
+		System.GC.GetTotalMemory(false);
+	}
+
 	[TearDown]
 	public void TearDown()
 	{

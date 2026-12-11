@@ -528,6 +528,23 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 	public void HardStop()
 	{
+		bool hadMove = ClearIssuedNavStateForTransition();
+		m_ReadyHands?.EndFastMoveReadySuppression(FastMoveExitReason.HardStop);
+		StopAgentForTransition(hadMove, _logStop: true);
+	}
+
+	/// <summary>
+	/// Stops the agent for a route facing turn without ending fast-move readiness.
+	/// The next fast segment keeps the same NotReady pose and snapshot.
+	/// </summary>
+	public void PauseNavForRouteTransition()
+	{
+		bool hadMove = ClearIssuedNavStateForTransition();
+		StopAgentForTransition(hadMove, _logStop: false);
+	}
+
+	private bool ClearIssuedNavStateForTransition()
+	{
 		bool hadMove = m_HasPendingNavOrder ||
 		               (IsNavAgentOperational() && m_Agent.hasPath && !m_Agent.isStopped);
 		CancelArrivalSettle();
@@ -538,17 +555,21 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		m_HasLastIssuedDestination = false;
 		m_LastIssuedReason = UnitNavigationReason.None;
 		m_LastIssueFrame = -1;
-		m_ReadyHands?.EndFastMoveReadySuppression(FastMoveExitReason.HardStop);
+		return hadMove;
+	}
+
+	private void StopAgentForTransition(bool _hadMove, bool _logStop)
+	{
 		if (!IsNavAgentOperational())
 		{
-			if (hadMove)
+			if (_hadMove && _logStop)
 				LogNavMove("stop", transform.position, transform.position, m_Mode, true, "no_agent");
 			return;
 		}
 
 		m_Agent.isStopped = true;
 		m_Agent.ResetPath();
-		if (hadMove)
+		if (_hadMove && _logStop)
 			LogNavMove("stop", transform.position, transform.position, m_Mode, true, null);
 		ForceNavHotPathRefresh();
 	}
@@ -1440,7 +1461,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		// Cruise resolve (Animator.GetBool + equipment reads) runs only when moving -
 		// the idle branch below uses the stale m_TargetAgentSpeed exactly as before.
 		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
-		bool moving = nav.PlanarSpeed > m_StopVelocityEpsilon || nav.HasMoveIntent;
+		bool moving = nav.PlanarSpeed > m_StopVelocityEpsilon ||
+		              nav.HasMoveIntent ||
+		              ShouldHoldFastMoveForRouteTransition();
 		if (!moving)
 		{
 			m_Agent.speed = 0f;
@@ -2566,6 +2589,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			return;
 		if (HasPendingSprintOrder() || HasPendingRunOrder())
 			return;
+		if (ShouldHoldFastMoveForRouteTransition())
+			return;
 
 		NavAgentFrameSnapshot nav = GetNavAgentFrameSnapshot();
 		if (nav.HasIncompletePath)
@@ -2574,6 +2599,12 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			return;
 
 		ForceWalkMoveMode(FastMoveExitReason.Arrived);
+	}
+
+	private bool ShouldHoldFastMoveForRouteTransition()
+	{
+		return m_CachedRtsMember != null &&
+		       m_CachedRtsMember.ShouldHoldFastMoveThroughRouteTransition;
 	}
 
 	private bool HasPendingSprintOrder()

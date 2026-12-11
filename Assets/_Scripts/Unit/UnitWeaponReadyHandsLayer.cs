@@ -431,6 +431,14 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	/// </summary>
 	public FastMoveEndResult EndFastMoveReadySuppression(FastMoveExitReason _reason)
 	{
+		if (m_FastMovePolicy.IsActive)
+		{
+			if (UnitLifeStateMath.Resolve(m_Health, m_Consciousness) != UnitLifeState.Alive)
+				_reason = FastMoveExitReason.Life;
+			else if (m_VehicleMountState != null && m_VehicleMountState.IsMounted)
+				_reason = FastMoveExitReason.Mount;
+		}
+
 		FastMoveEndResult result = m_FastMovePolicy.End(_reason);
 		if (result.Decision == FastMoveEndDecision.None)
 			return result;
@@ -464,6 +472,14 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	/// <summary>Explicit RTS player ready/fire interrupt: clears the snapshot without restoring it.</summary>
 	public void PlayerInterruptFastMove(FastMoveExitReason _reason)
 	{
+		if (m_FastMovePolicy.IsActive)
+		{
+			m_WantedMode = WeaponPoseMode.HipFire;
+			m_IsPeacefulNotReady = false;
+			m_PeacefulCarryPose = WeaponPoseState.NotReady;
+			m_ObservationRequested = false;
+		}
+
 		EndFastMoveReadySuppression(_reason);
 	}
 

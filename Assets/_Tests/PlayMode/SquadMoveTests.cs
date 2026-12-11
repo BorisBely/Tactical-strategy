@@ -242,6 +242,54 @@ public sealed class SquadMoveTests
 			"NavSpeed stayed high after hard stop: movement clip loops in place");
 	}
 
+	[UnityTest]
+	public IEnumerator GroupRunToSprint_TierOnly_KeepsPathSlotsAndDestinations()
+	{
+		var units = new List<RtsUnitMember>(3);
+		for (int i = 0; i < 3; i++)
+			units.Add(SpawnUnit(new Vector3(-2f + i * 2f, 0f, -10f)));
+		yield return null;
+		yield return null;
+
+		RtsUnitSelectionManager.Instance.SetSelection(new List<RtsUnitMember>(units));
+		int issued = RtsUnitSelectionManager.Instance.IssueGroupMove(
+			new List<RtsUnitMember>(units),
+			new Vector3(0f, 0f, 12f),
+			UnitClickToMove.MoveTier.Run);
+		Assert.That(issued, Is.EqualTo(3));
+
+		GroupMoveSession session = units[0].ActiveGroupMoveSession;
+		Assert.That(session, Is.Not.Null, "group session was not created");
+		Assert.That(session.Order.MoveTier, Is.EqualTo(UnitClickToMove.MoveTier.Run));
+		Assert.That(session.IsCohesionSyncEnabled, Is.True);
+
+		List<Vector3> pathReference = session.ReferencePath;
+		int pathCount = pathReference.Count;
+		Vector3[] destinations = session.ResolvedDestinations.ToArray();
+		Vector3[] offsets = session.LocalOffsets.ToArray();
+
+		session.SetMoveTier(UnitClickToMove.MoveTier.Sprint);
+		yield return null;
+
+		Assert.That(session.Order.MoveTier, Is.EqualTo(UnitClickToMove.MoveTier.Sprint));
+		Assert.That(session.IsCohesionSyncEnabled, Is.False);
+		Assert.That(ReferenceEquals(session.ReferencePath, pathReference), Is.True,
+			"tier-only change rebuilt the reference path");
+		Assert.That(session.ReferencePath.Count, Is.EqualTo(pathCount));
+		Assert.That(session.ResolvedDestinations, Is.EqualTo(destinations));
+		Assert.That(session.LocalOffsets, Is.EqualTo(offsets));
+
+		session.SetMoveTier(UnitClickToMove.MoveTier.Walk);
+		yield return null;
+
+		Assert.That(session.Order.MoveTier, Is.EqualTo(UnitClickToMove.MoveTier.Walk));
+		Assert.That(session.IsCohesionSyncEnabled, Is.True);
+		Assert.That(session.ResolvedDestinations, Is.EqualTo(destinations));
+
+		for (int i = 0; i < units.Count; i++)
+			units[i].HardStop();
+	}
+
 	private static GameObject FindInActiveScene(string _name)
 	{
 		GameObject[] roots = SceneManager.GetActiveScene().GetRootGameObjects();

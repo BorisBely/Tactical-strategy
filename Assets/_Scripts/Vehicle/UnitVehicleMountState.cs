@@ -47,6 +47,7 @@ public sealed class UnitVehicleMountState : MonoBehaviour
 
 		if (m_RtsMember != null)
 		{
+			m_RtsMember.ClearFastMoveForVehicleMount();
 			m_RtsMember.HardStop();
 			m_HadRtsEnabled = m_RtsMember.enabled;
 			m_RtsMember.SetSelected(false);

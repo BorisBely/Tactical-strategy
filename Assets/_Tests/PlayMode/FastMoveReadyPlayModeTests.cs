@@ -69,7 +69,8 @@ public sealed class FastMoveReadyPlayModeTests
 			if (m_Spawned[i] != null)
 			{
 				RtsUnitMember member = m_Spawned[i].GetComponentInChildren<RtsUnitMember>(true);
-				member?.HardStop();
+				if (member != null && member.isActiveAndEnabled)
+					member.HardStop();
 				Object.Destroy(m_Spawned[i]);
 			}
 		}
@@ -217,6 +218,8 @@ public sealed class FastMoveReadyPlayModeTests
 		int ammoBefore = MagazineAmmo(unit.Runtime);
 		Assert.That(unit.Fire.TryFireSingleShot(), Is.Not.EqualTo(WeaponShotAttemptResult.Success));
 		Assert.That(MagazineAmmo(unit.Runtime), Is.EqualTo(ammoBefore));
+		Assert.That(unit.Hands.SavedWantedModeForFastMove, Is.EqualTo(WeaponPoseMode.HipFire),
+			"snapshot must keep WantedMode, not the effective Aiming pose");
 
 		unit.Member.HardStop();
 		yield return WaitUntil(() => !unit.Hands.IsFastMoveReadyLocked, "fast lock release before acquire");
@@ -563,6 +566,389 @@ public sealed class FastMoveReadyPlayModeTests
 		Assert.That(second.Hands.IsFastMoveReadyLocked, Is.False);
 	}
 
+	[UnityTest]
+	public IEnumerator FacingTurnAtFastWaypoint_KeepsLockWithoutPoseFlash()
+	{
+		TestUnit unit = SpawnArmedShooter(Vector3.zero);
+		yield return null;
+		yield return null;
+
+		unit.Hands.SetPoseModeWanted(WeaponPoseMode.LowReady, false);
+		yield return WaitUntil(() => unit.Hands.EffectivePoseState == WeaponPoseState.LowReady,
+			"low ready before fast corner");
+
+		Vector3 corner = new Vector3(0f, 0f, 8f);
+		Vector3 destination = new Vector3(0f, 0f, 20f);
+		unit.Member.EnqueueWaypoint(
+			corner,
+			UnitClickToMove.MoveTier.Run,
+			90f,
+			RtsUnitMember.FacingArrowMode.TurnOnArrival);
+		unit.Member.EnqueueWaypoint(destination, UnitClickToMove.MoveTier.Run, null);
+
+		yield return WaitUntil(() => unit.Hands.IsFastMoveReadyLocked, "fast lock before corner turn");
+		int beginBefore = unit.Hands.FastMoveBeginCount;
+		int restoreBefore = unit.Hands.FastMoveRestoreCount;
+
+		float start = Time.time;
+		while (Time.time - start < 20f && PlanarDistance(unit.Root.transform.position, destination) > 1.5f)
+		{
+			if (PlanarDistance(unit.Root.transform.position, destination) > 2f)
+			{
+				Assert.That(unit.Hands.IsFastMoveReadyLocked, Is.True,
+					"fast lock ended at an intermediate waypoint: reason=" +
+					unit.Hands.LastFastMoveExitReason +
+					" dist=" + PlanarDistance(unit.Root.transform.position, destination).ToString("F1") +
+					" rotating=" + unit.Member.IsRotatingToRouteFacing +
+					" activeDest=" + unit.Member.HasActiveDestination +
+					" queued=" + unit.Member.HasQueuedCommands +
+					" tier=" + unit.Member.ActiveMoveTierForDiagnostics);
+				Assert.That(unit.Hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady),
+					"pose flashed during an intermediate fast waypoint transition");
+				Assert.That(unit.Hands.FastMoveRestoreCount, Is.EqualTo(restoreBefore),
+					"pose restore fired at an intermediate waypoint");
+				Assert.That(unit.Hands.FastMoveBeginCount, Is.EqualTo(beginBefore),
+					"fast move re-entered at an intermediate waypoint");
+			}
+
+			yield return null;
+		}
+
+		yield return WaitUntil(() => !unit.Hands.IsFastMoveReadyLocked, "final fast lock release");
+		Assert.That(unit.Hands.LastFastMoveExitReason, Is.EqualTo(FastMoveExitReason.Arrived));
+		Assert.That(unit.Hands.FastMoveRestoreCount, Is.EqualTo(restoreBefore + 1));
+		yield return WaitUntil(() => unit.Hands.EffectivePoseState == WeaponPoseState.LowReady,
+			"low ready restored after final arrival");
+	}
+
+	[UnityTest]
+	public IEnumerator RapidRunSprintSwitches_KeepOneLockAndSnapshot()
+	{
+		TestUnit unit = SpawnArmedShooter(Vector3.zero);
+		yield return null;
+		yield return null;
+
+		unit.Hands.SetPoseModeWanted(WeaponPoseMode.HighReady, false);
+		yield return WaitUntil(() => unit.Hands.EffectivePoseState == WeaponPoseState.HighReady,
+			"high ready before rapid tier switches");
+
+		Vector3 destination = new Vector3(0f, 0f, 24f);
+		IssueRoute(unit, destination, UnitClickToMove.MoveTier.Run);
+		yield return WaitUntil(() => unit.Hands.IsFastMoveReadyLocked, "rapid switch first lock");
+		int beginBefore = unit.Hands.FastMoveBeginCount;
+		int restoreBefore = unit.Hands.FastMoveRestoreCount;
+
+		Assert.That(unit.Member.TryUpgradeMoveTargetToTier(destination, UnitClickToMove.MoveTier.Sprint),
+			Is.True, "run did not upgrade to sprint");
+		yield return null;
+		AssertRunSprintSwitchState(unit, UnitClickToMove.MoveTier.Sprint, beginBefore, restoreBefore);
+
+		Assert.That(unit.Member.TryUpgradeMoveTargetToTier(
+				destination, UnitClickToMove.MoveTier.Run, 0.75f, _allowDowngrade: true),
+			Is.True, "sprint did not downgrade to run");
+		yield return null;
+		AssertRunSprintSwitchState(unit, UnitClickToMove.MoveTier.Run, beginBefore, restoreBefore);
+
+		Assert.That(unit.Member.TryUpgradeMoveTargetToTier(destination, UnitClickToMove.MoveTier.Sprint),
+			Is.True, "run did not upgrade to sprint again");
+		yield return null;
+		AssertRunSprintSwitchState(unit, UnitClickToMove.MoveTier.Sprint, beginBefore, restoreBefore);
+
+		float start = Time.time;
+		while (Time.time - start < 1f)
+		{
+			Assert.That(unit.Hands.IsFastMoveReadyLocked, Is.True, "rapid tier switch released the lock");
+			Assert.That(unit.Hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady),
+				"rapid tier switch published a non-fast pose");
+			Assert.That(unit.Hands.FastMoveBeginCount, Is.EqualTo(beginBefore));
+			Assert.That(unit.Hands.FastMoveRestoreCount, Is.EqualTo(restoreBefore));
+			yield return null;
+		}
+	}
+
+	[UnityTest]
+	public IEnumerator DeathDuringFast_ClearsWithoutRestore()
+	{
+		TestUnit unit = SpawnArmedShooter(Vector3.zero);
+		yield return null;
+		yield return null;
+
+		unit.Hands.SetPoseModeWanted(WeaponPoseMode.HighReady, false);
+		yield return WaitUntil(() => unit.Hands.EffectivePoseState == WeaponPoseState.HighReady,
+			"high ready before death");
+
+		IssueRoute(unit, new Vector3(0f, 0f, 24f), UnitClickToMove.MoveTier.Sprint);
+		yield return WaitUntil(() => unit.Hands.IsFastMoveReadyLocked, "fast lock before death");
+
+		int restoreBefore = unit.Hands.FastMoveRestoreCount;
+		unit.Health.EnterDead();
+		yield return WaitUntil(() => !unit.Hands.IsFastMoveReadyLocked, "death clears fast lock");
+
+		Assert.That(unit.Hands.LastFastMoveExitReason, Is.EqualTo(FastMoveExitReason.Life));
+		Assert.That(unit.Hands.FastMoveClearCount, Is.EqualTo(1));
+		Assert.That(unit.Hands.FastMoveRestoreCount, Is.EqualTo(restoreBefore),
+			"death restored the old wanted mode");
+	}
+
+	[UnityTest]
+	public IEnumerator UnconsciousDuringFast_ClearsWithoutRestore()
+	{
+		TestUnit unit = SpawnArmedShooter(Vector3.zero);
+		yield return null;
+		yield return null;
+
+		unit.Hands.SetPoseModeWanted(WeaponPoseMode.HighReady, false);
+		yield return WaitUntil(() => unit.Hands.EffectivePoseState == WeaponPoseState.HighReady,
+			"high ready before knockout");
+
+		IssueRoute(unit, new Vector3(0f, 0f, 24f), UnitClickToMove.MoveTier.Run);
+		yield return WaitUntil(() => unit.Hands.IsFastMoveReadyLocked, "fast lock before knockout");
+
+		int restoreBefore = unit.Hands.FastMoveRestoreCount;
+		unit.Consciousness.EnterUnconscious();
+		yield return WaitUntil(() => !unit.Hands.IsFastMoveReadyLocked, "knockout clears fast lock");
+
+		Assert.That(unit.Hands.LastFastMoveExitReason, Is.EqualTo(FastMoveExitReason.Life));
+		Assert.That(unit.Hands.FastMoveClearCount, Is.EqualTo(1));
+		Assert.That(unit.Hands.FastMoveRestoreCount, Is.EqualTo(restoreBefore));
+	}
+
+	[UnityTest]
+	public IEnumerator WeaponChangedDuringFast_ClearsWithoutRestore()
+	{
+		TestUnit unit = SpawnArmedShooter(Vector3.zero);
+		yield return null;
+		yield return null;
+
+		unit.Hands.SetPoseModeWanted(WeaponPoseMode.HighReady, false);
+		yield return WaitUntil(() => unit.Hands.EffectivePoseState == WeaponPoseState.HighReady,
+			"high ready before weapon change");
+
+		IssueRoute(unit, new Vector3(0f, 0f, 24f), UnitClickToMove.MoveTier.Sprint);
+		yield return WaitUntil(() => unit.Hands.IsFastMoveReadyLocked, "fast lock before weapon change");
+
+		int restoreBefore = unit.Hands.FastMoveRestoreCount;
+		unit.Equipment.ClearMainWeapon();
+		yield return WaitUntil(() => !unit.Hands.IsFastMoveReadyLocked, "weapon change clears fast lock");
+		yield return null;
+		yield return null;
+
+		Assert.That(unit.Hands.LastFastMoveExitReason, Is.EqualTo(FastMoveExitReason.WeaponChanged));
+		Assert.That(unit.Hands.FastMoveClearCount, Is.EqualTo(1));
+		Assert.That(unit.Hands.FastMoveRestoreCount, Is.EqualTo(restoreBefore),
+			"weapon change restored the old wanted mode");
+		Assert.That(unit.Hands.WantedMode, Is.Not.EqualTo(WeaponPoseMode.HighReady));
+		Assert.That(unit.Hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady));
+	}
+
+	[UnityTest]
+	public IEnumerator ObserveThenFast_ObservationIsNotRestored()
+	{
+		TestUnit unit = SpawnArmedShooter(Vector3.zero);
+		yield return null;
+		yield return null;
+
+		Assert.That(unit.Hands.SetObservationWanted(true), Is.True, "observation did not start");
+		yield return WaitUntil(() => unit.Hands.IsObservationActive &&
+		                             unit.Hands.EffectivePoseState == WeaponPoseState.Aiming,
+			"observation aiming");
+
+		IssueRoute(unit, new Vector3(0f, 0f, 20f), UnitClickToMove.MoveTier.Sprint);
+		yield return WaitUntil(() => unit.Hands.IsFastMoveReadyLocked, "fast lock during observation");
+
+		Assert.That(unit.Hands.IsObservationActive, Is.False, "fast move kept observing");
+		Assert.That(unit.Hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady));
+
+		unit.Member.HardStop();
+		yield return WaitUntil(() => !unit.Hands.IsFastMoveReadyLocked, "fast lock release after observation");
+		yield return WaitUntil(() => unit.Hands.EffectivePoseState == WeaponPoseState.HipFire,
+			"hip fire after observation fast move");
+		yield return new WaitForSeconds(0.5f);
+
+		Assert.That(unit.Hands.IsObservationActive, Is.False, "observation was restored after fast move");
+		Assert.That(unit.Hands.EffectivePoseState, Is.Not.EqualTo(WeaponPoseState.Aiming));
+	}
+
+	[UnityTest]
+	public IEnumerator ImmediateThreatDuringFast_KeepsLockAndTier()
+	{
+		TestUnit unit = SpawnArmedShooter(Vector3.zero);
+		GameObject enemy = SpawnEnemy(new Vector3(0f, 0f, 12f));
+		yield return null;
+		yield return null;
+
+		Assert.That(unit.Ai, Is.Not.Null, "unit has no UnitAIController");
+		IssueRoute(unit, new Vector3(0f, 0f, 24f), UnitClickToMove.MoveTier.Sprint);
+		yield return WaitUntil(() => unit.Hands.IsFastMoveReadyLocked, "fast lock before threat");
+
+		int ammoBefore = MagazineAmmo(unit.Runtime);
+		unit.Ai.NotifyHostileAttack(enemy.transform, ImmediateThreatCause.IncomingFire);
+		yield return WaitUntil(() => unit.Ai.ImmediateThreat, "immediate threat flag");
+		yield return new WaitForSeconds(1f);
+
+		Assert.That(unit.Hands.IsFastMoveReadyLocked, Is.True, "immediate threat cancelled fast move");
+		Assert.That(unit.Member.ActiveMoveTierForDiagnostics, Is.EqualTo(UnitClickToMove.MoveTier.Sprint));
+		Assert.That(unit.Hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady));
+		Assert.That(unit.Hands.FastMovePlayerInterruptCount, Is.Zero);
+		Assert.That(MagazineAmmo(unit.Runtime), Is.EqualTo(ammoBefore));
+	}
+
+	[UnityTest]
+	public IEnumerator FireDisciplineDuringFast_DoesNotFireOrInterrupt()
+	{
+		TestUnit unit = SpawnArmedShooter(Vector3.zero);
+		GameObject enemy = SpawnEnemy(new Vector3(0f, 0f, 30f));
+		yield return null;
+		yield return null;
+
+		unit.Selector.SetSelectedTargetForDiagnostics(
+			enemy.transform,
+			enemy.transform.position + Vector3.up * 1.2f);
+		unit.Selector.enabled = false;
+
+		Assert.That(unit.Discipline, Is.Not.Null, "unit has no fire discipline controller");
+		unit.Fire.RequireVisibleTarget = false;
+		int starts = 0;
+		System.Action onStart = () => starts++;
+		unit.Fire.FiringCommandStarted += onStart;
+
+		yield return WaitUntil(() => unit.Discipline.HasActivePlan, "fire discipline plan", 15f);
+		Assert.That(unit.Fire.ShouldHoldVirtualTriggerIgnoringAim(), Is.True,
+			"discipline had no engageable target before fast move");
+
+		IssueRoute(unit, new Vector3(0f, 0f, 22f), UnitClickToMove.MoveTier.Sprint);
+		yield return WaitUntil(() => unit.Hands.IsFastMoveReadyLocked, "fast lock before discipline check");
+		yield return null;
+
+		starts = 0;
+		int ammoBefore = MagazineAmmo(unit.Runtime);
+		yield return new WaitForSeconds(1.5f);
+
+		Assert.That(starts, Is.Zero, "fire discipline issued a firing command during fast move");
+		Assert.That(unit.Discipline.HasActivePlan, Is.False, "fire discipline stayed engaged during fast move");
+		Assert.That(unit.Fire.IsFiringCommandActive, Is.False);
+		Assert.That(unit.Fire.ShouldHoldVirtualTriggerIgnoringAim(), Is.False,
+			"virtual trigger stayed eligible during fast move");
+		Assert.That(unit.Hands.IsFastMoveReadyLocked, Is.True);
+		Assert.That(unit.Hands.FastMovePlayerInterruptCount, Is.Zero);
+		Assert.That(MagazineAmmo(unit.Runtime), Is.EqualTo(ammoBefore));
+
+		unit.Fire.FiringCommandStarted -= onStart;
+	}
+
+	[UnityTest]
+	public IEnumerator RunManualFire_CloseTarget_WalksThenShootsAfterGates()
+	{
+		TestUnit unit = SpawnArmedShooter(Vector3.zero);
+		GameObject enemy = SpawnEnemy(new Vector3(0f, 0f, 4f));
+		yield return null;
+		yield return null;
+
+		unit.Selector.SetSelectedTargetForDiagnostics(
+			enemy.transform,
+			enemy.transform.position + Vector3.up * 1.2f);
+		unit.Selector.enabled = false;
+		unit.Fire.RequireVisibleTarget = false;
+
+		FieldInfo autoLoop = typeof(UnitWeaponFireController).GetField(
+			"m_EnableAutomaticFireLoop", BindingFlags.Instance | BindingFlags.NonPublic);
+		Assert.That(autoLoop, Is.Not.Null);
+		autoLoop.SetValue(unit.Fire, false);
+
+		IssueRoute(unit, new Vector3(0f, 0f, 20f), UnitClickToMove.MoveTier.Run);
+		yield return WaitUntil(() => unit.Hands.IsFastMoveReadyLocked, "fast lock before manual close fire");
+
+		unit.Member.StartFiring();
+		yield return WaitUntil(() => !unit.Hands.IsFastMoveReadyLocked, "manual fire released run lock");
+
+		Assert.That(unit.Member.ActiveMoveTierForDiagnostics, Is.EqualTo(UnitClickToMove.MoveTier.Walk));
+		Assert.That(unit.Hands.WantedMode, Is.EqualTo(WeaponPoseMode.HipFire));
+		Assert.That(unit.Hands.FastMovePlayerInterruptCount, Is.EqualTo(1));
+
+		unit.Member.HardStop();
+		yield return WaitUntil(() => unit.Hands.EffectivePoseState == WeaponPoseState.HipFire &&
+		                             unit.Hands.IsCurrentFirePoseRangeValid,
+			"close hip fire after manual interrupt", 15f);
+		yield return WaitUntil(() => unit.Fire.ShouldHoldVirtualTrigger(), "fire gates open after walk", 15f);
+
+		int ammoBeforeShot = MagazineAmmo(unit.Runtime);
+		unit.Member.StopFiring();
+		yield return null;
+		unit.Member.TryFireSingleShot();
+		yield return WaitUntil(() => MagazineAmmo(unit.Runtime) < ammoBeforeShot,
+			"manual shot after pose and aim gates", 10f);
+	}
+
+	[UnityTest]
+	public IEnumerator InterruptThenNewFast_TakesFreshHipFireSnapshot()
+	{
+		TestUnit unit = SpawnArmedShooter(Vector3.zero);
+		yield return null;
+		yield return null;
+
+		unit.Hands.SetPoseModeWanted(WeaponPoseMode.HighReady, false);
+		yield return WaitUntil(() => unit.Hands.EffectivePoseState == WeaponPoseState.HighReady,
+			"high ready before first fast move");
+
+		IssueRoute(unit, new Vector3(0f, 0f, 20f), UnitClickToMove.MoveTier.Run);
+		yield return WaitUntil(() => unit.Hands.IsFastMoveReadyLocked, "first fast lock");
+
+		Assert.That(unit.Member.RequestPlayerCombatInterrupt(FastMoveExitReason.PlayerReady), Is.True);
+		yield return null;
+		yield return null;
+
+		Assert.That(unit.Hands.IsFastMoveReadyLocked, Is.False);
+		Assert.That(unit.Hands.WantedMode, Is.EqualTo(WeaponPoseMode.HipFire));
+
+		IssueRoute(unit, new Vector3(0f, 0f, 24f), UnitClickToMove.MoveTier.Sprint);
+		yield return WaitUntil(() => unit.Hands.IsFastMoveReadyLocked, "second fast lock");
+
+		Assert.That(unit.Hands.FastMoveBeginCount, Is.EqualTo(2));
+		Assert.That(unit.Hands.SavedWantedModeForFastMove, Is.EqualTo(WeaponPoseMode.HipFire),
+			"second fast move reused the old high-ready snapshot");
+	}
+
+	[UnityTest]
+	public IEnumerator CruiseSpeeds_MatchCalibratedRunAndSprint()
+	{
+		TestUnit unit = SpawnArmedShooter(Vector3.zero);
+		yield return null;
+
+		FieldInfo runSpeed = typeof(UnitNavLocomotionDriver).GetField(
+			"m_RunSpeed", BindingFlags.Instance | BindingFlags.NonPublic);
+		FieldInfo sprintSpeed = typeof(UnitNavLocomotionDriver).GetField(
+			"m_SprintSpeed", BindingFlags.Instance | BindingFlags.NonPublic);
+		Assert.That(runSpeed, Is.Not.Null);
+		Assert.That(sprintSpeed, Is.Not.Null);
+
+		Assert.That((float)runSpeed.GetValue(unit.Locomotion), Is.EqualTo(4.69f).Within(0.001f));
+		Assert.That((float)sprintSpeed.GetValue(unit.Locomotion), Is.EqualTo(5.88f).Within(0.001f));
+	}
+
+	private static void AssertRunSprintSwitchState(
+		TestUnit _unit,
+		UnitClickToMove.MoveTier _expectedTier,
+		int _beginBefore,
+		int _restoreBefore)
+	{
+		Assert.That(_unit.Member.ActiveMoveTierForDiagnostics, Is.EqualTo(_expectedTier));
+		Assert.That(_unit.Hands.IsFastMoveReadyLocked, Is.True,
+			"tier switch released the fast lock");
+		Assert.That(_unit.Hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady),
+			"tier switch published a non-fast pose");
+		Assert.That(_unit.Hands.FastMoveBeginCount, Is.EqualTo(_beginBefore),
+			"tier switch restarted the fast snapshot");
+		Assert.That(_unit.Hands.FastMoveRestoreCount, Is.EqualTo(_restoreBefore),
+			"tier switch restored the pose");
+	}
+
+	private static float PlanarDistance(Vector3 _a, Vector3 _b)
+	{
+		float dx = _a.x - _b.x;
+		float dz = _a.z - _b.z;
+		return Mathf.Sqrt(dx * dx + dz * dz);
+	}
+
 	private IEnumerator ClickRight()
 	{
 		m_Input.Press(m_Mouse.rightButton);
@@ -600,6 +986,11 @@ public sealed class FastMoveReadyPlayModeTests
 			Reload = go.GetComponentInChildren<UnitWeaponReloadController>(true),
 			Locomotion = go.GetComponentInChildren<UnitNavLocomotionDriver>(),
 			Stance = go.GetComponentInChildren<UnitAnimatorStance>(),
+			Discipline = go.GetComponentInChildren<UnitWeaponFireDisciplineController>(true),
+			Ai = go.GetComponentInChildren<UnitAIController>(true),
+			Equipment = go.GetComponentInChildren<UnitEquipment>(true),
+			Health = go.GetComponentInChildren<UnitHealth>(true),
+			Consciousness = go.GetComponentInChildren<UnitConsciousness>(true),
 		};
 	}
 
@@ -702,5 +1093,10 @@ public sealed class FastMoveReadyPlayModeTests
 		public UnitWeaponReloadController Reload;
 		public UnitNavLocomotionDriver Locomotion;
 		public UnitAnimatorStance Stance;
+		public UnitWeaponFireDisciplineController Discipline;
+		public UnitAIController Ai;
+		public UnitEquipment Equipment;
+		public UnitHealth Health;
+		public UnitConsciousness Consciousness;
 	}
 }
