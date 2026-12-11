@@ -460,30 +460,13 @@ public sealed class CombatTestArenaSpawner : MonoBehaviour
 
 		bool hadAi = _instance.TryGetComponent(out UnitAIController ai) && ai != null;
 		if (!hadAi)
-		{
-			// #region agent log
-			AgentDebugNdjson.Write(
-				"A",
-				"CombatTestArenaSpawner.PrepareSpawnedCombatAiNextFrame",
-				"prefab AI missing",
-				"{\"hadPrefabAi\":false}");
-			// #endregion
 			yield break;
-		}
 
 		ai.enabled = true;
 		ai.EnsureImmediateThreatSource();
 		ai.DrawSearchHud = false;
 		ai.TrySetUseOfForcePolicy(UseOfForceSideCommands.Peek(team.Team));
 		ai.SetAttack(SpreadAround(ResolveCenterAttackPoint(), _instance), null);
-		// #region agent log
-		AgentDebugNdjson.Write(
-			"A",
-			"CombatTestArenaSpawner.PrepareSpawnedCombatAiNextFrame",
-			"ai ready",
-			"{\"hadPrefabAi\":" + (hadAi ? "true" : "false") +
-			",\"worldBound\":" + (ai.TacticalWorldBound ? "true" : "false") + "}");
-		// #endregion
 	}
 
 	private Vector3 ResolveCenterAttackPoint()

@@ -146,14 +146,8 @@ public sealed class EngagementDecisionController : MonoBehaviour
 
 		if (m_TargetSelector != null)
 		{
-			m_TargetSelector.SelectedTargetChanged -= HandleSelectionOrContactsChanged;
-			m_TargetSelector.SelectedTargetChanged += HandleSelectionOrContactsChanged;
-		}
-
-		if (m_ContactRegistry != null)
-		{
-			m_ContactRegistry.ContactsChanged -= HandleSelectionOrContactsChanged;
-			m_ContactRegistry.ContactsChanged += HandleSelectionOrContactsChanged;
+			m_TargetSelector.SelectedTargetContextChanged -= HandleSelectedTargetContextChanged;
+			m_TargetSelector.SelectedTargetContextChanged += HandleSelectedTargetContextChanged;
 		}
 
 		if (m_FireController != null)
@@ -166,9 +160,7 @@ public sealed class EngagementDecisionController : MonoBehaviour
 	private void UnbindCombatLifecycleEvents()
 	{
 		if (m_TargetSelector != null)
-			m_TargetSelector.SelectedTargetChanged -= HandleSelectionOrContactsChanged;
-		if (m_ContactRegistry != null)
-			m_ContactRegistry.ContactsChanged -= HandleSelectionOrContactsChanged;
+			m_TargetSelector.SelectedTargetContextChanged -= HandleSelectedTargetContextChanged;
 		if (m_FireController != null)
 			m_FireController.ShotFired -= HandleWeaponEvent;
 	}
@@ -186,16 +178,10 @@ public sealed class EngagementDecisionController : MonoBehaviour
 		RefreshDecision();
 	}
 
-	private void HandleSelectionOrContactsChanged()
+	private void HandleSelectedTargetContextChanged(bool _semantic)
 	{
 		MarkDecisionDirty();
-		RequestDecisionRefresh(false);
-	}
-
-	private void HandleSelectionOrContactsChanged(Transform _)
-	{
-		MarkDecisionDirty();
-		RequestDecisionRefresh(false);
+		RequestDecisionRefresh(_semantic);
 	}
 
 	private void RefreshDecision()
@@ -412,7 +398,7 @@ public sealed class EngagementDecisionController : MonoBehaviour
 				relationship = contact.Relationship;
 			}
 
-			UseOfForceLevel policy = m_Ai != null ? m_Ai.CurrentUseOfForceLevel : UseOfForceLevel.SelfDefense;
+			UseOfForceLevel policy = m_Ai != null ? m_Ai.CurrentUseOfForceLevel : UseOfForceLevel.MissionCombat;
 			bool immediate = m_Ai != null && m_Ai.ImmediateThreat;
 			UnitDiagnosticIdentity.EmitRoe(
 				this,

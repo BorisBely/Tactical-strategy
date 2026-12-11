@@ -253,16 +253,6 @@ public sealed class TacticalWorld : MonoBehaviour
 		Register(this);
 		if (m_EnableZoneTacticalIntegration)
 			NoteArenaIntegrationExpected();
-		// #region agent log
-		AgentDebugNdjson.Write(
-			"B",
-			"TacticalWorld.EnsureRuntime",
-			"world ready",
-			"{\"baked\":" + BakedCount +
-			",\"zones\":" + ZoneCount +
-			",\"hasProfile\":" + (m_Profile != null ? "true" : "false") +
-			",\"hasCache\":true,\"hasOccupancy\":true}");
-		// #endregion
 	}
 	#endregion
 

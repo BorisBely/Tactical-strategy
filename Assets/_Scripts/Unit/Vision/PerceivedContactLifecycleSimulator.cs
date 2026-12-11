@@ -3,15 +3,14 @@ using UnityEngine;
 
 /// <summary>
 /// Deterministic contact lifecycle for EditMode tests (controlled dt / clock).
-/// Mirrors DetectionProcessor: progress&gt;0 creates contact; Lost kept; LastSeen frozen on loss;
-/// G3 identity from per-simulator affiliation cues (never UnitTeam);
-/// G4 memory decay of LastSeenConfidence.
+/// Mirrors DetectionProcessor: first observation creates a contact; high Q detects
+/// on that observation; lower Q accumulates continuous evidence; history reacquires
+/// instantly; Lost keeps LastSeen frozen; G3 identity and G4 memory decay are applied.
 /// </summary>
 public sealed class PerceivedContactLifecycleSimulator
 {
 	private const float c_TimeComparisonEpsilonSeconds = 0.0001f;
 
-	public float AcquireTimeSeconds { get; }
 	public float LossTimeSeconds { get; }
 	public float AcquireThreshold { get; }
 	public float LoseThreshold { get; }
@@ -21,27 +20,14 @@ public sealed class PerceivedContactLifecycleSimulator
 	public float MemoryStaleThreshold { get; }
 	public float MemoryShapeExponent { get; }
 
-	private sealed class PendingTrack
-	{
-		public float Progress;
-		public DetectionEvaluation Evaluation;
-		public VisionObservation LastObservation;
-		public Vector3 LastSeenPosition;
-		public float LastSeenTime;
-		public bool HasEvidence;
-	}
-
 	private readonly Dictionary<Transform, PerceivedContact> m_Contacts =
 		new Dictionary<Transform, PerceivedContact>(4);
-	private readonly Dictionary<Transform, PendingTrack> m_Pending =
-		new Dictionary<Transform, PendingTrack>(4);
 	private readonly Dictionary<Transform, float> m_LostSince =
 		new Dictionary<Transform, float>(4);
 	private readonly Dictionary<Transform, ObservableAffiliation> m_AffiliationCues =
 		new Dictionary<Transform, ObservableAffiliation>(4);
 
 	public PerceivedContactLifecycleSimulator(
-		float acquireTimeSeconds = -1f,
 		float lossTimeSeconds = -1f,
 		float acquireThreshold = -1f,
 		float loseThreshold = -1f,
@@ -51,9 +37,6 @@ public sealed class PerceivedContactLifecycleSimulator
 		float memoryStaleThreshold = -1f,
 		float memoryShapeExponent = -1f)
 	{
-		AcquireTimeSeconds = acquireTimeSeconds > 0f
-			? acquireTimeSeconds
-			: DetectionQualityMath.DefaultAcquireTime;
 		LossTimeSeconds = lossTimeSeconds > 0f
 			? lossTimeSeconds
 			: DetectionQualityMath.DefaultLossTime;
@@ -83,7 +66,6 @@ public sealed class PerceivedContactLifecycleSimulator
 	public void Reset()
 	{
 		m_Contacts.Clear();
-		m_Pending.Clear();
 		m_LostSince.Clear();
 	}
 
@@ -135,126 +117,60 @@ public sealed class PerceivedContactLifecycleSimulator
 			Exposure01 = 1f
 		};
 
-		if (m_Contacts.TryGetValue(_target, out PerceivedContact contact) && contact != null)
+		if (!m_Contacts.TryGetValue(_target, out PerceivedContact contact) || contact == null)
 		{
-			contact.CurrentEvaluation = eval;
-			contact.LastObservation = obs;
-			contact.ObservationState = ObservationState.Observed;
-			contact.LastSeenTime = _nowTime;
-			contact.LastSeenPosition = _position;
-			contact.LastKnownPosition = _position;
-			contact.LastSeenConfidence = 1f;
-			contact.Target = _target;
-			m_LostSince.Remove(_target);
-			return;
+			contact = new PerceivedContact { Target = _target };
+			m_Contacts[_target] = contact;
 		}
 
-		if (!m_Pending.TryGetValue(_target, out PendingTrack pending) || pending == null)
+		contact.CurrentEvaluation = eval;
+		contact.LastObservation = obs;
+		contact.ObservationState = ObservationState.Observed;
+		contact.LastSeenTime = _nowTime;
+		contact.LastSeenPosition = _position;
+		contact.LastKnownPosition = _position;
+		contact.LastSeenConfidence = 1f;
+		contact.Target = _target;
+		m_LostSince.Remove(_target);
+
+		if (contact.HasDetectionHistory ||
+		    DetectionReactionMath.DetectsOnFirstObservation(q))
 		{
-			pending = new PendingTrack();
-			m_Pending[_target] = pending;
+			contact.DetectionProgress = 1f;
+			contact.State = DetectionState.Detected;
+			contact.HasDetectionHistory = true;
+		}
+		else if (contact.DetectionProgress < 1f)
+		{
+			contact.State = DetectionState.Detecting;
 		}
 
-		pending.HasEvidence = true;
-		pending.Evaluation = eval;
-		pending.LastObservation = obs;
-		pending.LastSeenPosition = _position;
-		pending.LastSeenTime = _nowTime;
+		ObservableAffiliation cue = ResolveCue(_target);
+		IdentityKnowledgeMath.ApplyObservedRelationship(
+			contact,
+			cue,
+			true,
+			contact.State == DetectionState.Detected);
 	}
 
 	public void SoftLose(Transform _target, float _nowTime)
 	{
 		if (_target == null)
 			return;
-
-		if (m_Contacts.TryGetValue(_target, out PerceivedContact contact) && contact != null)
-		{
-			contact.CurrentEvaluation = DetectionEvaluation.ClearedIdleMovement();
-			if (contact.ObservationState == ObservationState.Observed)
-			{
-				contact.ObservationState = ObservationState.RecentlyLost;
-				m_LostSince[_target] = _nowTime;
-			}
-
+		if (!m_Contacts.TryGetValue(_target, out PerceivedContact contact) || contact == null)
 			return;
-		}
 
-		if (m_Pending.TryGetValue(_target, out PendingTrack pending) && pending != null)
+		contact.CurrentEvaluation = DetectionEvaluation.ClearedIdleMovement();
+		if (contact.ObservationState == ObservationState.Observed)
 		{
-			pending.HasEvidence = false;
-			pending.Evaluation = DetectionEvaluation.ClearedIdleMovement();
+			contact.ObservationState = ObservationState.RecentlyLost;
+			m_LostSince[_target] = _nowTime;
 		}
 	}
 
 	public void Advance(float _dt, float _nowTime)
 	{
 		if (_dt <= 0f)
-			return;
-
-		PromotePending(_dt, _nowTime);
-		TickContacts(_dt, _nowTime);
-	}
-
-	private void PromotePending(float _dt, float _nowTime)
-	{
-		if (m_Pending.Count == 0)
-			return;
-
-		var keys = new List<Transform>(m_Pending.Keys);
-		for (int i = 0; i < keys.Count; i++)
-		{
-			Transform key = keys[i];
-			if (key == null || !m_Pending.TryGetValue(key, out PendingTrack pending) || pending == null)
-			{
-				m_Pending.Remove(key);
-				continue;
-			}
-
-			float q = pending.HasEvidence ? pending.Evaluation.VisibilityQuality : 0f;
-			pending.Progress = DetectionQualityMath.IntegrateProgress(
-				pending.Progress,
-				q,
-				_dt,
-				AcquireTimeSeconds,
-				LossTimeSeconds,
-				AcquireThreshold,
-				LoseThreshold);
-
-			if (pending.Progress <= 0f)
-			{
-				if (!pending.HasEvidence)
-					m_Pending.Remove(key);
-				continue;
-			}
-
-			var contact = new PerceivedContact
-			{
-				Target = key,
-				DetectionProgress = pending.Progress,
-				State = DetectionQualityMath.ResolveState(pending.Progress),
-				CurrentEvaluation = pending.HasEvidence
-					? pending.Evaluation
-					: DetectionEvaluation.ClearedIdleMovement(),
-				LastObservation = pending.LastObservation,
-				LastSeenPosition = pending.LastSeenPosition,
-				LastSeenTime = pending.LastSeenTime,
-				LastKnownPosition = pending.LastSeenPosition,
-				LastSeenConfidence = pending.HasEvidence ? 1f : 0f,
-				ObservationState = pending.HasEvidence
-					? ObservationState.Observed
-					: ObservationState.RecentlyLost
-			};
-			if (!pending.HasEvidence)
-				m_LostSince[key] = _nowTime;
-
-			m_Contacts[key] = contact;
-			m_Pending.Remove(key);
-		}
-	}
-
-	private void TickContacts(float _dt, float _nowTime)
-	{
-		if (m_Contacts.Count == 0)
 			return;
 
 		var keys = new List<Transform>(m_Contacts.Keys);
@@ -268,15 +184,37 @@ public sealed class PerceivedContactLifecycleSimulator
 				continue;
 			}
 
-			contact.DetectionProgress = DetectionQualityMath.IntegrateProgress(
-				contact.DetectionProgress,
-				contact.CurrentEvaluation.VisibilityQuality,
-				_dt,
-				AcquireTimeSeconds,
-				LossTimeSeconds,
-				AcquireThreshold,
-				LoseThreshold);
-			contact.State = DetectionQualityMath.ResolveState(contact.DetectionProgress);
+			if (contact.ObservationState == ObservationState.Observed)
+			{
+				if (!contact.HasDetectionHistory)
+				{
+					contact.DetectionProgress = DetectionReactionMath.IntegrateProgress(
+						contact.DetectionProgress,
+						contact.CurrentEvaluation.VisibilityQuality,
+						_dt,
+						1f,
+						AcquireThreshold,
+						LoseThreshold,
+						LossTimeSeconds);
+					contact.State = DetectionQualityMath.ResolveState(contact.DetectionProgress);
+					if (contact.State == DetectionState.Detected)
+						contact.HasDetectionHistory = true;
+					else
+						contact.State = DetectionState.Detecting;
+				}
+			}
+			else
+			{
+				contact.DetectionProgress = DetectionReactionMath.IntegrateProgress(
+					contact.DetectionProgress,
+					contact.CurrentEvaluation.VisibilityQuality,
+					_dt,
+					1f,
+					AcquireThreshold,
+					LoseThreshold,
+					LossTimeSeconds);
+				contact.State = DetectionQualityMath.ResolveState(contact.DetectionProgress);
+			}
 
 			if (contact.ObservationState == ObservationState.RecentlyLost &&
 			    m_LostSince.TryGetValue(key, out float lostSince) &&
@@ -291,18 +229,27 @@ public sealed class PerceivedContactLifecycleSimulator
 		}
 	}
 
+	private ObservableAffiliation ResolveCue(Transform _target)
+	{
+		return m_AffiliationCues.TryGetValue(_target, out ObservableAffiliation cue)
+			? cue
+			: ObservableAffiliation.Unknown;
+	}
+
 	private void TickIdentity(PerceivedContact _contact, Transform _target, float _dt)
 	{
 		if (_contact == null || _target == null)
 			return;
 
 		bool observed = _contact.ObservationState == ObservationState.Observed;
-		ObservableAffiliation cue = ObservableAffiliation.Unknown;
-		if (m_AffiliationCues.TryGetValue(_target, out ObservableAffiliation stored))
-			cue = stored;
-
+		ObservableAffiliation cue = ResolveCue(_target);
 		IdentityKnowledgeMath.ApplyToContact(
 			_contact, observed, cue, _dt, IdentifyTimeSeconds);
+		IdentityKnowledgeMath.ApplyObservedRelationship(
+			_contact,
+			cue,
+			observed,
+			_contact.State == DetectionState.Detected);
 	}
 
 	private void TickMemory(PerceivedContact _contact, float _nowTime)

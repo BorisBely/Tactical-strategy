@@ -7,8 +7,8 @@ using UnityEngine;
 public static class UseOfForceSideCommands
 {
 	#region Private Fields
-	private static UseOfForceLevel s_LastPlayer = UseOfForceLevel.SelfDefense;
-	private static UseOfForceLevel s_LastEnemy = UseOfForceLevel.SelfDefense;
+	private static UseOfForceLevel s_LastPlayer = UseOfForceLevel.MissionCombat;
+	private static UseOfForceLevel s_LastEnemy = UseOfForceLevel.MissionCombat;
 	private static bool s_HasLastPlayer;
 	private static bool s_HasLastEnemy;
 	private static readonly System.Collections.Generic.List<UnitTeam> s_Teams =
@@ -41,7 +41,7 @@ public static class UseOfForceSideCommands
 		if (first != null)
 			return first.CurrentUseOfForceLevel;
 
-		return UseOfForceLevel.SelfDefense;
+		return UseOfForceLevel.MissionCombat;
 	}
 
 	public static int Apply(UnitTeamId _side, UseOfForceLevel _level)

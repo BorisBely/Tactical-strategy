@@ -32,7 +32,10 @@ public sealed class PerceivedContactLifecycleTests
 		Vector3 seenPos = new Vector3(5f, 0f, 1f);
 
 		sim.ApplyEvidence(m_Target, 1f, seenPos, now);
-		Assert.That(sim.TryGet(m_Target, out _), Is.False, "pending only until progress > 0");
+		Assert.That(sim.TryGet(m_Target, out PerceivedContact firstSeenContact), Is.True,
+			"first observation creates the contact");
+		Assert.That(firstSeenContact.State, Is.EqualTo(DetectionState.Detected),
+			"high quality detects on the first observation");
 
 		for (int i = 0; i < 20; i++)
 		{
@@ -217,26 +220,29 @@ public sealed class PerceivedContactLifecycleTests
 	}
 
 	[Test]
-	public void ContactCreated_OnlyWhenProgressGreaterThanZero()
+	public void ContactCreated_OnFirstObservation()
 	{
-		var sim = new PerceivedContactLifecycleSimulator(acquireTimeSeconds: 0.35f);
+		var sim = new PerceivedContactLifecycleSimulator();
 		float now = 0f;
 
-		sim.ApplyEvidence(m_Target, 1f, Vector3.zero, now);
-		Assert.That(sim.TryGet(m_Target, out _), Is.False);
+		sim.ApplyEvidence(m_Target, 0.5f, Vector3.zero, now);
+		Assert.That(sim.TryGet(m_Target, out PerceivedContact c), Is.True,
+			"first observation creates the contact");
+		Assert.That(c.ObservationState, Is.EqualTo(ObservationState.Observed));
+		Assert.That(c.State, Is.EqualTo(DetectionState.Detecting));
+		Assert.That(c.DetectionProgress, Is.EqualTo(0f));
 
 		now += 0.05f;
 		sim.Advance(0.05f, now);
-		Assert.That(sim.TryGet(m_Target, out PerceivedContact c), Is.True);
 		Assert.That(c.DetectionProgress, Is.GreaterThan(0f));
 	}
 
 	[Test]
 	public void DetectionAxis_StillDetectingWhileObserved_AtLowProgress()
 	{
-		var sim = new PerceivedContactLifecycleSimulator(acquireTimeSeconds: 2f);
+		var sim = new PerceivedContactLifecycleSimulator();
 		float now = 0f;
-		sim.ApplyEvidence(m_Target, 1f, Vector3.zero, now);
+		sim.ApplyEvidence(m_Target, 0.5f, Vector3.zero, now);
 		now += 0.05f;
 		sim.Advance(0.05f, now);
 

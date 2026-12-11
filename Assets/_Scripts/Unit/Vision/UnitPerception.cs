@@ -17,6 +17,7 @@ public sealed class UnitPerception : MonoBehaviour
 	private readonly List<SharedObservation> m_SharedEvents = new List<SharedObservation>(8);
 	private VisionFrameApplyPolicy.State m_VisionFrameApplyState;
 	private bool m_ForceApplyVisionFrame;
+	private DetectionProcessor m_Detection;
 	#endregion
 
 	#region Public Properties
@@ -60,10 +61,14 @@ public sealed class UnitPerception : MonoBehaviour
 
 		int fingerprint = VisionObservationFrameSemantic.ComputeFingerprint(_frame);
 		bool forceApply = m_ForceApplyVisionFrame;
+		if (m_Detection == null)
+			TryGetComponent(out m_Detection);
+		bool needsAcquireEvidence = m_Detection != null &&
+		                            m_Detection.HasAcquiringObservedContact;
 		if (!VisionFrameApplyPolicy.ShouldApply(
 			    m_VisionFrameApplyState,
 			    fingerprint,
-			    forceApply,
+			    forceApply || needsAcquireEvidence,
 			    PerformanceIsolation.BypassApplyVisionFrameCache))
 		{
 			PerfDiagWork.VisionFrameApplySkipped++;

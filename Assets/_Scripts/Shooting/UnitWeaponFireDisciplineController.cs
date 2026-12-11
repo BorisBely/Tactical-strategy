@@ -57,6 +57,8 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour, IUnitWea
 	private float m_AimingStartedTime;
 	private float m_PauseStartedTime;
 	private float m_AppliedPauseSeconds;
+	private int m_LastImmediateDecisionFrame = -1;
+	private EngagementDecision m_LastImmediateDecision = EngagementDecision.None;
 	#endregion
 
 	#region Public Properties
@@ -408,6 +410,21 @@ public sealed class UnitWeaponFireDisciplineController : MonoBehaviour, IUnitWea
 	private void HandleEngagementDecisionChanged()
 	{
 		RefreshDisciplineTickActivity();
+
+		if (m_EngagementDecision == null)
+			return;
+
+		EngagementDecision decision = m_EngagementDecision.CurrentDecision;
+		if (Time.frameCount == m_LastImmediateDecisionFrame &&
+		    decision == m_LastImmediateDecision)
+			return;
+
+		m_LastImmediateDecisionFrame = Time.frameCount;
+		m_LastImmediateDecision = decision;
+
+		RunWeaponCombatTick(0f);
+		if (m_Phase == Phase.Aiming)
+			UpdateAimingPhase();
 	}
 
 	private void RefreshDisciplineTickActivity()

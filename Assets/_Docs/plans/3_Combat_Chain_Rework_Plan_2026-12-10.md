@@ -1814,3 +1814,38 @@ HUD/trace показывает T0–T7, Q, cue, SelectedTarget, CombatIntent, Ro
 8. Только после этого старые acquire/identity-комментарии и тестовые ожидания считаются окончательно заменёнными.
 
 Откат выполняется поэтапно через отдельные изменения, без постоянного второго runtime-пайплайна. Нельзя принимать часть результата, где стало быстрее только потому, что отключены LoF, identity safety, RoE или другие обязательные запреты.
+
+## 28. Статус реализации 2026-12-11
+
+Реализованы этапы 1–5:
+
+- Watch-планирование RangeFov при противнике в perception range и немедленный Detail для нового coarse-кандидата без immediate bypass;
+- `DetectionReactionMath`: Detected на первом observation при Q ≥ 0,70, короткая таблица времени для среднего Q, событийный acquire по реальному dt, мгновенный reacquire по истории;
+- контакт создаётся на первом observation; Relationship по видимому cue применяется сразу после Detected (Friendly/Neutral — защитно до Detected), IdentityConfidence больше не блокирует бой;
+- semantic revision и critical-события; один selection-pass и один G6 refresh на критический переход; G6 слушает контекст выбранной цели, а не все контакты;
+- `TargetSelector.SelectedTarget` — единственная цель, `CurrentEngageTarget` — её проекция; MissionCombat по умолчанию; Engage в Idle/Search; Unknown получает Track, не Aim/Fire;
+- fire discipline получает одну немедленную оценку на semantic edge G6; AIPerceptionSensor пересобирается по revision;
+- одинаковые vision-рамки принудительно применяются, пока контакт накапливает evidence (иначе событийный acquire не получает dt).
+
+Очистка выполнена:
+
+- удалены legacy `AcquireTime`/`AcquisitionExponent` из боевого acquire (`DetectionProcessor`, `DetectionQualityMath`), удалён legacy `DetailQueueDelay`;
+- удалён `AgentDebugNdjson` и все временные agent-log ветки в `UnitAIController`, `TacticalWorld`, `CombatTestArenaSpawner`; удалён накопленный debug-лог;
+- удалён неиспользуемый `VisionDetectionTimingContract`;
+- второго runtime-пайплайна и старых acquire-веток в коде не осталось.
+
+Проверено:
+
+- EditMode: 634/634 зелёные, включая 170 тестов плана 4 (`AIUnit*` EditMode) и новые `DetectionReactionMathTests`, `VisionAcquisitionSchedulingPolicyTests`, `CombatReactionPolicyTests`;
+- PlayMode: `AIUnit*` 26/26, `CombatReactionTimingPlayModeTests` 3/3; ранее проверенные `VisionPerceptionTests`, `SoundReactionPoseTests`, `CoverTargetabilityTests`, `GroupFormationPlayModeTests`, `SquadMoveTests`, `RoutePlanHoldTests` зелёные;
+- существующие PlayMode-наборы `SquadCombatTests`, `WeaponEngagementPosePlayModeTests`, `FastMoveReadyPlayModeTests` дают те же падения, что и baseline до изменений (не регрессии).
+
+Осталось до полной приёмки плана:
+
+- [ ] development-only trace `T0…T7`, счётчики Detail-ожидания/selection/G6/discipline wake и записанный baseline по сценариям 1v1 / 10v10 / 20v20;
+- [ ] ручные станции R1–R9 в `AIUnitAcceptance` + HUD с Q, cue, SelectedTarget, CombatIntent, RoE, G6, AimProgress и причиной задержки;
+- [ ] Profiler/benchmark до/после: p95 frame time, GC Alloc, отсутствие Detail starvation и роста physics-запросов;
+- [ ] полный прогон всех PlayMode-классов, включая длительный `FacingBoneMatrixDiagnosticsTests`;
+- [ ] разобрать известные baseline-падения `SquadCombatTests` (3), `WeaponEngagementPosePlayModeTests` (4), `FastMoveReadyPlayModeTests` (2–3) либо зафиксировать их как принятый долг;
+- [ ] опционально: отдельная сцена `AIUnitAutotestArena` и PlayMode-тесты cover/zone (сейчас EditMode + существующая `TestArena` + `AIUnitPlayModeTestKit`);
+- [ ] финальная очистка комментариев/ожиданий после приёмки и подтверждение, что второго боевого пайплайна нет.

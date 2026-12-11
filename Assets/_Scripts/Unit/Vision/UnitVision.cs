@@ -65,7 +65,9 @@ public sealed class UnitVision : MonoBehaviour
 	[Header("G8 LOD / cheap-before-expensive")]
 	[SerializeField, Range(0f, 20f)] private float m_CoarseFovPadDegrees = 8f;
 	[SerializeField, Min(0f)] private float m_CoarseRangePadMeters = 4f;
-	[SerializeField, Min(0.05f)] private float m_DetailQueueDelaySeconds = 0.35f;
+	[Tooltip("Fixed coarse Watch cadence while an opponent is inside perception range. No random interval roll.")]
+	[SerializeField, Range(0.15f, 0.30f)] private float m_AcquisitionWatchIntervalSeconds =
+		VisionAcquisitionSchedulingPolicy.DefaultWatchIntervalSeconds;
 	[SerializeField, Min(0.05f)] private float m_DiscoverIntervalSeconds = 0.5f;
 	[SerializeField, Min(0.05f)] private float m_MembershipIntervalSeconds = 1.5f;
 	[SerializeField, Min(0.02f)] private float m_LosCacheTtlSeconds = 0.3f;
@@ -1103,8 +1105,8 @@ public sealed class UnitVision : MonoBehaviour
 
 		if (m_CurrentScanTier == VisionScanTier.RangeFov && !_immediate)
 		{
-			RunRangeFovPass();
-			ScheduleNextScan(0f, VisionScanTier.RangeFov);
+			bool addedNewCoarseCandidate = RunRangeFovPass();
+			ScheduleRangeFovFollowUp(addedNewCoarseCandidate);
 			m_ForceDetailThisScan = false;
 			m_ScanStats.AddFrameMilliseconds((Time.realtimeSinceStartup - started) * 1000f);
 			RecordScanTelemetry(_immediate, false);
@@ -1313,6 +1315,7 @@ public sealed class UnitVision : MonoBehaviour
 			HasSelectedTarget = SelectedCombatTarget != null,
 			HasRecentlyLostContact = m_DetectionProcessor != null && m_DetectionProcessor.HasRecentlyLostContact,
 			HasQueuedDetailDue = queuedDue,
+			HasOpponentInPerceptionRange = ShouldUseWatchSchedule(),
 			SecondsSinceLastDetailScan = now - m_LastDetailScanTime,
 			SecondsSinceLastMembershipScan = now - m_LastMembershipScanTime,
 			DiscoverIntervalSeconds = m_DiscoverIntervalSeconds,
@@ -1516,7 +1519,40 @@ public sealed class UnitVision : MonoBehaviour
 		}
 	}
 
-	private void RunRangeFovPass()
+	private bool ShouldUseWatchSchedule()
+	{
+		if (m_CandidateProvider == null || !m_CandidateProvider.LastHasOpponent)
+			return false;
+
+		float range = Mathf.Max(0.5f, ResolvedMaxRange + UnitVisionProfile.ObservationEpsilonMeters);
+		float rangeSq = range * range;
+		return VisionAcquisitionSchedulingPolicy.ShouldUseWatch(
+			true,
+			m_CandidateProvider.LastNearestOpponentSq,
+			rangeSq,
+			m_CurrentFrequencyBand);
+	}
+
+	private void ScheduleRangeFovFollowUp(bool _addedNewCoarseCandidate)
+	{
+		if (VisionAcquisitionSchedulingPolicy.ShouldScheduleImmediateFollowUp(_addedNewCoarseCandidate))
+		{
+			m_NextScanTime = Time.time;
+			return;
+		}
+
+		if (ShouldUseWatchSchedule())
+		{
+			m_NextScanTime = Time.time +
+				VisionAcquisitionSchedulingPolicy.ResolveWatchDelaySeconds(
+					m_AcquisitionWatchIntervalSeconds);
+			return;
+		}
+
+		ScheduleNextScan(0f, VisionScanTier.RangeFov);
+	}
+
+	private bool RunRangeFovPass()
 	{
 		PerfDiagAlloc.Begin(PerfDiagAlloc.RangeFovPass);
 		try
@@ -1540,7 +1576,8 @@ public sealed class UnitVision : MonoBehaviour
 		CollectCulledCandidates(origin);
 		m_ScanStats.AddCandidates(m_CandidateScratch.Count);
 
-		float due = Time.time + m_DetailQueueDelaySeconds;
+		float due = Time.time + VisionAcquisitionSchedulingPolicy.NewCandidateDetailDelaySeconds;
+		bool addedNewCoarseCandidate = false;
 		for (int i = 0; i < m_CandidateScratch.Count; i++)
 		{
 			VisionCandidateProvider.Candidate candidate = m_CandidateScratch[i];
@@ -1601,11 +1638,15 @@ public sealed class UnitVision : MonoBehaviour
 				continue;
 
 			if (!m_DetailDue.ContainsKey(candidate.Root))
+			{
 				m_DetailDue[candidate.Root] = due;
+				addedNewCoarseCandidate = true;
+			}
 		}
 
 		m_LastMembershipScanTime = Time.time;
 		m_ScanStats.EndScan();
+		return addedNewCoarseCandidate;
 		}
 		finally
 		{

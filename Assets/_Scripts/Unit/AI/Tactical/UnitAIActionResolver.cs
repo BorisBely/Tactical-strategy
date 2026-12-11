@@ -4,6 +4,7 @@ using System.Collections.Generic;
 /// AI-1 FROZEN. Maps frozen <see cref="AIPerceptionFrame"/> onto an in-state action.
 /// Does not change <see cref="UnitAIState"/>. Does not call TargetSelector or Combat.
 /// Unknown visible is not Hostile. Remembered Hostile is not Engage.
+/// Idle/Search may Engage in place; Retreat/Flee never autonomously Engage.
 /// </summary>
 public static class UnitAIActionResolver
 {
@@ -13,8 +14,10 @@ public static class UnitAIActionResolver
 		bool hostileVisible = HasHostileVisible(_frame);
 		switch (_state)
 		{
+			case UnitAIState.Idle:
 			case UnitAIState.Defense:
 			case UnitAIState.Attack:
+			case UnitAIState.Search:
 				return hostileVisible ? UnitAIAction.Engage : UnitAIAction.Hold;
 			default:
 				return UnitAIAction.None;

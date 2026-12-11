@@ -29,8 +29,8 @@ public sealed class VisionSteppedExposureTests
 	{
 		float chestQ = DetectionQualityMath.VisibilityQuality(1f, 1f, VisionSteppedExposure.ChestExposure, 1f);
 		float flankQ = DetectionQualityMath.VisibilityQuality(1f, 1f, VisionSteppedExposure.FlankExposure, 1f);
-		float chestGrown = DetectionQualityMath.IntegrateProgress(0f, chestQ, 0.1f);
-		float flankGrown = DetectionQualityMath.IntegrateProgress(0f, flankQ, 0.1f);
+		float chestGrown = DetectionReactionMath.IntegrateProgress(0f, chestQ, 0.1f, 1f);
+		float flankGrown = DetectionReactionMath.IntegrateProgress(0f, flankQ, 0.1f, 1f);
 		Assert.That(flankGrown, Is.GreaterThan(0f));
 		Assert.That(flankGrown, Is.LessThan(chestGrown));
 	}

@@ -1,10 +1,10 @@
 using UnityEngine;
 
 /// <summary>
-/// Pure detection math (G1/G1.1). Frozen AI handoff — do not retune for Search / tactics.
+/// Pure detection quality math (G1/G1.1). Frozen AI handoff — do not retune for Search / tactics.
 /// MovementFactor is always >= 1 (idle=1); movement only helps visibility.
-/// Progress uses dual-threshold hysteresis (AcquireThreshold > LoseThreshold).
 /// Distance uses one normalized curve: t = distance / resolvedVisionRange.
+/// Time-based acquisition lives in <see cref="DetectionReactionMath"/>.
 /// </summary>
 public static class DetectionQualityMath
 {
@@ -12,7 +12,6 @@ public static class DetectionQualityMath
 	public const float DefaultNearMeters = 20f;
 	public const float DefaultFarMeters = 150f;
 	public const float DefaultFarFactor = 0.30f;
-	public const float DefaultAcquisitionExponent = 3.8f;
 	public const float DefaultFovHalfDegrees = 60f;
 	public const float DefaultFovEdgeFactor = 0.15f;
 	public const float DefaultWalkSpeed = 0.6f;
@@ -20,7 +19,6 @@ public static class DetectionQualityMath
 	public const float DefaultWalkMultiplier = 1.15f;
 	public const float DefaultRunMultiplier = 1.35f;
 	public const float DefaultMovementCap = 1.5f;
-	public const float DefaultAcquireTime = 0.35f;
 	public const float DefaultLossTime = 2.5f;
 	public const float DefaultAcquireThreshold = 0.25f;
 	public const float DefaultLoseThreshold = 0.20f;
@@ -143,82 +141,7 @@ public static class DetectionQualityMath
 	}
 	#endregion
 
-	#region Progress
-	/// <summary>
-	/// Monotonic acquire speed from Q. Exponent 1 = legacy <c>Q</c>.
-	/// Production 3.8: <c>Q / (1 + (exponent-1)*(1-Q))</c> — fast near, slow at the live edge.
-	/// </summary>
-	public static float AcquisitionFactor(
-		float _quality,
-		float _exponent = DefaultAcquisitionExponent)
-	{
-		float q = Mathf.Clamp01(_quality);
-		float exponent = Mathf.Max(1f, _exponent);
-		if (exponent <= 1.0001f)
-			return q;
-		float k = exponent - 1f;
-		return q / (1f + k * (1f - q));
-	}
-
-	/// <summary>
-	/// Continuous-time Detected estimate. Negative if Q cannot grow (Q ≤ acquire).
-	/// Attention is rate-only; default 1 matches frozen Q-time anchors.
-	/// </summary>
-	public static float EstimateDetectTimeSeconds(
-		float _quality,
-		float _acquireTimeSeconds = DefaultAcquireTime,
-		float _acquireThreshold = DefaultAcquireThreshold,
-		float _exponent = DefaultAcquisitionExponent,
-		float _attentionMultiplier = 1f)
-	{
-		if (_quality <= _acquireThreshold)
-			return -1f;
-		float factor = AcquisitionFactor(_quality, _exponent);
-		float att = AttentionMath.ClampMultiplier(_attentionMultiplier);
-		if (factor <= 1e-6f)
-			return -1f;
-		return Mathf.Max(0.05f, _acquireTimeSeconds) / (factor * att);
-	}
-
-	/// <summary>
-	/// Dual-threshold hysteresis:
-	/// Q &gt; acquire → grow; lose &lt; Q ≤ acquire → hold; Q ≤ lose → decay.
-	/// Hold / loss branches are unchanged. Grow uses <see cref="AcquisitionFactor"/> × Attention.
-	/// Attention is not a Q factor and cannot grow when Q ≤ acquire.
-	/// </summary>
-	public static float IntegrateProgress(
-		float _progress,
-		float _quality,
-		float _dt,
-		float _acquireTimeSeconds = DefaultAcquireTime,
-		float _lossTimeSeconds = DefaultLossTime,
-		float _acquireThreshold = DefaultAcquireThreshold,
-		float _loseThreshold = DefaultLoseThreshold,
-		float _exponent = DefaultAcquisitionExponent,
-		float _attentionMultiplier = 1f)
-	{
-		if (_dt <= 0f)
-			return Mathf.Clamp01(_progress);
-
-		float acquire = Mathf.Clamp01(_acquireThreshold);
-		float lose = Mathf.Clamp(_loseThreshold, 0f, acquire);
-
-		float acquireRate = 1f / Mathf.Max(0.05f, _acquireTimeSeconds);
-		float lossRate = 1f / Mathf.Max(0.1f, _lossTimeSeconds);
-
-		if (_quality > acquire)
-		{
-			float factor = AcquisitionFactor(_quality, _exponent);
-			float att = AttentionMath.ClampMultiplier(_attentionMultiplier);
-			return Mathf.Clamp01(_progress + factor * att * acquireRate * _dt);
-		}
-
-		if (_quality > lose)
-			return Mathf.Clamp01(_progress);
-
-		return Mathf.Clamp01(_progress - (1f - _quality) * lossRate * _dt);
-	}
-
+	#region Progress State
 	public static DetectionState ResolveState(float _progress)
 	{
 		if (_progress <= 0f)

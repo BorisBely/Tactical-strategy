@@ -112,7 +112,23 @@ public sealed class TargetSelector : MonoBehaviour
 	private bool m_LoggedLofHold;
 	private WeaponClassType m_WeaponClassOverride = WeaponClassType.Unknown;
 	private float m_EffectiveRangeOverride;
+	private bool m_CriticalSelectionPending;
+	private bool m_CurrentSelectionIsCritical;
+	private SelectedTargetContextSnapshot m_LastSelectedContext;
+	private bool m_HasLastSelectedContext;
 	#endregion
+
+	private struct SelectedTargetContextSnapshot
+	{
+		public Transform Target;
+		public bool HasAimPoint;
+		public Vector3 AimPoint;
+		public ObservationState Observation;
+		public DetectionState Detection;
+		public PerceivedRelationship Relationship;
+		public bool HasKnowledge;
+		public bool WorldEngageable;
+	}
 
 	private struct ScoredCandidate
 	{
@@ -284,6 +300,7 @@ public sealed class TargetSelector : MonoBehaviour
 		m_SelectedAimPointWorld = _aimPointWorld;
 		if (changed)
 			SelectedTargetChanged?.Invoke(m_SelectedTarget);
+		PublishSelectedTargetContext(true);
 	}
 
 	/// <summary>
@@ -298,6 +315,13 @@ public sealed class TargetSelector : MonoBehaviour
 
 	#region Public Events
 	public event Action<Transform> SelectedTargetChanged;
+
+	/// <summary>
+	/// Selected target combat context changed (aim point, observation/detection,
+	/// relationship, knowledge, engagement eligibility, or the target itself).
+	/// Bool = semantic/critical edge that must force one G6 refresh.
+	/// </summary>
+	public event Action<bool> SelectedTargetContextChanged;
 	#endregion
 
 	#region Unity Lifecycle
@@ -363,7 +387,17 @@ public sealed class TargetSelector : MonoBehaviour
 		}
 
 		m_LastSelectionTime = Time.time;
-		SelectFromContactsUnguardedAt(_visionOrigin);
+		bool semantic = _force || m_CriticalSelectionPending;
+		m_CriticalSelectionPending = false;
+		m_CurrentSelectionIsCritical = semantic;
+		try
+		{
+			SelectFromContactsUnguardedAt(_visionOrigin);
+		}
+		finally
+		{
+			m_CurrentSelectionIsCritical = false;
+		}
 	}
 
 	/// <summary>Run selection from perceived contacts using ObservationSource origin.</summary>
@@ -761,6 +795,7 @@ public sealed class TargetSelector : MonoBehaviour
 
 		if (changed)
 			SelectedTargetChanged?.Invoke(m_SelectedTarget);
+		PublishSelectedTargetContext(m_CurrentSelectionIsCritical);
 
 		LogSelectionIfNeeded(
 			previousSelected,
@@ -792,6 +827,7 @@ public sealed class TargetSelector : MonoBehaviour
 
 		if (had)
 		{
+			PublishSelectedTargetContext(true);
 			PerfDiagWork.TargetSelectionSwitches++;
 			m_LastSelectionResult = TargetSelectionResultMath.Clear(
 				previousKey,
@@ -1046,6 +1082,71 @@ public sealed class TargetSelector : MonoBehaviour
 		UnitDiagnosticTarget.EmitRelation(this, in relation);
 	}
 
+	private void PublishSelectedTargetContext(bool _semantic)
+	{
+		SelectedTargetContextSnapshot next = CaptureSelectedTargetContext();
+		bool changed = !m_HasLastSelectedContext ||
+		               !ContextEquals(m_LastSelectedContext, next);
+		if (!changed && !_semantic)
+			return;
+
+		m_LastSelectedContext = next;
+		m_HasLastSelectedContext = true;
+		SelectedTargetContextChanged?.Invoke(_semantic);
+	}
+
+	private SelectedTargetContextSnapshot CaptureSelectedTargetContext()
+	{
+		PerceivedContact contact = null;
+		bool hasContact = m_SelectedTarget != null &&
+		                  m_ContactRegistry != null &&
+		                  m_ContactRegistry.TryGetContact(m_SelectedTarget, out contact) &&
+		                  contact != null;
+		if (!hasContact)
+		{
+			return new SelectedTargetContextSnapshot
+			{
+				Target = m_SelectedTarget,
+				HasAimPoint = m_HasSelectedAimPoint,
+				AimPoint = m_SelectedAimPointWorld,
+				Observation = ObservationState.Lost,
+				Detection = DetectionState.Undetected,
+				Relationship = PerceivedRelationship.Unknown,
+				HasKnowledge = false,
+				WorldEngageable = false
+			};
+		}
+
+		return new SelectedTargetContextSnapshot
+		{
+			Target = m_SelectedTarget,
+			HasAimPoint = m_HasSelectedAimPoint,
+			AimPoint = m_SelectedAimPointWorld,
+			Observation = contact.ObservationState,
+			Detection = contact.State,
+			Relationship = contact.Relationship,
+			HasKnowledge = contact.HasKnowledge,
+			WorldEngageable = IsEngageableCached(m_SelectedTarget)
+		};
+	}
+
+	private static bool ContextEquals(
+		in SelectedTargetContextSnapshot _a,
+		in SelectedTargetContextSnapshot _b)
+	{
+		if (_a.Target != _b.Target ||
+		    _a.HasAimPoint != _b.HasAimPoint ||
+		    _a.Observation != _b.Observation ||
+		    _a.Detection != _b.Detection ||
+		    _a.Relationship != _b.Relationship ||
+		    _a.HasKnowledge != _b.HasKnowledge ||
+		    _a.WorldEngageable != _b.WorldEngageable)
+			return false;
+
+		const float aimEpsilon = 0.05f;
+		return (_a.AimPoint - _b.AimPoint).sqrMagnitude <= aimEpsilon * aimEpsilon;
+	}
+
 	private int IndexOfScored(Transform _target)
 	{
 		if (_target == null)
@@ -1074,6 +1175,8 @@ public sealed class TargetSelector : MonoBehaviour
 
 		m_ContactRegistry.ContactsChanged -= HandleContactsChanged;
 		m_ContactRegistry.ContactsChanged += HandleContactsChanged;
+		m_ContactRegistry.CriticalContactsChanged -= HandleCriticalContactsChanged;
+		m_ContactRegistry.CriticalContactsChanged += HandleCriticalContactsChanged;
 	}
 
 	private void UnbindContactRegistryEvents()
@@ -1081,11 +1184,22 @@ public sealed class TargetSelector : MonoBehaviour
 		if (m_ContactRegistry == null)
 			return;
 		m_ContactRegistry.ContactsChanged -= HandleContactsChanged;
+		m_ContactRegistry.CriticalContactsChanged -= HandleCriticalContactsChanged;
 	}
 
 	private void HandleContactsChanged()
 	{
+		// A critical raise is followed by CriticalContactsChanged in the same
+		// event; let it own the single forced selection pass.
+		if (m_ContactRegistry != null && m_ContactRegistry.LastContactsChangeWasCritical)
+			return;
 		RequestSelection(false);
+	}
+
+	private void HandleCriticalContactsChanged()
+	{
+		m_CriticalSelectionPending = true;
+		RequestSelection(true);
 	}
 
 	private ContactSelectionPolicy BuildPolicy()

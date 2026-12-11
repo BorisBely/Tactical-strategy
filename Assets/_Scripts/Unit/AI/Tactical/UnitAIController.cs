@@ -51,6 +51,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	private IPerceivedContactRegistry m_Registry;
 	private AIPerceptionSensor m_Sensor;
+	private TargetSelector m_TargetSelector;
+	private bool m_TargetSelectorResolved;
 	private AIPerceptionFrame m_Perception = AIPerceptionFrame.Empty;
 	private bool m_UseInjectedFrame;
 	private bool m_PerceptionDirty = true;
@@ -58,7 +60,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private UnitAIAction m_Action = UnitAIAction.None;
 	private Transform m_EngageTarget;
 	private bool m_HasHostileVisible;
-	private UseOfForceLevel m_UseOfForceLevel = UseOfForceLevel.SelfDefense;
+	private UseOfForceLevel m_UseOfForceLevel = UseOfForceLevel.MissionCombat;
 	private bool m_ImmediateThreat;
 	private ForcePermission m_LastForcePermission;
 	private bool m_SearchNavigationIssued;
@@ -102,11 +104,6 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private float m_LastHostileVisibleAt = float.NegativeInfinity;
 	private string m_PendingAiTransitionReason;
 	private bool m_WorldBound;
-	private int m_DebugHopLogs;
-	private int m_DebugCoverLogs;
-	private int m_DebugAcquireLogs;
-	private float m_DebugHopLogAt;
-	private float m_DebugAcquireLogAt = -1f;
 	private readonly ReadinessController m_Readiness = new ReadinessController();
 	private readonly ThreatDirectionController m_ThreatDirection = new ThreatDirectionController();
 	private bool m_ReadinessBound;
@@ -263,6 +260,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 		RegisterHandlers();
 		TryAutoBindPerception();
+		m_TargetSelectorResolved = TryGetComponent(out m_TargetSelector);
 		m_State = UnitAIState.Idle;
 		m_Context = UnitAIStateContext.Empty;
 		m_StateTime = 0f;
@@ -636,7 +634,6 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		TacticalMovementDecision decision = m_TacticalMovement.Update(in situation, this);
 		bool zoneHold = IsZoneTacticalRequest && !HasReadyZoneTacticalDestination;
 		Vector3 hop = decision.HasRoute && !zoneHold ? decision.CurrentHop : goal;
-		LogHopDebug(goal, mode, hop, in decision);
 		TryCaptureAcquireLive(hop);
 		return hop;
 	}
@@ -841,7 +838,6 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		}
 
 		TacticalArrivalDecision decision = m_TacticalMovement.NotifyTacticalArrival(in sit, this);
-		LogAcquireDebug(in sit, in decision);
 		TryCaptureAcquireDebug(in sit, in decision);
 		bool coverApproach =
 			TacticalArrivalMath.IsTransientAcquireMiss(decision.Reason) &&
@@ -949,16 +945,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			return;
 		TacticalWorld world = TacticalWorld.Find(m_WorldProfile);
 		if (world == null)
-		{
-			// #region agent log
-			AgentDebugNdjson.Write(
-				"B",
-				"UnitAIController.TryBindTacticalWorld",
-				"no world",
-				"{\"hasWorldProfile\":" + (m_WorldProfile != null ? "true" : "false") + "}");
-			// #endregion
 			return;
-		}
 
 		world.EnsureRuntime();
 		m_TacticalWorld = world;
@@ -967,15 +954,6 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			BindCoverOccupancy(world.Occupancy);
 		EnsureCoverPeekBindings();
 		m_WorldBound = true;
-		// #region agent log
-		AgentDebugNdjson.Write(
-			"B",
-			"UnitAIController.TryBindTacticalWorld",
-			"bound",
-			"{\"baked\":" + world.BakedCount +
-			",\"useCover\":" + (m_TacticalProfile != null && m_TacticalProfile.UseCover ? "true" : "false") +
-			",\"mode\":\"" + ResolveMovementMode() + "\"}");
-		// #endregion
 	}
 
 	private static bool IsIsolatedTacticalHarness() => false;
@@ -1097,80 +1075,6 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		}
 
 		m_RouteCoverScratch.Add(_cover);
-	}
-
-	private void LogHopDebug(
-		Vector3 _goal,
-		TacticalMovementMode _mode,
-		Vector3 _hop,
-		in TacticalMovementDecision _decision)
-	{
-		if (m_DebugHopLogs >= 8 && Time.time - m_DebugHopLogAt < 2f)
-			return;
-		m_DebugHopLogs++;
-		m_DebugHopLogAt = Time.time;
-		string hypo = UsesCover() ? "C" : "C";
-		if (HasTacticalRepositionRequest)
-			hypo = "D";
-		// #region agent log
-		AgentDebugNdjson.Write(
-			hypo,
-			"UnitAIController.ResolvePointMovementHop",
-			"hop",
-			"{\"mode\":\"" + _mode +
-			"\",\"useCover\":" + (UsesCover() ? "true" : "false") +
-			",\"reposition\":" + (HasTacticalRepositionRequest ? "true" : "false") +
-			",\"emergency\":" + (HasEmergencyCoverDestination ? "true" : "false") +
-			",\"kind\":\"" + _decision.Kind +
-			"\",\"goalX\":" + _goal.x.ToString("0.0") +
-			",\"goalZ\":" + _goal.z.ToString("0.0") +
-			",\"hopX\":" + _hop.x.ToString("0.0") +
-			",\"hopZ\":" + _hop.z.ToString("0.0") +
-			",\"coverReason\":\"" + m_TacticalCover.Last.Reason + "\"}");
-		// #endregion
-	}
-
-	private void LogAcquireDebug(in TacticalArrivalSituation _situation, in TacticalArrivalDecision _decision)
-	{
-		bool transient = TacticalArrivalMath.IsTransientAcquireMiss(_decision.Reason);
-		if (transient && m_DebugAcquireLogAt >= 0f && Time.time - m_DebugAcquireLogAt < 0.45f)
-			return;
-		m_DebugAcquireLogs++;
-		m_DebugAcquireLogAt = Time.time;
-		Vector3 acquire = _decision.AcquirePosition;
-		Vector3 dest = _decision.MoveDestination.sqrMagnitude > 0.0001f
-			? _decision.MoveDestination
-			: (_situation.HasMoveDestination ? _situation.MoveDestination : acquire);
-		string rem = _situation.HasNavRemaining
-			? _situation.NavRemainingDistance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
-			: "n/a";
-		string agent = _situation.HasAgentPosition
-			? "{\"x\":" + _situation.AgentPosition.x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
-			  ",\"z\":" + _situation.AgentPosition.z.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "}"
-			: "null";
-		// #region agent log
-		AgentDebugNdjson.Write(
-			"E",
-			"UnitAIController.NotifyTacticalArrival",
-			"acquire",
-			"{\"result\":\"" + _decision.Result +
-			"\",\"reason\":\"" + _decision.Reason +
-			"\",\"candidateId\":" + _decision.CandidateId +
-			",\"unitX\":" + _situation.CurrentPosition.x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
-			",\"unitZ\":" + _situation.CurrentPosition.z.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
-			",\"destX\":" + dest.x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
-			",\"destZ\":" + dest.z.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
-			",\"acquireX\":" + acquire.x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
-			",\"acquireZ\":" + acquire.z.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
-			",\"dist\":" + _decision.DistanceMeters.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
-			",\"tol\":" + TacticalArrivalMath.ResolveTolerance(_situation.AcquireToleranceMeters)
-				.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
-			",\"remaining\":\"" + rem +
-			"\",\"navRadius\":" + TacticalArrivalMath.ArrivalRadiusForHop(
-				m_TacticalMovement.CurrentHopRequiresCoverAcquire)
-				.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) +
-			",\"agent\":" + agent + "}");
-		// #endregion
 	}
 
 	private void TryCaptureAcquireLive(Vector3 _hop)
@@ -1439,7 +1343,10 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		m_PerceptionDirty = true;
 		m_HasPerceptionFrame = false;
 		if (m_Registry != null)
+		{
 			m_Registry.ContactsChanged += HandlePerceptionContactsChanged;
+			m_Registry.CriticalContactsChanged += HandlePerceptionCriticalContactsChanged;
+		}
 	}
 
 	private void UnwirePerceptionDirty()
@@ -1447,12 +1354,30 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		if (m_Registry == null)
 			return;
 		m_Registry.ContactsChanged -= HandlePerceptionContactsChanged;
+		m_Registry.CriticalContactsChanged -= HandlePerceptionCriticalContactsChanged;
 	}
 
 	private void HandlePerceptionContactsChanged()
 	{
 		m_PerceptionDirty = true;
 		MarkAiDirty(AIDirtyFlag.Perception);
+	}
+
+	private void HandlePerceptionCriticalContactsChanged()
+	{
+		m_PerceptionDirty = true;
+		MarkAiDirty(AIDirtyFlag.Perception);
+
+		if (!m_UseInjectedFrame &&
+		    m_Sensor != null &&
+		    m_Registry != null &&
+		    m_Registry.PerceptionRevision != m_Sensor.LastBuiltRevision)
+		{
+			m_Sensor.Rebuild();
+		}
+
+		RefreshPerception();
+		ResolveActionImmediate(AIDirtyFlag.Perception);
 	}
 
 	private CombatReadinessController m_CachedCombatReadiness;
@@ -1736,15 +1661,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		if (m_HasHostileVisible)
 			m_LastHostileVisibleAt = Time.time;
 		m_Action = UnitAIActionResolver.Resolve(m_State, in m_Perception);
-		if (m_Action == UnitAIAction.Engage &&
-		    UnitAIActionResolver.TryGetEngageContact(in m_Perception, out AIContactKnowledge knowledge))
-		{
-			m_EngageTarget = knowledge.Target;
-		}
-		else
-		{
-			m_EngageTarget = null;
-		}
+		if (!m_TargetSelectorResolved)
+			m_TargetSelectorResolved = TryGetComponent(out m_TargetSelector);
+		m_EngageTarget = m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
 
 		if (m_Action == UnitAIAction.Engage)
 			PerfDiagWork.NoteAiCombatIntentIssued();
@@ -1902,25 +1821,6 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			in situation,
 			null,
 			this);
-		if (m_DebugCoverLogs < 8)
-		{
-			m_DebugCoverLogs++;
-			int candidateCount = m_TacticalCover.LastCandidates != null ? m_TacticalCover.LastCandidates.Count : 0;
-			// #region agent log
-			AgentDebugNdjson.Write(
-				"D",
-				"UnitAIController.UpdateTacticalCover",
-				"cover tick",
-				"{\"state\":\"" + m_State +
-				"\",\"decision\":\"" + decision.Decision +
-				"\",\"reason\":\"" + decision.Reason +
-				"\",\"hasDest\":" + (decision.HasDestination ? "true" : "false") +
-				",\"selectedId\":" + decision.SelectedCandidateId +
-				",\"candidates\":" + candidateCount +
-				",\"hasTarget\":" + (situation.HasTarget ? "true" : "false") +
-				",\"bound\":" + (m_WorldBound ? "true" : "false") + "}");
-			// #endregion
-		}
 		if (!m_ImmediateThreat)
 			TryCaptureTacticalDebug(in decision);
 		TryCaptureOccupancyDebug();

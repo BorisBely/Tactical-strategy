@@ -143,6 +143,40 @@ public static class IdentityKnowledgeMath
 		return ThreatLevel.Low;
 	}
 
+	/// <summary>
+	/// Combat relationship from the currently observed affiliation cue. Friendly/Neutral
+	/// protection applies before detection; Hostile only after Detected (or with history).
+	/// IdentityConfidence keeps accumulating separately and never gates this relationship.
+	/// </summary>
+	public static void ApplyObservedRelationship(
+		PerceivedContact _contact,
+		ObservableAffiliation _cue,
+		bool _isObserved,
+		bool _detected)
+	{
+		if (_contact == null || !_isObserved)
+			return;
+
+		if (_cue != ObservableAffiliation.Unknown &&
+		    CueConflictsWithCommitted(_contact.Identity, _cue))
+		{
+			_contact.IdentityConfidence = 0f;
+			_contact.Identity = PerceivedIdentity.Unknown;
+			_contact.Relationship = PerceivedRelationship.Unknown;
+		}
+
+		PerceivedIdentity cued = MapCue(_cue);
+		if (cued == PerceivedIdentity.Friendly ||
+		    cued == PerceivedIdentity.Neutral ||
+		    (_detected && cued == PerceivedIdentity.Hostile))
+		{
+			_contact.Relationship = ResolveRelationship(cued);
+		}
+
+		float distance = Mathf.Sqrt(Mathf.Max(0f, _contact.LastObservation.DistanceSq));
+		_contact.Threat = EvaluateThreat(_contact.Relationship, distance);
+	}
+
 	public static void ApplyToContact(
 		PerceivedContact _contact,
 		bool _isObserved,

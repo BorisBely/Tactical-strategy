@@ -37,6 +37,12 @@ public static class VisionLodMath
 		    _context.HasQueuedDetailDue)
 			return VisionScanTier.Detail;
 
+		// Acquisition Watch: an opponent is already inside perception range, so
+		// run the cheap Range/FOV pass at the short fixed cadence instead of the
+		// Idle/Cheap chain. No LOS or ApplyVisionFrame happens on this tier.
+		if (_context.HasOpponentInPerceptionRange)
+			return VisionScanTier.RangeFov;
+
 		if (_context.SecondsSinceLastDetailScan >= Mathf.Max(0.05f, _context.DiscoverIntervalSeconds))
 			return VisionScanTier.RangeFov;
 
@@ -117,6 +123,7 @@ public struct VisionLodObserverContext
 	public bool HasSelectedTarget;
 	public bool HasRecentlyLostContact;
 	public bool HasQueuedDetailDue;
+	public bool HasOpponentInPerceptionRange;
 	public float SecondsSinceLastDetailScan;
 	public float SecondsSinceLastMembershipScan;
 	public float DiscoverIntervalSeconds;

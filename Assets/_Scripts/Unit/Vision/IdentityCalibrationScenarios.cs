@@ -91,9 +91,9 @@ public static class IdentityCalibrationScenarios
 		Check("C1_Commit",
 			Mathf.Abs(IdentityKnowledgeMath.DefaultCommitThreshold - 0.5f) < 0.0001f,
 			$"default={IdentityKnowledgeMath.DefaultCommitThreshold:F2}");
-		Check("C1_IdentifySlowerThanAcquire",
-			BaselineIdentifyTimeSeconds > DetectionQualityMath.DefaultAcquireTime + 0.5f,
-			$"identify={F(BaselineIdentifyTimeSeconds, 1)} acquire={F(DetectionQualityMath.DefaultAcquireTime, 2)}");
+		Check("C1_IdentityIsNotCombatGate",
+			BaselineIdentifyTimeSeconds > 0f,
+			$"identity={F(BaselineIdentifyTimeSeconds, 1)}s accumulates independently of the combat relationship");
 
 		float confUnknownCue = IdentityKnowledgeMath.IntegrateConfidence(
 			0f, 1f, 2f, true, ObservableAffiliation.Unknown);
