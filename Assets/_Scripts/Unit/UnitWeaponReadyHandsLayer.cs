@@ -1546,9 +1546,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 		bool poseChanged = previousPose != m_EffectivePose;
 
-		if ((modeChanged || poseChanged) && m_WeaponReloadController != null && m_WeaponReloadController.IsReloadBusy)
-			m_WeaponReloadController.SyncAimReloadClipForWeaponReadyChange();
-
 		if (m_EffectivePose.CanFireFromPose() && _forceWalkIfNeeded && IsFastMoveModeNow())
 		{
 			LogPoseTransition(
@@ -1578,6 +1575,12 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		}
 
 		PushAnimatorPoseParameters();
+
+		// The reload layer variant must follow the pose target: the blended animator
+		// WeaponReady bool can lag behind the input that started this transition.
+		if ((modeChanged || poseChanged) && m_WeaponReloadController != null && m_WeaponReloadController.IsReloadBusy)
+			m_WeaponReloadController.SyncAimReloadClipForWeaponReadyChange(
+				m_IsPeacefulNotReady ? false : m_WantedMode != WeaponPoseMode.LowReady);
 	}
 
 	private void NotifyPoseConsumers()

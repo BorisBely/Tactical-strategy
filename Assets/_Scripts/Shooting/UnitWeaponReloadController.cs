@@ -54,6 +54,9 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 	private const float c_ReloadClipSampleRate = 30f;
 	/// <summary>UI install-only: начало фазы вставки (кадр 40 в DCC / в клипе перезарядки).</summary>
 	private const int c_UiInstallOnlyReloadStartFrame = 40;
+	/// <summary>Manual bolt has a different starting grip; never snap into it from the aim pose.</summary>
+	private const float c_ManualBoltEnterCrossFadeSeconds = 0.14f;
+	private const float c_ManualBoltVariantCrossFadeSeconds = 0.12f;
 	/// <summary>WeaponReady: выход из reload/bolt на Aim_Point в pitch-blend. 0.12 с давало рывок ствола.</summary>
 	private const float c_ReadyReloadExitCrossFadeSeconds = 0.22f;
 	#endregion
@@ -130,6 +133,7 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 	private int m_AimReloadLayerIndex = -1;
 	private int m_MagazineLoadingLayerIndex = -1;
 	private bool m_WasAimReloadBusy;
+	private bool? m_AimReloadWeaponReadyOverride;
 	#endregion
 
 	#region Public Properties
@@ -148,8 +152,10 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 	/// После смены <c>WeaponReady</c> во время перезарядки/затвора: aim↔relaxed парный клип на том же normalizedTime.
 	/// Иначе граф не имеет mid-clip переходов и ломается при старте <c>IsCyclingBolt</c>.
 	/// </summary>
-	public void SyncAimReloadClipForWeaponReadyChange()
+	public void SyncAimReloadClipForWeaponReadyChange(bool? _weaponReadyOverride = null)
 	{
+		if (_weaponReadyOverride.HasValue)
+			m_AimReloadWeaponReadyOverride = _weaponReadyOverride;
 		SyncAimReloadLayerClipVariant();
 	}
 	#endregion
@@ -1655,7 +1661,6 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 		if (_restorePendingMagazineToBag && !m_PendingReplacementMagazine.IsEmpty && m_CharacterInventory != null)
 			m_CharacterInventory.TryAdd(m_PendingReplacementMagazine);
 
-		m_WasAimReloadBusy = false;
 		m_UiMagazineModificationActive = false;
 		m_UiMagazineEjectOnly = false;
 		m_UiMagazineInstallOnly = false;
@@ -1677,6 +1682,7 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 		m_PendingChainedReloadAfterEject = false;
 		m_ChainedReloadTargetSlotIndex = -1;
 		m_ChainedReloadReservedReplacement = default;
+		m_AimReloadWeaponReadyOverride = null;
 		m_BusyState?.SetReasonActive(UnitBusyState.BusyReason.Reload, false);
 		EndBoltActionLeftHandGrip();
 		StopMagazineVisualTransfer();
@@ -1732,8 +1738,13 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 					int targetHash = ResolveAimReloadLayerClipHash(weaponReady, cyclingBolt, m_IsReloadingWeapon, m_IsShellByShellReloadActive, m_IsLoadingLmgBelt);
 					if (targetHash != 0 && !m_Animator.IsInTransition(m_AimReloadLayerIndex))
 					{
-						m_Animator.Play(targetHash, m_AimReloadLayerIndex, 0f);
-						ReloadDbg($"SyncAnimatorState: force-play targetHash={targetHash} from 0 (enteringReload)");
+						// Manual bolt is cross-faded by SyncAimReloadLayerClipVariant below.
+						// A direct Play here snaps the especially different crouch starting grip.
+						if (!cyclingBolt || !UsesManualBoltCycleWeapon())
+						{
+							m_Animator.Play(targetHash, m_AimReloadLayerIndex, 0f);
+							ReloadDbg($"SyncAnimatorState: force-play targetHash={targetHash} from 0 (enteringReload)");
+						}
 					}
 				}
 			}
@@ -1827,7 +1838,7 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 		if (m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Prone)
 			return;
 
-		bool weaponReady = m_Animator.GetBool(s_WeaponReady);
+		bool weaponReady = m_AimReloadWeaponReadyOverride ?? m_Animator.GetBool(s_WeaponReady);
 		bool cyclingBolt = m_IsCyclingBolt || m_BoltPresentationSuppressesFire;
 		bool reloading = m_IsReloadingWeapon;
 
@@ -1847,8 +1858,33 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 
 		bool currentIsReloadClip = currentHash == s_AimReloadStateHash || currentHash == s_AimRelaxedReloadStateHash ||
 		                           currentHash == s_AimShellReloadStateHash || currentHash == s_AimRelaxedShellReloadStateHash;
+		bool currentIsBoltClip = currentHash == s_AimBoltStateHash || currentHash == s_AimRelaxedBoltStateHash ||
+		                         currentHash == s_AimBoltAkStateHash || currentHash == s_AimRelaxedBoltAkStateHash ||
+		                         currentHash == s_AimBoltActionStateHash || currentHash == s_AimRelaxedBoltActionStateHash ||
+		                         currentHash == s_CrouchAimBoltActionStateHash;
 
-		if (cyclingBolt && (UsesManualBoltCycleWeapon() || UsesAkStyleBoltCycleWeapon()))
+		if (cyclingBolt && UsesManualBoltCycleWeapon())
+		{
+			// Ready/stance variants share the action phase. Restarting at zero here
+			// caused visible repeats; cross-fading also smooths the initial grip.
+			// CrossFadeInFixedTime expects seconds, so convert the normalized phase.
+			float startSeconds = 0f;
+			if (currentIsBoltClip)
+			{
+				AnimatorClipInfo[] clips = m_Animator.GetCurrentAnimatorClipInfo(m_AimReloadLayerIndex);
+				float length = clips != null && clips.Length > 0 && clips[0].clip != null
+					? clips[0].clip.length
+					: 0f;
+				startSeconds = normalizedTime * length;
+			}
+			float duration = currentIsBoltClip
+				? c_ManualBoltVariantCrossFadeSeconds
+				: c_ManualBoltEnterCrossFadeSeconds;
+			m_Animator.CrossFadeInFixedTime(targetHash, duration, m_AimReloadLayerIndex, startSeconds);
+			return;
+		}
+
+		if (cyclingBolt && UsesAkStyleBoltCycleWeapon())
 		{
 			m_Animator.Play(targetHash, m_AimReloadLayerIndex, 0f);
 			return;
@@ -1864,10 +1900,6 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 			return;
 		}
 
-		bool currentIsBoltClip = currentHash == s_AimBoltStateHash || currentHash == s_AimRelaxedBoltStateHash ||
-		                         currentHash == s_AimBoltAkStateHash || currentHash == s_AimRelaxedBoltAkStateHash ||
-		                         currentHash == s_AimBoltActionStateHash || currentHash == s_AimRelaxedBoltActionStateHash ||
-		                         currentHash == s_CrouchAimBoltActionStateHash;
 		bool targetIsBoltClip = cyclingBolt;
 
 		if (!currentIsReloadClip && !currentIsBoltClip)
@@ -2033,7 +2065,13 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 	/// </summary>
 	private void CrossFadeAimLayerToPitchBlendIfReady()
 	{
-		if (m_Animator == null || !m_Animator.GetBool(s_WeaponReady))
+		if (m_Animator == null)
+			return;
+
+		int stance = m_Animator.GetInteger(s_Stance);
+		// Crouch has one aim bolt clip for both ready and relaxed. Standing
+		// relaxed keeps its existing relaxed-idle route.
+		if (stance != (int)LocomotionStance.Crouch && !m_Animator.GetBool(s_WeaponReady))
 			return;
 
 		if (m_AimReloadLayerIndex < 0)
@@ -2041,7 +2079,6 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 		if (m_AimReloadLayerIndex < 0)
 			return;
 
-		int stance = m_Animator.GetInteger(s_Stance);
 		int hash = stance == (int)LocomotionStance.Crouch
 			? s_CrouchAimPitchBlendStateHash
 			: s_AimPitchBlendStateHash;

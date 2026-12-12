@@ -96,6 +96,99 @@ public sealed class SampleSceneSmokeTest
 	}
 
 	[UnityTest]
+	[Category("CombatFireRegression")]
+	public IEnumerator ManualBoltCycle_Crouch_UsesPresentationCrossFades(
+		[Values("Tune-Bolt762x54R", "Tune-Sniper762")] string _displayName)
+	{
+		SceneManager.LoadScene(k_ScenePath);
+		yield return null;
+		yield return null;
+		WeaponTestRig rig = PrepareWeaponTestRig(_displayName);
+		UnitAnimatorStance stance = rig.Root.GetComponent<UnitAnimatorStance>();
+		UnitWeaponReadyHandsLayer readyHands = rig.Root.GetComponent<UnitWeaponReadyHandsLayer>();
+		Animator animator = rig.Root.GetComponentInChildren<Animator>();
+		Assert.That(stance, Is.Not.Null);
+		Assert.That(readyHands, Is.Not.Null);
+		Assert.That(animator, Is.Not.Null);
+		stance.RequestCrouch();
+		readyHands.SetReadyWanted(true, false);
+		yield return WaitUntil(() => stance.CurrentStance == LocomotionStance.Crouch,
+			_displayName + " crouch stance", 3f);
+		yield return new WaitForSeconds(0.35f);
+
+		PrepareDirectShot(rig);
+		Assert.That(rig.Fire.TryFireSingleShot(), Is.EqualTo(WeaponShotAttemptResult.Success));
+		Assert.That(rig.Reload.IsCyclingBolt, Is.True);
+		int layer = animator.GetLayerIndex(UnitWeaponReloadController.AimReloadLayerName);
+		Assert.That(layer, Is.GreaterThanOrEqualTo(0));
+		yield return null;
+		Assert.That(animator.IsInTransition(layer), Is.True,
+			_displayName + " crouch bolt snapped into its different starting grip without a crossfade");
+
+		yield return WaitUntil(() => !rig.Reload.IsReloadBusy,
+			_displayName + " crouch bolt completion", 10f);
+		Assert.That(rig.Runtime.HasRoundInChamber, Is.True);
+		yield return null;
+		Assert.That(animator.IsInTransition(layer), Is.True,
+			_displayName + " crouch bolt exited without a presentation crossfade: " +
+			$"inTransition={animator.IsInTransition(layer)} current={animator.GetCurrentAnimatorStateInfo(layer).shortNameHash} " +
+			$"next={animator.GetNextAnimatorStateInfo(layer).shortNameHash} " +
+			$"cycle={rig.Reload.IsCyclingBolt} busy={rig.Reload.IsReloadBusy} " +
+			$"readyParam={animator.GetBool(UnitAnimatorWeaponMode.ParamWeaponReady)} " +
+			$"effective={readyHands.EffectivePoseState} stance={stance.CurrentStance}");
+	}
+
+	[UnityTest]
+	[Category("CombatFireRegression")]
+	public IEnumerator ManualBoltCycle_ReadyVariantChange_DoesNotRestartClip(
+		[Values("Tune-Bolt762x54R", "Tune-Sniper762")] string _displayName)
+	{
+		SceneManager.LoadScene(k_ScenePath);
+		yield return null;
+		yield return null;
+		WeaponTestRig rig = PrepareWeaponTestRig(_displayName);
+		UnitWeaponReadyHandsLayer readyHands = rig.Root.GetComponent<UnitWeaponReadyHandsLayer>();
+		Animator animator = rig.Root.GetComponentInChildren<Animator>();
+		readyHands.SetReadyWanted(true, false);
+		yield return new WaitForSeconds(0.35f);
+
+		PrepareDirectShot(rig);
+		Assert.That(rig.Fire.TryFireSingleShot(), Is.EqualTo(WeaponShotAttemptResult.Success));
+		int layer = animator.GetLayerIndex(UnitWeaponReloadController.AimReloadLayerName);
+		yield return new WaitForSeconds(0.25f);
+		float before = animator.GetCurrentAnimatorStateInfo(layer).normalizedTime;
+		readyHands.SetReadyWanted(false, false);
+		yield return null;
+		yield return null;
+
+		AnimatorStateInfo current = animator.GetCurrentAnimatorStateInfo(layer);
+		AnimatorStateInfo next = animator.GetNextAnimatorStateInfo(layer);
+		int relaxedBoltHash = Animator.StringToHash("Stand_Relaxed_BoltCycle");
+		bool foundTarget = false;
+		float after = 0f;
+		if (current.shortNameHash == relaxedBoltHash)
+		{
+			foundTarget = true;
+			after = current.normalizedTime;
+		}
+		if (next.shortNameHash == relaxedBoltHash)
+		{
+			foundTarget = true;
+			after = next.normalizedTime;
+		}
+		Assert.That(rig.Reload.IsCyclingBolt, Is.True);
+		Assert.That(foundTarget, Is.True, _displayName +
+			$" relaxed bolt target was not entered: current={current.shortNameHash}, next={next.shortNameHash}, " +
+			$"readyParam={animator.GetBool(UnitAnimatorWeaponMode.ParamWeaponReady)}, effective={readyHands.EffectivePoseState}, " +
+			$"busy={rig.Reload.IsReloadBusy}, inTransition={animator.IsInTransition(layer)}");
+		Assert.That(after, Is.GreaterThanOrEqualTo(before - 0.03f),
+			_displayName + $" ready variant restarted the bolt clip: before={before:F3}, after={after:F3}");
+		yield return WaitUntil(() => !rig.Reload.IsReloadBusy,
+			_displayName + " bolt after ready variant", 10f);
+		Assert.That(rig.Runtime.HasRoundInChamber, Is.True);
+	}
+
+	[UnityTest]
 	public IEnumerator ManualBoltCycle_ReadyStateChange_KeepsLeftHandHoldIk(
 		[Values("Tune-Bolt762x54R", "Tune-Sniper762")] string _displayName)
 	{
