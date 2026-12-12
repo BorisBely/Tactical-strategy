@@ -1843,9 +1843,50 @@ HUD/trace показывает T0–T7, Q, cue, SelectedTarget, CombatIntent, Ro
 Осталось до полной приёмки плана:
 
 - [ ] development-only trace `T0…T7`, счётчики Detail-ожидания/selection/G6/discipline wake и записанный baseline по сценариям 1v1 / 10v10 / 20v20;
-- [ ] ручные станции R1–R9 в `AIUnitAcceptance` + HUD с Q, cue, SelectedTarget, CombatIntent, RoE, G6, AimProgress и причиной задержки;
+- [ ] ручные станции R1–R9 в `AIUnitAcceptance` + HUD с Q, cue, SelectedTarget, CombatIntent, RoE, G6, AimProgress и причиной задержки; ручная приёмка в игре выполнена 2026-12-11 без отдельной сцены (см. §28.1);
 - [ ] Profiler/benchmark до/после: p95 frame time, GC Alloc, отсутствие Detail starvation и роста physics-запросов;
 - [ ] полный прогон всех PlayMode-классов, включая длительный `FacingBoneMatrixDiagnosticsTests`;
 - [ ] разобрать известные baseline-падения `SquadCombatTests` (3), `WeaponEngagementPosePlayModeTests` (4), `FastMoveReadyPlayModeTests` (2–3) либо зафиксировать их как принятый долг;
 - [ ] опционально: отдельная сцена `AIUnitAutotestArena` и PlayMode-тесты cover/zone (сейчас EditMode + существующая `TestArena` + `AIUnitPlayModeTestKit`);
 - [ ] финальная очистка комментариев/ожиданий после приёмки и подтверждение, что второго боевого пайплайна нет.
+
+### 28.1. Ручная приёмка и фикс фризов 2026-12-11
+
+Пользователь провёл ручную приёмку в SampleScene в Editor. Функционально приёмка пройдена; единственное замечание — частые фризы на несколько секунд.
+
+Найдено и исправлено:
+
+- `MCPForUnity.AutoStartOnLoad=1`, при этом локальный HTTP-сервер не запускался: старт Editor/domain reload проходил через таймаут и писал ошибки со `StackTrace`. Auto-start выключен в EditorPrefs; сам пакет MCP не удалён;
+- в PlayerPrefs был включён консольный `MovementTrace.Enabled=1`: маршрутные события писали `Debug.Log` в Console на каждое событие. Это старая диагностика, не игровая логика; консольный вывод ограничен бюджетом (файловый лог не затронут);
+- `AICommandOwnershipGuard` в Editor/Development Build строил `StackTrace` на каждый выстрел, nav-приказ и rebuild восприятия. Диагностика переведена в opt-in (`CallStackDiagnosticsEnabled`, по умолчанию выключена);
+- Watch-планирование больше не сканирует 360° на 5 Гц при любом противнике в радиусе: короткий Watch 0.2 с остаётся для противника в coarse-FOV, вне конуса используется обычный Discovery-интервал.
+
+Статус проверки: полная сборка `_Scripts` через Roslyn (1093 файла) — 0 ошибок; точечные Unity-тесты (`VisionAcquisitionSchedulingPolicyTests`, `DetectionReactionMathTests`, `CombatReactionPolicyTests`, `CombatReactionTimingPlayModeTests`) зелёные; замеры 1v1/10v10 — §28.3. Полный PlayMode и `FacingBoneMatrixDiagnosticsTests` по решению пользователя не запускаются; тяжёлые наборы остаются принятым долгом.
+
+### 28.2. Уточнение реакции, прицеливания и серий 2026-12-11
+
+Мгновенное первичное распознавание при Q ≥ 0,70 заменено коротким человеческим интервалом. При Attention = 1 время непрерывного наблюдения нового контакта: Q ≥ 0,70 — 0,18 с; Q = 0,55 — 0,32 с; Q = 0,40 — 0,60 с; Q = 0,30 — 1,00 с; чуть выше порога Q = 0,25 — до 1,40 с. Attention сокращает интервал, но не ниже 0,12 с. Повторное появление цели с `HasDetectionHistory` остаётся мгновенным.
+
+Пока новый наблюдаемый контакт находится в `Detecting`, `UnitVision` удерживает Detail/Combat-планирование: незавершённое распознавание не должно попадать в медленный LOD и зависеть от случайной паузы сканирования.
+
+Паузы между сериями LMG/Heavy увеличены: Close 0,25–0,55 с; Near 0,30–0,65 с; Mid 0,40–0,80 с; Far 0,55–1,00 с; VeryFar 0,75–1,25 с. Явный Full Auto удлиняет серию до применения лимита прогнозируемого смещения отдачи, поэтому больше не обходит этот лимит.
+
+В горячих путях убраны лишние операции: baked-прицеливание не фильтрует модули и не рассчитывает fallback-кривые; проверка ствола повторно не строит контекст видимой цели; `UnitWeaponFireController` кэширует `DetectionProcessor` и `UnitAIController` вместо `TryGetComponent` при построении контекста выстрела.
+
+Обновлены соответствующие EditMode/PlayMode-ожидания. `git diff --check` прошёл; отдельная сборка недоступна без `dotnet`/`csc`/`msbuild`, а повторный запуск Unity-тестов и Profiler/benchmark после этой настройки ещё не выполнялись.
+
+### 28.3. Замер реакции 1v1 / 10v10 2026-12-12
+
+Сцена: `TestArena`, PlayMode, batchmode. Дистанция 20 м, M4, оружие в HipFire, юниты обездвижены, LOD принудительно боевой, у каждого стрелка назначен свой приоритетный противник. T0 — первый кадр после спавна. Три прогона на сценарий. Результаты: `WorkingFiles/ReactionMeasurement/reaction_measurement_*_run*.json`.
+
+| Метрика от T0 | 1v1 (3 прогона) | 10v10 (30 строк, 3 прогона) |
+|---|---|---|
+| Detected | 0.396–0.438, медиана 0.438 | 0.473–0.747, медиана 0.633 |
+| G6 Aim/Fire | 0.501 | 0.473–0.850, медиана 0.654 |
+| Поза Aiming | 0.547–0.589, медиана 0.589 | 0.484–0.873, медиана 0.633 |
+| Первый выстрел | 0.641–0.647, медиана 0.641 | 0.484–1.269, медиана 0.841 |
+| Detected → выстрел | 0.203–0.250, медиана 0.203 | 0–0.788, медиана 0.101 |
+
+В 10v10 первый выстрел в бою: 0.484 / 0.488 / 0.488 с по прогонам; выстрелили 10/10 юнитов в каждом прогоне. Выбор цели в группе перекрёстный (15/30 строк стреляли не по «своему» противнику) — это реальное поведение фокусировки/гистерезиса, а не ошибка замера.
+
+Проверки после изменения: EditMode `VisionAcquisitionSchedulingPolicyTests|DetectionReactionMathTests|CombatReactionPolicyTests` — 38/38; PlayMode `CombatReactionTimingPlayModeTests` — 3/3; `CombatReactionMeasurementPlayModeTests` — 2/2 в каждом из трёх прогонов. Полный PlayMode и `FacingBoneMatrixDiagnosticsTests` не запускались по решению пользователя.

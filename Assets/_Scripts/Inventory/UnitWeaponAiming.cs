@@ -315,6 +315,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	private WeaponVisualRecoilApplicator m_VisualRecoilApplicator;
 	private AnimatorHandIk m_HandIk;
 	private WeaponGripResolver m_GripResolver;
+	private UnitPresentationHub m_PresentationHub;
 	#endregion
 
 	#region Unity Lifecycle
@@ -460,7 +461,9 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		if (PerformanceIsolation.DisableAnimationIk)
 			return;
 		FadeStationaryAimOverlay();
-		UnitPresentationHub hub = UnitPresentationHub.Ensure(gameObject);
+		if (m_PresentationHub == null)
+			m_PresentationHub = UnitPresentationHub.Ensure(gameObject);
+		UnitPresentationHub hub = m_PresentationHub;
 		if (hub != null && !hub.TryBeginAim())
 			return;
 		if (IsBlockedByRagdoll())

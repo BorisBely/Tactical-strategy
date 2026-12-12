@@ -22,13 +22,16 @@ public static class VisionAcquisitionSchedulingPolicy
 		bool _hasAnyOpponent,
 		float _nearestOpponentDistanceSq,
 		float _perceptionRangeSq,
-		VisionFrequencyBand _band)
+		VisionFrequencyBand _band,
+		bool _hasOpponentInCoarseFov = true)
 	{
 		if (!_hasAnyOpponent)
 			return false;
 		if (_band == VisionFrequencyBand.Far)
 			return false;
 		if (_perceptionRangeSq <= 0f)
+			return false;
+		if (!_hasOpponentInCoarseFov)
 			return false;
 		return _nearestOpponentDistanceSq <= _perceptionRangeSq;
 	}

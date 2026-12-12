@@ -301,12 +301,6 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour, IUnitWeapon
 			return m_CachedAimBaseSeconds;
 		}
 
-		WeaponAttachmentDefinition[] filtered = WeaponPoseAutoCapabilityBaker.FilterAttachments(attachments, includeOptics);
-
-		float weaponAimTimeSeconds = WeaponDistanceAimEvaluator.GetRequiredAimTimeSeconds(
-			weaponDefinition,
-			filtered,
-			distance);
 		float poseDistanceAimMult = WeaponPoseDistanceCurves.GetAimTimeMultiplier(pose, distance);
 
 		float seconds;
@@ -326,6 +320,14 @@ public sealed class UnitWeaponAimProgressController : MonoBehaviour, IUnitWeapon
 		}
 		else
 		{
+			// Fallback only: the baked path above must not filter attachments or evaluate
+			// unused curves (filtering can allocate when optics are excluded from HipFire).
+			WeaponAttachmentDefinition[] filtered =
+				WeaponPoseAutoCapabilityBaker.FilterAttachments(attachments, includeOptics);
+			float weaponAimTimeSeconds = WeaponDistanceAimEvaluator.GetRequiredAimTimeSeconds(
+				weaponDefinition,
+				filtered,
+				distance);
 			float poseScale = pose.IsHipFireHold() ? 0.55f : 1f;
 			seconds = weaponAimTimeSeconds * unitMultiplier * individualMultiplier * conditionMultiplier * postureMult * poseScale * poseDistanceAimMult;
 			seconds = ApplyLaserAimTime(seconds, pose, attachments, distance, _cacheIncludesAimingLaser: false);

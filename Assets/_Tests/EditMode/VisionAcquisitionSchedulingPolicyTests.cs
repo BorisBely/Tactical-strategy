@@ -82,8 +82,29 @@ public sealed class VisionAcquisitionSchedulingPolicyTests
 	public void RepeatedCoarsePass_DoesNotScheduleExtraFollowUpByItself()
 	{
 		Assert.That(VisionAcquisitionSchedulingPolicy.ShouldUseWatch(
-			true, 100f, 22500f, VisionFrequencyBand.Normal), Is.True);
+			true, 100f, 22500f, VisionFrequencyBand.Normal, true), Is.True);
 		Assert.That(VisionAcquisitionSchedulingPolicy.ShouldScheduleImmediateFollowUp(false), Is.False);
+	}
+
+	[Test]
+	public void OpponentOutsideCoarseFov_DoesNotEarnWatch()
+	{
+		Assert.That(VisionAcquisitionSchedulingPolicy.ShouldUseWatch(
+			true, 100f, 22500f, VisionFrequencyBand.Normal, false), Is.False);
+	}
+
+	[Test]
+	public void OpponentInCoarseFov_StillEarnsWatch()
+	{
+		Assert.That(VisionAcquisitionSchedulingPolicy.ShouldUseWatch(
+			true, 100f, 22500f, VisionFrequencyBand.Combat, true), Is.True);
+	}
+
+	[Test]
+	public void FarBand_NeverEarnsWatchEvenInsideFov()
+	{
+		Assert.That(VisionAcquisitionSchedulingPolicy.ShouldUseWatch(
+			true, 100f, 22500f, VisionFrequencyBand.Far, true), Is.False);
 	}
 
 	[Test]

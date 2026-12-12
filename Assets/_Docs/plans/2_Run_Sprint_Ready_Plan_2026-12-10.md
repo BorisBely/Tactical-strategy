@@ -961,7 +961,7 @@ Unity.exe -batchmode -projectPath "D:\UnityProjects\My project 001" -runTests -t
 
 ### 22.2. Осталось
 
-1. **Ручная приёмка §17** (18 сценариев) в Editor/игре: фиксировать tier, ammo, EffectivePose, WantedMode, exit reason и fireGate; проверить Sprint-линию, скорости, группу и Console на отсутствие CONFLICT/gate-спама.
+1. **Ручная приёмка §17** (18 сценариев) в Editor/игре: выполнена пользователем 2026-12-11 вместе с общей ручной приёмкой; отдельный прогон не требуется.
 2. **Производительность §15**: baseline + fast-move Profiler/counters, минимум 3 повтора, p95, GC Alloc, `navSetDestination`/`navResetPath`/`navPathQueries`, число Physics/LOS/LOF, 0 path recalculation на tier-only. `PerfBenchRunner` уже даёт Idle/Move/Combat/AiCombat и JSON с p50/p95/GC/PerfDiag; для полного §15 нужен отдельный fast-сценарий (Run↔Sprint, ready/fire interrupt, группа) либо ручной Profiler-прогон. Wall-clock assertions в автотесты не добавлять.
 3. **Проверка в Editor, не только batchmode**: presentation/aim/IK, `FacingBoneMatrixDiagnosticsTests`, визуальный fast-lock и таблица §17.
 4. **Финальная ручная визуальная проверка**: отсутствие лишних NotReady→HipFire→Aiming цепочек, корректный Sprint-clip/линия, поведение группы после tier-only смены.

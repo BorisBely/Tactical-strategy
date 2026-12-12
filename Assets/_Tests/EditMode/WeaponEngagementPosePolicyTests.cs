@@ -550,6 +550,40 @@ public sealed class WeaponEngagementPosePolicyTests
 			"Auto without a target must stay calm HipFire");
 	}
 
+	[Test]
+	public void StationaryNearAim_EvaluatesWithoutDirtyFlagOrCombatOverride()
+	{
+		var input = new PresentationApplyPolicy.IkInput
+		{
+			Alive = true,
+			IkActive = true,
+			Lod = PresentationLodBand.Near,
+			SecondsSinceLastIk = 10f,
+		};
+
+		Assert.That(PresentationApplyPolicy.ShouldEvaluateAim(input), Is.True,
+			"a stationary combat unit must keep updating torso aim without an external combat-relevance flag");
+	}
+
+	[Test]
+	public void StationaryNormalAim_UsesAimClockInsteadOfIkClock()
+	{
+		var input = new PresentationApplyPolicy.IkInput
+		{
+			Alive = true,
+			IkActive = true,
+			Lod = PresentationLodBand.Normal,
+			SecondsSinceLastIk = 10f,
+			SecondsSinceLastAim = 0.04f,
+		};
+
+		Assert.That(PresentationApplyPolicy.ShouldEvaluateAim(input), Is.False,
+			"Normal LOD must respect its own 0.08 s aim interval");
+		input.SecondsSinceLastAim = 0.09f;
+		Assert.That(PresentationApplyPolicy.ShouldEvaluateAim(input), Is.True,
+			"frequent hand IK updates must not replace the aim timestamp");
+	}
+
 	private void SetManual(WeaponPoseState _pose, bool _hold)
 	{
 		m_ManualPose = _pose;

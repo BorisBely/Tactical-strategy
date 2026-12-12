@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
@@ -75,6 +75,7 @@ public sealed class SquadCombatTests
 	}
 
 	[UnityTest]
+	[Category("CombatFireRegression")]
 	public IEnumerator LeftHandIk_HoldsGrip_AndFollowsMovedTarget()
 	{
 		EnemyPair pair = SpawnFaceoff();
@@ -589,6 +590,77 @@ public sealed class SquadCombatTests
 		yield return WaitUntil(() => !pair.Shooter.Reload.IsReloadingWeapon, "reload finish", 15f);
 
 		Assert.That(MagazineAmmo(pair.Shooter.Runtime), Is.GreaterThan(ammoAfterShots), "mag not refilled by reload");
+	}
+
+	[UnityTest]
+	public IEnumerator StationarySideTarget_TorsoTracksWithoutForcedPresentation()
+	{
+		EnemyPair pair = SpawnFaceoff();
+		pair.ShooterRoot.transform.position = Vector3.zero;
+		pair.ShooterRoot.transform.rotation = Quaternion.identity;
+		pair.EnemyRoot.transform.position = Quaternion.Euler(0f, 20f, 0f) * Vector3.forward * 10f;
+		Vector3 aimPoint = pair.EnemyRoot.transform.position + Vector3.up * 1.2f;
+		pair.Shooter.Selector.SetSelectedTargetForDiagnostics(pair.Enemy.transform, aimPoint);
+		pair.Shooter.Selector.enabled = false;
+		UnitWeaponFireDisciplineController discipline =
+			pair.ShooterRoot.GetComponent<UnitWeaponFireDisciplineController>();
+		if (discipline != null)
+			discipline.enabled = false;
+
+		UnitPresentationHub hub = pair.ShooterRoot.GetComponent<UnitPresentationHub>() ??
+		                          UnitPresentationHub.Ensure(pair.ShooterRoot);
+		hub.SetForcePresentation(false);
+		hub.SetLodOverride(PresentationLodBand.Near, true);
+		hub.RegisterWithScheduler();
+		UnitSpineHorizontalAim spine = pair.ShooterRoot.GetComponent<UnitSpineHorizontalAim>();
+		Assert.That(spine, Is.Not.Null);
+
+		yield return new WaitForSeconds(1.5f);
+
+		Assert.That(Mathf.Abs(Mathf.DeltaAngle(spine.CurrentAbsorbedYawDegrees, 20f)), Is.LessThan(3f),
+			"stationary torso stopped tracking a side target; root yaw=" +
+			pair.ShooterRoot.transform.eulerAngles.y + ", spine yaw=" + spine.CurrentAbsorbedYawDegrees);
+	}
+
+	[UnityTest]
+	public IEnumerator StationaryNormalLod_TorsoSmoothingDoesNotSkipFrames()
+	{
+		EnemyPair pair = SpawnFaceoff();
+		pair.ShooterRoot.transform.position = Vector3.zero;
+		pair.ShooterRoot.transform.rotation = Quaternion.identity;
+		pair.EnemyRoot.transform.position = Quaternion.Euler(0f, 20f, 0f) * Vector3.forward * 10f;
+		pair.Shooter.Selector.SetSelectedTargetForDiagnostics(
+			pair.Enemy.transform, pair.EnemyRoot.transform.position + Vector3.up * 1.2f);
+		pair.Shooter.Selector.enabled = false;
+		UnitWeaponFireDisciplineController discipline =
+			pair.ShooterRoot.GetComponent<UnitWeaponFireDisciplineController>();
+		if (discipline != null)
+			discipline.enabled = false;
+
+		UnitPresentationHub hub = pair.ShooterRoot.GetComponent<UnitPresentationHub>() ??
+		                          UnitPresentationHub.Ensure(pair.ShooterRoot);
+		hub.SetForcePresentation(false);
+		hub.SetLodOverride(PresentationLodBand.Normal, true);
+		hub.RegisterWithScheduler();
+		UnitSpineHorizontalAim spine = pair.ShooterRoot.GetComponent<UnitSpineHorizontalAim>();
+		Assert.That(spine, Is.Not.Null);
+
+		// Exclude initial pose acquisition; measure only steady-state persistent smoothing.
+		yield return null;
+		yield return null;
+		float previousYaw = spine.CurrentAbsorbedYawDegrees;
+		int skippedFrames = 0;
+		for (int frame = 0; frame < 20; frame++)
+		{
+			yield return null;
+			float currentYaw = spine.CurrentAbsorbedYawDegrees;
+			if (Mathf.Abs(Mathf.DeltaAngle(previousYaw, currentYaw)) < 0.0001f)
+				skippedFrames++;
+			previousYaw = currentYaw;
+		}
+
+		Assert.That(skippedFrames, Is.Zero,
+			"persistent torso smoothing is restarted by the shared aim throttle; skipped=" + skippedFrames);
 	}
 
 	/// <summary>

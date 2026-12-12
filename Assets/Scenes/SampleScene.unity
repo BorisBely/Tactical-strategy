@@ -31769,6 +31769,7 @@ MonoBehaviour:
       m_BagItems:
       - {fileID: 11400000, guid: 51299ded008f2d24ca946bdda05078cf, type: 2}
       - {fileID: 11400000, guid: c11fb942d0dc0fc4ebc5848e38bb5319, type: 2}
+      - {fileID: 11400000, guid: c11fb942d0dc0fc4ebc5848e38bb5319, type: 2}
       - {fileID: 11400000, guid: b2e3d4c5b6a9789090ab1cd2ef30456a, type: 2}
       - {fileID: 11400000, guid: b2e3d4c5b6a9789090ab1cd2ef30456a, type: 2}
       - {fileID: 11400000, guid: 667d4df0d0f23c44ca3566ea9fa65612, type: 2}
@@ -31792,6 +31793,7 @@ MonoBehaviour:
       m_BackItem: {fileID: 11400000, guid: 7ff0254a638a0b14ea32b399f13ce67d, type: 2}
       m_BagItems:
       - {fileID: 11400000, guid: 51299ded008f2d24ca946bdda05078cf, type: 2}
+      - {fileID: 11400000, guid: e7261b35fe5bec84b805b37daf26f5c0, type: 2}
       - {fileID: 11400000, guid: e7261b35fe5bec84b805b37daf26f5c0, type: 2}
       - {fileID: 11400000, guid: 8a5e9e7e302baa64bab5e643797a1113, type: 2}
       - {fileID: 11400000, guid: 8a5e9e7e302baa64bab5e643797a1113, type: 2}

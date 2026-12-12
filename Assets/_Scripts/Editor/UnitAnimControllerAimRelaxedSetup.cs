@@ -52,6 +52,7 @@ public static class UnitAnimControllerAimRelaxedSetup
 	private const string c_AimBolt = "Stand_CyclingBolt";
 	private const string c_AimBoltAk = "Stand_CyclingBolt_AK";
 	private const string c_AimBoltAction = "Stand_Aim_BoltCycle";
+	private const string c_CrouchAimBoltAction = "Crouch_Aim_BoltCycle";
 	private const string c_RifleCrouchIdle = "RifleCrouch_Idle";
 	private const string c_RifleCrouchIdleReady = "RifleCrouch_Idle_Ready";
 	private const string c_RelaxedIdle = "Stand_Relaxed_Idle";
@@ -68,6 +69,7 @@ public static class UnitAnimControllerAimRelaxedSetup
 	private const string c_ClipRelaxedBoltAk = "Assets/Animations/Rifle/Stand/Stand_Relaxed__CyclingBolt_AK.anim";
 	private const string c_ClipAimBoltAk = "Assets/Animations/Rifle/Stand/Stand_CyclingBolt_AK.anim";
 	private const string c_ClipAimBoltAction = "Assets/Animations/Rifle/Stand/Stand_Aim_BoltCycle.anim";
+	private const string c_ClipCrouchAimBoltAction = "Assets/Animations/Rifle/Crouch/Crouch_BoltCycle.anim";
 	private const string c_ClipRelaxedBoltAction = "Assets/Animations/Rifle/Stand/Stand_Relaxed_BoltCycle.anim";
 	private const string c_ClipRifleCrouchIdleLegacy = "Assets/Animations/Rifle/Crouch/Crouch_Idle_LegacyRifle.anim";
 	private const string c_ClipCrouchAimLegacyPitch = "Assets/Animations/Rifle/Crouch/Crouch_Aim_Idle_LegacyPitch.anim";
@@ -75,7 +77,8 @@ public static class UnitAnimControllerAimRelaxedSetup
 
 	private const string c_EventBoltActionCycleSoundStarted = "AnimationEvent_BoltActionCycleSoundStarted";
 	private const string c_EventFinishWeaponReload = "AnimationEvent_FinishWeaponReload";
-	private const float c_BoltCycleFinishEventTime = 0.6666667f;
+	private const float c_BoltCycleSoundEventNormalizedTime = 0.25f;
+	private const float c_BoltCycleFinishEventNormalizedTime = 0.68333334f;
 
 	private const string c_EventLmgCoverOpenStarted = "AnimationEvent_LmgCoverOpenStarted";
 	private const string c_EventLmgBeltInserted = "AnimationEvent_LmgBeltInserted";
@@ -317,6 +320,7 @@ public static class UnitAnimControllerAimRelaxedSetup
 
 		// Болтовые винтовки: отдельные клипы (вход через Animator.Play из ReloadController).
 		AnimationClip aimBoltActionClip = LoadClip(c_ClipAimBoltAction);
+		AnimationClip crouchAimBoltActionClip = LoadClip(c_ClipCrouchAimBoltAction);
 		AnimationClip relaxedBoltActionClip = LoadClip(c_ClipRelaxedBoltAction);
 		if (aimBoltActionClip != null && relaxedBoltActionClip != null)
 		{
@@ -330,12 +334,12 @@ public static class UnitAnimControllerAimRelaxedSetup
 			RemoveTransition(aimBoltAction, relaxedIdle);
 			RemoveTransition(relaxedBoltAction, relaxedIdle);
 
-			EnsureTransition(aimBoltAction, pitchBlend, 0.22f,
+			EnsureTransition(aimBoltAction, pitchBlend, 0.12f,
 				CondIfNot(c_ParamIsReloading),
 				CondIfNot(c_ParamIsCyclingBolt),
 				CondEquals(c_ParamStance, 0f),
 				CondIf(c_ParamWeaponReady));
-			EnsureTransition(aimBoltAction, crouchPitch, 0.22f,
+			EnsureTransition(aimBoltAction, crouchPitch, 0.12f,
 				CondIfNot(c_ParamIsReloading),
 				CondIfNot(c_ParamIsCyclingBolt),
 				CondEquals(c_ParamStance, 1f));
@@ -358,6 +362,31 @@ public static class UnitAnimControllerAimRelaxedSetup
 				CondIf(c_ParamIsReloading),
 				CondIfNot(c_ParamIsCyclingBolt),
 				CondIfNot(c_ParamWeaponReady));
+
+			if (crouchAimBoltActionClip != null)
+			{
+				EnsureBoltCycleEvents(crouchAimBoltActionClip);
+
+				AnimatorState crouchAimBoltAction =
+					EnsureMotionState(sm, c_CrouchAimBoltAction, crouchAimBoltActionClip);
+				crouchAimBoltAction.speed = aimBoltAction.speed;
+				RemoveDuplicateNamedStates(sm, c_CrouchAimBoltAction, crouchAimBoltAction);
+				RemoveTransition(crouchAimBoltAction, relaxedIdle);
+
+				EnsureTransition(crouchAimBoltAction, pitchBlend, 0.12f,
+					CondIfNot(c_ParamIsReloading),
+					CondIfNot(c_ParamIsCyclingBolt),
+					CondEquals(c_ParamStance, 0f),
+					CondIf(c_ParamWeaponReady));
+				EnsureTransition(crouchAimBoltAction, crouchPitch, 0.12f,
+					CondIfNot(c_ParamIsReloading),
+					CondIfNot(c_ParamIsCyclingBolt),
+					CondEquals(c_ParamStance, 1f));
+				EnsureTransition(crouchAimBoltAction, aimReload, 0.1f,
+					CondIf(c_ParamIsReloading),
+					CondIfNot(c_ParamIsCyclingBolt),
+					CondIf(c_ParamWeaponReady));
+			}
 		}
 
 		EnsureCrouchPitchMiddleClip(crouchPitch, crouchAimLegacyPitchClip);
@@ -612,6 +641,7 @@ public static class UnitAnimControllerAimRelaxedSetup
 		{
 			c_ControllerPath,
 			c_ClipAimBoltAction,
+			c_ClipCrouchAimBoltAction,
 			c_ClipRelaxedBoltAction,
 			c_ClipRifleCrouchIdleLegacy,
 			c_ClipCrouchAimLegacyPitch
@@ -637,21 +667,40 @@ public static class UnitAnimControllerAimRelaxedSetup
 		if (_clip == null)
 			return;
 
-		AnimationEvent[] events =
+		float clipLength = Mathf.Max(0.01f, _clip.length);
+		var events = new List<AnimationEvent>(_clip.events);
+		bool hasSound = false;
+		bool hasFinish = false;
+		for (int i = 0; i < events.Count; i++)
 		{
-			new AnimationEvent
+			if (events[i].functionName == c_EventBoltActionCycleSoundStarted)
+				hasSound = true;
+			else if (events[i].functionName == c_EventFinishWeaponReload)
+				hasFinish = true;
+		}
+
+		if (hasSound && hasFinish)
+			return;
+
+		if (!hasSound)
+		{
+			events.Add(new AnimationEvent
 			{
 				functionName = c_EventBoltActionCycleSoundStarted,
-				time = 0f
-			},
-			new AnimationEvent
+				time = clipLength * c_BoltCycleSoundEventNormalizedTime
+			});
+		}
+
+		if (!hasFinish)
+		{
+			events.Add(new AnimationEvent
 			{
 				functionName = c_EventFinishWeaponReload,
-				time = Mathf.Clamp(c_BoltCycleFinishEventTime, 0f, Mathf.Max(0f, _clip.length))
-			}
-		};
+				time = clipLength * c_BoltCycleFinishEventNormalizedTime
+			});
+		}
 
-		AnimationUtility.SetAnimationEvents(_clip, events);
+		AnimationUtility.SetAnimationEvents(_clip, events.ToArray());
 		EditorUtility.SetDirty(_clip);
 	}
 

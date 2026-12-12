@@ -13,6 +13,7 @@ public static class PresentationApplyPolicy
 		public PresentationLodBand Lod;
 		public PresentationDirtyKind Dirty;
 		public float SecondsSinceLastIk;
+		public float SecondsSinceLastAim;
 		public float IkIntervalSeconds;
 	}
 
@@ -49,12 +50,9 @@ public static class PresentationApplyPolicy
 		if ((_input.Dirty & (PresentationDirtyKind.Aim | PresentationDirtyKind.Weapon |
 		                     PresentationDirtyKind.CombatPose | PresentationDirtyKind.Facing)) != 0)
 			return true;
-		if (_input.CombatRelevant)
-			return _input.IkIntervalSeconds <= 0f ||
-			       _input.SecondsSinceLastIk >= PresentationLodPolicy.AimIntervalSeconds(_input.Lod);
-		if (_input.Moving)
-			return _input.SecondsSinceLastIk >= PresentationLodPolicy.AimIntervalSeconds(_input.Lod);
-		return false;
+		// Aim has its own clock: hand IK runs every frame and must not starve a stationary torso.
+		// Combat and idle units both need continuous target tracking; LOD alone controls the cadence.
+		return _input.SecondsSinceLastAim >= PresentationLodPolicy.AimIntervalSeconds(_input.Lod);
 	}
 
 	public static bool ShouldWriteAnimator(in AnimatorInput _input)

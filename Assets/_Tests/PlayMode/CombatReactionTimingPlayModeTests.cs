@@ -7,9 +7,9 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 /// <summary>
-/// PlayMode contract for the combat reaction chain: a high-quality first observation
-/// must become Detected, Selected and a G6 combat decision without waiting for the
-/// legacy acquire queue or identity commit; losing LOS revokes aim while keeping memory.
+/// PlayMode contract for the combat reaction chain: a high-quality new contact
+/// must become Detected after its short recognition interval, then Selected and G6
+/// without the legacy acquire queue or identity commit; losing LOS revokes aim while keeping memory.
 /// </summary>
 public sealed class CombatReactionTimingPlayModeTests
 {
@@ -154,7 +154,7 @@ public sealed class CombatReactionTimingPlayModeTests
 				yield return null;
 		}
 
-		Assert.That(detected, Is.True, "first observation did not detect");
+		Assert.That(detected, Is.True, "new contact did not complete recognition");
 
 		Vector3 knownPosition = pair.Enemy.transform.position;
 		pair.Enemy.transform.position = new Vector3(0f, 0f, 400f);

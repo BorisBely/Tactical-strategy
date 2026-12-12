@@ -28,7 +28,7 @@ internal static class WeaponVisualRecoilKickScaleTable
 			case "Weapon_AK74UMOD1":
 				return 1.45f;
 			case "Weapon_AK47":
-				return 1.55f;
+				return 1.00f;
 			case "Weapon_AK47_1":
 				return 1.45f;
 			case "Weapon_AK47S":

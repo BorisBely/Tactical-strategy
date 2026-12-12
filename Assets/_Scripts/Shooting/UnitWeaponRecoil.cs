@@ -177,6 +177,7 @@ public sealed class UnitWeaponRecoil : MonoBehaviour
 	public float MaxShotImpulse => m_MaxShotImpulse;
 	public float MaxShotYawDegrees => m_MaxShotYawDegrees;
 	public float ShotImpulse => m_ShotImpulse;
+	public float VisualPunchPitchDegrees => Mathf.Abs(m_CurrentState.punchPitch * m_HandPitch);
 	public float LastAddedVisualImpulse { get; private set; }
 	public float BackScale => m_BackScale;
 	public float UpScale => m_UpScale;

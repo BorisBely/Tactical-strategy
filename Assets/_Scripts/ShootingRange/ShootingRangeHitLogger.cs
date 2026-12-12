@@ -33,12 +33,16 @@ public static class ShootingRangeHitLogger
 		if (_target == null)
 			return;
 
+		Action<ShootingRangeHitRecord> hitRecorded = HitRecorded;
+		if (!LoggingEnabled && hitRecorded == null)
+			return;
+
 		if (!_target.TryEvaluateFaceHitAccuracy(_hit.point, _hit.normal, out ShootingRangeFaceHitAccuracy accuracy))
 			accuracy = default;
 
 		EquippedWeaponTransientState transient =
 			_weaponRuntime != null ? _weaponRuntime.TransientState : null;
-		HitRecorded?.Invoke(new ShootingRangeHitRecord(
+		hitRecorded?.Invoke(new ShootingRangeHitRecord(
 			_target,
 			accuracy,
 			_shotDistanceMeters,
@@ -46,6 +50,9 @@ public static class ShootingRangeHitLogger
 			transient != null ? transient.RecoilShotIndex : 0,
 			_shooterRoot,
 			_weaponRuntime));
+
+		if (!LoggingEnabled)
+			return;
 
 		string unitName = _shooterRoot != null ? _shooterRoot.name : "?";
 		ItemDefinition weaponItem = _equipment != null ? _equipment.EquippedDefinition : null;
@@ -78,9 +85,6 @@ public static class ShootingRangeHitLogger
 		string aimModeLabel = FormatAimModeLabel(selectedAimMode, effectiveAimMode);
 		string accuracyLabel = FormatAccuracyLabel(accuracy);
 		string hitCounterLabel = FormatHitCounterLabel(_target);
-
-		if (!LoggingEnabled)
-			return;
 
 		Debug.Log(
 			$"[Полигон] Попадание | юнит: {unitName} | оружие: {weaponLabel} | модули: {attachmentsLabel} | " +

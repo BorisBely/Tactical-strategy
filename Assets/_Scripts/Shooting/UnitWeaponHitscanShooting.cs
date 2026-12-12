@@ -95,6 +95,7 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 	private readonly HashSet<ProcessedBodyPartHit> m_ProcessedBodyPartHits = new HashSet<ProcessedBodyPartHit>();
 	private readonly Dictionary<DamageableTarget, ShotgunTargetPelletBudget> m_ShotgunPelletBudgets =
 		new Dictionary<DamageableTarget, ShotgunTargetPelletBudget>();
+	private readonly HashSet<ShootingRangeTarget> m_RangeTargetsHitThisShot = new HashSet<ShootingRangeTarget>();
 	private Transform m_IncomingFireAimTarget;
 	private bool m_IncomingFirePublishedThisShot;
 	private bool m_ShotHitEventPublishedThisShot;
@@ -305,6 +306,7 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		StoreDebugAccuracyContext(accuracyContext, recoilOffset);
 
 		m_ShotgunPelletBudgets.Clear();
+		m_RangeTargetsHitThisShot.Clear();
 
 		int projectileCount = Mathf.Max(1, _ammo.ProjectileCount);
 		// Pellets scatter around the same RecoilOffset direction; they do not get a second P-cone.
@@ -337,6 +339,7 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		}
 
 		m_ShotgunPelletBudgets.Clear();
+		m_RangeTargetsHitThisShot.Clear();
 		if (!m_IncomingFirePublishedThisShot)
 		{
 			Transform aimed = m_IncomingFireAimTarget != null
@@ -737,7 +740,8 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 				rangeTarget,
 				_hit,
 				_hit.distance);
-			rangeTarget.TryRegisterHit();
+			if (m_RangeTargetsHitThisShot.Add(rangeTarget))
+				rangeTarget.TryRegisterHit();
 		}
 
 		return new WeaponShotOutcome

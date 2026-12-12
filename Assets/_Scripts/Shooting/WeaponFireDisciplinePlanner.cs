@@ -96,6 +96,15 @@ public static class WeaponFireDisciplinePlanner
 			seriesShots = Mathf.Clamp(seriesShots, 2, Mathf.Max(2, weaponBurst + 1));
 		}
 
+		if (_selectedFireMode == WeaponFireMode.FullAuto &&
+		    effectiveFireMode == WeaponFireMode.FullAuto)
+		{
+			int extended = Mathf.CeilToInt(seriesShots * c_FullAutoSeriesScale);
+			seriesShots = Mathf.Max(seriesShots + 1, extended);
+		}
+
+		// Apply the recoil displacement cap last. Explicit FullAuto may request a longer
+		// series, but must not undo the cap and turn controlled bursts into endless fire.
 		ClampSeriesByPredictedOffset(
 			_weaponDefinition,
 			_attachments,
@@ -106,13 +115,6 @@ public static class WeaponFireDisciplinePlanner
 			band.MaxPauseSeconds,
 			ref seriesShots,
 			ref pauseSeconds);
-
-		if (_selectedFireMode == WeaponFireMode.FullAuto &&
-		    effectiveFireMode == WeaponFireMode.FullAuto)
-		{
-			int extended = Mathf.CeilToInt(seriesShots * c_FullAutoSeriesScale);
-			seriesShots = Mathf.Max(seriesShots + 1, extended);
-		}
 
 		return new WeaponFireDisciplinePlan(
 			_selectedDiscipline,
@@ -334,16 +336,16 @@ public static class WeaponFireDisciplinePlanner
 		return _band switch
 		{
 			WeaponFireDisciplineDistanceBand.Close => Band(
-				8 + extra, 16 + extra, 0.10f, 0.28f, 0.28f, 0.52f, WeaponFireMode.FullAuto),
+				8 + extra, 16 + extra, 0.25f, 0.55f, 0.28f, 0.52f, WeaponFireMode.FullAuto),
 			WeaponFireDisciplineDistanceBand.Near => Band(
-				6 + extra, 14 + extra, 0.14f, 0.40f, 0.40f, 0.68f, WeaponFireMode.FullAuto),
+				6 + extra, 14 + extra, 0.30f, 0.65f, 0.40f, 0.68f, WeaponFireMode.FullAuto),
 			WeaponFireDisciplineDistanceBand.Mid => Band(
-				5 + extra, 12 + extra, 0.22f, 0.55f, 0.55f, 0.82f, WeaponFireMode.FullAuto),
+				5 + extra, 12 + extra, 0.40f, 0.80f, 0.55f, 0.82f, WeaponFireMode.FullAuto),
 			WeaponFireDisciplineDistanceBand.Far => Band(
 				economy ? 3 : 4, economy ? 6 : 8 + extra / 2,
-				0.35f, 0.75f, 0.70f, 0.92f, WeaponFireMode.FullAuto),
+				0.55f, 1.00f, 0.70f, 0.92f, WeaponFireMode.FullAuto),
 			_ => Band(
-				3, 6 + extra / 2, 0.50f, 1.00f, 0.85f, 1.00f,
+				3, 6 + extra / 2, 0.75f, 1.25f, 0.85f, 1.00f,
 				economy ? WeaponFireMode.Burst : WeaponFireMode.FullAuto)
 		};
 	}

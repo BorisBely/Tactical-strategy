@@ -106,6 +106,7 @@ public sealed class UnitPresentationHub : MonoBehaviour
 			Lod = m_LodBand,
 			Dirty = m_ConsumedDirty,
 			SecondsSinceLastIk = now - m_LastIkTime,
+			SecondsSinceLastAim = now - m_LastAimTime,
 			IkIntervalSeconds = ikInterval
 		};
 

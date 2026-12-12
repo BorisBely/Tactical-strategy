@@ -684,12 +684,16 @@ public static class PerfDiagWork
 /// </summary>
 public static class AICommandOwnershipGuard
 {
+	public static bool CallStackDiagnosticsEnabled;
+
 	// Stage 1.1.#2: StackTrace walk on every nav/fire/perception call is stripped
 	// from release players; diagnostics stay in Editor and Development builds.
 	[System.Diagnostics.Conditional("UNITY_EDITOR")]
 	[System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
 	public static void NoteNavIssueFromCallStack()
 	{
+		if (!CallStackDiagnosticsEnabled)
+			return;
 		if (IsDirectNavBypassFromAiController())
 			PerfDiagWork.NoteAiDirectNavExecution();
 	}
@@ -698,6 +702,8 @@ public static class AICommandOwnershipGuard
 	[System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
 	public static void NoteWeaponFireFromCallStack()
 	{
+		if (!CallStackDiagnosticsEnabled)
+			return;
 		if (StackContains(typeof(UnitAIController)))
 			PerfDiagWork.NoteAiDirectWeaponExecution();
 	}
@@ -706,6 +712,8 @@ public static class AICommandOwnershipGuard
 	[System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
 	public static void NotePerceptionRebuildFromCallStack()
 	{
+		if (!CallStackDiagnosticsEnabled)
+			return;
 		if (StackContains(typeof(UnitAIController)) && !StackContains(typeof(AISituationReader)))
 		{
 			PerfDiagWork.NoteAiPerceptionMutation();

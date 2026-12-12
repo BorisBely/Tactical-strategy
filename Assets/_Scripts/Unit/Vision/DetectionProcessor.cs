@@ -203,6 +203,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 	private bool m_LastRaiseWasCritical;
 	private int m_PerceptionRevision;
 	private bool m_HasRecentlyLostContact;
+	private bool m_HasAcquiringObservedContact;
 	#endregion
 
 	#region Public Properties
@@ -232,22 +233,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 	/// True while an observed contact still accumulates evidence. Identical vision
 	/// frames must keep applying so event acquire receives the real observer dt.
 	/// </summary>
-	public bool HasAcquiringObservedContact
-	{
-		get
-		{
-			foreach (KeyValuePair<Transform, PerceivedContact> pair in m_Contacts)
-			{
-				PerceivedContact contact = pair.Value;
-				if (contact == null || contact.ObservationState != ObservationState.Observed)
-					continue;
-				if (contact.State == DetectionState.Detecting && !contact.HasDetectionHistory)
-					return true;
-			}
-
-			return false;
-		}
-	}
+	public bool HasAcquiringObservedContact => m_HasAcquiringObservedContact;
 	#endregion
 
 	#region Unity Lifecycle
@@ -328,6 +314,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 		m_LoggedIdentity.Clear();
 		m_DebugFocus = null;
 		m_HasRecentlyLostContact = false;
+		m_HasAcquiringObservedContact = false;
 		m_ContactsDirty = false;
 		RaiseContactsChanged();
 	}
@@ -652,7 +639,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 					PerfDiagAlloc.Begin(PerfDiagBucket.DetectionRecentlyLost);
 					try
 					{
-						RefreshRecentlyLostCache();
+						RefreshContactStateCaches();
 					}
 					finally
 					{
@@ -764,7 +751,8 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 				continue;
 			}
 
-			bool hadDecayingChannels = contact.SoundConfidence > 0f || contact.SharedConfidence > 0f;
+			bool hadSound = contact.HasSoundEvidence;
+			bool hadShared = contact.HasSharedEvidence;
 			TickIdentity(contact, key, _dt);
 			TickMemory(contact, _nowTime);
 			TickSound(contact, _nowTime);
@@ -776,7 +764,8 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			    prevRelationship != contact.Relationship ||
 			    prevThreat != contact.Threat ||
 			    hadKnowledge != contact.HasKnowledge ||
-			    hadDecayingChannels)
+			    hadSound != contact.HasSoundEvidence ||
+			    hadShared != contact.HasSharedEvidence)
 			{
 				MarkContactsChanged(prevRelationship != contact.Relationship);
 			}
@@ -884,7 +873,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 
 		if (changed)
 			MarkContactsChanged(critical);
-		RefreshRecentlyLostCache();
+		RefreshContactStateCaches();
 		RaiseContactsChangedIfDirty();
 	}
 
@@ -914,12 +903,6 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 		{
 			_contact.DetectionProgress = 1f;
 			_contact.State = DetectionState.Detected;
-		}
-		else if (DetectionReactionMath.DetectsOnFirstObservation(_eval.VisibilityQuality))
-		{
-			_contact.DetectionProgress = 1f;
-			_contact.State = DetectionState.Detected;
-			_contact.HasDetectionHistory = true;
 		}
 		else
 		{
@@ -1006,7 +989,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 		if (!changed)
 			return;
 
-		RefreshRecentlyLostCache();
+		RefreshContactStateCaches();
 		// Sound-only changes are awareness, not a visual aim point. Coalesce them
 		// into the 4 Hz maintenance raise instead of waking TargetSelector per event.
 		MarkContactsChanged();
@@ -1052,7 +1035,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 		if (!changed)
 			return;
 
-		RefreshRecentlyLostCache();
+		RefreshContactStateCaches();
 		m_ContactsDirty = false;
 		RaiseContactsChanged();
 	}
@@ -1685,15 +1668,22 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			: ObservationState.Lost;
 	}
 
-	private void RefreshRecentlyLostCache()
+	private void RefreshContactStateCaches()
 	{
 		m_HasRecentlyLostContact = false;
+		m_HasAcquiringObservedContact = false;
 		foreach (KeyValuePair<Transform, PerceivedContact> pair in m_Contacts)
 		{
-			if (pair.Value != null && pair.Value.ObservationState == ObservationState.RecentlyLost)
-			{
+			PerceivedContact contact = pair.Value;
+			if (contact == null)
+				continue;
+			if (contact.ObservationState == ObservationState.RecentlyLost)
 				m_HasRecentlyLostContact = true;
-				return;
+			if (contact.ObservationState == ObservationState.Observed &&
+			    contact.State == DetectionState.Detecting &&
+			    !contact.HasDetectionHistory)
+			{
+				m_HasAcquiringObservedContact = true;
 			}
 		}
 	}

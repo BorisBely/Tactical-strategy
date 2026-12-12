@@ -8592,7 +8592,7 @@ MonoBehaviour:
   m_ImmediateRescanAngleDegrees: 2.5
   m_CoarseFovPadDegrees: 8
   m_CoarseRangePadMeters: 4
-  m_DetailQueueDelaySeconds: 0.35
+  m_AcquisitionWatchIntervalSeconds: 0.2
   m_DiscoverIntervalSeconds: 0.5
   m_MembershipIntervalSeconds: 1.5
   m_LosCacheTtlSeconds: 0.3
@@ -9034,6 +9034,7 @@ MonoBehaviour:
     m_Bits: 4294967295
   m_RequireFullAimToFire: 1
   m_RequireBarrelAlignedToFire: 1
+  m_MaxVisualPunchPitchToFireDegrees: 0.35
   m_MaxBarrelAimErrorDegrees: 3
   m_MaxBarrelAimErrorDegreesCrouch: 9
   m_MaxBarrelAimErrorDegreesCrouchMoving: 9
@@ -10517,11 +10518,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7c2e9a1f4b8d4e6a9c0d1e2f3a4b5c6d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: _Scripts::DetectionProcessor
-  m_AcquireTimeSeconds: 0.35
   m_LossTimeSeconds: 2.5
   m_AcquireThreshold: 0.25
   m_LoseThreshold: 0.2
-  m_AcquisitionExponent: 3.8
   m_RecentlyLostDurationSeconds: 5
   m_RemoveContactWhenUndetectedAndLost: 0
   m_IdentifyTimeSeconds: 4

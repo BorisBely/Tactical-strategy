@@ -6,38 +6,41 @@ public sealed class DetectionReactionMathTests
 	private const float c_Epsilon = 0.0005f;
 
 	[Test]
-	public void HighQuality_FirstObservation_DetectsImmediately()
+	public void HighQuality_NewContact_UsesShortRecognitionTime()
 	{
-		Assert.That(DetectionReactionMath.DetectsOnFirstObservation(0.70f), Is.True);
-		Assert.That(DetectionReactionMath.DetectsOnFirstObservation(1f), Is.True);
-		Assert.That(DetectionReactionMath.ResolveAcquireSeconds(0.70f, 1f), Is.EqualTo(0f));
+		Assert.That(DetectionReactionMath.ResolveAcquireSeconds(0.70f, 1f),
+			Is.EqualTo(0.18f).Within(c_Epsilon));
+		Assert.That(DetectionReactionMath.ResolveAcquireSeconds(1f, 1f),
+			Is.EqualTo(0.18f).Within(c_Epsilon));
+		Assert.That(DetectionReactionMath.IntegrateProgress(0f, 1f, 0f, 1f),
+			Is.EqualTo(0f).Within(c_Epsilon));
+		Assert.That(DetectionReactionMath.IntegrateProgress(0f, 1f, 0.18f, 1f),
+			Is.EqualTo(1f).Within(c_Epsilon));
 	}
 
 	[Test]
-	public void QualityBelowInstantThreshold_UsesConfiguredAcquireTime()
+	public void QualityBands_UseConfiguredAcquireTime()
 	{
-		Assert.That(DetectionReactionMath.DetectsOnFirstObservation(0.69f), Is.False);
 		Assert.That(DetectionReactionMath.ResolveAcquireSeconds(0.55f, 1f),
-			Is.EqualTo(0.12f).Within(c_Epsilon));
+			Is.EqualTo(0.32f).Within(c_Epsilon));
 		Assert.That(DetectionReactionMath.ResolveAcquireSeconds(0.40f, 1f),
-			Is.EqualTo(0.30f).Within(c_Epsilon));
-		Assert.That(DetectionReactionMath.ResolveAcquireSeconds(0.30f, 1f),
 			Is.EqualTo(0.60f).Within(c_Epsilon));
+		Assert.That(DetectionReactionMath.ResolveAcquireSeconds(0.30f, 1f),
+			Is.EqualTo(1.00f).Within(c_Epsilon));
 		Assert.That(DetectionReactionMath.ResolveAcquireSeconds(0.275f, 1f),
-			Is.EqualTo(0.75f).Within(c_Epsilon));
+			Is.EqualTo(1.20f).Within(c_Epsilon));
 	}
 
 	[Test]
 	public void Acquire_CompletesOnlyAfterAccumulatedEvidenceTime()
 	{
 		float progress = 0f;
-		progress = DetectionReactionMath.IntegrateProgress(progress, 0.5f, 0.05f, 1f);
-		progress = DetectionReactionMath.IntegrateProgress(progress, 0.5f, 0.05f, 1f);
-		progress = DetectionReactionMath.IntegrateProgress(progress, 0.5f, 0.05f, 1f);
+		for (int i = 0; i < 8; i++)
+			progress = DetectionReactionMath.IntegrateProgress(progress, 0.5f, 0.05f, 1f);
 		Assert.That(progress, Is.LessThan(1f));
 
 		progress = DetectionReactionMath.IntegrateProgress(progress, 0.5f, 0.05f, 1f);
-		Assert.That(progress, Is.EqualTo(1f));
+		Assert.That(progress, Is.EqualTo(1f).Within(c_Epsilon));
 	}
 
 	[Test]
@@ -63,6 +66,8 @@ public sealed class DetectionReactionMathTests
 		float normal = DetectionReactionMath.ResolveAcquireSeconds(0.5f, 1f);
 		float focused = DetectionReactionMath.ResolveAcquireSeconds(0.5f, 2f);
 		Assert.That(focused, Is.LessThan(normal));
+		Assert.That(DetectionReactionMath.ResolveAcquireSeconds(1f, 2.5f),
+			Is.EqualTo(DetectionReactionMath.MinReactionSeconds).Within(c_Epsilon));
 		Assert.That(DetectionReactionMath.ResolveAcquireSeconds(0.25f, 3f), Is.LessThan(0f));
 
 		float progress = DetectionReactionMath.IntegrateProgress(0f, 0.25f, 1f, 3f);
@@ -117,6 +122,8 @@ public sealed class DetectionReactionMathTests
 			var sim = new PerceivedContactLifecycleSimulator(recentlyLostDurationSeconds: 0.5f);
 			float now = 0f;
 			sim.ApplyEvidence(target, 1f, Vector3.one, now);
+			now += 0.2f;
+			sim.Advance(0.2f, now);
 			Assert.That(sim.TryGet(target, out PerceivedContact contact), Is.True);
 
 			sim.SoftLose(target, now);
@@ -161,6 +168,7 @@ public sealed class DetectionReactionMathTests
 		{
 			var sim = new PerceivedContactLifecycleSimulator();
 			sim.ApplyEvidence(target, 1f, Vector3.one, 0f);
+			sim.Advance(0.2f, 0.2f);
 
 			Assert.That(sim.TryGet(target, out PerceivedContact c), Is.True);
 			Assert.That(c.State, Is.EqualTo(DetectionState.Detected));
@@ -181,11 +189,13 @@ public sealed class DetectionReactionMathTests
 			var sim = new PerceivedContactLifecycleSimulator();
 			sim.SetAffiliationCue(target, ObservableAffiliation.Hostile);
 			sim.ApplyEvidence(target, 1f, Vector3.one, 0f);
+			sim.Advance(0.2f, 0.2f);
 
 			Assert.That(sim.TryGet(target, out PerceivedContact c), Is.True);
 			Assert.That(c.Relationship, Is.EqualTo(PerceivedRelationship.Hostile));
 			Assert.That(c.Identity, Is.EqualTo(PerceivedIdentity.Unknown));
-			Assert.That(c.IdentityConfidence, Is.EqualTo(0f));
+			Assert.That(c.IdentityConfidence, Is.LessThan(0.5f),
+				"combat relationship must not wait for identity commit");
 		}
 		finally
 		{
@@ -202,6 +212,7 @@ public sealed class DetectionReactionMathTests
 			var sim = new PerceivedContactLifecycleSimulator();
 			sim.SetAffiliationCue(target, ObservableAffiliation.Hostile);
 			sim.ApplyEvidence(target, 1f, Vector3.one, 0f);
+			sim.Advance(0.2f, 0.2f);
 			float now = 0f;
 			for (int i = 0; i < 20; i++)
 				sim.Advance(0.2f, now += 0.2f);

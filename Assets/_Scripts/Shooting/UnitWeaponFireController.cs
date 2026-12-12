@@ -70,6 +70,8 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 	[SerializeField] private bool m_RequireFullAimToFire = true;
 	[Tooltip("Запрещать выстрел, пока визуальный ствол ещё не вернулся к точке цели после kick.")]
 	[SerializeField] private bool m_RequireBarrelAlignedToFire = true;
+	[Tooltip("Максимальный остаточный визуальный pitch-импульс перед следующим выстрелом, градусы. Не включает sustained RecoilOffset.")]
+	[SerializeField, Min(0f)] private float m_MaxVisualPunchPitchToFireDegrees = 0.35f;
 	[Tooltip("Допуск угла ствола (градусы) при стоянии на месте без активного перемещения. Aiming idle.")]
 	[SerializeField, Range(0f, 30f)] private float m_MaxBarrelAimErrorDegrees = 3f;
 	[Tooltip("Допуск угла ствола (градусы) в приседе/лёжа без хода. Aiming crouch idle.")]
@@ -104,6 +106,8 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 	private UnitClickToMove m_ClickToMove;
 	private UnitNavLocomotionDriver m_LocomotionDriver;
 	private UnitFallenDragController m_FallenDragController;
+	private DetectionProcessor m_DetectionProcessor;
+	private UnitAIController m_AIController;
 	private int m_BurstShotsRemainingInWave;
 	private float m_NextBurstWaveTime;
 	private float m_NextOutOfAmmoReloadAttemptTime;
@@ -150,10 +154,10 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Production default: StopFiring snaps visual punch only. Gameplay RecoilOffset is not cleared
-	/// (discipline pause = recovery). RecoilSweep can set false to measure visual decay.
+	/// StopFiring normally lets visual punch decay during the discipline pause.
+	/// Gameplay RecoilOffset is never cleared by this flag.
 	/// </summary>
-	public bool ResetRecoilOnStopFiring { get; set; } = true;
+	public bool ResetRecoilOnStopFiring { get; set; }
 
 	public float DebugLastBarrelAimErrorDegrees => m_DebugLastBarrelAimErrorDegrees;
 	public float DebugLastMaxBarrelAimErrorDegrees => m_DebugLastMaxBarrelAimErrorDegrees;
@@ -234,6 +238,10 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 			m_LocomotionDriver = GetComponent<UnitNavLocomotionDriver>();
 		if (m_FallenDragController == null)
 			m_FallenDragController = GetComponent<UnitFallenDragController>();
+		if (m_DetectionProcessor == null)
+			m_DetectionProcessor = GetComponent<DetectionProcessor>();
+		if (m_AIController == null)
+			m_AIController = GetComponent<UnitAIController>();
 		if (GetComponent<UnitStanceCombatModifiers>() == null)
 			gameObject.AddComponent<UnitStanceCombatModifiers>();
 		m_LineOfFireHits = new RaycastHit[c_LofHitBufferSize];
@@ -316,7 +324,11 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		bool wasActive = m_IsFiringCommandActive;
 		m_IsFiringCommandActive = true;
 		if (!wasActive)
+		{
+			// New trigger pull: a completed series must not keep the previous semi-auto shot latched.
+			m_SemiShotConsumedForCurrentTrigger = false;
 			FiringCommandStarted?.Invoke();
+		}
 		m_LoggedRpmWaitThisTrigger = false;
 
 		WeaponFireMode fireMode = ResolveEffectiveFireMode();
@@ -501,11 +513,15 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 			RegisterBurstSpreadShotIfNeeded();
 			ShotFired?.Invoke(firedAmmoDefinition);
 
-			if (m_TryReloadWhenOutOfAmmo &&
-			    m_WeaponRuntime != null &&
-			    !m_WeaponRuntime.HasAmmoInMagazine &&
-			    !m_WeaponRuntime.HasRoundInChamber)
-				TryStartReloadWhenOutOfAmmo();
+			if (m_TryReloadWhenOutOfAmmo && m_WeaponRuntime != null)
+			{
+				// Manual bolt actions must cycle now, while the shot is still being presented.
+				// Waiting for the next trigger attempt leaves the unit idle during discipline pauses.
+				if (!m_WeaponRuntime.HasRoundInChamber && m_WeaponRuntime.HasAmmoInMagazine)
+					m_ReloadController?.TryStartBoltCycleOnly();
+				else if (!m_WeaponRuntime.HasRoundInChamber && !m_WeaponRuntime.HasAmmoInMagazine)
+					TryStartReloadWhenOutOfAmmo();
+			}
 		}
 		else if (m_TryReloadWhenOutOfAmmo &&
 			(result == WeaponShotAttemptResult.EmptyMagazine ||
@@ -872,6 +888,12 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 			return WeaponShotAttemptResult.NotAimedProgress;
 		}
 
+		if (!IsVisualPunchRecoveredEnoughToFire())
+		{
+			m_DebugLastAimGateFail = "recoilRecovery";
+			return WeaponShotAttemptResult.NotAimed;
+		}
+
 		if (!IsBarrelAlignedEnoughToFire())
 		{
 			m_DebugLastAimGateFail = "barrel";
@@ -993,6 +1015,14 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		set => m_RequireBarrelAlignedToFire = value;
 	}
 
+	/// <summary>Tests only: 0 = no line-of-fire hits.</summary>
+	public void SetLineOfFireLayerMaskForDiagnostics(LayerMask _mask)
+	{
+		m_LineOfFireLayers = _mask;
+		m_NextLineOfFireCheckTime = 0f;
+		m_LastLineOfFireBlocked = false;
+	}
+
 	private bool IsAimedEnoughToFire() =>
 		HasRequiredAimProgressForFire() && IsBarrelAlignedEnoughToFire();
 
@@ -1005,9 +1035,23 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		return HasRequiredAimProgress(transientState);
 	}
 
+	private bool IsVisualPunchRecoveredEnoughToFire()
+	{
+		return m_WeaponRecoil == null ||
+		       m_WeaponRecoil.VisualPunchPitchDegrees <= m_MaxVisualPunchPitchToFireDegrees;
+	}
+
 	private bool IsBarrelAlignedEnoughToFire()
 	{
-		if (!m_RequireBarrelAlignedToFire || !HasEngageableVisibleTarget())
+		if (!m_RequireBarrelAlignedToFire)
+			return true;
+
+		// The shot gate has already built and validated the full fire context. Reuse the
+		// selected engageable target here instead of rebuilding that context a second time.
+		Transform target = m_TargetSelector != null
+			? m_TargetSelector.GetEngageableSelectedTarget()
+			: null;
+		if (target == null)
 			return true;
 
 		if (ShouldSkipBarrelAlignmentForBoltCycle())
@@ -1020,7 +1064,7 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 
 		Vector3 targetPoint = m_TargetSelector.GetEngageableAimPointWorld();
 		if (targetPoint == Vector3.zero)
-			targetPoint = m_TargetSelector.GetEngageableSelectedTarget().position;
+			targetPoint = target.position;
 
 		Vector3 toTarget = targetPoint - fireOrigin.position;
 		if (toTarget.sqrMagnitude < 1e-6f)
@@ -1417,8 +1461,8 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 			? m_TargetSelector.LastSelectionResult
 			: default;
 		PerceivedContact contact = null;
-		if (selected != null && TryGetComponent(out DetectionProcessor registry))
-			registry.TryGetContact(selected, out contact);
+		if (selected != null && m_DetectionProcessor != null)
+			m_DetectionProcessor.TryGetContact(selected, out contact);
 
 		string liveId = selected != null ? UnitActionLog.Slot(selected) : null;
 		string targetId = liveId;
@@ -1440,9 +1484,7 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		if (m_TargetSelector != null && aimValid)
 			aimAge = Mathf.Max(0f, Time.time - m_TargetSelector.LastAimPointUpdateTime);
 
-		bool immediate = false;
-		if (TryGetComponent(out UnitAIController ai))
-			immediate = ai.ImmediateThreat;
+		bool immediate = m_AIController != null && m_AIController.ImmediateThreat;
 
 		return new FireDecisionContext
 		{

@@ -40,6 +40,7 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 	private static readonly int s_AimBoltStateHash = Animator.StringToHash("Stand_CyclingBolt");
 	private static readonly int s_AimBoltAkStateHash = Animator.StringToHash("Stand_CyclingBolt_AK");
 	private static readonly int s_AimBoltActionStateHash = Animator.StringToHash("Stand_Aim_BoltCycle");
+	private static readonly int s_CrouchAimBoltActionStateHash = Animator.StringToHash("Crouch_Aim_BoltCycle");
 	private static readonly int s_AimRelaxedBoltActionStateHash = Animator.StringToHash("Stand_Relaxed_BoltCycle");
 	private static readonly int s_AimRelaxedBoltAkStateHash = Animator.StringToHash("Stand_Relaxed__CyclingBolt_AK");
 	private static readonly int s_AimRelaxedShellReloadStateHash = Animator.StringToHash("Stand_Relaxed_ShellReload");
@@ -1865,7 +1866,8 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 
 		bool currentIsBoltClip = currentHash == s_AimBoltStateHash || currentHash == s_AimRelaxedBoltStateHash ||
 		                         currentHash == s_AimBoltAkStateHash || currentHash == s_AimRelaxedBoltAkStateHash ||
-		                         currentHash == s_AimBoltActionStateHash || currentHash == s_AimRelaxedBoltActionStateHash;
+		                         currentHash == s_AimBoltActionStateHash || currentHash == s_AimRelaxedBoltActionStateHash ||
+		                         currentHash == s_CrouchAimBoltActionStateHash;
 		bool targetIsBoltClip = cyclingBolt;
 
 		if (!currentIsReloadClip && !currentIsBoltClip)
@@ -1954,7 +1956,14 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 		if (_cyclingBolt)
 		{
 			if (UsesManualBoltCycleWeapon())
+			{
+				bool crouched = m_Animator != null &&
+					m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Crouch;
+				if (crouched)
+					return s_CrouchAimBoltActionStateHash;
+
 				return _weaponReady ? s_AimBoltActionStateHash : s_AimRelaxedBoltActionStateHash;
+			}
 
 			if (UsesAkStyleBoltCycleWeapon())
 				return _weaponReady ? s_AimBoltAkStateHash : s_AimRelaxedBoltAkStateHash;

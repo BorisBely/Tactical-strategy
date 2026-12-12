@@ -10,6 +10,7 @@ using UnityEngine;
 public static class MovementTrace
 {
 	#region Constants
+	private const int c_ConsoleBudgetPerSecond = 12;
 	private const string c_KeyPrefix = "MovementTrace.";
 	private const string c_EnabledKey = c_KeyPrefix + "Enabled";
 	private const string c_FileEnabledKey = c_KeyPrefix + "FileEnabled";
@@ -20,6 +21,11 @@ public static class MovementTrace
 	private const string c_HoldKey = c_KeyPrefix + "Hold";
 	private const string c_AnimKey = c_KeyPrefix + "Anim";
 	private const string c_DrawOnGuiKey = c_KeyPrefix + "DrawOnGui";
+	#endregion
+
+	#region Private Fields
+	private static int s_ConsoleSecond = -1;
+	private static int s_ConsoleLogsThisSecond;
 	#endregion
 
 	#region Public Properties
@@ -47,6 +53,8 @@ public static class MovementTrace
 	#region Public Methods
 	public static void Load()
 	{
+		s_ConsoleSecond = -1;
+		s_ConsoleLogsThisSecond = 0;
 		Enabled = PlayerPrefs.GetInt(c_EnabledKey, 0) == 1;
 		FileEnabled = PlayerPrefs.GetInt(c_FileEnabledKey, 0) == 1;
 		InputEnabled = PlayerPrefs.GetInt(c_InputKey, 1) == 1;
@@ -99,7 +107,7 @@ public static class MovementTrace
 		if (_unit == null || string.IsNullOrEmpty(_message))
 			return;
 
-		bool console = Enabled && IsChannelEnabled(_channel);
+		bool console = Enabled && IsChannelEnabled(_channel) && TryConsumeConsoleLog();
 		bool file = AnyFileOutput;
 		if (!console && !file)
 			return;
@@ -119,7 +127,7 @@ public static class MovementTrace
 		if (string.IsNullOrEmpty(_message))
 			return;
 
-		bool console = Enabled && IsChannelEnabled(_channel);
+		bool console = Enabled && IsChannelEnabled(_channel) && TryConsumeConsoleLog();
 		bool file = AnyFileOutput;
 		if (!console && !file)
 			return;
@@ -147,6 +155,22 @@ public static class MovementTrace
 	#endregion
 
 	#region Private Methods
+	private static bool TryConsumeConsoleLog()
+	{
+		int second = Mathf.FloorToInt(Time.unscaledTime);
+		if (second != s_ConsoleSecond)
+		{
+			s_ConsoleSecond = second;
+			s_ConsoleLogsThisSecond = 0;
+		}
+
+		if (s_ConsoleLogsThisSecond >= c_ConsoleBudgetPerSecond)
+			return false;
+
+		s_ConsoleLogsThisSecond++;
+		return true;
+	}
+
 	private static void SetFlag(string _key, bool _value)
 	{
 		PlayerPrefs.SetInt(_key, _value ? 1 : 0);

@@ -34,8 +34,8 @@ public sealed class PerceivedContactLifecycleTests
 		sim.ApplyEvidence(m_Target, 1f, seenPos, now);
 		Assert.That(sim.TryGet(m_Target, out PerceivedContact firstSeenContact), Is.True,
 			"first observation creates the contact");
-		Assert.That(firstSeenContact.State, Is.EqualTo(DetectionState.Detected),
-			"high quality detects on the first observation");
+		Assert.That(firstSeenContact.State, Is.EqualTo(DetectionState.Detecting),
+			"a new contact still needs a short recognition interval");
 
 		for (int i = 0; i < 20; i++)
 		{

@@ -3,8 +3,8 @@ using UnityEngine;
 
 /// <summary>
 /// Deterministic contact lifecycle for EditMode tests (controlled dt / clock).
-/// Mirrors DetectionProcessor: first observation creates a contact; high Q detects
-/// on that observation; lower Q accumulates continuous evidence; history reacquires
+/// Mirrors DetectionProcessor: first observation creates a Detecting contact; all new
+/// contacts accumulate a short quality-dependent recognition interval; history reacquires
 /// instantly; Lost keeps LastSeen frozen; G3 identity and G4 memory decay are applied.
 /// </summary>
 public sealed class PerceivedContactLifecycleSimulator
@@ -133,12 +133,10 @@ public sealed class PerceivedContactLifecycleSimulator
 		contact.Target = _target;
 		m_LostSince.Remove(_target);
 
-		if (contact.HasDetectionHistory ||
-		    DetectionReactionMath.DetectsOnFirstObservation(q))
+		if (contact.HasDetectionHistory)
 		{
 			contact.DetectionProgress = 1f;
 			contact.State = DetectionState.Detected;
-			contact.HasDetectionHistory = true;
 		}
 		else if (contact.DetectionProgress < 1f)
 		{

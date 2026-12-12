@@ -81,6 +81,7 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 	private float m_LastRootYaw;
 	private bool m_HasLastRootYaw;
 	private UnitSpineLean m_SpineLean;
+	private UnitPresentationHub m_PresentationHub;
 	private bool m_AimAllowedThisFrame;
 	private bool m_CombatAimPitchActive;
 	private float m_CombatAimPitchTargetDegrees;
@@ -161,8 +162,13 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 		// ClickToMove читает WantsRootRecenter в Update — флаг считаем до поворота корня.
 		EvaluateRecenterFlag();
 
-		UnitPresentationHub hub = UnitPresentationHub.Ensure(gameObject);
-		m_AimAllowedThisFrame = hub == null || hub.TryBeginAim();
+		if (m_PresentationHub == null)
+			m_PresentationHub = UnitPresentationHub.Ensure(gameObject);
+		UnitPresentationHub hub = m_PresentationHub;
+		// Spine rotation is a persistent pose, like hand IK: skipping LateUpdate releases it
+		// back to the animator and causes visible oscillation at throttled LOD bands.
+		// Only VeryFar disables the pose; UnitWeaponAiming still owns the throttled aim clock.
+		m_AimAllowedThisFrame = hub == null || PresentationLodPolicy.AllowsAim(hub.LodBand);
 		if (!m_AimAllowedThisFrame)
 			return;
 

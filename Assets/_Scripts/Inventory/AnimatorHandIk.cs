@@ -273,6 +273,8 @@ public class AnimatorHandIk : MonoBehaviour
 
 	public void OnWeaponReadyStateChanged()
 	{
+		if (ShouldUseBoltCycleLeftHandHoldIk())
+			return;
 		if (IsHandIkBlocked())
 			m_ClearHandIkOnNextAnimatorIkPass = true;
 	}
@@ -312,11 +314,14 @@ public class AnimatorHandIk : MonoBehaviour
 		if (m_ClearHandIkOnNextAnimatorIkPass)
 		{
 			m_ClearHandIkOnNextAnimatorIkPass = false;
-			StopEquipBlend();
-			m_CurrentLeftWeight = 0f;
-			m_CurrentRightWeight = 0f;
-			ClearLeftHandIk();
-			ClearRightHandIk();
+			if (m_CurrentMode != HandIkMode.BoltHold)
+			{
+				StopEquipBlend();
+				m_CurrentLeftWeight = 0f;
+				m_CurrentRightWeight = 0f;
+				ClearLeftHandIk();
+				ClearRightHandIk();
+			}
 		}
 
 		if (m_TurretReloadEvents != null && m_TurretReloadEvents.IsReloadAnimationActive)
