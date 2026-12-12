@@ -61,6 +61,10 @@ public sealed class RocketLauncherData : ScriptableObject
 	[SerializeField, Min(0f)] private float m_ExplosionMaxDistanceMeters = 600f;
 	[SerializeField, Range(-180f, 180f)] private float m_ExplosionVfxYawOffsetDegrees;
 
+	[Header("Explosion Damage")]
+	[Tooltip("Профиль взрывного урона ракеты. Пусто — урон не наносится.")]
+	[SerializeField] private ExplosionProfile m_ExplosionProfile;
+
 	[Header("Fire Muzzle / Backblast VFX")]
 	[Tooltip("Тот же FX дульной вспышки, что у винтовок (FX_MuzzleFlash_Smoke).")]
 	[SerializeField] private bool m_EnableFireMuzzleVfx = true;
@@ -144,6 +148,7 @@ public sealed class RocketLauncherData : ScriptableObject
 	public float ExplosionVfxDurationSeconds => m_ExplosionVfxDurationSeconds;
 	public float ExplosionMaxDistanceMeters => m_ExplosionMaxDistanceMeters;
 	public float ExplosionVfxYawOffsetDegrees => m_ExplosionVfxYawOffsetDegrees;
+	public ExplosionProfile ExplosionProfile => m_ExplosionProfile;
 	public bool EnableFireMuzzleVfx => m_EnableFireMuzzleVfx;
 	public GameObject FireMuzzleFlashPrefab => m_FireMuzzleFlashPrefab;
 	public Vector3 FireMuzzleVfxScale => m_FireMuzzleVfxScale;

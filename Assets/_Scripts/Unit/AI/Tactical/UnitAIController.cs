@@ -29,6 +29,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	#region Private Fields
 	[SerializeField] private bool m_DrawSearchHud;
+	[Header("Control Role")]
+	[Tooltip("Player: бой и приказы без самостоятельной смены миссии. Enemy: полная тактическая автономия.")]
+	[SerializeField] private UnitAIControlMode m_ControlMode = UnitAIControlMode.Enemy;
 	[SerializeField] private TacticalWorldProfile m_WorldProfile;
 	[SerializeField] private InfantryTacticalProfile m_TacticalProfile;
 
@@ -117,6 +120,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	#endregion
 
 	#region Public Properties
+	public UnitAIControlMode ControlMode => m_ControlMode;
+	public bool IsPlayerControlled => m_ControlMode == UnitAIControlMode.Player;
+	public bool IsAutonomousEnemy => m_ControlMode == UnitAIControlMode.Enemy;
 	public UnitAIState CurrentState => m_State;
 	public UnitAIStateContext CurrentContext => m_Context;
 	public float StateTime => m_StateTime;
@@ -242,7 +248,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			: "-";
 		GUI.Box(new Rect(12f, 280f, 440f, 168f), "Tactical Nav");
 		GUI.Label(new Rect(24f, 304f, 420f, 136f),
-			$"{m_State} / {m_Action} / {CurrentCombatIntent}\n" +
+			$"{m_ControlMode} / {m_State} / {m_Action} / {CurrentCombatIntent}\n" +
 			$"SearchPos={m_Context.SearchPosition:F1}  liveLastKnown={liveKnownText}\n" +
 			$"conf={liveConf:F2}  radius={m_Context.AreaRadius:F0}  cue={m_Context.SearchCue}  resume={m_Context.ResumeState}\n" +
 			$"search issued={m_SearchNavigationIssued} reached={m_SearchAreaReached} idx={m_SearchSession.Index} left={m_SearchSession.Remaining}\n" +
@@ -278,6 +284,24 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		TryBindTacticalWorld();
 		EnsureRankBehaviourProfile();
 		AIScheduler.Shared.Register(this);
+	}
+
+	/// <summary>
+	/// Настройка роли из префаба/спавнера. Не меняет команду, RoE и текущий внешний приказ.
+	/// При переходе к Player освобождает ранее автономно занятое укрытие.
+	/// </summary>
+	public void ConfigureControlMode(UnitAIControlMode _mode)
+	{
+		if (m_ControlMode == _mode)
+			return;
+
+		m_ControlMode = _mode;
+		if (!IsPlayerControlled || !m_Started)
+			return;
+
+		ReleaseCoverOccupancy(CoverReservationReason.CommandChanged);
+		ReturnPeek(CoverPeekReason.CommandChanged);
+		ClearZoneTacticalDestination();
 	}
 
 	public void AssignTacticalProfiles(TacticalWorldProfile _world, InfantryTacticalProfile _tactical)
@@ -960,7 +984,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	private bool UsesCover()
 	{
-		return m_TacticalProfile != null && m_TacticalProfile.UseCover && m_WorldBound;
+		return UnitAIControlPolicy.AllowsAutonomousCover(m_ControlMode) &&
+		       m_TacticalProfile != null && m_TacticalProfile.UseCover && m_WorldBound;
 	}
 
 	private TacticalMovementMode ResolveMovementMode()
@@ -972,7 +997,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	private bool IsZoneEligibleState()
 	{
-		return m_TacticalWorld != null &&
+		return UnitAIControlPolicy.AllowsAutonomousCover(m_ControlMode) &&
+		       m_TacticalWorld != null &&
 		       m_TacticalWorld.EnableZoneTacticalIntegration &&
 		       ZoneTacticalIntegration.IsEligibleState(m_State);
 	}
@@ -1660,7 +1686,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		m_HasHostileVisible = UnitAIActionResolver.HasHostileVisible(in m_Perception);
 		if (m_HasHostileVisible)
 			m_LastHostileVisibleAt = Time.time;
-		m_Action = UnitAIActionResolver.Resolve(m_State, in m_Perception);
+		m_Action = UnitAIControlPolicy.AllowsAutomaticEngage(m_ControlMode)
+			? UnitAIActionResolver.Resolve(m_State, in m_Perception)
+			: UnitAIAction.None;
 		if (!m_TargetSelectorResolved)
 			m_TargetSelectorResolved = TryGetComponent(out m_TargetSelector);
 		m_EngageTarget = m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
@@ -1755,7 +1783,10 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	private void TryAutonomousTransitions()
 	{
-		if (UnitAISearchDecision.ShouldStartSearch(
+		bool autonomousMission = UnitAIControlPolicy.AllowsAutonomousMissionChanges(m_ControlMode);
+		if (autonomousMission &&
+		    UnitAIControlPolicy.AllowsAutonomousSearch(m_ControlMode) &&
+		    UnitAISearchDecision.ShouldStartSearch(
 			    m_State, in m_Perception, Time.time, m_LastHostileVisibleAt))
 		{
 			if (TryBuildSearchCommand(out UnitAICommand search))
@@ -1767,16 +1798,15 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			return;
 		}
 
+		// Явно выданный игроку Search тоже должен корректно завершаться. Это завершение
+		// приказа, а не разрешение игроку самостоятельно начинать новую миссию.
 		if (UnitAISearchDecision.ShouldFinishSearchBecauseFound(m_State, in m_Perception))
 		{
 			if (!m_ImmediateThreat)
 			{
 				m_PendingAiTransitionReason = "HostileVisible";
 				CompleteSearch(UnitAISearchCompletionReason.Found, true);
-				UpdateEmergencyCover();
-				UpdateTacticalCover();
-				UpdateZoneTacticalIntegration();
-				UpdatePeekCover();
+				UpdateAutonomousTacticalOverlays();
 				return;
 			}
 		}
@@ -1786,6 +1816,14 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			m_PendingAiTransitionReason = "Expired";
 			CompleteSearch(UnitAISearchCompletionReason.Expired, false);
 		}
+
+		UpdateAutonomousTacticalOverlays();
+	}
+
+	private void UpdateAutonomousTacticalOverlays()
+	{
+		if (!UnitAIControlPolicy.AllowsAutonomousCover(m_ControlMode))
+			return;
 
 		UpdateEmergencyCover();
 		UpdateTacticalCover();
@@ -2230,6 +2268,9 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private UnitAICommand BuildResumeOrFoundCommand(bool _found)
 	{
 		UnitAIState resume = m_Context.ResumeState;
+		if (_found && resume == UnitAIState.Idle && IsPlayerControlled)
+			return UnitAICommand.Idle();
+
 		if (resume == UnitAIState.Defense)
 		{
 			Vector3 anchor = m_Context.SearchOrigin;

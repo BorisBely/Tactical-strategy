@@ -27,6 +27,8 @@ public sealed class VehicleTurretGrenadeFiring : MonoBehaviour
 	private int m_ProjectileIndex;
 	private bool m_Subscribed;
 	private UnitWeaponFireController m_SubscribedFireController;
+	private ExplosionProfile m_ProjectileExplosionProfile;
+	private bool m_ProjectileProfileResolved;
 
 	private void Awake()
 	{
@@ -136,6 +138,12 @@ public sealed class VehicleTurretGrenadeFiring : MonoBehaviour
 			return;
 		}
 
+		if (!IsBlastSafe())
+		{
+			LogProjectileAttempt(ProjectileLaunchDeny.FriendlyInBlast);
+			return;
+		}
+
 		EnsureProjectilePool();
 
 		GameObject proj = m_ProjectilePool[m_ProjectileIndex % m_PoolCapacity];
@@ -185,6 +193,40 @@ public sealed class VehicleTurretGrenadeFiring : MonoBehaviour
 			return false;
 
 		return fire.TryAuthorizeProjectileLaunch(m_MuzzleExit.position, out _reason);
+	}
+
+	/// <summary>AI не стреляет, если в радиусе взрыва у цели есть свои.</summary>
+	private bool IsBlastSafe()
+	{
+		if (m_Bridge == null || !m_Bridge.HasBoundGunner)
+			return false;
+
+		ExplosionProfile profile = ResolveProjectileExplosionProfile();
+		if (profile == null)
+			return true;
+
+		TargetSelector selector = m_Bridge.BoundGunner.GetComponent<TargetSelector>();
+		Vector3 aimPoint = selector != null ? selector.GetEngageableAimPointWorld() : Vector3.zero;
+		if (aimPoint == Vector3.zero)
+			return true;
+
+		return !ExplosionDamageService.WouldHitFriendly(
+			aimPoint,
+			profile,
+			m_Bridge.BoundGunner.gameObject);
+	}
+
+	private ExplosionProfile ResolveProjectileExplosionProfile()
+	{
+		if (m_ProjectileProfileResolved)
+			return m_ProjectileExplosionProfile;
+
+		m_ProjectileProfileResolved = true;
+		if (m_ProjectilePrefab != null &&
+		    m_ProjectilePrefab.TryGetComponent(out VehicleTurretGrenadeProjectile grenade))
+			m_ProjectileExplosionProfile = grenade.ExplosionProfile;
+
+		return m_ProjectileExplosionProfile;
 	}
 
 	private void LogProjectileAttempt(ProjectileLaunchDeny _reason)

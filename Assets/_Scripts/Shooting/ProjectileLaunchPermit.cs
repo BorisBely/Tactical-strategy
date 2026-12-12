@@ -9,7 +9,8 @@ public enum ProjectileLaunchDeny
 	NoAimPoint = 1,
 	NotG6Fire = 2,
 	OutsideVision = 3,
-	NoLOS = 4
+	NoLOS = 4,
+	FriendlyInBlast = 5
 }
 
 /// <summary>

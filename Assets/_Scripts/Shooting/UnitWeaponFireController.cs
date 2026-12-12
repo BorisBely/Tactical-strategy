@@ -509,7 +509,8 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		if (result == WeaponShotAttemptResult.Success)
 		{
 			m_DebugSuccessfulShotCount++;
-			m_HitscanShooting?.ProcessSuccessfulShot(firedAmmoDefinition);
+			if (m_HitscanShooting != null && m_HitscanShooting.enabled)
+				m_HitscanShooting.ProcessSuccessfulShot(firedAmmoDefinition);
 			RegisterBurstSpreadShotIfNeeded();
 			ShotFired?.Invoke(firedAmmoDefinition);
 

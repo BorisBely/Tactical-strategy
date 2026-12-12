@@ -101,6 +101,9 @@ public static class TargetSelectionMath
 				return weight * (1f - Mathf.Clamp01(distance / Mathf.Max(8f, range * 0.15f)));
 			case WeaponClassType.SniperRifle:
 				return weight * Mathf.Clamp01(distance / (range * 0.6f));
+			case WeaponClassType.AutomaticGrenadeLauncher:
+				// Не стрелять в упор: предпочтение средним дистанциям.
+				return weight * Mathf.Clamp01(distance / Mathf.Max(40f, range * 0.25f));
 			default:
 				float peak = range * 0.45f;
 				return weight * (1f - Mathf.Clamp01(Mathf.Abs(distance - peak) / range));

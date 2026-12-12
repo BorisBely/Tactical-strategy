@@ -238,6 +238,7 @@ MonoBehaviour:
   m_ExplosionVfxDurationSeconds: 5.5
   m_ExplosionMaxDistanceMeters: 600
   m_ExplosionVfxYawOffsetDegrees: 0
+  m_ExplosionProfile: {fileID: 11400000, guid: 2f6ee867f01b6df428da20634beeaa3b, type: 2}
   m_EnableFireMuzzleVfx: 1
   m_FireMuzzleFlashPrefab: {fileID: 157586, guid: 8be1883a0edf37a44923c9d687e7911b, type: 3}
   m_FireMuzzleVfxScale: {x: 5.5, y: 5.5, z: 10}

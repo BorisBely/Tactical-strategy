@@ -362,6 +362,8 @@ public sealed class PerfBenchRunner : MonoBehaviour
 			UnitAIController ai = unit.GetComponentInChildren<UnitAIController>(true);
 			if (ai == null)
 				continue;
+			// Бенчмарк намеренно нагружает полный автономный AI обеими сторонами.
+			ai.ConfigureControlMode(UnitAIControlMode.Enemy);
 			ai.enabled = true;
 			ai.EnsureStarted();
 			ai.EnsureImmediateThreatSource();

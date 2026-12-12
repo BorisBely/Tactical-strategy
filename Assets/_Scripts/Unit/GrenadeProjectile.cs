@@ -15,6 +15,10 @@ public sealed class GrenadeProjectile : MonoBehaviour
 	[SerializeField, Min(0.1f)] private float m_StopSpeedThreshold = 0.15f;
 	[SerializeField, Min(0.05f)] private float m_StopCheckInterval = 0.1f;
 	[SerializeField, Min(0f)] private float m_FreezeDelay = 0.2f;
+
+	[Header("Damage")]
+	[Tooltip("Резервный профиль урона, если GrenadeThrowData его не задаёт.")]
+	[SerializeField] private ExplosionProfile m_ExplosionProfile;
 	#endregion
 
 	#region Private Fields
@@ -263,6 +267,22 @@ public sealed class GrenadeProjectile : MonoBehaviour
 		WorldSoundHub.PublishExplosion(m_Thrower, position);
 		SpawnExplosionVfx(position, type);
 		SpawnSmokeVfx(position, type);
+
+		if (type == GrenadeType.Fragmentation)
+		{
+			ExplosionProfile profile = m_Data != null
+				? m_Data.ResolveExplosionProfile(m_GrenadeDefinition)
+				: null;
+			if (profile == null)
+				profile = m_ExplosionProfile;
+			if (profile != null)
+			{
+				ExplosionDamageService.Apply(
+					position,
+					profile,
+					m_Thrower != null ? m_Thrower.gameObject : null);
+			}
+		}
 
 		if (type == GrenadeType.Smoke)
 		{

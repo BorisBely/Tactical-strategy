@@ -8,6 +8,7 @@ using UnityEngine;
 public sealed class RocketProjectile : MonoBehaviour
 {
 	#region Private Fields
+	[SerializeField] private ExplosionProfile m_ExplosionProfile;
 	private Rigidbody m_Rigidbody;
 	private RocketLauncherData m_Data;
 	private RocketLauncherType m_LauncherType = RocketLauncherType.Rpg7;
@@ -145,6 +146,18 @@ public sealed class RocketProjectile : MonoBehaviour
 		RocketLauncherAudioUtility.PlayExplosion(m_Data, m_LauncherType, _position);
 		WorldSoundHub.PublishExplosion(m_Shooter, _position);
 		SpawnExplosionVfx(_position);
+
+		ExplosionProfile profile = m_Data != null ? m_Data.ExplosionProfile : null;
+		if (profile == null)
+			profile = m_ExplosionProfile;
+		if (profile != null)
+		{
+			ExplosionDamageService.Apply(
+				_position,
+				profile,
+				m_Shooter != null ? m_Shooter.gameObject : null);
+		}
+
 		Destroy(gameObject);
 	}
 

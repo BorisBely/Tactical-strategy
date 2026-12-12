@@ -58,6 +58,14 @@ public static class WeaponFireDisciplinePlanner
 
 		int seriesShots = PickInt(band.MinShots, band.MaxShots, _deterministic);
 		float pauseSeconds = PickFloat(band.MinPauseSeconds, band.MaxPauseSeconds, _deterministic);
+
+		// Автоматический гранатомёт: управляемые одиночные/парные выстрелы, без длинных очередей.
+		if (profile == WeaponFireDisciplineProfileKind.Grenade)
+		{
+			seriesShots = Mathf.Clamp(seriesShots, 1, 2);
+			pauseSeconds = Mathf.Clamp(pauseSeconds, 1.0f, 3.0f);
+		}
+
 		float requiredAim = PickFloat(band.MinAimProgress01, band.MaxAimProgress01, _deterministic);
 		WeaponAimMode aimMode = WeaponFireDisciplineModeUtility.MapToAimModeFromNormalized(
 			effectiveDiscipline,
@@ -101,6 +109,13 @@ public static class WeaponFireDisciplinePlanner
 		{
 			int extended = Mathf.CeilToInt(seriesShots * c_FullAutoSeriesScale);
 			seriesShots = Mathf.Max(seriesShots + 1, extended);
+		}
+
+		// Гранатомёт: даже явный FullAuto не превращает серию в длинную очередь.
+		if (profile == WeaponFireDisciplineProfileKind.Grenade)
+		{
+			seriesShots = Mathf.Clamp(seriesShots, 1, 2);
+			pauseSeconds = Mathf.Clamp(pauseSeconds, 1.0f, 3.0f);
 		}
 
 		// Apply the recoil displacement cap last. Explicit FullAuto may request a longer
@@ -195,9 +210,11 @@ public static class WeaponFireDisciplinePlanner
 		float aggression = _individualTraits != null ? _individualTraits.FireAggressionModifier : 0f;
 		float marksmanship = _combatStats != null ? _combatStats.Marksmanship : 50f;
 
-		if (_profile == WeaponFireDisciplineProfileKind.Heavy ||
-		    _profile == WeaponFireDisciplineProfileKind.Grenade)
+		if (_profile == WeaponFireDisciplineProfileKind.Heavy)
 			return WeaponFireDisciplineMode.Suppressive;
+
+		if (_profile == WeaponFireDisciplineProfileKind.Grenade)
+			return WeaponFireDisciplineMode.Precision;
 
 		if (_profile == WeaponFireDisciplineProfileKind.Sniper)
 			return _band >= WeaponFireDisciplineDistanceBand.Far
@@ -267,9 +284,10 @@ public static class WeaponFireDisciplinePlanner
 		if (_profile == WeaponFireDisciplineProfileKind.Marksman)
 			return MarksmanBand(_band);
 		if (_profile == WeaponFireDisciplineProfileKind.Lmg ||
-		    _profile == WeaponFireDisciplineProfileKind.Heavy ||
-		    _profile == WeaponFireDisciplineProfileKind.Grenade)
+		    _profile == WeaponFireDisciplineProfileKind.Heavy)
 			return SupportBand(_profile, _discipline, _band);
+		if (_profile == WeaponFireDisciplineProfileKind.Grenade)
+			return GrenadeBand(_band);
 		if (_profile == WeaponFireDisciplineProfileKind.Shotgun)
 			return ShotgunBand(_discipline, _band);
 		if (_profile == WeaponFireDisciplineProfileKind.Cqb)
@@ -347,6 +365,23 @@ public static class WeaponFireDisciplinePlanner
 			_ => Band(
 				3, 6 + extra / 2, 0.75f, 1.25f, 0.85f, 1.00f,
 				economy ? WeaponFireMode.Burst : WeaponFireMode.FullAuto)
+		};
+	}
+
+	private static DisciplineBand GrenadeBand(WeaponFireDisciplineDistanceBand _band)
+	{
+		return _band switch
+		{
+			WeaponFireDisciplineDistanceBand.Close => Band(
+				1, 2, 1.10f, 2.20f, 0.55f, 0.80f, WeaponFireMode.SemiAuto),
+			WeaponFireDisciplineDistanceBand.Near => Band(
+				1, 2, 1.20f, 2.40f, 0.62f, 0.88f, WeaponFireMode.SemiAuto),
+			WeaponFireDisciplineDistanceBand.Mid => Band(
+				1, 2, 1.40f, 2.60f, 0.70f, 0.94f, WeaponFireMode.SemiAuto),
+			WeaponFireDisciplineDistanceBand.Far => Band(
+				1, 1, 1.60f, 3.00f, 0.82f, 1.00f, WeaponFireMode.SemiAuto),
+			_ => Band(
+				1, 1, 2.00f, 3.50f, 0.92f, 1.00f, WeaponFireMode.SemiAuto)
 		};
 	}
 
@@ -458,8 +493,7 @@ public static class WeaponFireDisciplinePlanner
 
 		WeaponFireMode desired = _preferred;
 		bool support = _profile == WeaponFireDisciplineProfileKind.Lmg ||
-		               _profile == WeaponFireDisciplineProfileKind.Heavy ||
-		               _profile == WeaponFireDisciplineProfileKind.Grenade;
+		               _profile == WeaponFireDisciplineProfileKind.Heavy;
 
 		if (support && _seriesShots >= 3 &&
 		    WeaponFireModeUtility.IsModeSupported(WeaponFireMode.FullAuto, _availableModes))

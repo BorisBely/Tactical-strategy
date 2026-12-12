@@ -25,6 +25,7 @@ public sealed class UnitPresentationHub : MonoBehaviour
 	private float m_LastIkTime = -999f;
 	private float m_LastAimTime = -999f;
 	private float m_LastLodResolveTime;
+	private UnitPerformanceLOD m_PerfLod;
 	private int m_LastStanceFingerprint = int.MinValue;
 	private PresentationDirtyKind m_ConsumedDirty;
 	#endregion
@@ -107,7 +108,8 @@ public sealed class UnitPresentationHub : MonoBehaviour
 			Dirty = m_ConsumedDirty,
 			SecondsSinceLastIk = now - m_LastIkTime,
 			SecondsSinceLastAim = now - m_LastAimTime,
-			IkIntervalSeconds = ikInterval
+			IkIntervalSeconds = ikInterval,
+			DistanceMeters = m_PerfLod != null ? m_PerfLod.DistanceMeters : 0f
 		};
 
 		m_AllowIkThisFrame = PresentationApplyPolicy.ShouldEvaluateIk(ikInput);
@@ -258,6 +260,7 @@ public sealed class UnitPresentationHub : MonoBehaviour
 		UnitPerformanceLOD perfLod = UnitPerformanceLOD.Ensure(gameObject);
 		if (perfLod != null)
 		{
+			m_PerfLod = perfLod;
 			perfLod.SetCombatRelevant(m_CombatRelevant);
 			m_LodBand = PerformanceLodPresentationAdapter.ResolveBand(perfLod);
 			return;

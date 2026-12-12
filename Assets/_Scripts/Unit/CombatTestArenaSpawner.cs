@@ -431,11 +431,8 @@ public sealed class CombatTestArenaSpawner : MonoBehaviour
 
 		configurator.Configure(_config);
 		configurator.ApplyConfiguration();
+		configurator.ActivateSpawnedControl();
 		m_SpawnedInstances.Add(instance);
-		if (instance.TryGetComponent(out UnitTeam spawnedTeam) &&
-		    spawnedTeam.Team == UnitTeamId.Neutral &&
-		    instance.TryGetComponent(out UnitAIController civilianAi))
-			civilianAi.enabled = false;
 		QueueSpawnedCombatAi(instance);
 		return true;
 	}
@@ -466,7 +463,8 @@ public sealed class CombatTestArenaSpawner : MonoBehaviour
 		ai.EnsureImmediateThreatSource();
 		ai.DrawSearchHud = false;
 		ai.TrySetUseOfForcePolicy(UseOfForceSideCommands.Peek(team.Team));
-		ai.SetAttack(SpreadAround(ResolveCenterAttackPoint(), _instance), null);
+		if (ai.IsAutonomousEnemy)
+			ai.SetAttack(SpreadAround(ResolveCenterAttackPoint(), _instance), null);
 	}
 
 	private Vector3 ResolveCenterAttackPoint()

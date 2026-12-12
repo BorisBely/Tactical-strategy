@@ -8,7 +8,8 @@ public enum CombatEventType
 	Gunshot = 0,
 	Hit = 1,
 	Impact = 2,
-	Death = 3
+	Death = 3,
+	Explosion = 4
 }
 
 /// <summary>
@@ -62,6 +63,11 @@ public readonly struct CombatEvent
 	public static CombatEvent Death(Component _source, Component _instigator, Component _target, Vector3 _position)
 	{
 		return Create(CombatEventType.Death, _source, _instigator, _target, _position);
+	}
+
+	public static CombatEvent Explosion(Component _instigator, Vector3 _position)
+	{
+		return Create(CombatEventType.Explosion, _instigator, _instigator, null, _position);
 	}
 
 	public static CombatEvent Create(

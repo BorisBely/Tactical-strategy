@@ -97,3 +97,7 @@ __pycache__/
 /WeaponHoldSetupPending
 /[Aa]ssets/Animations_Used_Sorted/
 /[Aa]ssets/Animations_Used_Sorted.meta
+
+# Local agent temp state and Unity Test Framework output (never commit).
+/.kimi-tmp/
+/TestResults-*.xml

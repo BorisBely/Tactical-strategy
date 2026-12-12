@@ -6,7 +6,7 @@ using UnityEngine;
 /// Текущее HP сериализуется, чтобы в Play Mode оно отображалось и обновлялось в инспекторе.
 /// </summary>
 [DisallowMultipleComponent]
-public sealed class DamageableTarget : MonoBehaviour
+public sealed class DamageableTarget : MonoBehaviour, IExplosionDamageReceiver
 {
 	#region Serialized Fields
 	[SerializeField, Min(0.01f)] private float m_MaxHealth = 100f;
@@ -20,6 +20,18 @@ public sealed class DamageableTarget : MonoBehaviour
 	public float MaxHealth => m_MaxHealth;
 	public float CurrentHealth => m_CurrentHealth;
 	public bool IsAlive => m_CurrentHealth > 0f;
+	public bool IsExplosionTargetAlive
+	{
+		get
+		{
+			if (!IsAlive)
+				return false;
+			if (TryGetComponent(out UnitHealth unitHealth) && unitHealth.IsDead)
+				return false;
+			return true;
+		}
+	}
+	public Transform ExplosionTargetTransform => transform;
 	#endregion
 
 	#region Events
@@ -84,6 +96,50 @@ public sealed class DamageableTarget : MonoBehaviour
 		out InjuryUiEntry _resolvedInjury,
 		out bool _armorFullyBlocked)
 	{
+		DamageSourceType source = _ammo != null ? _ammo.DamageSource : DamageSourceType.Bullet;
+		return ApplyDamageInternal(
+			_damage,
+			_hitPointWorld,
+			_hitNormalWorld,
+			_incomingDirection,
+			_ammo,
+			source,
+			null,
+			_hitCollider,
+			out _resolvedInjury,
+			out _armorFullyBlocked);
+	}
+
+	/// <summary>Нанести урон от взрыва: без патрона, с источником и инстигатором.</summary>
+	public void ApplyExplosionHit(ExplosionHit _hit)
+	{
+		ApplyDamageInternal(
+			_hit.Damage,
+			_hit.HitPointWorld,
+			_hit.HitNormalWorld,
+			_hit.IncomingDirection,
+			null,
+			_hit.Source,
+			_hit.Instigator,
+			_hit.HitCollider,
+			out _,
+			out _);
+	}
+	#endregion
+
+	#region Private Methods
+	private bool ApplyDamageInternal(
+		float _damage,
+		Vector3 _hitPointWorld,
+		Vector3 _hitNormalWorld,
+		Vector3 _incomingDirection,
+		AmmoDefinition _ammo,
+		DamageSourceType _source,
+		GameObject _instigator,
+		Collider _hitCollider,
+		out InjuryUiEntry _resolvedInjury,
+		out bool _armorFullyBlocked)
+	{
 		_resolvedInjury = default;
 		_armorFullyBlocked = false;
 
@@ -93,28 +149,40 @@ public sealed class DamageableTarget : MonoBehaviour
 		UnitBodyHitZone hitZone = _hitCollider != null
 			? _hitCollider.GetComponent<UnitBodyHitZone>() ?? _hitCollider.GetComponentInParent<UnitBodyHitZone>()
 			: null;
-		if (hitZone != null && _ammo != null)
+		if (hitZone != null)
 		{
-			if (hitZone.BodyPart == BodyPartType.Head)
+			if (_source == DamageSourceType.Fragment || _source == DamageSourceType.Explosive)
 			{
-				UnitHeadEquipment headEquipment = GetComponent<UnitHeadEquipment>();
-				if (headEquipment != null)
+				if (TryGetComponent(out UnitArmor fragmentArmor) &&
+				    fragmentArmor.TryMitigateFragmentExplosive(hitZone.BodyPart, _source))
 				{
-					ArmorMitigationResult helmetMitigation = headEquipment.TryMitigateHeadBullet(_ammo);
-					if (helmetMitigation.FullyBlocked)
+					_armorFullyBlocked = true;
+					return false;
+				}
+			}
+			else if (_ammo != null)
+			{
+				if (hitZone.BodyPart == BodyPartType.Head)
+				{
+					UnitHeadEquipment headEquipment = GetComponent<UnitHeadEquipment>();
+					if (headEquipment != null)
+					{
+						ArmorMitigationResult helmetMitigation = headEquipment.TryMitigateHeadBullet(_ammo);
+						if (helmetMitigation.FullyBlocked)
+						{
+							_armorFullyBlocked = true;
+							return false;
+						}
+					}
+				}
+				else if (TryGetComponent(out UnitArmor armor))
+				{
+					ArmorMitigationResult armorMitigation = armor.TryMitigateBullet(hitZone.BodyPart, _ammo);
+					if (armorMitigation.FullyBlocked)
 					{
 						_armorFullyBlocked = true;
 						return false;
 					}
-				}
-			}
-			else if (TryGetComponent(out UnitArmor armor))
-			{
-				ArmorMitigationResult armorMitigation = armor.TryMitigateBullet(hitZone.BodyPart, _ammo);
-				if (armorMitigation.FullyBlocked)
-				{
-					_armorFullyBlocked = true;
-					return false;
 				}
 			}
 		}
@@ -144,6 +212,8 @@ public sealed class DamageableTarget : MonoBehaviour
 			HitNormalWorld = _hitNormalWorld,
 			IncomingDirection = _incomingDirection,
 			Ammo = _ammo,
+			Source = _source,
+			Instigator = _instigator,
 			HitCollider = _hitCollider,
 			BodyPart = hitZone != null ? hitZone.BodyPart : BodyPartType.Unknown,
 			BodyZone = hitZone != null ? hitZone.Zone : CombatBodyZone.Unknown,
@@ -160,7 +230,11 @@ public sealed class DamageableTarget : MonoBehaviour
 
 		if (!injuryOnly && m_CurrentHealth <= 0f)
 		{
-			CombatEventHub.Publish(CombatEvent.Death(this, null, this, transform.position));
+			CombatEventHub.Publish(CombatEvent.Death(
+				this,
+				_instigator != null ? _instigator.transform : null,
+				this,
+				transform.position));
 			Died?.Invoke(info);
 			if (m_DestroyOnDeath)
 			{
@@ -182,6 +256,8 @@ public struct DamageHitInfo
 	public Vector3 HitNormalWorld;
 	public Vector3 IncomingDirection;
 	public AmmoDefinition Ammo;
+	public DamageSourceType Source;
+	public GameObject Instigator;
 	public Collider HitCollider;
 	public BodyPartType BodyPart;
 	public CombatBodyZone BodyZone;

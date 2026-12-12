@@ -14,6 +14,7 @@ public sealed class VehicleTurretGrenadeProjectile : MonoBehaviour
 
 	[Header("Explosion")]
 	[SerializeField] private GameObject m_ExplosionPrefab;
+	[SerializeField] private ExplosionProfile m_ExplosionProfile;
 	[SerializeField] private float m_ExplosionLifetime = c_RpgExplosionLifetimeSeconds;
 	[SerializeField, Min(10f)] private float m_ExplosionMaxDistanceMeters = c_RpgExplosionMaxDistanceMeters;
 	[SerializeField, Min(0.01f)] private float m_ExplosionVfxScale = c_RpgExplosionVfxScale;
@@ -25,6 +26,7 @@ public sealed class VehicleTurretGrenadeProjectile : MonoBehaviour
 	[SerializeField, Min(0.1f)] private float m_MaxLifetimeSeconds = 25f;
 
 	public float MaxLifetimeSeconds => m_MaxLifetimeSeconds;
+	public ExplosionProfile ExplosionProfile => m_ExplosionProfile;
 
 	[Header("Impact")]
 	[SerializeField] private AudioClip[] m_ExplosionSoundClips;
@@ -201,6 +203,14 @@ public sealed class VehicleTurretGrenadeProjectile : MonoBehaviour
 
 		PlayExplosionSound(pos);
 		WorldSoundHub.PublishExplosion(m_Shooter, pos);
+
+		if (m_ExplosionProfile != null)
+		{
+			ExplosionDamageService.Apply(
+				pos,
+				m_ExplosionProfile,
+				m_Shooter != null ? m_Shooter.gameObject : null);
+		}
 
 		if (m_Rigidbody != null)
 		{

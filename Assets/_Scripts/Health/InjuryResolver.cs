@@ -46,8 +46,8 @@ public sealed class InjuryResolver : MonoBehaviour
 		EnsureConsciousnessRules();
 
 		UnitBodyHitZone hitZone = ResolveHitZone(_info.HitCollider);
-		DamageSourceType source = ResolveDamageSource(_info.Ammo);
-		_injury = InjuryRollTable.ResolveFromHitZone(hitZone, source);
+		DamageSourceType source = ResolveInjurySource(_info);
+		_injury = InjuryRollTable.ResolveFromHitZone(hitZone, source, _info.Damage);
 		TacticalWoundContract.NoteIncomingHit(this, _info.Damage, "Damage");
 		m_UnitHealth.AddInjury(_injury);
 
@@ -146,6 +146,15 @@ public sealed class InjuryResolver : MonoBehaviour
 
 		return _hitCollider.GetComponent<UnitBodyHitZone>() ??
 		       _hitCollider.GetComponentInParent<UnitBodyHitZone>();
+	}
+
+	private DamageSourceType ResolveInjurySource(DamageHitInfo _info)
+	{
+		if (_info.Ammo != null)
+			return ResolveDamageSource(_info.Ammo);
+		if (_info.Source != DamageSourceType.Bullet)
+			return _info.Source;
+		return m_DefaultDamageSource;
 	}
 
 	private DamageSourceType ResolveDamageSource(AmmoDefinition _ammo)

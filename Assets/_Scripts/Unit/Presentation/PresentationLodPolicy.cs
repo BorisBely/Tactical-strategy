@@ -6,6 +6,8 @@ public static class PresentationLodPolicy
 	public const float DefaultNearMeters = 25f;
 	public const float DefaultNormalMeters = 60f;
 	public const float DefaultFarMeters = 120f;
+	/// <summary>Hand IK stays alive past the VeryFar presentation band while the unit is on screen-scale.</summary>
+	public const float DefaultHandIkMaxMeters = 200f;
 
 	public static PresentationLodBand ResolveBand(float _distanceMeters)
 	{
@@ -49,7 +51,14 @@ public static class PresentationLodPolicy
 		}
 	}
 
-	public static bool AllowsIk(PresentationLodBand _band) => _band != PresentationLodBand.VeryFar;
+	public static bool AllowsIk(PresentationLodBand _band, float _distanceMeters)
+	{
+		if (_band != PresentationLodBand.VeryFar)
+			return true;
+
+		// Performance-LOD maps >80 m to VeryFar; hand IK must still hold on RTS views.
+		return _distanceMeters > 0f && _distanceMeters <= DefaultHandIkMaxMeters;
+	}
 
 	public static bool AllowsAim(PresentationLodBand _band) => _band != PresentationLodBand.VeryFar;
 }

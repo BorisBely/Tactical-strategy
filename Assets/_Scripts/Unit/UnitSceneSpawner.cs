@@ -138,6 +138,7 @@ public sealed class UnitSceneSpawner : MonoBehaviour
 
 			configurator.Configure(config);
 			configurator.ApplyConfiguration();
+			configurator.ActivateSpawnedControl();
 
 			m_SpawnedInstances.Add(instance);
 		}
@@ -178,6 +179,7 @@ public sealed class UnitSceneSpawner : MonoBehaviour
 
 		configurator.Configure(config);
 		configurator.ApplyConfiguration();
+		configurator.ActivateSpawnedControl();
 		m_SpawnedInstances.Add(instance);
 		return instance;
 	}

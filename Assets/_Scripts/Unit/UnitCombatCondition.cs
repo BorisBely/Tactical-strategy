@@ -43,6 +43,20 @@ public sealed class UnitCombatCondition : MonoBehaviour
 
 	#region Private Fields
 	private bool m_IsReadyStaminaExhausted;
+	private float m_SuppressedUntil;
+	#endregion
+
+	#region Unity Lifecycle
+	private void Update()
+	{
+		if (!m_Suppressed || m_SuppressedUntil <= 0f)
+			return;
+		if (Time.time < m_SuppressedUntil)
+			return;
+
+		m_Suppressed = false;
+		m_SuppressedUntil = 0f;
+	}
 	#endregion
 
 	#region Public Methods
@@ -68,6 +82,17 @@ public sealed class UnitCombatCondition : MonoBehaviour
 	public void SetSuppressed(bool _value)
 	{
 		m_Suppressed = _value;
+		m_SuppressedUntil = 0f;
+	}
+
+	/// <summary>Подавление на время (взрыв, контузия). Повторный вызов продлевает.</summary>
+	public void Suppress(float _seconds)
+	{
+		if (_seconds <= 0f)
+			return;
+
+		m_Suppressed = true;
+		m_SuppressedUntil = Mathf.Max(m_SuppressedUntil, Time.time + _seconds);
 	}
 
 	public float GetDispersionMultiplier()

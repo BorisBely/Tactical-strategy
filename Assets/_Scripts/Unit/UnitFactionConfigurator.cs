@@ -39,6 +39,9 @@ public sealed class UnitFactionConfigurator : MonoBehaviour
 	private UnitCharacterHeadAppearance m_HeadAppearance;
 	private UnitCharacterBodyDecorations m_BodyDecorations;
 	private UnitInventoryBodyDecorations m_InventoryDecorations;
+	private UnitAIController m_AIController;
+	private UnitEnemyScenarioController m_EnemyScenario;
+	private EnemyPatrolAI m_LegacyPatrolAI;
 	#endregion
 
 	#region Public Methods
@@ -94,6 +97,48 @@ public sealed class UnitFactionConfigurator : MonoBehaviour
 		CacheComponents();
 		EnsureLifeGate();
 		EnsureHealthRuntimeControllers();
+	}
+
+	/// <summary>
+	/// Единая точка активации для спавнеров. Один префаб получает роль из Team:
+	/// Player — ограниченный тактический AI, Enemy — AI + верхнеуровневый сценарий.
+	/// </summary>
+	public void ActivateSpawnedControl()
+	{
+		CacheComponents();
+		UnitTeamId team = m_RuntimeConfig.Team;
+		bool isPlayer = team == UnitTeamId.Player;
+		bool isCombatant = isPlayer || team == UnitTeamId.Enemy;
+
+		if (!isCombatant)
+		{
+			SetBehaviourEnabled(m_AIController, false);
+			if (m_EnemyScenario != null)
+				m_EnemyScenario.StopScenario();
+			SetBehaviourEnabled(m_LegacyPatrolAI, false);
+			return;
+		}
+
+		if (m_AIController == null)
+			m_AIController = gameObject.AddComponent<UnitAIController>();
+
+		m_AIController.ConfigureControlMode(isPlayer ? UnitAIControlMode.Player : UnitAIControlMode.Enemy);
+		m_AIController.enabled = true;
+		m_AIController.EnsureImmediateThreatSource();
+		m_AIController.TrySetUseOfForcePolicy(UseOfForceSideCommands.Peek(team));
+		SetBehaviourEnabled(m_LegacyPatrolAI, false);
+
+		if (isPlayer)
+		{
+			if (m_EnemyScenario != null)
+				m_EnemyScenario.StopScenario();
+			return;
+		}
+
+		if (m_EnemyScenario == null)
+			m_EnemyScenario = gameObject.AddComponent<UnitEnemyScenarioController>();
+		m_EnemyScenario.enabled = true;
+		m_EnemyScenario.BeginScenario();
 	}
 
 	/// <summary>Готовый конфиг для игрока (RTS, без прямого ввода).</summary>
@@ -162,6 +207,12 @@ public sealed class UnitFactionConfigurator : MonoBehaviour
 			m_BodyDecorations = GetComponentInChildren<UnitCharacterBodyDecorations>(true);
 		if (m_InventoryDecorations == null)
 			m_InventoryDecorations = GetComponentInChildren<UnitInventoryBodyDecorations>(true);
+		if (m_AIController == null)
+			m_AIController = GetComponent<UnitAIController>();
+		if (m_EnemyScenario == null)
+			m_EnemyScenario = GetComponent<UnitEnemyScenarioController>();
+		if (m_LegacyPatrolAI == null)
+			m_LegacyPatrolAI = GetComponent<EnemyPatrolAI>();
 	}
 
 	private void EnsureLifeGate()
@@ -306,9 +357,13 @@ public sealed class UnitFactionConfigurator : MonoBehaviour
 	/// <summary>Рантайм-смена команды. Визуал не меняется, переключаются только RTS/AI-компоненты.</summary>
 	public void ChangeTeam(UnitTeamId _newTeam)
 	{
+		CacheComponents();
 		m_RuntimeConfig.SetTeam(_newTeam);
+		if (m_Team != null)
+			m_Team.SetTeam(_newTeam);
 		bool isPlayer = _newTeam == UnitTeamId.Player;
 		ApplyRoleComponents(isPlayer);
+		ActivateSpawnedControl();
 		GetComponentInChildren<UnitNavLocomotionDriver>(true)?.RefreshUnitCompositionReferences(transform);
 		RefreshVisionRegistry();
 	}
@@ -450,6 +505,11 @@ public sealed class UnitFactionConfigurator : MonoBehaviour
 		SetBehaviourEnabled(m_RtsMember, _isPlayer);
 		SetBehaviourEnabled(m_ClickToMove, _isPlayer);
 		SetBehaviourEnabled(m_LocomotionDriver, true);
+		if (m_AIController != null)
+			m_AIController.ConfigureControlMode(_isPlayer ? UnitAIControlMode.Player : UnitAIControlMode.Enemy);
+		// Патруль — отдельный старый источник Nav-приказов. Тактический AI и сценарий
+		// должны быть единственным владельцем автономного движения.
+		SetBehaviourEnabled(m_LegacyPatrolAI, false);
 		if (GetComponent<UnitNavMoveCommand>() == null)
 			gameObject.AddComponent<UnitNavMoveCommand>();
 		SetBehaviourEnabled(m_PickupZone, _isPlayer);

@@ -15,6 +15,7 @@ public static class PresentationApplyPolicy
 		public float SecondsSinceLastIk;
 		public float SecondsSinceLastAim;
 		public float IkIntervalSeconds;
+		public float DistanceMeters;
 	}
 
 	public struct AnimatorInput
@@ -30,11 +31,11 @@ public static class PresentationApplyPolicy
 			return false;
 		if (_input.Force)
 			return true;
-		if (!PresentationLodPolicy.AllowsIk(_input.Lod))
+		if (!PresentationLodPolicy.AllowsIk(_input.Lod, _input.DistanceMeters))
 			return false;
 
 		// Hand IK is a persistent constraint: SetIKPositionWeight/RotationWeight are per-frame.
-		// Skipping an idle frame releases the hand back to animation, so only LOD may gate it.
+		// Skipping an idle frame releases the hand back to animation, so only LOD/distance may gate it.
 		// Dirty/interval throttling is valid for aim/detail overlays, not for held hand targets.
 		return true;
 	}

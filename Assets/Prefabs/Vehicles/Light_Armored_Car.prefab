@@ -1633,6 +1633,7 @@ GameObject:
   - component: {fileID: 3450792440793505923}
   - component: {fileID: 5708340606326756919}
   - component: {fileID: 6728491038572619401}
+  - component: {fileID: 5703304827586643869}
   m_Layer: 11
   m_Name: Light_Armored_Car
   m_TagString: Untagged
@@ -2776,6 +2777,24 @@ MonoBehaviour:
   m_ReboundSpeed: 2.5
   m_MaxForcePerWheel: 12000
   m_ApplyVisualOffset: 1
+--- !u!114 &5703304827586643869
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3048653151834290230}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be358b1d341162440b7a22c78bc4f218, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: _Scripts::VehicleHealth
+  m_MaxHealth: 500
+  m_IncomingDamageMultiplier: 1
+  m_DestroyOnDeath: 1
+  m_DestroyedSmokePrefab: {fileID: 0}
+  m_DestroyedSmokeLifetimeSeconds: 18
+  m_LogDamage: 0
 --- !u!1 &3353927365461275836
 GameObject:
   m_ObjectHideFlags: 0

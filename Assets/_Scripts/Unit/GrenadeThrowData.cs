@@ -28,6 +28,8 @@ public sealed class GrenadeThrowData : ScriptableObject
 		[Min(0.01f)] public float ExplosionVfxLifetimeMultiplier = 1f;
 		[Tooltip("Доп. yaw (град.) при спавне взрыва — лёгкое визуальное отличие силуэта.")]
 		[Range(-180f, 180f)] public float ExplosionVfxYawOffsetDegrees = 0f;
+		[Tooltip("Профиль урона этой гранаты. Пусто — используется профиль по умолчанию (только для осколочных).")]
+		public ExplosionProfile ExplosionProfile;
 	}
 	#endregion
 
@@ -82,6 +84,8 @@ public sealed class GrenadeThrowData : ScriptableObject
 	[SerializeField] private GameObject m_FlashExplosionPrefab;
 	[Tooltip("Smoke — только дымовой FX.")]
 	[SerializeField] private GameObject m_SmokePrefab;
+	[Tooltip("Профиль урона осколочной гранаты по умолчанию (Frag/F1/RGD).")]
+	[SerializeField] private ExplosionProfile m_DefaultExplosionProfile;
 	[SerializeField, Min(0.1f)] private float m_ExplosionFuseSeconds = 3.5f;
 	[SerializeField, Min(0f)] private float m_ExplosionMaxDistanceMeters = 200f;
 	[SerializeField, Min(5f)] private float m_ExplosionAudioMaxDistance = 220f;
@@ -339,6 +343,17 @@ public sealed class GrenadeThrowData : ScriptableObject
 	{
 		GrenadeThrowMapping mapping = FindMapping(_item);
 		return mapping != null ? mapping.ExplosionVfxYawOffsetDegrees : 0f;
+	}
+
+	/// <summary>Профиль взрывного урона: per-item, иначе общий осколочный. Flash/Smoke без летального урона.</summary>
+	public ExplosionProfile ResolveExplosionProfile(ItemDefinition _item)
+	{
+		GrenadeThrowMapping mapping = FindMapping(_item);
+		if (mapping != null && mapping.ExplosionProfile != null)
+			return mapping.ExplosionProfile;
+
+		GrenadeType type = _item != null ? _item.GrenadeType : GrenadeType.Fragmentation;
+		return type == GrenadeType.Fragmentation ? m_DefaultExplosionProfile : null;
 	}
 
 	public float PinPullVolume => m_PinPullVolume;

@@ -31,7 +31,12 @@ public static class AIUnitPlayModeTestKit
 
 	public static GameObject SpawnArmed(Vector3 _position, Quaternion _rotation, string _name = "AITestUnit")
 	{
-		return SpawnAndConfigure(s_ArmedTemplate, _position, _rotation, _name, UnitTeamId.Player, true);
+		GameObject unit = SpawnAndConfigure(
+			s_ArmedTemplate, _position, _rotation, _name, UnitTeamId.Player, true);
+		// Существующий набор plan-4 проверяет автономную тактическую машину, а не
+		// ограниченную роль игрока. Команду и визуальные отношения не меняем.
+		unit.GetComponentInChildren<UnitAIController>(true)?.ConfigureControlMode(UnitAIControlMode.Enemy);
+		return unit;
 	}
 
 	public static GameObject SpawnEnemy(Vector3 _position, Quaternion _rotation, string _name = "AITestEnemy")
