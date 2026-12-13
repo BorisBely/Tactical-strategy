@@ -563,6 +563,68 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 			lineBlocked,
 			out _reason);
 	}
+
+	/// <summary>
+	/// Авторизация выстрела по явной точке маршрута/приказа без обязательного TargetSelector.
+	/// </summary>
+	public bool TryAuthorizeProjectileLaunchAtPoint(
+		Vector3 _origin,
+		Vector3 _aimPoint,
+		bool _lineOfFireBlocked,
+		float _minRangeMeters,
+		out ProjectileLaunchDeny _reason)
+	{
+		float vision = m_Vision != null
+			? m_Vision.ResolvedMaxRange
+			: UnitVisionProfile.BaseRangeMeters;
+		return ProjectileLaunchPermit.TryAuthorizeAtPoint(
+			true,
+			_origin,
+			_aimPoint,
+			vision,
+			_minRangeMeters,
+			_lineOfFireBlocked,
+			out _reason);
+	}
+
+	/// <summary>
+	/// Проверка только мировой геометрии по явной точке: персонажи и машины не считаются стеной.
+	/// </summary>
+	public bool IsWorldLineOfFireBlocked(Vector3 _origin, Vector3 _aimPoint)
+	{
+		if (m_LineOfFireHits == null)
+			m_LineOfFireHits = new RaycastHit[c_LofHitBufferSize];
+
+		Vector3 delta = _aimPoint - _origin;
+		float distance = delta.magnitude;
+		if (distance < 0.05f)
+			return false;
+
+		int hitCount = Physics.RaycastNonAlloc(
+			_origin,
+			delta / distance,
+			m_LineOfFireHits,
+			distance,
+			m_LineOfFireLayers,
+			QueryTriggerInteraction.Ignore);
+
+		for (int i = 0; i < hitCount; i++)
+		{
+			Collider collider = m_LineOfFireHits[i].collider;
+			if (collider == null || collider.isTrigger)
+				continue;
+			if (collider.transform == transform || collider.transform.IsChildOf(transform))
+				continue;
+			if (PhysicsCoverGeometrySource.IsCharacterOrVehicle(collider))
+				continue;
+			if (collider.GetComponentInParent<DamageableTarget>() != null ||
+			    collider.GetComponentInParent<VehicleHealth>() != null)
+				continue;
+			return true;
+		}
+
+		return false;
+	}
 	#endregion
 
 	#region Private Methods

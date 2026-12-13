@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 public interface ISquadCardDropTarget
@@ -86,18 +85,13 @@ public sealed class SquadCardDrag : MonoBehaviour,
 		CaptureDragOffset(_eventData);
 		UpdateDragVisual(_eventData);
 		UpdateHighlight(_eventData);
+		EscapeInputRouter.Push(this, HandleEscapeBack);
 	}
 
 	public void OnDrag(PointerEventData _eventData)
 	{
 		if (!m_Dragging)
 			return;
-
-		if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-		{
-			CancelDrag();
-			return;
-		}
 
 		UpdateDragVisual(_eventData);
 		UpdateHighlight(_eventData);
@@ -125,6 +119,15 @@ public sealed class SquadCardDrag : MonoBehaviour,
 		m_DropHandled = false;
 	}
 
+	private bool HandleEscapeBack()
+	{
+		if (!m_Dragging)
+			return false;
+
+		CancelDrag();
+		return true;
+	}
+
 	private void CleanupDrag()
 	{
 		ClearHighlight();
@@ -132,6 +135,7 @@ public sealed class SquadCardDrag : MonoBehaviour,
 		RestoreSource();
 		m_Dragging = false;
 		m_DropHandled = false;
+		EscapeInputRouter.Remove(this);
 	}
 
 	private void CreateDragVisual()

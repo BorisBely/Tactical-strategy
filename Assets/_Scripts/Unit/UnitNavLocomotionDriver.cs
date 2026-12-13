@@ -245,8 +245,33 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	private const float c_NavSpeedSettleEpsilon = 0.01f;
 	/// <summary>В high ready — world yaw линии огня (ствол); иначе yaw корня.</summary>
 	public bool SuppressEarlyArrivalStop { get; set; }
+
+	/// <summary>
+	/// Временный разворот корня на точку приказа РПГ. Не заменяет маршрутный facing
+	/// и не переживает завершение приказа.
+	/// </summary>
+	public void SetTransientAimFacing(Vector3 _worldPoint)
+	{
+		m_TransientAimFacingPoint = _worldPoint;
+		m_TransientAimFacingActive = true;
+		m_ForceFacingApply = true;
+		m_PresentationDirty.MarkFacing();
+	}
+
+	public void ClearTransientAimFacing()
+	{
+		if (!m_TransientAimFacingActive)
+			return;
+		m_TransientAimFacingActive = false;
+		m_ForceFacingApply = true;
+		m_PresentationDirty.MarkFacing();
+	}
+
+	public bool HasTransientAimFacing => m_TransientAimFacingActive;
 	private bool m_StanceMovementWasBlocked;
 	private bool m_StanceMovementBlockedThisFrame;
+	private bool m_TransientAimFacingActive;
+	private Vector3 m_TransientAimFacingPoint;
 	private bool m_MovingNowThisFrame;
 	private RtsUnitMember m_CachedRtsMember;
 	private UnitRocketLauncherOrderController m_RocketLauncherOrder;
@@ -1920,6 +1945,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	{
 		if (m_PresentationDirty.FacingDirty || m_ForceFacingApply || HasActiveAlertFacing)
 			return true;
+		if (m_TransientAimFacingActive)
+			return true;
 		if (m_MovingNowThisFrame || m_ArrivalSettleActive)
 			return true;
 		if (OverrideFacingAngle.HasValue)
@@ -2037,6 +2064,18 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 					PerfDiagAlloc.End();
 					PerfDiagCpu.End();
 				}
+			}
+		}
+
+		if (m_TransientAimFacingActive)
+		{
+			Vector3 toAim = m_TransientAimFacingPoint - transform.position;
+			toAim.y = 0f;
+			if (toAim.sqrMagnitude > 1e-6f)
+			{
+				context.TargetAimPoint = m_TransientAimFacingPoint;
+				context.TargetDirection = toAim.normalized;
+				context.HasTarget = true;
 			}
 		}
 
@@ -2423,6 +2462,17 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	{
 		_origin = default;
 		_facingForwardXZ = default;
+
+		if (m_TransientAimFacingActive)
+		{
+			_origin = transform.position;
+			_facingForwardXZ = transform.forward;
+			_facingForwardXZ.y = 0f;
+			if (_facingForwardXZ.sqrMagnitude < 1e-6f)
+				return false;
+			_facingForwardXZ.Normalize();
+			return true;
+		}
 
 		UnitVision vision = ResolveComponent(ref m_Vision);
 		if (vision == null)

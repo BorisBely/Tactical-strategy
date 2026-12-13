@@ -43,7 +43,7 @@ public sealed class RocketLauncherData : ScriptableObject
 	[Tooltip("Ускорение свободного падения для ракет (м/с²).")]
 	[SerializeField, Min(0f)] private float m_ProjectileGravity = 9.81f;
 	[Tooltip("Линейное демпфирование Rigidbody (слабое — чуть гасит скорость).")]
-	[SerializeField, Min(0f)] private float m_ProjectileLinearDamping = 0.02f;
+	[SerializeField, Min(0f)] private float m_ProjectileLinearDamping = 0f;
 	[Tooltip("Автоуничтожение снаряда, если не уничтожен иначе.")]
 	[SerializeField, Min(1f)] private float m_ProjectileLifetimeSeconds = 12f;
 
@@ -51,6 +51,12 @@ public sealed class RocketLauncherData : ScriptableObject
 	[SerializeField] private bool m_DrawAimTrajectoryGizmo = true;
 	[SerializeField, Min(8)] private int m_AimGizmoPointCount = 48;
 	[SerializeField, Min(0.02f)] private float m_AimGizmoStepSeconds = 0.08f;
+
+	[Header("Targeting")]
+	[Tooltip("Минимальная дистанция приказа РПГ по точке. Ближе — запрет выстрела.")]
+	[SerializeField, Min(0f)] private float m_MinTargetRangeMeters = 10f;
+	[SerializeField] private Color m_AimMarkerColor = new Color(1f, 0.55f, 0.1f, 0.95f);
+	[SerializeField] private Color m_AimMarkerInvalidColor = new Color(1f, 0.2f, 0.15f, 0.95f);
 
 	[Header("Explosion VFX")]
 	[Tooltip("Тот же FX, что у осколочных гранат, но с увеличенным масштабом.")]
@@ -140,6 +146,9 @@ public sealed class RocketLauncherData : ScriptableObject
 	public bool DrawAimTrajectoryGizmo => m_DrawAimTrajectoryGizmo;
 	public int AimGizmoPointCount => m_AimGizmoPointCount;
 	public float AimGizmoStepSeconds => m_AimGizmoStepSeconds;
+	public float MinTargetRangeMeters => Mathf.Max(0f, m_MinTargetRangeMeters);
+	public Color AimMarkerColor => m_AimMarkerColor;
+	public Color AimMarkerInvalidColor => m_AimMarkerInvalidColor;
 
 	/// <summary>Совместимость: скорость RPG.</summary>
 	public float ProjectileSpeed => m_RpgMuzzleSpeed;
@@ -271,7 +280,7 @@ public sealed class RocketLauncherData : ScriptableObject
 		m_RpgMuzzleSpeed = 115f;
 		m_DisposableMuzzleSpeed = 130f;
 		m_ProjectileGravity = 9.81f;
-		m_ProjectileLinearDamping = 0.02f;
+		m_ProjectileLinearDamping = 0f;
 		m_ProjectileLifetimeSeconds = 12f;
 
 		if (m_RpgDistanceAimProfile == null)

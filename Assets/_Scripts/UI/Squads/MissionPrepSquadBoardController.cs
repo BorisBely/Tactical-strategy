@@ -2026,21 +2026,15 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		m_EditorSubgroup = _subgroupId;
 		m_EditorRow = -1;
 		m_EditorUnit = _unitId;
+
+		m_InspectorSuppressed = _openEquipment;
 		RefreshInspector();
 		ApplyCardSelectionVisuals();
 
-		if (_openEquipment
-		    && UnitPersistentId.TryResolve(_unitId, out GameObject unitRoot)
-		    && unitRoot != null)
-		{
-			m_InspectorSuppressed = true;
-			SetInspectorPanelVisible(false);
-			m_Screen?.SelectUnitForEditing(unitRoot);
-		}
-		else
-		{
-			m_InspectorSuppressed = false;
-		}
+		if (!UnitPersistentId.TryResolve(_unitId, out GameObject unitRoot) || unitRoot == null)
+			return;
+
+		m_Screen?.SelectUnitForEditing(unitRoot);
 	}
 
 	private void ShowUnitMenu(

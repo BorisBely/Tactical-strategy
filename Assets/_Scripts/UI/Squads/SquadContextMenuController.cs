@@ -110,13 +110,6 @@ public sealed class SquadContextMenuController : MonoBehaviour
 		if (!m_Visible)
 			return;
 
-		Keyboard keyboard = Keyboard.current;
-		if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
-		{
-			HideInternal();
-			return;
-		}
-
 		Mouse mouse = Mouse.current;
 		if (mouse == null)
 			return;
@@ -222,6 +215,7 @@ public sealed class SquadContextMenuController : MonoBehaviour
 		m_Visible = true;
 		Canvas.ForceUpdateCanvases();
 		ClampToScreen();
+		EscapeInputRouter.Push(this, HandleEscapeBack);
 	}
 
 	private void ClampToScreen()
@@ -254,8 +248,18 @@ public sealed class SquadContextMenuController : MonoBehaviour
 	private void HideInternal()
 	{
 		m_Visible = false;
+		EscapeInputRouter.Remove(this);
 		if (m_Root != null)
 			m_Root.gameObject.SetActive(false);
+	}
+
+	private bool HandleEscapeBack()
+	{
+		if (!m_Visible)
+			return false;
+
+		HideInternal();
+		return true;
 	}
 
 	private void ClearItems()

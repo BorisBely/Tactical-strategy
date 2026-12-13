@@ -31,7 +31,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 4873497461864358}
+  m_Father: {fileID: 9220000000000101}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &33458001859809268
 MeshFilter:
@@ -121,7 +121,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 4873497461864358}
+  m_Father: {fileID: 9220000000000101}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &33876557675973444
 MeshFilter:
@@ -189,8 +189,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4873497461864358}
-  - component: {fileID: 33141673434509310}
-  - component: {fileID: 23604007749164586}
   - component: {fileID: 9220000000000054}
   m_Layer: 0
   m_Name: Equipped_DisposableLauncher
@@ -212,75 +210,13 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 4881857573706938}
-  - {fileID: 4621708442552476}
-  - {fileID: 4711952016689100}
+  - {fileID: 9220000000000101}
   - {fileID: 9100002000000001}
   - {fileID: 9100002000000002}
   - {fileID: 9100002000000003}
   - {fileID: 9100002000000004}
-  - {fileID: 9100002000000005}
-  - {fileID: 9100002000000006}
-  - {fileID: 9220000000000029}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &33141673434509310
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1485646498701080}
-  m_Mesh: {fileID: 4300000, guid: 7a592a58832f3364ba35cd00c44d694b, type: 2}
---- !u!23 &23604007749164586
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1485646498701080}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 2fc03973f01fafc4e8ef5a2bd4180e85, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 0
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!114 &9220000000000054
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -295,27 +231,30 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponGripRig
   m_LeftHandIk: {fileID: 9220000000000033}
   m_RightHandIkRoot: {fileID: 9220000000000035}
-  m_StandingHoldNotReady: {fileID: 0}
-  m_StandingHoldNotReadyPatrol: {fileID: 0}
+  m_StandingHoldNotReady: {fileID: 9220000000000045}
   m_StandingLowReady: {fileID: 9220000000000045}
-  m_StandingHipFire: {fileID: 0}
+  m_StandingHipFire: {fileID: 9220000000000045}
+  m_StandingHipFireWalk: {fileID: 0}
+  m_StandingHipFireCrouchWalk: {fileID: 0}
   m_StandingPointAim: {fileID: 0}
   m_StandingAiming: {fileID: 33876557675973452}
-  m_StandingHighReady: {fileID: 0}
-  m_CrouchHoldNotReady: {fileID: 0}
-  m_CrouchHoldNotReadyPatrol: {fileID: 0}
+  m_StandingHighReady: {fileID: 33876557675973452}
+  m_CrouchHoldNotReady: {fileID: 9220000000000049}
   m_CrouchLowReady: {fileID: 9220000000000049}
-  m_CrouchHipFire: {fileID: 0}
+  m_CrouchHipFire: {fileID: 9220000000000049}
+  m_CrouchHipFireWalk: {fileID: 0}
+  m_CrouchHipFireCrouchWalk: {fileID: 0}
   m_CrouchPointAim: {fileID: 0}
   m_CrouchAiming: {fileID: 33876557675973462}
-  m_CrouchHighReady: {fileID: 0}
-  m_VehicleHoldNotReady: {fileID: 0}
-  m_VehicleHoldNotReadyPatrol: {fileID: 0}
+  m_CrouchHighReady: {fileID: 33876557675973462}
+  m_VehicleHoldNotReady: {fileID: 9220000000000053}
   m_VehicleLowReady: {fileID: 9220000000000053}
-  m_VehicleHipFire: {fileID: 0}
+  m_VehicleHipFire: {fileID: 9220000000000053}
+  m_VehicleHipFireWalk: {fileID: 0}
+  m_VehicleHipFireCrouchWalk: {fileID: 0}
   m_VehiclePointAim: {fileID: 0}
   m_VehicleAiming: {fileID: 33876557675973472}
-  m_VehicleHighReady: {fileID: 0}
+  m_VehicleHighReady: {fileID: 33876557675973472}
   m_StandingReady: {fileID: 0}
   m_StandingNotReady: {fileID: 9220000000000045}
   m_CrouchReady: {fileID: 0}
@@ -355,7 +294,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 4873497461864358}
+  m_Father: {fileID: 9220000000000101}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &33751612791579890
 MeshFilter:
@@ -567,7 +506,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 4873497461864358}
+  m_Father: {fileID: 9220000000000101}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &9100002000000016
 GameObject:
@@ -598,7 +537,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 4873497461864358}
+  m_Father: {fileID: 9220000000000101}
   m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
 --- !u!1 &9220000000000028
 GameObject:
@@ -632,7 +571,7 @@ Transform:
   - {fileID: 9220000000000031}
   - {fileID: 9220000000000033}
   - {fileID: 9220000000000035}
-  m_Father: {fileID: 4873497461864358}
+  m_Father: {fileID: 9220000000000101}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &9220000000000030
 GameObject:
@@ -922,6 +861,134 @@ Transform:
   m_Children: []
   m_Father: {fileID: 9220000000000041}
   m_LocalEulerAnglesHint: {x: 358.5053, y: 30.7426, z: 294.1617}
+--- !u!1 &9220000000000100
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 9220000000000101}
+  m_Layer: 0
+  m_Name: Visual
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &9220000000000101
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9220000000000100}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.103535555, y: 0.03432797, z: -0.73384064, w: 0.6705072}
+  m_LocalPosition: {x: 0.08, y: 0.083, z: -0.061}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 9220000000000103}
+  - {fileID: 4881857573706938}
+  - {fileID: 4621708442552476}
+  - {fileID: 4711952016689100}
+  - {fileID: 9100002000000005}
+  - {fileID: 9100002000000006}
+  - {fileID: 9220000000000029}
+  m_Father: {fileID: 4873497461864358}
+  m_LocalEulerAnglesHint: {x: 10.908, y: -6.193, z: -95.756}
+--- !u!1 &9220000000000102
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 9220000000000103}
+  - component: {fileID: 9220000000000104}
+  - component: {fileID: 9220000000000105}
+  m_Layer: 0
+  m_Name: SM_Wep_RocketLauncher_01
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &9220000000000103
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9220000000000102}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 9220000000000101}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &9220000000000104
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9220000000000102}
+  m_Mesh: {fileID: 4300000, guid: 7a592a58832f3364ba35cd00c44d694b, type: 2}
+--- !u!23 &9220000000000105
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9220000000000102}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 2fc03973f01fafc4e8ef5a2bd4180e85, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 0
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &33876557675973451
 GameObject:
   m_ObjectHideFlags: 0

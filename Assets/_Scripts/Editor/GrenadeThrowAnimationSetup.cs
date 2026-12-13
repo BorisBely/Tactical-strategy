@@ -19,14 +19,14 @@ public static class GrenadeThrowAnimationSetup
 
 	private const string c_EventHideWeapon = "AnimationEvent_GrenadeHideWeapon";
 	private const string c_EventShowInHand = "AnimationEvent_GrenadeShowInHand";
-	private const string c_EventPinPullSound = "AnimationEvent_GrenadePinPullSound";
+	private const string c_EventGearRustle = "AnimationEvent_GrenadeGearRustle";
 	private const string c_EventPinPull = "AnimationEvent_GrenadePinPull";
 	private const string c_EventRelease = "AnimationEvent_GrenadeRelease";
 	private const string c_EventShowWeapon = "AnimationEvent_GrenadeShowWeapon";
 
 	private const float c_EventHideWeaponTime = 0.05f;
 	private const float c_EventShowInHandTime = 0.18f;
-	private const float c_EventPinPullSoundTime = 0.33f;
+	private const float c_EventGearRustleTime = 0.2809f;
 	private const float c_EventPinPullTime = 0.38f;
 	private const float c_EventReleaseTime = 0.72f;
 	private const float c_EventShowWeaponTime = 0.98f;
@@ -147,8 +147,8 @@ public static class GrenadeThrowAnimationSetup
 		};
 		events[2] = new AnimationEvent
 		{
-			functionName = c_EventPinPullSound,
-			time = Mathf.Clamp(length * c_EventPinPullSoundTime, 0f, length)
+			functionName = c_EventGearRustle,
+			time = Mathf.Clamp(length * c_EventGearRustleTime, 0f, length)
 		};
 		events[3] = new AnimationEvent
 		{

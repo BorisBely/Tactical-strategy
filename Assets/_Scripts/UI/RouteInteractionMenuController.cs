@@ -128,15 +128,7 @@ public sealed class RouteInteractionMenuController : MonoBehaviour
 			return;
 		}
 
-		Keyboard keyboard = Keyboard.current;
-		if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
-		{
-			HideImmediate();
-			return;
-		}
-
-		Mouse mouse = Mouse.current;
-		if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+		Mouse mouse = Mouse.current;		if (mouse != null && mouse.leftButton.wasPressedThisFrame)
 		{
 			Vector2 screenPos = mouse.position.ReadValue();
 			if (!IsScreenPointOverMenu(screenPos))
@@ -177,6 +169,7 @@ public sealed class RouteInteractionMenuController : MonoBehaviour
 		m_Root.gameObject.SetActive(true);
 		UpdatePosition(_screenPos);
 		m_Root.SetAsLastSibling();
+		EscapeInputRouter.Push(this, HandleEscapeBack);
 	}
 
 	public void HideImmediate()
@@ -187,6 +180,7 @@ public sealed class RouteInteractionMenuController : MonoBehaviour
 		m_HoveredSubmenuParent = null;
 		m_MainItems.Clear();
 		HideSubmenu();
+		EscapeInputRouter.Remove(this);
 
 		if (m_CanvasGroup != null)
 		{
@@ -219,6 +213,15 @@ public sealed class RouteInteractionMenuController : MonoBehaviour
 	#endregion
 
 	#region Private Methods
+	private bool HandleEscapeBack()
+	{
+		if (!m_IsVisible)
+			return false;
+
+		HideImmediate();
+		return true;
+	}
+
 	private static RouteInteractionMenuController EnsureInstance()
 	{
 		if (s_Instance != null)

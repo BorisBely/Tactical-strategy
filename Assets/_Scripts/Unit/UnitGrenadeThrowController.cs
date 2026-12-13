@@ -21,7 +21,16 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 	#region Events
 	public event Action ThrowStarted;
 	public event Action ThrowCompleted;
+	public event Action<GrenadeThrowResult> ThrowFinished;
 	#endregion
+
+	public enum GrenadeThrowResult
+	{
+		None = 0,
+		Completed = 1,
+		Cancelled = 2,
+		Failed = 3
+	}
 
 	#region Serialized Fields
 	[SerializeField] private UnitEquipment m_Equipment;
@@ -56,6 +65,11 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 	private bool m_AimLayerWeightCaptured;
 	private float m_AimLayerWeightBefore;
 	private bool m_WeaponShownThisThrow;
+	private GrenadeThrowResult m_ThrowResult;
+	private bool m_TerminalRaised;
+	private bool m_ReleaseRejected;
+	private bool m_LaunchSucceeded;
+	public Func<Vector3, bool> ReleaseValidator;
 	#endregion
 
 	#region Public Properties
@@ -128,6 +142,8 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 			return;
 
 		m_CurrentPhase = GrenadeThrowPhase.Aiming;
+		m_TerminalRaised = false;
+		m_ThrowResult = GrenadeThrowResult.None;
 		ThrowStarted?.Invoke();
 	}
 
@@ -251,6 +267,28 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 		m_TargetWorldPosition = _worldPos;
 	}
 
+	/// <summary>
+	/// Явная установка точки для AI: сообщает, была ли точка подрезана дальностью.
+	/// </summary>
+	public bool TrySetTargetPositionExact(Vector3 _worldPos, out bool _clamped)
+	{
+		_clamped = false;
+		if (m_CurrentPhase != GrenadeThrowPhase.Aiming)
+			return false;
+
+		Vector3 origin = transform.position + Vector3.up * (m_Data != null ? m_Data.ReleaseHeight : 1.5f);
+		float dist = Vector3.Distance(origin, _worldPos);
+		float maxRange = m_Data != null ? m_Data.MaxRange : 35f;
+		if (dist > maxRange)
+		{
+			_worldPos = origin + (_worldPos - origin).normalized * maxRange;
+			_clamped = true;
+		}
+
+		m_TargetWorldPosition = _worldPos;
+		return true;
+	}
+
 	private Vector3 ApplyLandingSpread(Vector3 _aimTarget)
 	{
 		float dist = Vector3.Distance(transform.position, _aimTarget);
@@ -310,6 +348,10 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 		m_WeaponShownThisThrow = false;
 		m_ThrowDirection = m_TargetWorldPosition;
 		m_TargetWorldPosition = ApplyLandingSpread(m_TargetWorldPosition);
+		m_ThrowResult = GrenadeThrowResult.None;
+		m_TerminalRaised = false;
+		m_ReleaseRejected = false;
+		m_LaunchSucceeded = false;
 
 		if (m_BusyState != null)
 			m_BusyState.SetReasonActive(UnitBusyState.BusyReason.Throw, true);
@@ -442,12 +484,9 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 			m_BusyState.SetReasonActive(UnitBusyState.BusyReason.Throw, false);
 
 		ResumeNavAgent();
-
-		if (m_CurrentPhase == GrenadeThrowPhase.Aiming)
-			ThrowCompleted?.Invoke();
-
 		m_CurrentPhase = GrenadeThrowPhase.None;
 		m_ActiveGrenadeDefinition = null;
+		RaiseTerminal(GrenadeThrowResult.Cancelled);
 	}
 	#endregion
 
@@ -467,6 +506,14 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 			return;
 
 		SpawnHandGrenadeVisual();
+	}
+
+	public void AnimationEvent_GrenadeGearRustle()
+	{
+		if (m_CurrentPhase != GrenadeThrowPhase.Animating)
+			return;
+
+		PlayGearRustleSound();
 	}
 
 	public void AnimationEvent_GrenadePinPullSound()
@@ -490,8 +537,8 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 		if (m_CurrentPhase != GrenadeThrowPhase.Animating)
 			return;
 
-		PlayLeverReleaseSound();
-		LaunchProjectile();
+		if (LaunchProjectile())
+			PlayLeverReleaseSound();
 	}
 
 	public void AnimationEvent_GrenadeShowWeapon()
@@ -824,26 +871,48 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 		}
 	}
 
-	private void LaunchProjectile()
+	private bool LaunchProjectile()
 	{
 		if (m_Data == null || m_ActiveGrenadeDefinition == null)
-			return;
+			return false;
+
+		if (m_ReleaseRejected)
+			return false;
 
 		GrenadeType type = m_ActiveGrenadeDefinition.GrenadeType;
-
 		int bagIndex = FindFirstGrenadeBagIndex(type);
-		if (bagIndex >= 0)
+		if (bagIndex < 0)
+		{
+			m_ReleaseRejected = true;
+			FinishThrow(GrenadeThrowResult.Failed);
+			return false;
+		}
+
+		if (ReleaseValidator != null && !ReleaseValidator(m_TargetWorldPosition))
+		{
+			m_ReleaseRejected = true;
+			FinishThrow(GrenadeThrowResult.Failed);
+			return false;
+		}
+
+		if (!LaunchHandGrenadeAsProjectile())
+		{
+			m_ReleaseRejected = true;
+			FinishThrow(GrenadeThrowResult.Failed);
+			return false;
+		}
+
+		if (m_Inventory != null)
 			m_Inventory.TryRemoveBagAt(bagIndex, out _);
-
 		RefreshInventoryUiIfActive();
-
-		LaunchHandGrenadeAsProjectile();
+		m_LaunchSucceeded = true;
+		return true;
 	}
 
-	private void LaunchHandGrenadeAsProjectile()
+	private bool LaunchHandGrenadeAsProjectile()
 	{
 		if (m_HandGrenadeInstance == null)
-			return;
+			return false;
 
 		GameObject grenade = m_HandGrenadeInstance;
 		m_HandGrenadeInstance = null;
@@ -900,6 +969,7 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 
 		rb.linearVelocity = velocity;
 		gp.Initialize(m_TargetWorldPosition, m_Data, gameObject, m_ActiveGrenadeDefinition);
+		return true;
 	}
 
 	private void RefreshInventoryUiIfActive()
@@ -928,18 +998,40 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 		return transform.position + forward * 0.6f + Vector3.up * height;
 	}
 
-	private void FinishThrow()
+	private void FinishThrow(GrenadeThrowResult _result = GrenadeThrowResult.None)
 	{
+		if (m_CurrentPhase == GrenadeThrowPhase.None && m_TerminalRaised)
+			return;
+
 		m_CurrentPhase = GrenadeThrowPhase.None;
+		ClearHandGrenadeVisual();
 
 		SetWeaponHoldSuppressed(false);
 		RestoreAimLayerWeight();
+
+		if (m_Equipment != null)
+			m_Equipment.SetMainWeaponVisualActive(true);
 
 		if (m_BusyState != null)
 			m_BusyState.SetReasonActive(UnitBusyState.BusyReason.Throw, false);
 
 		m_ActiveGrenadeDefinition = null;
 		ResumeNavAgent();
+		RaiseTerminal(
+			_result != GrenadeThrowResult.None
+				? _result
+				: (m_LaunchSucceeded ? GrenadeThrowResult.Completed : GrenadeThrowResult.Failed));
+	}
+
+	private void RaiseTerminal(GrenadeThrowResult _result)
+	{
+		if (m_TerminalRaised)
+			return;
+
+		m_TerminalRaised = true;
+		m_ThrowResult = _result;
+		ReleaseValidator = null;
+		ThrowFinished?.Invoke(_result);
 		ThrowCompleted?.Invoke();
 	}
 
@@ -984,6 +1076,19 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 		{
 			Vector3 pos = transform.position + Vector3.up * 1.2f;
 			UnitNonFireAudioUtility.PlayAtPoint(clip, pos, m_Data.ThrowVolume);
+		}
+	}
+
+	private void PlayGearRustleSound()
+	{
+		if (m_Data == null)
+			return;
+
+		if (m_Data.TryPickGearRustleSound(out AudioClip clip))
+		{
+			Vector3 pos = transform.position + Vector3.up * 1.2f;
+			UnitNonFireAudioUtility.PlayAtPoint(
+				clip, pos, m_Data.GearRustleVolume, m_Data.GearRustleMaxDistance);
 		}
 	}
 
@@ -1067,7 +1172,8 @@ public sealed class UnitGrenadeThrowController : MonoBehaviour
 			if (!m_WeaponShownThisThrow && m_Equipment != null)
 				m_Equipment.SetMainWeaponVisualActive(true);
 
-			FinishThrow();
+			FinishThrow(
+				m_LaunchSucceeded ? GrenadeThrowResult.Completed : GrenadeThrowResult.Failed);
 		}
 
 		m_ThrowCompletionCoroutine = null;

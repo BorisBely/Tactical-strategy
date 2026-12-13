@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 [DisallowMultipleComponent]
@@ -96,6 +95,7 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		_eventData.pointerDrag = gameObject;
 		UpdateDragVisual(_eventData);
 		UpdateHighlight(_eventData);
+		EscapeInputRouter.Push(this, HandleEscapeBack);
 	}
 
 	private void ResolveDraggedUnits()
@@ -125,16 +125,6 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		if (!m_Dragging)
 			return;
 
-		if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-		{
-			ClearHighlight();
-			SquadDragHintController.Hide();
-			DestroyDragVisual();
-			m_Dragging = false;
-			m_DropHandled = false;
-			return;
-		}
-
 		UpdateDragVisual(_eventData);
 		UpdateHighlight(_eventData);
 	}
@@ -153,6 +143,7 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		DestroyDragVisual();
 		m_Dragging = false;
 		m_DropHandled = false;
+		EscapeInputRouter.Remove(this);
 	}
 
 	private void OnDisable()
@@ -161,6 +152,21 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		SquadDragHintController.Hide();
 		DestroyDragVisual();
 		m_Dragging = false;
+		EscapeInputRouter.Remove(this);
+	}
+
+	private bool HandleEscapeBack()
+	{
+		if (!m_Dragging)
+			return false;
+
+		ClearHighlight();
+		SquadDragHintController.Hide();
+		DestroyDragVisual();
+		m_Dragging = false;
+		m_DropHandled = false;
+		EscapeInputRouter.Remove(this);
+		return true;
 	}
 
 	private void CreateDragVisual()

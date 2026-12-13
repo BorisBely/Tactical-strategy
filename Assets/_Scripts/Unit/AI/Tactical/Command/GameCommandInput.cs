@@ -84,13 +84,6 @@ public sealed class GameCommandInput : MonoBehaviour
 		else
 			TacticalDebugOrderSession.SetPicking(true);
 
-		Keyboard keyboard = Keyboard.current;
-		if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
-		{
-			CancelPending();
-			return;
-		}
-
 		Mouse mouse = Mouse.current;
 		if (mouse == null)
 			return;

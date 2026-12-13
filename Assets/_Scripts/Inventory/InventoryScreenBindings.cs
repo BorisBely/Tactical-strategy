@@ -345,6 +345,8 @@ public class InventoryScreenBindings : MonoBehaviour
 			return;
 		}
 
+		bool wasOpen = IsInventoryOpen;
+
 		if (_open && MissionPrepScreenBindings.Instance != null && MissionPrepScreenBindings.Instance.IsMissionPrepOpen)
 			MissionPrepScreenBindings.Instance.SetMissionPrepWindowOpen(false);
 
@@ -362,6 +364,8 @@ public class InventoryScreenBindings : MonoBehaviour
 		{
 			motion.Open();
 			RefreshPanelsOnOpen();
+			if (!wasOpen)
+				EscapeInputRouter.Push(this, HandleEscapeBack);
 		}
 		else
 		{
@@ -370,7 +374,31 @@ public class InventoryScreenBindings : MonoBehaviour
 				m_HealthStatusPanel.gameObject.SetActive(false);
 			HideExchangePartnerUi();
 			motion.Close();
+			EscapeInputRouter.Remove(this);
 		}
+	}
+
+	private bool HandleEscapeBack()
+	{
+		if (!IsInventoryOpen)
+			return false;
+
+		RuntimeInventoryModificationCoordinator modification = RuntimeInventoryModificationCoordinator.Instance;
+		if (modification != null && modification.HasExpandedEmptyModificationSlots())
+		{
+			modification.CollapseEmptyModificationSlots();
+			return true;
+		}
+
+		InventoryExchangeController exchange = InventoryExchangeController.Instance;
+		if (exchange != null && exchange.IsActive)
+		{
+			exchange.EndExchangeIfActive();
+			return true;
+		}
+
+		SetInventoryWindowOpen(false);
+		return true;
 	}
 
 	public void RefreshExchangePartnerUi()

@@ -26,6 +26,7 @@ public sealed class VehicleHealth : MonoBehaviour, IExplosionDamageReceiver
 	#region Public Properties
 	public float MaxHealth => m_MaxHealth;
 	public float CurrentHealth => m_CurrentHealth;
+	public bool IsInvulnerable => m_Invulnerable;
 	public bool IsDestroyed => m_IsDestroyed;
 	public bool IsExplosionTargetAlive => !m_IsDestroyed && m_CurrentHealth > 0f;
 	public Transform ExplosionTargetTransform => transform;
@@ -39,6 +40,7 @@ public sealed class VehicleHealth : MonoBehaviour, IExplosionDamageReceiver
 	#region Private Fields
 	private float m_CurrentHealth;
 	private bool m_IsDestroyed;
+	private bool m_Invulnerable;
 	private VehicleController m_Controller;
 	private GameObject m_SpawnedSmoke;
 	#endregion
@@ -58,9 +60,14 @@ public sealed class VehicleHealth : MonoBehaviour, IExplosionDamageReceiver
 		ApplyDamage(_hit.Damage);
 	}
 
+	public void SetInvulnerable(bool _invulnerable)
+	{
+		m_Invulnerable = _invulnerable;
+	}
+
 	public void ApplyDamage(float _damage)
 	{
-		if (m_IsDestroyed || _damage <= 0f)
+		if (m_Invulnerable || m_IsDestroyed || _damage <= 0f)
 			return;
 
 		float applied = Mathf.Max(0f, _damage) * Mathf.Max(0f, m_IncomingDamageMultiplier);

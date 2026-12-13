@@ -115,6 +115,8 @@ public sealed class MissionPrepScreenBindings : MonoBehaviour
 			return;
 		}
 
+		bool wasOpen = IsMissionPrepOpen;
+
 		if (_open && InventoryScreenBindings.Instance != null && InventoryScreenBindings.Instance.IsInventoryOpen)
 			InventoryScreenBindings.Instance.SetInventoryWindowOpen(false);
 
@@ -131,6 +133,9 @@ public sealed class MissionPrepScreenBindings : MonoBehaviour
 				m_ScreenController.PrepareWindowForOpen();
 			else
 				RefreshEquipmentTitle();
+
+			if (!wasOpen)
+				EscapeInputRouter.Push(this, HandleEscapeBack);
 		}
 		else
 		{
@@ -138,9 +143,29 @@ public sealed class MissionPrepScreenBindings : MonoBehaviour
 			RtsUnitSelectionManager.Instance?.CancelRouteEditInputState();
 			InventoryItemTooltip.Instance.HideImmediate();
 			motion.Close();
+			EscapeInputRouter.Remove(this);
 			// После закрытия prep юниты снова RTS-controllable — восстановим выделение.
 			RtsUnitSelectionManager.Instance?.EnsurePlayerUnitSelected();
 		}
+	}
+
+	private bool HandleEscapeBack()
+	{
+		if (!IsMissionPrepOpen)
+			return false;
+
+		if (GameInputGate.TryReleaseUiInputFocus())
+			return true;
+
+		RuntimeInventoryModificationCoordinator modification = RuntimeInventoryModificationCoordinator.Instance;
+		if (modification != null && modification.HasExpandedEmptyModificationSlots())
+		{
+			modification.CollapseEmptyModificationSlots();
+			return true;
+		}
+
+		SetMissionPrepWindowOpen(false);
+		return true;
 	}
 
 	public void RefreshEquipmentTitle()

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -14,9 +14,9 @@ using UnityEngine.AI;
 /// #14C.1: cover preference overlay + event facing from threat sector. Does not rewrite CoverScore / 0.60 / Reservation.
 /// Editor wiring: profiles on prefab; overlays stay owned here. Stage 2 CombatIntent FROZEN. Stage 3 Search decision FROZEN.
 /// AI-1A: <see cref="UseOfForceLevel"/> is a separate field. <see cref="TrySetUseOfForcePolicy"/> does not change state.
-/// Game orders (6.2): <see cref="GameCommandService"/> → <see cref="ITacticalCommandReceiver.IssueCommand"/>.
+/// Game orders (6.2): <see cref="GameCommandService"/> > <see cref="ITacticalCommandReceiver.IssueCommand"/>.
 /// #11: <see cref="IssueCommand"/> goes through <see cref="UnitAICommandPriority"/> then the transition table.
-/// Debug: <see cref="IUnitTacticalCommand"/> → <see cref="TryIssue"/>.
+/// Debug: <see cref="IUnitTacticalCommand"/> > <see cref="TryIssue"/>.
 /// Editor wiring: <see cref="TacticalWorldProfile"/> + <see cref="InfantryTacticalProfile"/>. Overlays stay owned here.
 /// </summary>
 [DisallowMultipleComponent]
@@ -30,7 +30,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	#region Private Fields
 	[SerializeField] private bool m_DrawSearchHud;
 	[Header("Control Role")]
-	[Tooltip("Player: бой и приказы без самостоятельной смены миссии. Enemy: полная тактическая автономия.")]
+	[Tooltip("Player: ��� � ������� ��� ��������������� ����� ������. Enemy: ������ ����������� ���������.")]
 	[SerializeField] private UnitAIControlMode m_ControlMode = UnitAIControlMode.Enemy;
 	[SerializeField] private TacticalWorldProfile m_WorldProfile;
 	[SerializeField] private InfantryTacticalProfile m_TacticalProfile;
@@ -117,6 +117,14 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private UnitWeaponTacticalProfile m_WeaponProfile;
 	private UnitRankBehaviourProfile m_RankBehaviour;
 	private int m_LastPreferenceDestinationVersion = -1;
+	[SerializeField] private AICombatWeaponProfile m_CombatWeaponProfile;
+	private UnitAICombatWeaponExecutor m_WeaponExecutor;
+	private bool m_WeaponEventsHooked;
+	private CharacterInventory m_WeaponInventory;
+	private UnitEquipment m_WeaponEquipment;
+	private UnitWeaponReloadController m_WeaponReloadController;
+	private UnitGrenadeThrowController m_WeaponGrenade;
+	private UnitRocketLauncherOrderController m_WeaponRocket;
 	#endregion
 
 	#region Public Properties
@@ -230,11 +238,15 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			EnsureStarted();
 		else
 			AIScheduler.Shared.Register(this);
+
+		HookCombatWeaponEvents();
 	}
 
 	private void OnDisable()
 	{
 		AIScheduler.Shared.Unregister(this);
+		m_WeaponExecutor?.CancelForControlChange();
+		UnhookCombatWeaponEvents();
 	}
 
 	private void OnGUI()
@@ -284,11 +296,13 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		TryBindTacticalWorld();
 		EnsureRankBehaviourProfile();
 		AIScheduler.Shared.Register(this);
+		EnsureCombatWeaponExecutor();
+		HookCombatWeaponEvents();
 	}
 
 	/// <summary>
-	/// Настройка роли из префаба/спавнера. Не меняет команду, RoE и текущий внешний приказ.
-	/// При переходе к Player освобождает ранее автономно занятое укрытие.
+	/// ��������� ���� �� �������/��������. �� ������ �������, RoE � ������� ������� ������.
+	/// ��� �������� � Player ����������� ����� ��������� ������� �������.
 	/// </summary>
 	public void ConfigureControlMode(UnitAIControlMode _mode)
 	{
@@ -296,6 +310,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			return;
 
 		m_ControlMode = _mode;
+		if (m_WeaponExecutor != null && m_ControlMode != UnitAIControlMode.Enemy)
+			m_WeaponExecutor.CancelForControlChange();
 		if (!IsPlayerControlled || !m_Started)
 			return;
 
@@ -314,6 +330,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	{
 		AIScheduler.Shared.Unregister(this);
 		UnwirePerceptionDirty();
+		UnhookCombatWeaponEvents();
+		m_WeaponExecutor?.Unsubscribe();
 		LegacyBoundaryGuard.Release(this);
 		ReleaseCoverOccupancy(CoverReservationReason.Death);
 		m_PeekCover.ForceReturn(m_LeanExecutor, CoverPeekReason.PositionChanged, this, Time.time);
@@ -334,6 +352,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			UnitLifeState life = UnitLifeStateMath.Resolve(m_CachedHealth, m_CachedConsciousness);
 			if (!UnitLifeStateMath.AllowsTactical(life))
 			{
+				m_WeaponExecutor?.CancelForControlChange();
 				NotifyLifeState(life);
 				TickReadiness();
 				return;
@@ -350,6 +369,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			m_SchedulerClock += _dt;
 			m_HandlerAccumulatedDt += _dt;
 			AIScheduler.Shared.NotifyTick(this, m_SchedulerClock, m_HandlerAccumulatedDt);
+			m_WeaponExecutor?.TickActive();
 		}
 	}
 
@@ -640,7 +660,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	/// 14.7: navigation Reached is not tactical acquire.
 	/// 14.9: scheduler decides when overlay may re-evaluate; hop still comes from last route.
 	/// #13.2G.6: while a zone request is active without a ready destination (hold / failure retry window),
-	/// the hop is pinned to the hold goal — the #14 overlay may not walk a stale route past the G.2 boundary.
+	/// the hop is pinned to the hold goal � the #14 overlay may not walk a stale route past the G.2 boundary.
 	/// </summary>
 	public Vector3 ResolvePointMovementHop(bool _hasDestination, Vector3 _destination)
 	{
@@ -1408,6 +1428,113 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	private CombatReadinessController m_CachedCombatReadiness;
 
+	private void EnsureCombatWeaponExecutor()
+	{
+		if (m_WeaponExecutor != null)
+			return;
+
+		m_WeaponExecutor = new UnitAICombatWeaponExecutor();
+		m_WeaponExecutor.Initialize(this, m_CombatWeaponProfile);
+	}
+
+	private void HookCombatWeaponEvents()
+	{
+		if (m_WeaponEventsHooked)
+			return;
+
+		EnsureCombatWeaponExecutor();
+		if (m_TargetSelector == null && !TryGetComponent(out m_TargetSelector))
+			return;
+
+		if (m_WeaponInventory == null)
+			TryGetComponent(out m_WeaponInventory);
+		if (m_WeaponEquipment == null)
+			TryGetComponent(out m_WeaponEquipment);
+		if (m_WeaponReloadController == null)
+			TryGetComponent(out m_WeaponReloadController);
+		if (m_WeaponGrenade == null)
+			TryGetComponent(out m_WeaponGrenade);
+		if (m_WeaponRocket == null)
+			TryGetComponent(out m_WeaponRocket);
+
+		if (m_TargetSelector != null)
+			m_TargetSelector.SelectedTargetChanged += HandleCombatTargetChanged;
+		if (m_WeaponInventory != null)
+			m_WeaponInventory.InventoryChanged += HandleCombatInventoryChanged;
+		if (m_WeaponEquipment != null)
+			m_WeaponEquipment.EquipmentChanged += HandleCombatEquipmentChanged;
+		if (m_WeaponReloadController != null)
+			m_WeaponReloadController.ReloadSequenceCompleted += HandleCombatReloadCompleted;
+		if (m_WeaponGrenade != null)
+			m_WeaponGrenade.ThrowFinished += HandleCombatGrenadeFinished;
+		if (m_WeaponRocket != null)
+			m_WeaponRocket.OrderFinished += HandleCombatRocketFinished;
+
+		m_WeaponEventsHooked = true;
+	}
+
+	private void UnhookCombatWeaponEvents()
+	{
+		if (!m_WeaponEventsHooked)
+			return;
+
+		if (m_TargetSelector != null)
+			m_TargetSelector.SelectedTargetChanged -= HandleCombatTargetChanged;
+		if (m_WeaponInventory != null)
+			m_WeaponInventory.InventoryChanged -= HandleCombatInventoryChanged;
+		if (m_WeaponEquipment != null)
+			m_WeaponEquipment.EquipmentChanged -= HandleCombatEquipmentChanged;
+		if (m_WeaponReloadController != null)
+			m_WeaponReloadController.ReloadSequenceCompleted -= HandleCombatReloadCompleted;
+		if (m_WeaponGrenade != null)
+			m_WeaponGrenade.ThrowFinished -= HandleCombatGrenadeFinished;
+		if (m_WeaponRocket != null)
+			m_WeaponRocket.OrderFinished -= HandleCombatRocketFinished;
+		m_WeaponEventsHooked = false;
+	}
+
+	private void HandleCombatTargetChanged(Transform _target)
+	{
+		if (!IsAutonomousEnemy) return;
+		m_WeaponExecutor?.HandleTargetChanged();
+		MarkAiDirty(AIDirtyFlag.Target);
+	}
+
+	private void HandleCombatInventoryChanged(CharacterInventory _inventory)
+	{
+		if (!IsAutonomousEnemy) return;
+		m_WeaponExecutor?.HandleInventoryChanged();
+		MarkAiDirty(AIDirtyFlag.Command);
+	}
+
+	private void HandleCombatEquipmentChanged()
+	{
+		if (!IsAutonomousEnemy) return;
+		m_WeaponExecutor?.HandleInventoryChanged();
+		MarkAiDirty(AIDirtyFlag.Command);
+	}
+
+	private void HandleCombatReloadCompleted()
+	{
+		if (!IsAutonomousEnemy) return;
+		m_WeaponExecutor?.HandleInventoryChanged();
+		MarkAiDirty(AIDirtyFlag.Command);
+	}
+
+	private void HandleCombatGrenadeFinished(UnitGrenadeThrowController.GrenadeThrowResult _result)
+	{
+		if (!IsAutonomousEnemy) return;
+		m_WeaponExecutor?.HandleGrenadeFinished(_result);
+		MarkAiDirty(AIDirtyFlag.Command);
+	}
+
+	private void HandleCombatRocketFinished(RocketLauncherOrderResult _result)
+	{
+		if (!IsAutonomousEnemy) return;
+		m_WeaponExecutor?.HandleRocketFinished(_result);
+		MarkAiDirty(AIDirtyFlag.Command);
+	}
+
 	private void EnsureCombatReadiness()
 	{
 		if (m_CachedCombatReadiness == null && !TryGetComponent(out m_CachedCombatReadiness))
@@ -1578,7 +1705,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	}
 
 	/// <summary>
-	/// ARCH.2.9.2 legacy name. Read-only — does not rebuild <see cref="AIPerceptionSensor"/> or mutate Detection.
+	/// ARCH.2.9.2 legacy name. Read-only � does not rebuild <see cref="AIPerceptionSensor"/> or mutate Detection.
 	/// </summary>
 	private void RefreshPerception()
 	{
@@ -1628,6 +1755,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 		RefreshPerception();
 		ResolveAction();
 		TryAutonomousTransitions();
+		m_WeaponExecutor?.EvaluateAndExecute();
 	}
 
 	/// <summary>ARCH.2.9.5: scheduler-driven handler work. Idle = no-op.</summary>
@@ -1654,12 +1782,14 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	{
 		ResolveAction();
 		TryAutonomousTransitions();
+		m_WeaponExecutor?.EvaluateAndExecute();
 		ConsumeDirtyAfterImmediateEval(_consumeDirty, _clearAllDirtyAfter, _trackForSuppression);
 	}
 
 	private void ResolveActionFromFrozenEvent(AIDirtyFlag _consumeDirty)
 	{
 		ResolveAction();
+		m_WeaponExecutor?.EvaluateAndExecute();
 		ConsumeDirtyAfterImmediateEval(_consumeDirty, false, true);
 	}
 
@@ -1798,8 +1928,8 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 			return;
 		}
 
-		// Явно выданный игроку Search тоже должен корректно завершаться. Это завершение
-		// приказа, а не разрешение игроку самостоятельно начинать новую миссию.
+		// ���� �������� ������ Search ���� ������ ��������� �����������. ��� ����������
+		// �������, � �� ���������� ������ �������������� �������� ����� ������.
 		if (UnitAISearchDecision.ShouldFinishSearchBecauseFound(m_State, in m_Perception))
 		{
 			if (!m_ImmediateThreat)
@@ -2007,7 +2137,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 
 	/// <summary>
 	/// Health / consciousness refs never change at runtime (death does not
-	/// remove components), so resolve once instead of 2× TryGetComponent
+	/// remove components), so resolve once instead of 2? TryGetComponent
 	/// per unit per frame inside the AI tick.
 	/// </summary>
 	private void EnsureLifeRefs()

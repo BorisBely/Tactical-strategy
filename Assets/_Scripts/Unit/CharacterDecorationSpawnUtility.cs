@@ -5,6 +5,8 @@ using UnityEngine;
 /// </summary>
 public static class CharacterDecorationSpawnUtility
 {
+	private const string c_VisualRootName = "Visual";
+
 	#region Public Methods
 	public static GameObject SpawnDecoration(Transform _anchor, CharacterBodyDecorationVariant _config)
 	{
@@ -141,10 +143,27 @@ public static class CharacterDecorationSpawnUtility
 			return null;
 
 		GameObject instance = Object.Instantiate(_prefab, _anchor);
+
+		// Keep the first visible frame already in the back pose. The caller applies
+		// the LOD/active state after the rocket visuals are synchronized.
+		instance.SetActive(false);
+
 		Transform instanceTransform = instance.transform;
 		instanceTransform.localPosition = Vector3.zero;
 		instanceTransform.localRotation = Quaternion.identity;
 		instanceTransform.localScale = Vector3.one;
+
+		// The hand fit lives on Visual. The back cell is authored for the old
+		// root pose, so reset only this spawned instance; the prefab and the
+		// separately spawned hand instance keep their authored Visual.
+		Transform visual = instanceTransform.Find(c_VisualRootName);
+		if (visual != null)
+		{
+			visual.localPosition = Vector3.zero;
+			visual.localRotation = Quaternion.identity;
+			visual.localScale = Vector3.one;
+		}
+
 		StripForBackWeaponHolster(instance);
 		return instance;
 	}

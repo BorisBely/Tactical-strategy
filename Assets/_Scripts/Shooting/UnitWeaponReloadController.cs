@@ -149,6 +149,49 @@ public sealed class UnitWeaponReloadController : MonoBehaviour, IUnitWeaponComba
 	public bool IsUiMagazineModificationActive => m_UiMagazineModificationActive;
 
 	/// <summary>
+	/// Может ли текущее оружие когда-либо получить патроны из инвентаря (магазины/коробки).
+	/// Не запускает перезарядку и не меняет состояние.
+	/// </summary>
+	public bool HasAmmoSourceForEquippedWeapon()
+	{
+		if (m_CharacterInventory == null || m_WeaponRuntime == null || m_WeaponRuntime.RuntimeState == null)
+			return false;
+
+		WeaponRuntimeState runtimeState = m_WeaponRuntime.RuntimeState;
+		if (runtimeState.HasRoundInChamber || runtimeState.HasAmmoInMagazine)
+			return true;
+
+		if (runtimeState.HasMagazine)
+		{
+			MagazineRuntimeState magazine = runtimeState.CurrentMagazine;
+			if (magazine?.Definition != null &&
+			    HasAmmoBoxForCaliber(magazine.Definition.SupportedCaliber))
+				return true;
+		}
+
+		WeaponDefinition definition = m_WeaponRuntime.CurrentWeaponDefinition;
+		if (definition == null)
+			return false;
+
+		for (int i = 0; i < m_CharacterInventory.BagCount; i++)
+		{
+			InventorySlotRuntimeData slot = m_CharacterInventory.BagItems[i];
+			if (slot.IsEmpty || slot.Definition == null)
+				continue;
+
+			MagazineRuntimeState magazineState = slot.InstanceState != null
+				? slot.InstanceState.MagazineState
+				: null;
+			if (magazineState?.Definition != null &&
+			    magazineState.CurrentAmmoCount > 0 &&
+			    magazineState.Definition.SupportedCaliber == definition.SupportedCaliber)
+				return true;
+		}
+
+		return HasAmmoBoxForCaliber(definition.SupportedCaliber);
+	}
+
+	/// <summary>
 	/// После смены <c>WeaponReady</c> во время перезарядки/затвора: aim↔relaxed парный клип на том же normalizedTime.
 	/// Иначе граф не имеет mid-clip переходов и ломается при старте <c>IsCyclingBolt</c>.
 	/// </summary>

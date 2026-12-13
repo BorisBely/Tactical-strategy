@@ -10,7 +10,10 @@ public enum ProjectileLaunchDeny
 	NotG6Fire = 2,
 	OutsideVision = 3,
 	NoLOS = 4,
-	FriendlyInBlast = 5
+	FriendlyInBlast = 5,
+	TooClose = 6,
+	OutOfBallisticRange = 7,
+	UnsafeBackblast = 8
 }
 
 /// <summary>
@@ -55,6 +58,45 @@ public static class ProjectileLaunchPermit
 
 		float vision = Mathf.Max(0.5f, _resolvedVisionRangeMeters);
 		float distance = Vector3.Distance(_origin, _aimPoint);
+		if (distance > vision + 0.01f)
+		{
+			_reason = ProjectileLaunchDeny.OutsideVision;
+			return false;
+		}
+
+		if (_lineOfFireBlocked)
+		{
+			_reason = ProjectileLaunchDeny.NoLOS;
+			return false;
+		}
+
+		return true;
+	}
+
+	public static bool TryAuthorizeAtPoint(
+		bool _hasAimPoint,
+		Vector3 _origin,
+		Vector3 _aimPoint,
+		float _resolvedVisionRangeMeters,
+		float _minRangeMeters,
+		bool _lineOfFireBlocked,
+		out ProjectileLaunchDeny _reason)
+	{
+		_reason = ProjectileLaunchDeny.None;
+		if (!_hasAimPoint)
+		{
+			_reason = ProjectileLaunchDeny.NoAimPoint;
+			return false;
+		}
+
+		float distance = Vector3.Distance(_origin, _aimPoint);
+		if (distance < Mathf.Max(0f, _minRangeMeters))
+		{
+			_reason = ProjectileLaunchDeny.TooClose;
+			return false;
+		}
+
+		float vision = Mathf.Max(0.5f, _resolvedVisionRangeMeters);
 		if (distance > vision + 0.01f)
 		{
 			_reason = ProjectileLaunchDeny.OutsideVision;

@@ -118,6 +118,10 @@ public sealed class GrenadeThrowData : ScriptableObject
 	[SerializeField, Min(2f)] private float m_LeverReleaseMaxDistance = 16f;
 	[SerializeField] private WeaponRandomAudioClipSet m_ThrowClips = new WeaponRandomAudioClipSet();
 	[SerializeField, Range(0f, 1f)] private float m_ThrowVolume = 0.85f;
+	[Tooltip("Шум снаряжения (gear_rattle_*) — ивент AnimationEvent_GrenadeGearRustle.")]
+	[SerializeField] private WeaponRandomAudioClipSet m_GearRustleClips = new WeaponRandomAudioClipSet();
+	[SerializeField, Range(0f, 1f)] private float m_GearRustleVolume = 0.5f;
+	[SerializeField, Min(2f)] private float m_GearRustleMaxDistance = 14f;
 	[Tooltip("Падение на твёрдые поверхности: Concrete / Metal / Wood / Glass.")]
 	[SerializeField] private WeaponRandomAudioClipSet m_HardImpactClips = new WeaponRandomAudioClipSet();
 	[Tooltip("Падение на сыпучие: Sand / Dirt (и Gravel).")]
@@ -239,6 +243,7 @@ public sealed class GrenadeThrowData : ScriptableObject
 	public bool TryPickPinPullSound(out AudioClip _clip) => m_PinPullClips.TryPickClip(out _clip);
 	public bool TryPickLeverReleaseSound(out AudioClip _clip) => m_LeverReleaseClips.TryPickClip(out _clip);
 	public bool TryPickThrowSound(out AudioClip _clip) => m_ThrowClips.TryPickClip(out _clip);
+	public bool TryPickGearRustleSound(out AudioClip _clip) => m_GearRustleClips.TryPickClip(out _clip);
 
 	public bool TryPickImpactSound(Collider _hitCollider, out AudioClip _clip, out bool _isSoftSurface)
 	{
@@ -361,6 +366,8 @@ public sealed class GrenadeThrowData : ScriptableObject
 	public float LeverReleaseVolume => m_LeverReleaseVolume;
 	public float LeverReleaseMaxDistance => m_LeverReleaseMaxDistance;
 	public float ThrowVolume => m_ThrowVolume;
+	public float GearRustleVolume => m_GearRustleVolume;
+	public float GearRustleMaxDistance => m_GearRustleMaxDistance;
 	public float ImpactVolume => m_ImpactVolume;
 	public float ImpactMaxDistance => m_ImpactMaxDistance;
 

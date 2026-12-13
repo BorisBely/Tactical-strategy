@@ -88,6 +88,58 @@ public static class ExplosionDamageService
 	}
 
 	/// <summary>
+	/// NonAlloc early-out проверка для AI: есть ли свои/нейтралы/сам стрелок в радиусе.
+	/// Переполнение буфера трактуется как запрет взрыва.
+	/// </summary>
+	public static bool WouldHitFriendlyNonAlloc(
+		Vector3 _center,
+		float _radius,
+		GameObject _shooter,
+		Collider[] _buffer,
+		out bool _incomplete)
+	{
+		_incomplete = false;
+		if (_shooter == null || _buffer == null || _buffer.Length == 0)
+			return false;
+
+		UnitTeam shooterTeam = UnitTeam.Resolve(_shooter.transform);
+		if (shooterTeam == null)
+			return false;
+
+		int hitCount = Physics.OverlapSphereNonAlloc(
+			_center,
+			Mathf.Max(0.01f, _radius),
+			_buffer,
+			~0,
+			QueryTriggerInteraction.Ignore);
+
+		if (hitCount >= _buffer.Length)
+		{
+			_incomplete = true;
+			return true;
+		}
+
+		for (int i = 0; i < hitCount; i++)
+		{
+			Collider collider = _buffer[i];
+			if (collider == null || collider.isTrigger)
+				continue;
+
+			IExplosionDamageReceiver receiver = collider.GetComponentInParent<IExplosionDamageReceiver>();
+			if (receiver == null || !receiver.IsExplosionTargetAlive)
+				continue;
+
+			UnitTeam targetTeam = UnitTeam.Resolve(receiver.ExplosionTargetTransform);
+			if (targetTeam == null)
+				continue;
+			if (!UnitTeam.AreHostile(shooterTeam.Team, targetTeam.Team))
+				return true;
+		}
+
+		return false;
+	}
+
+	/// <summary>
 	/// True, если в радиусе взрыва есть живые свои или нейтралы.
 	/// Нужен автоогню AI, чтобы не накрывать своих; ручные приказы не фильтруются.
 	/// </summary>

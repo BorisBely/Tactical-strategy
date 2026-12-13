@@ -2342,4 +2342,225 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(scroll.viewport.offsetMin.y, Is.EqualTo(expectedReserve).Within(0.1f));
 		yield return null;
 	}
+
+	[UnityTest]
+	public IEnumerator UnitClick_UpdatesEquipmentColumnToSelectedUnitPreset()
+	{
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 120 && spawner.UnitCells.Count < 2; i++)
+			yield return null;
+
+		MissionPrepUnitCellView first = null;
+		MissionPrepUnitCellView second = null;
+		int firstPreset = -1;
+		int secondPreset = -1;
+		bool foundPair = false;
+		for (int i = 0; i < 120; i++)
+		{
+			foundPair = TryFindCellsWithDifferentPresetEquipment(
+				spawner,
+				out first,
+				out second,
+				out firstPreset,
+				out secondPreset);
+			if (foundPair)
+				break;
+
+			yield return null;
+		}
+
+		Assert.That(foundPair, Is.True);
+
+		MissionPrepLoadoutCoordinator coordinator = MissionPrepLoadoutCoordinator.Instance;
+		Assert.That(coordinator, Is.Not.Null);
+
+		ClickUnitCell(first);
+		yield return null;
+		AssertEquipmentPanelShowsPreset(coordinator, firstPreset);
+
+		ClickUnitCell(second);
+		yield return null;
+		AssertEquipmentPanelShowsPreset(coordinator, secondPreset);
+	}
+
+	[UnityTest]
+	public IEnumerator SquadCardUnitClick_UpdatesEquipmentColumnToSelectedUnitPreset()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 120 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 120 && spawner.UnitCells.Count < 2; i++)
+			yield return null;
+
+		MissionPrepUnitCellView first = null;
+		MissionPrepUnitCellView second = null;
+		int firstPreset = -1;
+		int secondPreset = -1;
+		bool foundPair = false;
+		for (int i = 0; i < 120; i++)
+		{
+			foundPair = TryFindCellsWithDifferentPresetEquipment(
+				spawner,
+				out first,
+				out second,
+				out firstPreset,
+				out secondPreset);
+			if (foundPair)
+				break;
+
+			yield return null;
+		}
+
+		Assert.That(foundPair, Is.True);
+
+		SquadSystem system = SquadSystem.Instance;
+		Assert.That(system, Is.Not.Null);
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[]
+			{
+				UnitPersistentId.EnsureFor(first.BoundUnitRoot),
+				UnitPersistentId.EnsureFor(second.BoundUnitRoot)
+			})).IsSuccess, Is.True);
+		yield return null;
+
+		SquadId squadId = system.Repository.GetSquadAt(0).Id;
+		Assert.That(board.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
+
+		MissionPrepLoadoutCoordinator coordinator = MissionPrepLoadoutCoordinator.Instance;
+		Assert.That(coordinator, Is.Not.Null);
+
+		Button firstButton = FindSquadCardUnitButton(cardRoot, first.BoundUnitRoot);
+		Assert.That(firstButton, Is.Not.Null);
+		firstButton.onClick.Invoke();
+		yield return null;
+		AssertEquipmentPanelShowsPreset(coordinator, firstPreset);
+
+		Button secondButton = FindSquadCardUnitButton(cardRoot, second.BoundUnitRoot);
+		Assert.That(secondButton, Is.Not.Null);
+		secondButton.onClick.Invoke();
+		yield return null;
+		AssertEquipmentPanelShowsPreset(coordinator, secondPreset);
+	}
+
+	private static bool TryFindCellsWithDifferentPresetEquipment(
+		MissionPrepSquadSpawner _spawner,
+		out MissionPrepUnitCellView _first,
+		out MissionPrepUnitCellView _second,
+		out int _firstPreset,
+		out int _secondPreset)
+	{
+		_first = null;
+		_second = null;
+		_firstPreset = -1;
+		_secondPreset = -1;
+
+		if (_spawner == null)
+			return false;
+
+		for (int i = 0; i < _spawner.UnitCells.Count; i++)
+		{
+			MissionPrepUnitCellView cell = _spawner.UnitCells[i];
+			if (cell == null || cell.BoundUnitRoot == null || cell.IsVehicleCell)
+				continue;
+
+			MissionPrepUnitPresetState state = cell.BoundUnitRoot.GetComponent<MissionPrepUnitPresetState>();
+			if (state == null)
+				continue;
+
+			if (_first == null)
+			{
+				_first = cell;
+				_firstPreset = state.PresetCatalogIndex;
+				continue;
+			}
+
+			if (state.PresetCatalogIndex == _firstPreset)
+				continue;
+
+			ItemDefinition firstWeapon = ResolvePresetMainHandDefinition(_firstPreset);
+			ItemDefinition candidateWeapon = ResolvePresetMainHandDefinition(state.PresetCatalogIndex);
+			if (firstWeapon == candidateWeapon)
+				continue;
+
+			_second = cell;
+			_secondPreset = state.PresetCatalogIndex;
+			return true;
+		}
+
+		return false;
+	}
+
+	private static ItemDefinition ResolvePresetMainHandDefinition(int _presetIndex)
+	{
+		MissionPrepSharedPresetStore store = MissionPrepSharedPresetStore.Instance;
+		if (store == null)
+			return null;
+
+		return store.GetSnapshot(_presetIndex).MainHandEquipment.Definition;
+	}
+
+	private static void ClickUnitCell(MissionPrepUnitCellView _cell)
+	{
+		Assert.That(_cell, Is.Not.Null);
+
+		Transform clickArea = _cell.transform.Find("Button");
+		Button button = clickArea != null ? clickArea.GetComponent<Button>() : null;
+		if (button == null)
+			button = _cell.GetComponentInChildren<Button>(true);
+
+		Assert.That(button, Is.Not.Null);
+		button.onClick.Invoke();
+	}
+
+	private static Button FindSquadCardUnitButton(Transform _cardRoot, GameObject _unitRoot)
+	{
+		if (_cardRoot == null || _unitRoot == null)
+			return null;
+
+		UnitId unitId = UnitPersistentId.EnsureFor(_unitRoot);
+		SquadBoardUnitDrag[] drags = _cardRoot.GetComponentsInChildren<SquadBoardUnitDrag>(true);
+		for (int i = 0; i < drags.Length; i++)
+		{
+			SquadBoardUnitDrag drag = drags[i];
+			if (drag == null || drag.UnitId != unitId)
+				continue;
+
+			Button button = drag.GetComponent<Button>();
+			if (button == null)
+				button = drag.GetComponentInChildren<Button>(true);
+			return button;
+		}
+
+		return null;
+	}
+
+	private static void AssertEquipmentPanelShowsPreset(
+		MissionPrepLoadoutCoordinator _coordinator,
+		int _presetIndex)
+	{
+		Assert.That(_coordinator, Is.Not.Null);
+		Assert.That(_coordinator.EditingPresetCatalogIndex, Is.EqualTo(_presetIndex));
+
+		MissionPrepPresetSnapshot snapshot = _coordinator.GetEditingPresetSnapshot();
+		Assert.That(snapshot, Is.Not.Null);
+
+		InventoryPanelView panel = _coordinator.PresetInventoryPanel;
+		Assert.That(panel, Is.Not.Null);
+
+		InventorySlotView mainHandSlot = InventorySlotUiUtility.GetMainHandEquipmentSlot(panel);
+		Assert.That(mainHandSlot, Is.Not.Null);
+		Assert.That(mainHandSlot.Data.Definition, Is.EqualTo(snapshot.MainHandEquipment.Definition));
+	}
 }

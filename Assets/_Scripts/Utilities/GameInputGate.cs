@@ -24,6 +24,15 @@ public static class GameInputGate
 
 		eventSystem.SetSelectedGameObject(null);
 	}
+
+	public static bool TryReleaseUiInputFocus()
+	{
+		if (!HasBlockingUiInputFocus())
+			return false;
+
+		ReleaseUiInputCapture();
+		return true;
+	}
 	#endregion
 
 	#region Private Methods

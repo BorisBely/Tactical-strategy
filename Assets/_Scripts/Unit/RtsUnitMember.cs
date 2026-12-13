@@ -3449,8 +3449,18 @@ public sealed class RtsUnitMember : MonoBehaviour
 			StopAgentForRouteOrder("rocketOrder");
 
 			int bagIndex = ResolveRocketLauncherBagIndex(order);
-			if (m_RocketLauncherOrderController == null || bagIndex < 0 ||
-			    !m_RocketLauncherOrderController.TryStartOrder(bagIndex))
+			bool started = false;
+			if (m_RocketLauncherOrderController != null && bagIndex >= 0)
+			{
+				started = order.HasTargetPosition
+					? m_RocketLauncherOrderController.TryStartOrderAtPoint(
+						bagIndex,
+						order.TargetPosition,
+						out _)
+					: m_RocketLauncherOrderController.TryStartOrder(bagIndex);
+			}
+
+			if (!started)
 			{
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 				LogRouteOrderEvent(

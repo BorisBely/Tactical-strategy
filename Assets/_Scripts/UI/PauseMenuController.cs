@@ -1,7 +1,6 @@
 using System.Text;
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 [DefaultExecutionOrder(-900)]
@@ -48,6 +47,10 @@ public sealed class PauseMenuController : MonoBehaviour
 	public static bool IsPaused { get; private set; }
 	#endregion
 
+	#region Internal Properties
+	internal static PauseMenuController Instance => s_Instance;
+	#endregion
+
 	#region Bootstrap
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
 	private static void Bootstrap()
@@ -89,28 +92,6 @@ public sealed class PauseMenuController : MonoBehaviour
 		LocalizationManager.LanguageChanged -= RefreshTexts;
 	}
 
-	private void Update()
-	{
-		Keyboard keyboard = Keyboard.current;
-		if (keyboard == null || !keyboard.escapeKey.wasPressedThisFrame)
-			return;
-
-		// Сначала закрываем UI-окна, паузу — только если они уже закрыты.
-		if (InventoryScreenBindings.Instance != null && InventoryScreenBindings.Instance.IsInventoryOpen)
-		{
-			InventoryScreenBindings.Instance.SetInventoryWindowOpen(false);
-			return;
-		}
-
-		if (MissionPrepScreenBindings.Instance != null && MissionPrepScreenBindings.Instance.IsMissionPrepOpen)
-		{
-			MissionPrepScreenBindings.Instance.SetMissionPrepWindowOpen(false);
-			return;
-		}
-
-		SetPaused(!IsPaused, true);
-	}
-
 	private void OnDestroy()
 	{
 		LocalizationManager.LanguageChanged -= RefreshTexts;
@@ -121,6 +102,13 @@ public sealed class PauseMenuController : MonoBehaviour
 			GamePauseState.SetMenuPaused(false);
 
 		IsPaused = false;
+	}
+	#endregion
+
+	#region Internal Methods
+	internal void ToggleMenuPause()
+	{
+		SetPaused(!IsPaused, true);
 	}
 	#endregion
 

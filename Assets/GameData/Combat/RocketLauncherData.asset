@@ -228,7 +228,7 @@ MonoBehaviour:
   m_RpgMuzzleSpeed: 115
   m_DisposableMuzzleSpeed: 130
   m_ProjectileGravity: 9.81
-  m_ProjectileLinearDamping: 0.02
+  m_ProjectileLinearDamping: 0
   m_ProjectileLifetimeSeconds: 12
   m_DrawAimTrajectoryGizmo: 1
   m_AimGizmoPointCount: 48

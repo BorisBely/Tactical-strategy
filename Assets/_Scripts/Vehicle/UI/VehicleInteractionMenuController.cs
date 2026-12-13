@@ -112,8 +112,7 @@ public sealed class VehicleInteractionMenuController : MonoBehaviour
 	{
 		if (!m_IsVisible)
 			return;
-		if (PauseMenuController.IsPaused ||
-		    (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame))
+		if (PauseMenuController.IsPaused)
 		{
 			HideImmediate();
 			return;
@@ -182,12 +181,14 @@ public sealed class VehicleInteractionMenuController : MonoBehaviour
 		m_Root.gameObject.SetActive(true);
 		LayoutRebuilder.ForceRebuildLayoutImmediate(m_Root);
 		UpdatePosition(_screenPosition);
+		EscapeInputRouter.Push(this, HandleEscapeBack);
 	}
 
 	public void HideImmediate()
 	{
 		m_IsVisible = false;
 		m_Target = null;
+		EscapeInputRouter.Remove(this);
 		if (m_CanvasGroup != null)
 		{
 			m_CanvasGroup.alpha = 0f;
@@ -207,6 +208,15 @@ public sealed class VehicleInteractionMenuController : MonoBehaviour
 	#endregion
 
 	#region Private Methods
+	private bool HandleEscapeBack()
+	{
+		if (!m_IsVisible)
+			return false;
+
+		HideImmediate();
+		return true;
+	}
+
 	private static VehicleInteractionMenuController EnsureInstance()
 	{
 		if (s_Instance != null)

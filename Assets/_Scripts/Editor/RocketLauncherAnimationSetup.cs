@@ -38,6 +38,7 @@ public static class RocketLauncherAnimationSetup
 	private const string c_EventShowRocket = "AnimationEvent_RpgRocketShowInHand";
 	private const string c_EventInsertRocket = "AnimationEvent_RpgRocketInsert";
 	private const string c_EventFinished = "AnimationEvent_RocketLauncherOrderFinished";
+	private const float c_RocketStateCrossfadeSeconds = 0.15f;
 	#endregion
 
 	#region Bootstrap
@@ -108,9 +109,13 @@ public static class RocketLauncherAnimationSetup
 		EnsureAnyStateTransition(sm, fireRlState, UnitRocketLauncherOrderController.ParamRocketLauncherFire, false, UnitRocketLauncherOrderController.ParamRocketLauncherKind, 1);
 		EnsureAnyStateTransition(sm, reloadRpgState, UnitRocketLauncherOrderController.ParamRocketLauncherReload, false, UnitRocketLauncherOrderController.ParamRocketLauncherKind, 0);
 
-		EnsureExitToDefault(sm, fireRpgState);
-		EnsureExitToDefault(sm, fireRlState);
-		EnsureExitToDefault(sm, reloadRpgState);
+		// RPG/RL fire and reload must hold their authored last frame until the
+		// OrderFinished animation event releases the aim layer. An unconditional
+		// exit at 88% blended the right hand back into the rifle Stand_Aim_Pitch_Blend
+		// pose while the rocket launcher was still in hand.
+		RemoveExitsToDefault(sm, fireRpgState);
+		RemoveExitsToDefault(sm, fireRlState);
+		RemoveExitsToDefault(sm, reloadRpgState);
 
 		// Aim stays while bool is true; exit when aim ends without fire/reload.
 		EnsureBoolExit(sm, aimRpgState, UnitRocketLauncherOrderController.ParamRocketLauncherAim, false);
@@ -253,7 +258,7 @@ public static class RocketLauncherAnimationSetup
 		{
 			if (existing[i] != null && existing[i].destinationState == _dest)
 			{
-				existing[i].duration = 0.28f;
+				existing[i].duration = c_RocketStateCrossfadeSeconds;
 				existing[i].hasFixedDuration = true;
 				existing[i].canTransitionToSelf = false;
 				return;
@@ -267,30 +272,39 @@ public static class RocketLauncherAnimationSetup
 			t.AddCondition(AnimatorConditionMode.If, 0f, _param);
 
 		t.AddCondition(AnimatorConditionMode.Equals, _kindValue, _kindParam);
-		t.duration = 0.28f;
+		t.duration = c_RocketStateCrossfadeSeconds;
 		t.hasExitTime = false;
 		t.hasFixedDuration = true;
 		t.canTransitionToSelf = false;
 	}
 
-	private static void EnsureExitToDefault(AnimatorStateMachine _sm, AnimatorState _from)
+	/// <summary>
+	/// Removes every transition from <paramref name="_from"/> to the state machine default
+	/// (rifle aim pitch blend). RPG states end through RocketLauncherOrderFinished + layer weight release.
+	/// </summary>
+	private static void RemoveExitsToDefault(AnimatorStateMachine _sm, AnimatorState _from)
 	{
-		AnimatorState defaultState = _sm.defaultState;
+		if (_from == null)
+			return;
+
+		AnimatorState defaultState = _sm != null ? _sm.defaultState : null;
 		if (defaultState == null || defaultState == _from)
 			return;
 
+		bool removed = false;
 		AnimatorStateTransition[] transitions = _from.transitions;
-		for (int i = 0; i < transitions.Length; i++)
+		for (int i = transitions.Length - 1; i >= 0; i--)
 		{
-			if (transitions[i] != null && transitions[i].destinationState == defaultState)
-			{
-				SofteningExitTransition(transitions[i]);
-				return;
-			}
+			AnimatorStateTransition transition = transitions[i];
+			if (transition == null || transition.destinationState != defaultState)
+				continue;
+
+			_from.RemoveTransition(transition);
+			removed = true;
 		}
 
-		AnimatorStateTransition exit = _from.AddTransition(defaultState);
-		SofteningExitTransition(exit);
+		if (removed)
+			Debug.Log($"[RocketLauncherAnim] Removed default-state exit from '{_from.name}'.");
 	}
 
 	private static void EnsureBoolExit(AnimatorStateMachine _sm, AnimatorState _from, string _boolParam, bool _value)
@@ -311,14 +325,6 @@ public static class RocketLauncherAnimationSetup
 
 		AnimatorStateTransition exit = _from.AddTransition(defaultState);
 		SofteningBoolExitTransition(exit, _boolParam, _value);
-	}
-
-	private static void SofteningExitTransition(AnimatorStateTransition _exit)
-	{
-		_exit.hasExitTime = true;
-		_exit.exitTime = 0.88f;
-		_exit.duration = 0.32f;
-		_exit.hasFixedDuration = true;
 	}
 
 	private static void SofteningBoolExitTransition(AnimatorStateTransition _exit, string _boolParam, bool _value)

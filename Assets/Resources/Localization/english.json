@@ -1143,7 +1143,7 @@
     },
     {
       "key": "pause.help.esc",
-      "value": "Esc - Open or close pause menu"
+      "value": "Esc - Back: close window/action or pause menu"
     },
     {
       "key": "tactical_pause.title",

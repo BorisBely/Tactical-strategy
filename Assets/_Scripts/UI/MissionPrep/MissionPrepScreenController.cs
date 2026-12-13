@@ -33,8 +33,6 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 
 	#region Private Fields
 	private MissionPrepUnitCellView m_CurrentUnitCell;
-	private MissionPrepUnitCellView m_LastEquipmentCell;
-	private float m_LastEquipmentClickTime = -1f;
 	private bool m_WindowOpenedOnce;
 	#endregion
 
@@ -305,20 +303,12 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 		if (_cell != null && _cell.IsVehicleCell)
 			return;
 
-		bool doubleClick = _cell == m_LastEquipmentCell
-		                   && Time.unscaledTime - m_LastEquipmentClickTime <= 0.3f;
-		m_LastEquipmentCell = _cell;
-		m_LastEquipmentClickTime = doubleClick ? -1f : Time.unscaledTime;
-
 		m_CurrentUnitCell = _cell;
 
 		if (m_UnitList != null)
 			m_UnitList.SetSelectedCell(_cell);
 		if (m_VehicleList != null)
 			m_VehicleList.SetSelectedCell(_cell);
-
-		if (!doubleClick)
-			return;
 
 		BindEquipmentToCell(_cell);
 	}

@@ -1287,7 +1287,7 @@
     },
     {
       "key": "pause.help.esc",
-      "value": "Esc - Открыть или закрыть паузу"
+      "value": "Esc - Назад: закрыть окно/действие или пауза"
     },
     {
       "key": "tactical_pause.title",

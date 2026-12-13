@@ -14,11 +14,13 @@ public sealed class DamageableTarget : MonoBehaviour, IExplosionDamageReceiver
 	private float m_CurrentHealth = 100f;
 	[SerializeField] private bool m_DestroyOnDeath;
 	[SerializeField] private GameObject m_RootToDestroy;
+	private bool m_Invulnerable;
 	#endregion
 
 	#region Public Properties
 	public float MaxHealth => m_MaxHealth;
 	public float CurrentHealth => m_CurrentHealth;
+	public bool IsInvulnerable => m_Invulnerable;
 	public bool IsAlive => m_CurrentHealth > 0f;
 	public bool IsExplosionTargetAlive
 	{
@@ -55,6 +57,11 @@ public sealed class DamageableTarget : MonoBehaviour, IExplosionDamageReceiver
 	#endregion
 
 	#region Public Methods
+	public void SetInvulnerable(bool _invulnerable)
+	{
+		m_Invulnerable = _invulnerable;
+	}
+
 	public void ResetHealth()
 	{
 		m_CurrentHealth = m_MaxHealth;
@@ -143,7 +150,7 @@ public sealed class DamageableTarget : MonoBehaviour, IExplosionDamageReceiver
 		_resolvedInjury = default;
 		_armorFullyBlocked = false;
 
-		if (!IsAlive || _damage <= 0f)
+		if (m_Invulnerable || !IsAlive || _damage <= 0f)
 			return false;
 
 		UnitBodyHitZone hitZone = _hitCollider != null

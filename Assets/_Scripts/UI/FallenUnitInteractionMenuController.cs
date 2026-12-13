@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
@@ -92,10 +91,6 @@ public sealed class FallenUnitInteractionMenuController : MonoBehaviour
 			HideImmediate();
 			return;
 		}
-
-		Keyboard keyboard = Keyboard.current;
-		if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
-			HideImmediate();
 	}
 	#endregion
 
@@ -157,12 +152,14 @@ public sealed class FallenUnitInteractionMenuController : MonoBehaviour
 		m_Root.gameObject.SetActive(true);
 		UpdatePosition(_screenPosition);
 		m_Root.SetAsLastSibling();
+		EscapeInputRouter.Push(this, HandleEscapeBack);
 	}
 
 	public void HideImmediate()
 	{
 		m_IsVisible = false;
 		m_TargetUnit = null;
+		EscapeInputRouter.Remove(this);
 
 		if (m_CanvasGroup != null)
 		{
@@ -185,6 +182,15 @@ public sealed class FallenUnitInteractionMenuController : MonoBehaviour
 	#endregion
 
 	#region Private Methods
+	private bool HandleEscapeBack()
+	{
+		if (!m_IsVisible)
+			return false;
+
+		HideImmediate();
+		return true;
+	}
+
 	private static FallenUnitInteractionMenuController EnsureInstance()
 	{
 		if (s_Instance != null)

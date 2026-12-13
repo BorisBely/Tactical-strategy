@@ -244,6 +244,15 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	private static GUIStyle s_GrenadeOrderDeleteButtonGuiStyle;
 	private static GUIStyle s_RouteOrderMarkerGuiStyle;
 
+	private bool m_IsRocketAimMode;
+	private bool m_IsRouteRocketPlanning;
+	private Vector3 m_RouteRocketPlanningOrigin;
+	private int m_RouteRocketPlanningUnitIndex = -1;
+	private int m_RouteRocketPlanningSegmentIndex = -1;
+	private UnitRocketLauncherOrderController m_ActiveRocketController;
+	private RocketLauncherAimMarkerController m_RocketAimMarker;
+	private Collider[] m_RocketAimIgnoreColliders;
+
 	private enum RouteOrderMarkerKind
 	{
 		Grenade = 0,
@@ -392,6 +401,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		}
 		ClearPriorityTarget();
 		DestroyPriorityTargetMarker();
+		EscapeInputRouter.Remove(this);
 
 		if (s_Instance == this)
 			s_Instance = null;
@@ -432,6 +442,13 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		                    TacticalDebugOrderSession.DidConsumeLeftClickThisFrame;
 		bool commandPointPending = TacticalDebugOrderSession.IsCommandPointPending ||
 		                           TacticalDebugOrderSession.DidConsumeRightClickThisFrame;
+
+		if (m_IsRocketAimMode)
+		{
+			UpdateRocketAimAiming();
+			HandleRocketAimInput();
+			return;
+		}
 
 		if (m_IsGrenadeThrowMode)
 		{
@@ -477,6 +494,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		DrawRouteOrderMarkersIfAny();
 		DrawGrenadeOrderDeleteButtonIfAny();
 		DrawGrenadeThrowModeIndicator();
+		DrawRocketAimModeIndicator();
 		DrawTransientMessageIfAny();
 	}
 	#endregion
@@ -1973,24 +1991,37 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		if (m_SelectedUnits == null || m_SelectedUnits.Count == 0)
 			return;
 
-		if (TryQueueRouteOrderFromKeyboardHover(RouteInteractionMenuAction.RocketLauncher))
+		if (m_IsRocketAimMode)
+		{
+			CancelRocketAim();
 			return;
+		}
 
+		UnitRocketLauncherOrderController primary = null;
 		for (int i = 0; i < m_SelectedUnits.Count; i++)
 		{
-			RtsUnitMember unit = m_SelectedUnits[i];
-			if (unit == null)
-				continue;
-
-			UnitRocketLauncherOrderController controller = unit.GetComponent<UnitRocketLauncherOrderController>();
-			if (controller == null)
-				controller = unit.GetComponentInChildren<UnitRocketLauncherOrderController>();
-
-			if (controller == null || controller.IsBusy)
-				continue;
-
-			controller.TryStartOrder();
+			UnitRocketLauncherOrderController candidate = ResolveRocketController(m_SelectedUnits[i]);
+			if (candidate != null && candidate.HasAnyRocketLauncher())
+			{
+				primary = candidate;
+				break;
+			}
 		}
+
+		if (primary == null)
+		{
+			ShowTransientMessage("Нет гранатомёта у выделенного юнита");
+			return;
+		}
+
+		// Пустой РПГ-7 заряжается внутри целевого приказа: H → точка → reload → fire.
+		if (primary.NeedsReloadBeforeFirstShot(out bool hasRocketForReload) && !hasRocketForReload)
+		{
+			ShowTransientMessage("РПГ-7 пуст: нет ракеты в сумке");
+			return;
+		}
+
+		TryEnterRocketAimMode();
 	}
 
 	public bool TryGetPrimarySelectedRocketLauncherController(out UnitRocketLauncherOrderController _controller)
@@ -2386,22 +2417,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 				break;
 
 			case RouteInteractionMenuAction.RocketLauncher:
-				if (_payload is int bagIndex)
-				{
-					CharacterInventory inventory = _unit.GetComponent<CharacterInventory>();
-					ItemInstanceState instance = null;
-					if (inventory != null && bagIndex >= 0 && bagIndex < inventory.BagCount)
-						instance = inventory.BagItems[bagIndex].InstanceState;
-
-					_unit.AddRocketLauncherOrder(new RocketLauncherRouteOrder
-					{
-						BagIndex = bagIndex,
-						LauncherInstance = instance,
-						RouteSegmentIndex = _segmentIndex,
-						RouteSegmentT = segmentT,
-						WaypointPosition = _worldPoint
-					});
-				}
+				BeginRouteRocketPlanningFromMenu(_unit, unitIndex, _segmentIndex, _worldPoint);
 				break;
 
 			case RouteInteractionMenuAction.Locomotion:
@@ -2445,8 +2461,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		int _segmentIndex,
 		Vector3 _worldPoint,
 		GrenadeType _type)
-	{
-		UnitGrenadeThrowController controller = _unit.GetComponent<UnitGrenadeThrowController>();
+	{		UnitGrenadeThrowController controller = _unit.GetComponent<UnitGrenadeThrowController>();
 		if (controller == null || !controller.CanStartThrow())
 			return;
 
@@ -2470,6 +2485,29 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		if (m_GrenadeAimMarker != null)
 			m_GrenadeAimMarker.SetThrowController(controller);
 		ShowGrenadeAimMarker();
+		PushAimModeEscapeLayer();
+	}
+
+	private void BeginRouteRocketPlanningFromMenu(
+		RtsUnitMember _unit,
+		int _unitIndex,
+		int _segmentIndex,
+		Vector3 _worldPoint)
+	{
+		UnitRocketLauncherOrderController controller = ResolveRocketController(_unit);
+		if (controller == null || !controller.HasAnyRocketLauncher())
+			return;
+
+		if (m_IsPreviewingMove)
+			CancelMovePreview();
+		if (m_IsRotateToPointMode)
+			ExitRotateToPointMode();
+
+		m_ActiveRocketController = controller;
+		m_IsRouteRocketPlanning = true;
+		m_RouteRocketPlanningUnitIndex = _unitIndex;
+		m_RouteRocketPlanningSegmentIndex = _segmentIndex;
+		BeginRocketAimMode(_worldPoint);
 	}
 	#endregion
 
@@ -5013,7 +5051,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			if (m_IsMenuDrivenFacingEdit)
 			{
 				if (Keyboard.current != null &&
-				    (Keyboard.current.escapeKey.wasPressedThisFrame || Keyboard.current.fKey.wasPressedThisFrame))
+				    Keyboard.current.fKey.wasPressedThisFrame)
 				{
 					CancelWaypointFacingEdit();
 					m_FKeyConsumedThisFrame = true;
@@ -7336,7 +7374,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 		if (m_IsDrawingRoute)
 		{
-			if (Keyboard.current.fKey.wasPressedThisFrame || Keyboard.current.escapeKey.wasPressedThisFrame)
+			if (Keyboard.current.fKey.wasPressedThisFrame)
 				CancelDrawRoute();
 			return;
 		}
@@ -8896,6 +8934,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		if (m_GrenadeAimMarker != null)
 			m_GrenadeAimMarker.SetThrowController(controller);
 		ShowGrenadeAimMarker();
+		PushAimModeEscapeLayer();
 	}
 
 	private void CycleGrenadeThrowType()
@@ -8953,6 +8992,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		m_IsGrenadeThrowMode = false;
 		m_IsRouteGrenadePlanning = false;
 		m_ActiveThrowController = null;
+		EscapeInputRouter.Remove(this);
 	}
 
 	private bool TryResolveGrenadeAimTarget(out Vector3 _targetWorld)
@@ -9006,7 +9046,271 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		m_IsGrenadeThrowMode = false;
 		m_IsRouteGrenadePlanning = false;
 		m_ActiveThrowController = null;
+		EscapeInputRouter.Remove(this);
 	}
+
+	#region Rocket Launcher Aim
+	private void TryEnterRocketAimMode()
+	{
+		if (TryGetHoveredRoutePlacement(
+			    out RtsUnitMember hoverUnit,
+			    out int hoverUnitIndex,
+			    out int hoverSegmentIndex,
+			    out Vector3 hoverWorldPoint))
+		{
+			UnitRocketLauncherOrderController hoverController = ResolveRocketController(hoverUnit);
+			if (hoverController == null || !hoverController.HasAnyRocketLauncher())
+				return;
+
+			m_ActiveRocketController = hoverController;
+			m_IsRouteRocketPlanning = true;
+			m_RouteRocketPlanningUnitIndex = hoverUnitIndex;
+			m_RouteRocketPlanningSegmentIndex = hoverSegmentIndex;
+			BeginRocketAimMode(hoverWorldPoint);
+			return;
+		}
+
+		UnitRocketLauncherOrderController controller = null;
+		for (int i = 0; i < m_SelectedUnits.Count; i++)
+		{
+			UnitRocketLauncherOrderController candidate = ResolveRocketController(m_SelectedUnits[i]);
+			if (candidate != null && candidate.HasAnyRocketLauncher())
+			{
+				controller = candidate;
+				break;
+			}
+		}
+
+		if (controller == null)
+		{
+			ShowTransientMessage("Нет гранатомёта или ракеты у выделенного юнита");
+			return;
+		}
+
+		m_ActiveRocketController = controller;
+		m_IsRouteRocketPlanning = false;
+		m_RouteRocketPlanningUnitIndex = -1;
+		m_RouteRocketPlanningSegmentIndex = -1;
+		BeginRocketAimMode(controller.transform.position + Vector3.up * 1.4f);
+	}
+
+	private void BeginRocketAimMode(Vector3 _origin)
+	{
+		if (m_IsPreviewingMove)
+			CancelMovePreview();
+		if (m_IsRotateToPointMode)
+			ExitRotateToPointMode();
+
+		m_IsRocketAimMode = true;
+		m_RouteRocketPlanningOrigin = _origin;
+		m_RocketAimIgnoreColliders = m_ActiveRocketController != null
+			? m_ActiveRocketController.GetComponentsInChildren<Collider>(true)
+			: null;
+		EnsureRocketAimMarker();
+		if (m_RocketAimMarker != null)
+			m_RocketAimMarker.SetController(m_ActiveRocketController);
+		ShowRocketAimMarker();
+		PushAimModeEscapeLayer();
+	}
+
+	private static UnitRocketLauncherOrderController ResolveRocketController(RtsUnitMember _unit)
+	{
+		if (_unit == null)
+			return null;
+		UnitRocketLauncherOrderController controller = _unit.GetComponent<UnitRocketLauncherOrderController>();
+		if (controller == null)
+			controller = _unit.GetComponentInChildren<UnitRocketLauncherOrderController>();
+		return controller;
+	}
+
+	private void UpdateRocketAimAiming()
+	{
+		if (m_ActiveRocketController == null || m_RocketAimMarker == null)
+			return;
+
+		RocketLauncherData data = m_ActiveRocketController.Data;
+		RocketLauncherType type = m_ActiveRocketController.ResolveOrderPreviewLauncherType();
+		UnitVision vision = m_ActiveRocketController.GetComponentInParent<UnitVision>();
+		float maxRange = vision != null ? vision.ResolvedMaxRange : 500f;
+		Vector3 origin = m_IsRouteRocketPlanning
+			? m_RouteRocketPlanningOrigin + Vector3.up * 1.4f
+			: m_ActiveRocketController.transform.position +
+			  Vector3.up * 1.4f +
+			  m_ActiveRocketController.transform.forward * 0.5f;
+
+		m_RocketAimMarker.SetColor(data != null ? data.AimMarkerColor : new Color(1f, 0.55f, 0.1f, 0.95f));
+		m_RocketAimMarker.UpdateAiming(origin, data, type, maxRange, m_RocketAimIgnoreColliders);
+	}
+
+	private void HandleRocketAimInput()
+	{
+		if (Mouse.current == null)
+			return;
+
+		if (Keyboard.current != null &&
+		    (Keyboard.current.fKey.wasPressedThisFrame ||
+		     Keyboard.current.hKey.wasPressedThisFrame))
+		{
+			CancelRocketAim();
+			return;
+		}
+
+		if (Mouse.current.rightButton.wasPressedThisFrame)
+		{
+			CancelRocketAim();
+			return;
+		}
+
+		if (Mouse.current.leftButton.wasReleasedThisFrame && !IsPointerOverUi())
+			ConfirmRocketAim();
+	}
+
+	private void ConfirmRocketAim()
+	{
+		if (m_ActiveRocketController == null || m_RocketAimMarker == null)
+		{
+			CancelRocketAim();
+			return;
+		}
+
+		if (!m_RocketAimMarker.HasValidAimTarget)
+		{
+			ShowTransientMessage("Точка вне досягаемости гранатомёта");
+			return;
+		}
+
+		Vector3 targetPoint = m_RocketAimMarker.LastAimWorldPosition;
+		if (m_IsRouteRocketPlanning)
+		{
+			if (m_RouteRocketPlanningUnitIndex >= 0 &&
+			    m_RouteRocketPlanningUnitIndex < m_SelectedUnits.Count)
+			{
+				RtsUnitMember unit = m_SelectedUnits[m_RouteRocketPlanningUnitIndex];
+				if (unit != null &&
+				    m_ActiveRocketController.TryGetBestLauncherBagIndex(out int bagIndex))
+				{
+					float segmentT = 1f;
+					unit.TryComputeRouteSegmentT(
+						m_RouteRocketPlanningSegmentIndex,
+						m_RouteRocketPlanningOrigin,
+						out segmentT);
+					ItemInstanceState launcherInstance = null;
+					CharacterInventory inventory = unit.CharacterInventory;
+					if (inventory != null && bagIndex >= 0 && bagIndex < inventory.BagCount)
+						launcherInstance = inventory.BagItems[bagIndex].InstanceState;
+					unit.AddRocketLauncherOrder(new RocketLauncherRouteOrder
+					{
+						BagIndex = bagIndex,
+						LauncherInstance = launcherInstance,
+						RouteSegmentIndex = m_RouteRocketPlanningSegmentIndex,
+						RouteSegmentT = segmentT,
+						WaypointPosition = m_RouteRocketPlanningOrigin,
+						TargetPosition = targetPoint,
+						HasTargetPosition = true
+					});
+				}
+			}
+		}
+		else
+		{
+			if (!m_ActiveRocketController.TryStartManualPointOrder(targetPoint, out RocketLauncherOrderDeny deny))
+			{
+				ShowTransientMessage(deny == RocketLauncherOrderDeny.NoRocket
+					? "Нет заряженной ракеты или ракеты в сумке"
+					: "Не удалось начать приказ РПГ");
+			}
+		}
+
+		CancelRocketAim();
+	}
+
+	private void CancelRocketAim()
+	{
+		HideRocketAimMarker();
+		m_IsRocketAimMode = false;
+		m_IsRouteRocketPlanning = false;
+		m_ActiveRocketController = null;
+		m_RocketAimIgnoreColliders = null;
+		EscapeInputRouter.Remove(this);
+	}
+
+	private void EnsureRocketAimMarker()
+	{
+		if (m_RocketAimMarker != null)
+			return;
+
+		GameObject markerGo = new GameObject("RocketAimMarkerController");
+		m_RocketAimMarker = markerGo.AddComponent<RocketLauncherAimMarkerController>();
+		m_RocketAimMarker.Initialize(
+			m_SelectionCamera,
+			m_ActiveRocketController,
+			m_GrenadeAimMarkerPrefab);
+	}
+
+	private void ShowRocketAimMarker()
+	{
+		m_RocketAimMarker?.Show();
+	}
+
+	private void HideRocketAimMarker()
+	{
+		m_RocketAimMarker?.Hide();
+	}
+
+	private void DrawRocketAimModeIndicator()
+	{
+		if (!m_IsRocketAimMode)
+			return;
+
+		if (s_RtsHintsGuiStyle == null)
+		{
+			s_RtsHintsGuiStyle = new GUIStyle(GUI.skin.box)
+			{
+				fontSize = 16,
+				fontStyle = FontStyle.Bold,
+				alignment = TextAnchor.MiddleCenter
+			};
+			s_RtsHintsGuiStyle.normal.textColor = Color.white;
+		}
+
+		float width = Mathf.Min(620f, Screen.width - 24f);
+		float x = (Screen.width - width) * 0.5f;
+		GUI.backgroundColor = new Color(1f, 0.55f, 0.1f, 0.5f);
+		GUI.Box(new Rect(x, 8f, width, 30f), "ГРАНАТОМЁТ: выбор точки", s_RtsHintsGuiStyle);
+		s_RtsHintsGuiStyle.fontSize = 13;
+		bool needsReload = m_ActiveRocketController != null &&
+		                   m_ActiveRocketController.NeedsReloadBeforeFirstShot(out _);
+		GUI.Box(new Rect(x, 40f, width, 22f),
+			needsReload
+				? "ЛКМ — зарядка (первый клик), затем H → ЛКМ — выстрел  |  ПКМ / F / Esc / H — отмена"
+				: "ЛКМ — выстрел по любой точке  |  ПКМ / F / Esc / H — отмена",
+			s_RtsHintsGuiStyle);
+		GUI.backgroundColor = Color.white;
+	}
+	#endregion
+
+	#region Escape Routing
+	private void PushAimModeEscapeLayer()
+	{
+		EscapeInputRouter.Push(this, HandleAimModeEscape);
+	}
+
+	private bool HandleAimModeEscape()
+	{
+		if (!m_IsGrenadeThrowMode && !m_IsRocketAimMode)
+		{
+			EscapeInputRouter.Remove(this);
+			return false;
+		}
+
+		if (m_IsGrenadeThrowMode)
+			CancelGrenadeThrow();
+		else
+			CancelRocketAim();
+
+		return true;
+	}
+	#endregion
 
 	public void ToggleRotateToPointMode()
 	{
@@ -9052,8 +9356,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 		if (Keyboard.current != null &&
 		    (Keyboard.current.qKey.wasPressedThisFrame ||
-		     Keyboard.current.fKey.wasPressedThisFrame ||
-		     Keyboard.current.escapeKey.wasPressedThisFrame))
+		     Keyboard.current.fKey.wasPressedThisFrame))
 		{
 			ExitRotateToPointMode();
 			return;
@@ -9400,7 +9703,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		}
 
 		if (Keyboard.current != null &&
-		    (Keyboard.current.fKey.wasPressedThisFrame || Keyboard.current.escapeKey.wasPressedThisFrame))
+		    Keyboard.current.fKey.wasPressedThisFrame)
 		{
 			CancelGrenadeThrow();
 			return;

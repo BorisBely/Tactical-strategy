@@ -920,17 +920,16 @@ public class AnimatorHandIk : MonoBehaviour
 
 	private void ApplyRightHandIkInternal()
 	{
-		bool useRocketLauncher = m_RocketLauncherOrder != null && m_RocketLauncherOrder.ShouldDriveWeaponPose;
-
-		// Infantry: the weapon is a child of Hand_R and the right hand is fully animation-driven.
-		if (!useRocketLauncher && !IsOperatingVehicleTurretIk())
+		// Infantry and hand-held launchers: the weapon is a child of Hand_R and the right hand
+		// is fully animation-driven. A right-hand IK target inside that weapon would form a
+		// feedback loop (hand moves weapon, weapon target moves hand).
+		if (!IsOperatingVehicleTurretIk())
 		{
 			ClearRightHandIk();
 			return;
 		}
 
-		if (!useRocketLauncher &&
-		    TryResolveTurretHandIkWorldPose(
+		if (TryResolveTurretHandIkWorldPose(
 			    _leftHand: false,
 			    _useNotReadyTargets: m_TurretReloadEvents != null && m_TurretReloadEvents.UseNotReadyIkTargets,
 			    out Vector3 turretPos,
@@ -940,15 +939,10 @@ public class AnimatorHandIk : MonoBehaviour
 			return;
 		}
 
-		if (useRocketLauncher && TryApplyRocketLauncherRightHandIk())
+		if (TryApplyGripRigRightHandIk())
 			return;
 
-		if (!useRocketLauncher && TryApplyGripRigRightHandIk())
-			return;
-
-		Transform weaponRoot = useRocketLauncher
-			? m_RocketLauncherOrder.HandLauncherRoot
-			: m_UnitEquipment != null ? m_UnitEquipment.EffectiveWeaponRoot : null;
+		Transform weaponRoot = m_UnitEquipment != null ? m_UnitEquipment.EffectiveWeaponRoot : null;
 		if (weaponRoot == null || !weaponRoot.gameObject.activeInHierarchy)
 		{
 			ClearRightHandIk();
@@ -956,9 +950,7 @@ public class AnimatorHandIk : MonoBehaviour
 		}
 
 		float readyBlend = GetEffectiveReadyBlend01();
-		ItemDefinition equipped = useRocketLauncher
-			? m_RocketLauncherOrder.ActiveLauncherDefinition
-			: m_UnitEquipment != null ? m_UnitEquipment.EquippedDefinition : null;
+		ItemDefinition equipped = m_UnitEquipment != null ? m_UnitEquipment.EquippedDefinition : null;
 		if (equipped == null)
 		{
 			ClearRightHandIk();
@@ -975,41 +967,6 @@ public class AnimatorHandIk : MonoBehaviour
 		Quaternion worldRot = weaponRoot.rotation * localRot;
 
 		ApplyRightHandIkDirect(worldPos, worldRot);
-	}
-
-	private bool TryApplyRocketLauncherRightHandIk()
-	{
-		if (m_RocketLauncherOrder == null)
-			return false;
-
-		WeaponStance stance = ResolveWeaponStanceForIk();
-		Vector3 worldPos;
-		Quaternion worldRot;
-		float blend = GetEffectiveReadyBlend01();
-		if (!m_RocketLauncherOrder.TryGetGripRightHandWorldPose(stance, blend, out worldPos, out worldRot))
-			return false;
-
-		float ikBlend = m_CurrentRightWeight;
-		if (ikBlend <= 0.001f)
-		{
-			ClearRightHandIk();
-			return true;
-		}
-
-		m_Animator.SetIKPositionWeight(AvatarIKGoal.RightHand, m_RightHandPositionWeight * ikBlend);
-		m_Animator.SetIKRotationWeight(AvatarIKGoal.RightHand, m_RightHandRotationWeight * ikBlend);
-		m_Animator.SetIKPosition(AvatarIKGoal.RightHand, worldPos);
-		m_Animator.SetIKRotation(AvatarIKGoal.RightHand, worldRot);
-		return true;
-	}
-
-	private WeaponStance ResolveWeaponStanceForIk()
-	{
-		if (m_VehiclePassengerState != null && m_VehiclePassengerState.IsFireCapable)
-			return WeaponStance.Vehicle;
-
-		LocomotionStance loco = GetCurrentStance();
-		return loco == LocomotionStance.Crouch ? WeaponStance.Crouching : WeaponStance.Standing;
 	}
 
 	private bool TryApplyGripRigRightHandIk()

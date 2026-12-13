@@ -12,4 +12,6 @@ public struct RocketLauncherRouteOrder
 	public int RouteSegmentIndex;
 	public float RouteSegmentT;
 	public Vector3 WaypointPosition;
+	public Vector3 TargetPosition;
+	public bool HasTargetPosition;
 }

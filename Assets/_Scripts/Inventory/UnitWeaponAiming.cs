@@ -464,7 +464,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		if (m_PresentationHub == null)
 			m_PresentationHub = UnitPresentationHub.Ensure(gameObject);
 		UnitPresentationHub hub = m_PresentationHub;
-		if (hub != null && !hub.TryBeginAim())
+		// Rocket launcher orders are gameplay-critical and short; do not let a presentation
+		// LOD gate leave the launcher at the clip's base pose (weapon not raised/aimed).
+		bool rocketOrderNeedsAim = ShouldHoldAimLayerForRocketLauncher();
+		if (hub != null && !hub.TryBeginAim() && !rocketOrderNeedsAim)
 			return;
 		if (IsBlockedByRagdoll())
 			return;
@@ -2228,7 +2231,19 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		float fireBlend = GetFireCapableAimBlend01();
 		Transform target = m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
 		bool hasTarget = target != null;
-		bool hasAimPoint = TryGetAimPointWorld(target, out Vector3 aimPoint);
+		bool hasAimPoint;
+		Vector3 aimPoint;
+		if (m_RocketLauncherOrder != null &&
+		    m_RocketLauncherOrder.HasOrderAimPoint &&
+		    m_RocketLauncherOrder.IsBusy)
+		{
+			aimPoint = m_RocketLauncherOrder.OrderAimPoint;
+			hasAimPoint = true;
+		}
+		else
+		{
+			hasAimPoint = TryGetAimPointWorld(target, out aimPoint);
+		}
 
 		bool stanceBlocks = m_BlockAimDuringStanceTransition && m_BusyState != null && m_BusyState.IsBusy &&
 		                    (m_BusyState.Reasons & UnitBusyState.BusyReason.StanceTransition) != 0;
@@ -2261,7 +2276,9 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		                                m_AimAtVisibleTarget &&
 		                                !throwBlocks &&
 		                                !magazineLoadingBlocks;
-		bool aimPitchPose = PoseUsesAimPitch(ResolveAimPointPose());
+		// Гранатомётный приказ ведёт вертикальное наведение сам, независимо от позы
+		// основной винтовки (HighReady/LowReady AimPitch не используют).
+		bool aimPitchPose = PoseUsesAimPitch(ResolveAimPointPose()) || rocketLauncherCombatAim;
 		// Reload/bolt/mag loading plays authored aim-layer clips; do not track the target with
 		// AimPitch/spine while those clips run (the aim layer weight stays 1 for the clips).
 		bool aimPitchActive = !reloadBlocks && aimPitchPose && (combatAim || keepAimPitchDuringStance);

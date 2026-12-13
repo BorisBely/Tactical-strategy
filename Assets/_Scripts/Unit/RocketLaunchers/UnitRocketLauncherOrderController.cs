@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.AI;
 
 /// <summary>
 /// Приказ гранатомёта (H): force ready, скрыть основное оружие, aim → fire/reload, восстановить состояние.
@@ -19,6 +20,9 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	private static readonly int s_Fire = Animator.StringToHash(ParamRocketLauncherFire);
 	private static readonly int s_Reload = Animator.StringToHash(ParamRocketLauncherReload);
 	private static readonly int s_Kind = Animator.StringToHash(ParamRocketLauncherKind);
+	private static readonly int s_Stance = Animator.StringToHash(UnitAnimatorWeaponMode.ParamStance);
+	private static readonly int s_StandAimPitchBlend = Animator.StringToHash("Stand_Aim_Pitch_Blend");
+	private static readonly int s_CrouchAimPitchBlend = Animator.StringToHash("Crouch_Aim_Pitch_Blend");
 
 	private const string AimLayerName = "Aim_Point_U90-D90";
 	private const int c_KindRpg = 0;
@@ -56,6 +60,11 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	[SerializeField] private Color m_AimTrajectoryColor = new Color(1f, 0.55f, 0.1f, 0.95f);
 	[SerializeField] private Color m_AimImpactColor = new Color(1f, 0.2f, 0.15f, 0.9f);
 	[SerializeField] private Color m_AimTargetColor = new Color(0.25f, 0.95f, 0.35f, 0.9f);
+
+	[Header("Debug — Aim Hold (left-hand IK tuning)")]
+	[Tooltip("Стрельба без выстрела: юнит поднимает/прицеливает гранатомёт и остаётся в Aim, не переходя к fire. " +
+	         "Сними галочку, чтобы выйти из режима. Точка левой руки: GripRig/LeftHandIK на заспавненном префабе.")]
+	[SerializeField] private bool m_DebugHoldBeforeFire;
 	#endregion
 
 	#region Private Fields
@@ -65,6 +74,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	private ItemDefinition m_ActiveDefinition;
 	private ItemInstanceState m_ActiveInstanceState;
 	private GameObject m_HandLauncherInstance;
+	private Transform m_LauncherVisualTransform;
 	private GameObject m_HandRocketInstance;
 	private bool m_HandLauncherLodVisible = true;
 	private bool m_HandRocketLodVisible = true;
@@ -88,16 +98,56 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	private int m_AimLayerIndex = -1;
 	private bool m_EnteredRocketLauncherFireReady;
 	private readonly Vector3[] m_AimGizmoBuffer = new Vector3[64];
+	private bool m_HasOrderAimPoint;
+	private Vector3 m_OrderAimPoint;
+	private bool m_FireAfterReload;
+	private bool m_ManualPointOrder;
+	private RocketLauncherOrderResult m_PendingResult;
+	private bool m_FireAuthorizationRejected;
+	private Coroutine m_NavHoldCoroutine;
+	private NavMeshAgent m_NavAgent;
+	private Transform m_OrderTarget;
+	private Vector3 m_OrderTargetAimOffset;
+	private Vector3 m_OrderTargetVelocity;
+	private bool m_HasOrderTarget;
+	private Vector3 m_LastAimPoint;
+	private Vector3 m_LastMuzzleOrigin;
+	private Vector3 m_LastPerfectDirection;
+	private Vector3 m_LastFireDirection;
+	private Vector3 m_LastMuzzleForward;
+	private Vector3 m_LastRootForward;
+	private Vector3 m_LastLauncherAxisForward;
+	private float m_LastAxisTargetAngle;
+	private float m_LastFireTime = -1f;
+	private float m_LastDispersionHalfAngle;
+	public System.Func<Vector3, bool> FireValidator;
+	#endregion
+
+	#region Diagnostics
+	public Vector3 LastAimPoint => m_LastAimPoint;
+	public Vector3 LastMuzzleOrigin => m_LastMuzzleOrigin;
+	public Vector3 LastPerfectDirection => m_LastPerfectDirection;
+	public Vector3 LastFireDirection => m_LastFireDirection;
+	public Vector3 LastMuzzleForward => m_LastMuzzleForward;
+	public Vector3 LastRootForward => m_LastRootForward;
+	public Vector3 LastLauncherAxisForward => m_LastLauncherAxisForward;
+	public float LastAxisTargetAngle => m_LastAxisTargetAngle;
+	public float LastFireTime => m_LastFireTime;
+	public float LastDispersionHalfAngle => m_LastDispersionHalfAngle;
+	public bool SuppressDispersionForDiagnostics { get; set; }
 	#endregion
 
 	#region Events
 	public event System.Action OrderStateChanged;
+	public event System.Action<RocketLauncherOrderResult> OrderFinished;
 	public event System.Action UiRocketModificationCompleted;
 	#endregion
 
 	#region Public Properties
 	public RocketLauncherOrderPhase CurrentPhase => m_Phase;
 	public bool IsBusy => m_Phase != RocketLauncherOrderPhase.None;
+	public bool HasOrderAimPoint => m_HasOrderAimPoint;
+	public Vector3 OrderAimPoint => ResolveCurrentOrderAimPoint();
 	public RocketLauncherData Data => m_Data;
 	public ItemDefinition ActiveLauncherDefinition => m_ActiveDefinition;
 	public int ActiveBagIndex => m_ActiveBagIndex;
@@ -116,6 +166,16 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	public WeaponGripRig LauncherGripRig => m_LauncherGripRig;
 
 	/// <summary>
+	/// Debug: держать aim без выстрела (позиционирование точки левой руки).
+	/// Включить до/во время приказа; выключение завершает приказ.
+	/// </summary>
+	public bool DebugHoldBeforeFire
+	{
+		get => m_DebugHoldBeforeFire;
+		set => m_DebugHoldBeforeFire = value;
+	}
+
+	/// <summary>
 	/// Держать локальную позу трубы в правой руке: aim, fire до выброса, reload.
 	/// </summary>
 	public bool ShouldDriveWeaponPose =>
@@ -124,8 +184,11 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		 (m_Phase == RocketLauncherOrderPhase.Firing && !m_FiredProjectile) ||
 		 m_Phase == RocketLauncherOrderPhase.Reloading);
 
-	/// <summary>Правая рука: поза+IK на aim, fire до выброса и весь reload (труба в правой).</summary>
-	public bool ShouldUseRightHandIk => ShouldDriveWeaponPose;
+	/// <summary>
+	/// Правая рука полностью ведётся анимацией: труба — потомок Hand_R, а IK-цель внутри
+	/// этой трубы замкнула бы контур «рука → оружие → рука».
+	/// </summary>
+	public bool ShouldUseRightHandIk => false;
 
 	/// <summary>Левая рука: поза+IK на aim и fire до выброса; на reload — анимация вставки ракеты.</summary>
 	public bool ShouldUseLeftHandIk =>
@@ -162,6 +225,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	#region Unity Lifecycle
 	private void Awake()
 	{
+		m_DebugHoldBeforeFire = false;
 		ResolveReferences();
 	}
 
@@ -174,6 +238,37 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	{
 		if (m_Phase != RocketLauncherOrderPhase.None)
 			CancelOrder(true);
+	}
+
+	/// <summary>
+	/// РПГ-клипы живут на Aim_Point_U90-D90. UnitWeaponAiming держит этот слой только пока
+	/// presentation-LOD разрешает aim; на VeryFar слой остаётся 0, и клип играет без визуала
+	/// (оружие не поднимается). Приказ сам держит вес слоя на всё время операции.
+	/// </summary>
+	private void LateUpdate()
+	{
+		if (!IsBusy || HandLauncherRoot == null)
+			return;
+
+		if (m_Animator != null)
+		{
+			if (m_AimLayerIndex < 0)
+				ResolveAimLayerIndex();
+			if (m_AimLayerIndex >= 0 && m_Animator.GetLayerWeight(m_AimLayerIndex) < 0.999f)
+				m_Animator.SetLayerWeight(m_AimLayerIndex, 1f);
+		}
+
+		// Аниматор и кости руки уже обновлены. Доворачиваем только Visual, сохраняя
+		// нулевой локальный поворот корня трубы и посадку в правой руке.
+		if ((m_Phase == RocketLauncherOrderPhase.Aiming ||
+		     m_Phase == RocketLauncherOrderPhase.Firing) && !m_FiredProjectile)
+		{
+			float speed = m_Data != null
+				? m_Data.GetMuzzleSpeed(ResolveActiveLauncherType())
+				: ProjectileLaunchPermit.RpgMuzzleSpeed;
+			float gravity = m_Data != null ? m_Data.ProjectileGravity : 9.81f;
+			TryAlignHeldLauncherToBallisticSolution(speed, gravity, out _, out _);
+		}
 	}
 
 	private void OnDrawGizmos()
@@ -251,6 +346,34 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		return TryFindBestLauncher(out _, out _bagIndex);
 	}
 
+	/// <summary>
+	/// Проверка пустого РПГ-7 и наличия ракеты в сумке. Ручной приказ (H → точка)
+	/// выполняет зарядку и выстрел отдельными кликами; AI/маршрутный приказ по точке —
+	/// зарядкой и выстрелом одной операцией. Отдельный reload-only используется и явно.
+	/// </summary>
+	public bool NeedsReloadBeforeFirstShot(out bool _hasRocketForReload)
+	{
+		_hasRocketForReload = false;
+		if (!TryFindBestLauncher(out InventorySlotRuntimeData slot, out _))
+			return false;
+		if (slot.Definition == null ||
+		    slot.Definition.RocketLauncherType != RocketLauncherType.Rpg7)
+			return false;
+		if (IsLauncherLoaded(slot))
+			return false;
+		_hasRocketForReload = m_RpgHandler != null &&
+		                      m_RpgHandler.HasRocketInBag(m_Inventory, slot.Definition);
+		return true;
+	}
+
+	public RocketLauncherType ResolveOrderPreviewLauncherType()
+	{
+		if (TryFindBestLauncher(out InventorySlotRuntimeData slot, out _) &&
+		    slot.Definition != null)
+			return slot.Definition.RocketLauncherType;
+		return RocketLauncherType.Rpg7;
+	}
+
 	public bool ShouldShowReloadButtonLabel()
 	{
 		if (m_Inventory == null || m_RpgHandler == null)
@@ -280,7 +403,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		if (!TryFindBestLauncher(out InventorySlotRuntimeData slot, out int bagIndex))
 			return false;
 
-		return TryStartOrderInternal(slot, bagIndex);
+		return TryStartOrderInternal(slot, bagIndex, false, Vector3.zero, null, Vector3.zero);
 	}
 
 	public bool TryStartOrder(int _bagIndex)
@@ -298,7 +421,116 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		if (!IsUsableLauncher(slot))
 			return false;
 
-		return TryStartOrderInternal(slot, _bagIndex);
+		return TryStartOrderInternal(slot, _bagIndex, false, Vector3.zero, null, Vector3.zero);
+	}
+
+	public bool TryStartOrderAtPoint(
+		int _bagIndex,
+		Vector3 _aimPoint,
+		out RocketLauncherOrderDeny _reason)
+	{
+		return TryStartOrderAtPoint(_bagIndex, _aimPoint, null, Vector3.zero, out _reason);
+	}
+
+	public bool TryStartOrderAtPoint(
+		int _bagIndex,
+		Vector3 _aimPoint,
+		Transform _target,
+		Vector3 _targetVelocity,
+		out RocketLauncherOrderDeny _reason)
+	{
+		return TryStartOrderAtPoint(
+			_bagIndex,
+			_aimPoint,
+			_target,
+			_targetVelocity,
+			false,
+			out _reason);
+	}
+
+	/// <summary>
+	/// Ручной приказ игрока (H → точка): зарядка и выстрел — отдельные клики.
+	/// Если РПГ пуст, первый клик только заряжает; выстрел выполняет следующий клик.
+	/// </summary>
+	public bool TryStartManualPointOrder(Vector3 _aimPoint, out RocketLauncherOrderDeny _reason)
+	{
+		_reason = RocketLauncherOrderDeny.NoLauncher;
+		if (!TryFindBestLauncher(out _, out int bagIndex))
+			return false;
+
+		return TryStartOrderAtPoint(
+			bagIndex,
+			_aimPoint,
+			null,
+			Vector3.zero,
+			true,
+			out _reason);
+	}
+
+	public bool TryStartOrderAtPoint(
+		int _bagIndex,
+		Vector3 _aimPoint,
+		Transform _target,
+		Vector3 _targetVelocity,
+		bool _manualPointOrder,
+		out RocketLauncherOrderDeny _reason)
+	{
+		_reason = RocketLauncherOrderDeny.None;
+		if (m_Phase != RocketLauncherOrderPhase.None)
+		{
+			_reason = RocketLauncherOrderDeny.Busy;
+			return false;
+		}
+
+		if (m_BusyState != null && m_BusyState.IsBusy)
+		{
+			_reason = RocketLauncherOrderDeny.Busy;
+			return false;
+		}
+
+		if (m_Inventory == null || _bagIndex < 0 || _bagIndex >= m_Inventory.BagCount)
+		{
+			_reason = RocketLauncherOrderDeny.NoLauncher;
+			return false;
+		}
+
+		if (!IsFinite(_aimPoint))
+		{
+			_reason = RocketLauncherOrderDeny.InvalidPoint;
+			return false;
+		}
+
+		InventorySlotRuntimeData slot = m_Inventory.BagItems[_bagIndex];
+		if (!IsUsableLauncher(slot))
+		{
+			_reason = RocketLauncherOrderDeny.NoLauncher;
+			return false;
+		}
+
+		if (slot.Definition.RocketLauncherType == RocketLauncherType.Rpg7 &&
+		    !IsLauncherLoaded(slot) &&
+		    (m_RpgHandler == null || !m_RpgHandler.HasRocketInBag(m_Inventory, slot.Definition)))
+		{
+			_reason = RocketLauncherOrderDeny.NoRocket;
+			return false;
+		}
+
+		return TryStartOrderInternal(
+			slot,
+			_bagIndex,
+			true,
+			_aimPoint,
+			_target,
+			_targetVelocity,
+			_manualPointOrder);
+	}
+
+	public bool TryStartOrderAtPoint(Vector3 _aimPoint, out RocketLauncherOrderDeny _reason)
+	{
+		_reason = RocketLauncherOrderDeny.NoLauncher;
+		if (!TryFindBestLauncher(out InventorySlotRuntimeData slot, out int bagIndex))
+			return false;
+		return TryStartOrderAtPoint(bagIndex, _aimPoint, out _reason);
 	}
 
 	/// <summary>
@@ -369,6 +601,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 
 		SpawnHandLauncherVisual();
 		SetAnimatorKind(RocketLauncherType.Rpg7);
+		EnsureAimLayerWeight();
 		SetAimParameter(false);
 		TriggerReload();
 
@@ -385,7 +618,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 			m_OrderCoroutine = null;
 		}
 
-		FinishOrder(_restoreImmediately);
+		FinishOrder(_restoreImmediately, RocketLauncherOrderResult.Cancelled);
 	}
 
 	public void EnsureHandIkTargetsExist()
@@ -554,14 +787,20 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	#region Animation Events
 	public void AnimationEvent_RocketLauncherFire()
 	{
-		if (m_Phase != RocketLauncherOrderPhase.Firing)
+		if (m_Phase != RocketLauncherOrderPhase.Firing || m_FiredProjectile)
+			return;
+
+		// Сначала наводим фактический Muzzle и создаём снаряд, затем проигрываем
+		// звук/VFX по той же оси. Повторный AnimationEvent не дублирует выстрел и эффекты.
+		bool fired = TrySpawnProjectile();
+		if (!fired)
 			return;
 
 		PlayFireAudio();
 		PlayFireVfx();
-		TrySpawnProjectile();
 
-		if (m_ActiveDefinition != null &&
+		if (fired &&
+		    m_ActiveDefinition != null &&
 		    m_ActiveDefinition.RocketLauncherType == RocketLauncherType.Rpg7 &&
 		    m_RpgHandler != null)
 		{
@@ -576,7 +815,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 
 	public void AnimationEvent_DisposableLauncherDiscard()
 	{
-		if (m_Phase != RocketLauncherOrderPhase.Firing)
+		if (m_Phase != RocketLauncherOrderPhase.Firing || !m_FiredProjectile)
 			return;
 
 		if (m_ActiveDefinition == null || m_ActiveDefinition.RocketLauncherType != RocketLauncherType.Disposable)
@@ -600,6 +839,9 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		}
 
 		m_HandLauncherInstance = null;
+		m_LauncherVisualTransform = null;
+		m_MuzzleTransform = null;
+		m_BackblastTransform = null;
 		m_ActiveBagIndex = -1;
 	}
 
@@ -627,16 +869,19 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		}
 		else
 		{
-			// Скорректировать ActiveBagIndex до мутации сумки (иначе holster на InventoryChanged схватит чужой индекс).
+			// InventoryChanged срабатывает внутри удаления. До него активный индекс уже
+			// должен указывать на новое положение РПГ, иначе holster исключит чужой слот.
 			int rocketBagIndex = FindRpgRocketBagIndex();
-			if (rocketBagIndex >= 0 && m_ActiveBagIndex > rocketBagIndex)
+			bool activeIndexAdjusted = rocketBagIndex >= 0 && m_ActiveBagIndex > rocketBagIndex;
+			if (activeIndexAdjusted)
 				m_ActiveBagIndex--;
 
-			if (!m_RpgHandler.TryConsumeRocketFromBag(m_Inventory, m_ActiveDefinition, out int removedIndex, out rocketToInsert))
+			if (!m_RpgHandler.TryConsumeRocketFromBag(m_Inventory, m_ActiveDefinition, out _, out rocketToInsert))
+			{
+				if (activeIndexAdjusted)
+					m_ActiveBagIndex++;
 				return;
-
-			if (removedIndex >= 0 && m_ActiveBagIndex > removedIndex)
-				m_ActiveBagIndex--;
+			}
 		}
 
 		m_RpgHandler.MarkLoaded(ref m_ActiveSlot, rocketToInsert);
@@ -656,6 +901,18 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		if (m_Phase == RocketLauncherOrderPhase.None)
 			return;
 
+		// Targeted AI/player order: reload clip ends before aim/fire; do not terminate here.
+		if (m_FireAfterReload && m_Phase == RocketLauncherOrderPhase.Reloading)
+			return;
+
+		if (m_Phase == RocketLauncherOrderPhase.Reloading)
+		{
+			AnimationEvent_RpgRocketInsert();
+			bool loaded = m_RpgHandler != null && m_RpgHandler.IsLoaded(m_ActiveSlot);
+			FinishOrder(true, loaded ? RocketLauncherOrderResult.Completed : RocketLauncherOrderResult.Failed);
+			return;
+		}
+
 		FinishOrder(true);
 	}
 	#endregion
@@ -663,7 +920,12 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	#region Private Methods - Order
 	private bool TryStartOrderInternal(
 		InventorySlotRuntimeData _slot,
-		int _bagIndex)
+		int _bagIndex,
+		bool _hasAimPoint,
+		Vector3 _aimPoint,
+		Transform _target,
+		Vector3 _targetVelocity,
+		bool _manualPointOrder = false)
 	{
 		ResolveReferences();
 		m_ActiveSlot = _slot;
@@ -676,12 +938,28 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		m_UiRocketInstallActive = false;
 		m_UiRocketMirrorAnimationOnly = false;
 		m_PendingUiRocket = default;
+		m_HasOrderAimPoint = _hasAimPoint;
+		m_OrderAimPoint = _aimPoint;
+		m_ManualPointOrder = _manualPointOrder;
+		m_FireAfterReload = _hasAimPoint && !_manualPointOrder;
+		m_OrderTarget = _target;
+		m_HasOrderTarget = _hasAimPoint && _target != null;
+		m_OrderTargetAimOffset = m_HasOrderTarget
+			? _aimPoint - _target.position
+			: Vector3.zero;
+		m_OrderTargetVelocity = _targetVelocity;
+		m_PendingResult = RocketLauncherOrderResult.None;
+		m_FireAuthorizationRejected = false;
+		if (_hasAimPoint && m_LocomotionDriver != null)
+			m_LocomotionDriver.SetTransientAimFacing(_aimPoint);
+		StartNavHold();
 
 		// Сразу гасим автоогонь экипированного оружия — до ready/aim, иначе возможен выстрел в том же кадре.
 		SuppressEquippedWeaponFire();
 		HideMainWeapon();
 
 		bool needsReload =
+			!m_DebugHoldBeforeFire &&
 			m_ActiveDefinition != null &&
 			m_ActiveDefinition.RocketLauncherType == RocketLauncherType.Rpg7 &&
 			m_RpgHandler != null &&
@@ -695,13 +973,15 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 
 		SpawnHandLauncherVisual();
 		SetAnimatorKind(m_ActiveDefinition.RocketLauncherType);
+		EnsureAimLayerWeight();
 
 		// Пустой RPG с ракетой в сумке: сразу reload, без aim-таймера (иначе зацикленный aim крутится 1–2 раза).
 		if (needsReload)
 		{
 			SetAimParameter(false);
 			TriggerReload();
-			m_OrderCoroutine = StartCoroutine(ReloadOnlyRoutine());
+			m_OrderCoroutine = StartCoroutine(
+				_hasAimPoint && !_manualPointOrder ? ReloadThenFireRoutine() : ReloadOnlyRoutine());
 			OrderStateChanged?.Invoke();
 			return true;
 		}
@@ -718,47 +998,141 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	private IEnumerator UiRocketInstallRoutine()
 	{
 		yield return WaitForAnimatorStateEnd(ParamRocketLauncherReload, 3.5f);
-		FinishOrder(true);
+		AnimationEvent_RpgRocketInsert();
+		bool loaded = m_RpgHandler != null && m_RpgHandler.IsLoaded(m_ActiveSlot);
+		FinishOrder(true, loaded ? RocketLauncherOrderResult.Completed : RocketLauncherOrderResult.Failed);
 	}
 
 	private IEnumerator ReloadOnlyRoutine()
 	{
 		yield return WaitForAnimatorStateEnd(ParamRocketLauncherReload, 3.5f);
-		FinishOrder(true);
+
+		// AnimationEvent обычно вставляет ракету на authored-кадре. Если Unity пропустил
+		// событие, выполняем ту же защищённую от повторов операцию в конце клипа.
+		AnimationEvent_RpgRocketInsert();
+		bool loaded = m_ActiveDefinition != null &&
+		              m_RpgHandler != null &&
+		              m_RpgHandler.IsLoaded(m_ActiveSlot);
+		FinishOrder(true, loaded ? RocketLauncherOrderResult.Completed : RocketLauncherOrderResult.Failed);
+	}
+
+	private IEnumerator ReloadThenFireRoutine()
+	{
+		yield return WaitForAnimatorStateEnd(ParamRocketLauncherReload, 3.5f);
+
+		if (m_Phase != RocketLauncherOrderPhase.Reloading)
+			yield break;
+
+		AnimationEvent_RpgRocketInsert();
+		bool loaded = m_ActiveDefinition == null ||
+		              m_ActiveDefinition.RocketLauncherType != RocketLauncherType.Rpg7 ||
+		              (m_RpgHandler != null && m_RpgHandler.IsLoaded(m_ActiveSlot));
+
+		if (!loaded)
+		{
+			m_PendingResult = RocketLauncherOrderResult.Failed;
+			FinishOrder(true, RocketLauncherOrderResult.Failed);
+			yield break;
+		}
+
+		m_Phase = RocketLauncherOrderPhase.Aiming;
+		SetAimParameter(true);
+		EnterRocketLauncherAimReady();
+		m_OrderCoroutine = StartCoroutine(OrderRoutine());
 	}
 
 	private IEnumerator OrderRoutine()
 	{
 		float aimSeconds = CalculateAimReadySeconds();
-		yield return new WaitForSeconds(aimSeconds);
+		float aimElapsed = 0f;
+		while (aimElapsed < aimSeconds)
+		{
+			UpdateTransientAimFacing();
+			aimElapsed += Time.deltaTime;
+			yield return null;
+		}
+
+		float alignElapsed = 0f;
+		while (alignElapsed < 1.5f && !IsAimAlignedForFire())
+		{
+			UpdateTransientAimFacing();
+			alignElapsed += Time.deltaTime;
+			yield return null;
+		}
+
+		if (!IsAimAlignedForFire())
+		{
+			FinishOrder(true, RocketLauncherOrderResult.Failed);
+			yield break;
+		}
+
+		SnapRootToOrderAimPoint();
+
+		if (m_DebugHoldBeforeFire)
+		{
+			yield return DebugHoldBeforeFireRoutine();
+			FinishOrder(true, RocketLauncherOrderResult.Failed);
+			yield break;
+		}
 
 		bool isRpg = m_ActiveDefinition != null && m_ActiveDefinition.RocketLauncherType == RocketLauncherType.Rpg7;
 		bool canFire = true;
 		if (isRpg && m_RpgHandler != null && !m_RpgHandler.IsLoaded(m_ActiveSlot))
 			canFire = false;
 
-		if (canFire)
+		if (!canFire)
 		{
-			Vector3 origin = ResolveMuzzleOrigin();
-			if (!TryAuthorizeRocketLaunch(origin, out ProjectileLaunchDeny deny))
-			{
-				LogProjectileAttempt(deny, origin);
-				FinishOrder(true);
-				yield break;
-			}
-
-			m_Phase = RocketLauncherOrderPhase.Firing;
-			SetAimParameter(false);
-			TriggerFire();
-			yield return WaitForAnimatorStateEnd(ParamRocketLauncherFire, 2.5f);
-			ExitRocketLauncherAimReady();
+			FinishOrder(true, RocketLauncherOrderResult.Failed);
+			yield break;
 		}
 
-		FinishOrder(true);
+		Vector3 origin = ResolveMuzzleOrigin();
+		if (!TryAuthorizeRocketLaunch(origin, out ProjectileLaunchDeny deny))
+		{
+			LogProjectileAttempt(deny, origin);
+			FinishOrder(true, RocketLauncherOrderResult.Failed);
+			yield break;
+		}
+
+		m_Phase = RocketLauncherOrderPhase.Firing;
+		SetAimParameter(false);
+		TriggerFire();
+
+		// В обоих fire-клипах событие стоит на нулевой секунде. Прямой вызов сохраняет
+		// authored-тайминг и не даёт пропущенному Unity AnimationEvent отменить выстрел.
+		AnimationEvent_RocketLauncherFire();
+		yield return WaitForAnimatorStateEnd(ParamRocketLauncherFire, 2.5f);
+
+		// Одноразовая труба должна быть изъята даже при пропущенном событии выброса.
+		AnimationEvent_DisposableLauncherDiscard();
+		ExitRocketLauncherAimReady();
+		FinishOrder(
+			true,
+			m_FiredProjectile ? RocketLauncherOrderResult.Completed : RocketLauncherOrderResult.Failed);
+	}
+
+	/// <summary>
+	/// Debug: после прицеливания держит приказ в Aiming и не переходит к fire.
+	/// Нужен для ручного позиционирования точки левой руки (GripRig/LeftHandIK).
+	/// Выход — выключить <see cref="m_DebugHoldBeforeFire"/> или отменить приказ.
+	/// </summary>
+	private IEnumerator DebugHoldBeforeFireRoutine()
+	{
+		Debug.Log(
+			$"[RocketLauncherOrder] Debug hold-before-fire: {name} stays in aim for left-hand IK tuning. " +
+			$"Left hand target: {(m_GripLeftHand != null ? m_GripLeftHand.name : "<none>")}. " +
+			"Uncheck 'Debug — Aim Hold' to exit.",
+			this);
+
+		while (m_DebugHoldBeforeFire && m_Phase == RocketLauncherOrderPhase.Aiming)
+			yield return null;
 	}
 
 	private IEnumerator WaitForAnimatorStateEnd(string _stateHint, float _fallbackSeconds)
 	{
+		// Safety fallback only. The authored AnimationEvent_RocketLauncherOrderFinished stops
+		// this coroutine through FinishOrder; exiting at normalizedTime 0.95 cut the last 5%
+		// of the clip and let the rifle pose take over before the rocket launcher animation ended.
 		float timeout = Mathf.Max(0.5f, _fallbackSeconds);
 		float elapsed = 0f;
 
@@ -771,21 +1145,27 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 			if (m_Animator == null)
 				yield break;
 
-			AnimatorStateInfo info = m_AimLayerIndex >= 0
-				? m_Animator.GetCurrentAnimatorStateInfo(m_AimLayerIndex)
-				: m_Animator.GetCurrentAnimatorStateInfo(0);
-
-			if (info.normalizedTime >= 0.95f && !m_Animator.IsInTransition(m_AimLayerIndex >= 0 ? m_AimLayerIndex : 0))
-				yield break;
-
 			yield return null;
 		}
 	}
 
-	private void FinishOrder(bool _restore)
+	private void FinishOrder(
+		bool _restore,
+		RocketLauncherOrderResult _result = RocketLauncherOrderResult.None)
 	{
+		// OrderFinished может прийти раньше fallback-корутины. Не оставляем использованный
+		// одноразовый гранатомёт в сумке даже при частично пропущенных событиях клипа.
+		if (m_Phase == RocketLauncherOrderPhase.Firing && m_FiredProjectile && !m_DiscardedLauncher)
+			AnimationEvent_DisposableLauncherDiscard();
+
 		if (m_Phase == RocketLauncherOrderPhase.None && m_OrderCoroutine == null && m_HandLauncherInstance == null)
 			return;
+
+		RocketLauncherOrderResult result = _result != RocketLauncherOrderResult.None
+			? _result
+			: (m_FiredProjectile
+				? RocketLauncherOrderResult.Completed
+				: RocketLauncherOrderResult.Failed);
 
 		if (m_OrderCoroutine != null)
 		{
@@ -809,6 +1189,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 
 		// Сначала гасим Aim-слой: иначе конец reload/fire ещё override'ит руки в «пустую» позу.
 		ReleaseAimLayerOverride();
+		ResetAimLayerStateAfterOrder();
 
 		if (!m_DiscardedLauncher)
 			ClearHandLauncherVisual();
@@ -828,6 +1209,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		m_ActiveDefinition = null;
 		m_ActiveInstanceState = null;
 		m_ActiveBagIndex = -1;
+		m_LauncherVisualTransform = null;
 		m_MuzzleTransform = null;
 		m_BackblastTransform = null;
 		m_FiredProjectile = false;
@@ -837,10 +1219,26 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		m_UiRocketMirrorAnimationOnly = false;
 		m_PendingUiRocket = default;
 		m_EnteredRocketLauncherFireReady = false;
+		m_HasOrderAimPoint = false;
+		m_OrderAimPoint = Vector3.zero;
+		m_FireAfterReload = false;
+		m_ManualPointOrder = false;
+		m_PendingResult = RocketLauncherOrderResult.None;
+		m_FireAuthorizationRejected = false;
+		FireValidator = null;
+		m_OrderTarget = null;
+		m_HasOrderTarget = false;
+		m_OrderTargetAimOffset = Vector3.zero;
+		m_OrderTargetVelocity = Vector3.zero;
+		if (m_LocomotionDriver != null)
+			m_LocomotionDriver.ClearTransientAimFacing();
+		StopNavHold();
 		OrderStateChanged?.Invoke();
 
 		if (wasUiRocketInstall && !wasUiMirrorOnly)
 			UiRocketModificationCompleted?.Invoke();
+
+		OrderFinished?.Invoke(result);
 	}
 	#endregion
 
@@ -916,7 +1314,6 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 
 			if (rocketDef != null && slot.Definition == rocketDef)
 				return i;
-
 			if (slot.Definition.IsRpgRocketAmmo)
 				return i;
 		}
@@ -981,16 +1378,15 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		m_AnimatorWeaponMode?.ReplayLocomotionIdleCrossfade();
 	}
 
-	/// <summary>High ready + face target from aim phase (not only on fire).</summary>
+	/// <summary>Aiming override + face target from the aim phase (not only on fire).</summary>
 	private void EnterRocketLauncherAimReady()
 	{
 		if (m_ReadyLayer == null || m_EnteredRocketLauncherFireReady)
 			return;
 
-		if (HasEquippedMainWeapon())
-			m_ReadyLayer.SetReadyWanted(true, true);
-		else
-			m_ReadyLayer.BeginRocketLauncherFireReadyOverride();
+		// Собственный Aiming-override приказа, а не HighReady основной винтовки:
+		// иначе вертикальное наведение гранатомёта зависит от позы скрытого оружия.
+		m_ReadyLayer.BeginRocketLauncherFireReadyOverride();
 
 		m_EnteredRocketLauncherFireReady = true;
 	}
@@ -1024,15 +1420,6 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		return HandLauncherRoot != null;
 	}
 
-	private bool HasEquippedMainWeapon()
-	{
-		if (m_Equipment == null)
-			return false;
-
-		ItemDefinition def = m_Equipment.EquippedDefinition;
-		return def != null && def.IsEquipment && def.EquipmentKind == EquipmentKind.Weapon;
-	}
-
 	private void HideMainWeapon()
 	{
 		if (m_Equipment != null)
@@ -1060,9 +1447,8 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		if (prefab == null)
 			return;
 
-		m_HandLauncherInstance = Instantiate(prefab, anchor);
-		m_HandLauncherInstance.transform.localPosition = m_ActiveDefinition.RightHandLocalPosition;
-		m_HandLauncherInstance.transform.localRotation = m_ActiveDefinition.RightHandLocalRotation;
+		// Корень префаба остаётся нулевым: посадка (position/rotation) уже запечена в Visual.
+		m_HandLauncherInstance = Instantiate(prefab, anchor, false);
 		DisablePhysicsRecursive(m_HandLauncherInstance);
 		CacheMuzzleAndBackblast(m_HandLauncherInstance.transform);
 		SyncHandLauncherRocketVisual();
@@ -1111,23 +1497,31 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		VisualLod.NotifyUnit(this);
 	}
 
-	private void TrySpawnProjectile()
+	private bool TrySpawnProjectile()
 	{
 		if (m_FiredProjectile || m_ActiveDefinition == null)
-			return;
+			return false;
 
 		GameObject prefab = m_Data != null
 			? m_Data.ResolveProjectilePrefab(m_ActiveDefinition)
 			: m_ActiveDefinition.RocketProjectilePrefab;
 
 		if (prefab == null)
-			return;
+			return false;
 
 		Vector3 origin = ResolveMuzzleOrigin();
 		if (!TryAuthorizeRocketLaunch(origin, out ProjectileLaunchDeny deny))
 		{
 			LogProjectileAttempt(deny, origin);
-			return;
+			m_FireAuthorizationRejected = true;
+			return false;
+		}
+
+		if (FireValidator != null && !FireValidator(ResolveCurrentOrderAimPoint()))
+		{
+			LogProjectileAttempt(ProjectileLaunchDeny.FriendlyInBlast, origin);
+			m_FireAuthorizationRejected = true;
+			return false;
 		}
 
 		RocketLauncherType type = ResolveActiveLauncherType();
@@ -1138,14 +1532,28 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 			? m_Data.ProjectileLifetimeSeconds
 			: ProjectileLaunchPermit.RocketLifetimeSeconds;
 
-		Vector3 perfectDirection = ResolveBallisticFireDirection(origin, speed, gravity);
-		if (perfectDirection.sqrMagnitude < 0.0001f)
+		if (!TryAlignHeldLauncherToBallisticSolution(speed, gravity, out origin, out Vector3 perfectDirection))
 		{
 			LogProjectileAttempt(ProjectileLaunchDeny.NoAimPoint, origin);
-			return;
+			m_FireAuthorizationRejected = true;
+			return false;
 		}
 
+		// Случайное отклонение вычисляется один раз. Ствол и снаряд используют одно
+		// итоговое направление, поэтому визуальная труба не расходится с фактическим вылетом.
 		Vector3 direction = ApplyFireDispersion(perfectDirection);
+		AlignLauncherVisualToDirection(direction);
+		origin = ResolveMuzzleOrigin();
+
+		m_LastAimPoint = ResolveCurrentOrderAimPoint();
+		m_LastMuzzleOrigin = origin;
+		m_LastPerfectDirection = perfectDirection;
+		m_LastMuzzleForward = m_MuzzleTransform != null ? m_MuzzleTransform.forward : transform.forward;
+		m_LastRootForward = transform.forward;
+		m_LastLauncherAxisForward = ResolveLauncherAxisForward();
+		m_LastAxisTargetAngle = Vector3.Angle(m_LastLauncherAxisForward, direction);
+		m_LastFireTime = Time.time;
+		m_LastFireDirection = direction;
 		Quaternion rotation = direction.sqrMagnitude > 0.0001f
 			? Quaternion.LookRotation(direction.normalized, Vector3.up)
 			: transform.rotation;
@@ -1171,6 +1579,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 
 		// После выстрела труба пустая — скрываем встроенный меш ракеты.
 		RocketLauncherVisualUtility.ApplyLoadedRocketVisual(m_HandLauncherInstance, false);
+		return true;
 	}
 
 	private Vector3 ResolveMuzzleOrigin()
@@ -1216,6 +1625,12 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 
 	private bool TryGetAimTargetPoint(out Vector3 _aimPoint)
 	{
+		if (m_HasOrderAimPoint)
+		{
+			_aimPoint = ResolveCurrentOrderAimPoint();
+			return true;
+		}
+
 		_aimPoint = Vector3.zero;
 		if (m_TargetSelector == null)
 			return false;
@@ -1227,6 +1642,112 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		return _aimPoint != Vector3.zero;
 	}
 
+	private Vector3 ResolveCurrentOrderAimPoint()
+	{
+		if (m_HasOrderTarget && m_OrderTarget != null)
+			return m_OrderTarget.position + m_OrderTargetAimOffset;
+		return m_OrderAimPoint;
+	}
+
+	private void UpdateTransientAimFacing()
+	{
+		if (m_HasOrderAimPoint && m_LocomotionDriver != null)
+			m_LocomotionDriver.SetTransientAimFacing(ResolveCurrentOrderAimPoint());
+	}
+
+	private void SnapRootToOrderAimPoint()
+	{
+		if (!m_HasOrderAimPoint)
+			return;
+
+		Vector3 horizontal = ResolveCurrentOrderAimPoint() - transform.position;
+		horizontal.y = 0f;
+		if (horizontal.sqrMagnitude < 1e-6f)
+			return;
+
+		transform.rotation = Quaternion.LookRotation(horizontal.normalized, Vector3.up);
+	}
+
+	private Vector3 ResolveLauncherAxisForward()
+	{
+		if (m_MuzzleTransform != null)
+			return m_MuzzleTransform.forward;
+		if (m_HandLauncherInstance != null)
+			return m_HandLauncherInstance.transform.forward;
+		return transform.forward;
+	}
+
+	private bool TryAlignHeldLauncherToBallisticSolution(
+		float _speed,
+		float _gravity,
+		out Vector3 _origin,
+		out Vector3 _perfectDirection)
+	{
+		_origin = ResolveMuzzleOrigin();
+		_perfectDirection = Vector3.zero;
+
+		// Visual вращается вокруг собственного pivot, поэтому Muzzle немного смещается.
+		// Несколько итераций убирают эту ошибку без повторного применения разброса.
+		for (int i = 0; i < 3; i++)
+		{
+			_perfectDirection = ResolveBallisticFireDirection(_origin, _speed, _gravity);
+			if (_perfectDirection.sqrMagnitude < 0.0001f)
+				return false;
+
+			AlignLauncherVisualToDirection(_perfectDirection);
+			_origin = ResolveMuzzleOrigin();
+		}
+
+		_perfectDirection = ResolveBallisticFireDirection(_origin, _speed, _gravity);
+		if (_perfectDirection.sqrMagnitude < 0.0001f)
+			return false;
+
+		AlignLauncherVisualToDirection(_perfectDirection);
+		_origin = ResolveMuzzleOrigin();
+		return true;
+	}
+
+	private void AlignLauncherVisualToDirection(Vector3 _direction)
+	{
+		if (_direction.sqrMagnitude < 0.0001f || m_MuzzleTransform == null)
+			return;
+
+		Transform pivot = m_LauncherVisualTransform != null
+			? m_LauncherVisualTransform
+			: m_HandLauncherInstance != null ? m_HandLauncherInstance.transform : null;
+		if (pivot == null)
+			return;
+
+		Vector3 currentForward = m_MuzzleTransform.forward;
+		if (currentForward.sqrMagnitude < 0.0001f)
+			return;
+
+		pivot.rotation = Quaternion.FromToRotation(currentForward, _direction.normalized) * pivot.rotation;
+	}
+
+	private bool IsAimAlignedForFire()
+	{
+		if (!m_HasOrderAimPoint)
+			return true;
+
+		Vector3 aimPoint = ResolveCurrentOrderAimPoint();
+		Vector3 horizontal = aimPoint - transform.position;
+		horizontal.y = 0f;
+		Vector3 forward = transform.forward;
+		forward.y = 0f;
+		if (horizontal.sqrMagnitude < 1e-6f || forward.sqrMagnitude < 1e-6f)
+			return false;
+
+		float yawError = Vector3.Angle(forward, horizontal);
+		if (yawError > 4f)
+			return false;
+
+		float speed = m_Data != null ? m_Data.GetMuzzleSpeed(ResolveActiveLauncherType()) : ProjectileLaunchPermit.RpgMuzzleSpeed;
+		float gravity = m_Data != null ? m_Data.ProjectileGravity : 9.81f;
+		Vector3 perfectDirection = ResolveBallisticFireDirection(ResolveMuzzleOrigin(), speed, gravity);
+		return perfectDirection.sqrMagnitude >= 0.0001f;
+	}
+
 	/// <summary>
 	/// Баллистическое направление: на дистанции прицеливается выше, чтобы ракета упала в цель.
 	/// Без Observed AimPoint направление не подменяется muzzle.forward.
@@ -1236,21 +1757,40 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		if (!TryGetAimTargetPoint(out Vector3 aimPoint))
 			return Vector3.zero;
 
-		float distance = Vector3.Distance(_origin, aimPoint);
-		Vector3 leadPoint = ProjectileLaunchPermit.ApplyRocketLead(
-			aimPoint,
-			m_TargetSelector.SelectedTargetVelocity,
-			distance,
-			_muzzleSpeed);
+		Vector3 leadPoint = aimPoint;
+		if (m_HasOrderAimPoint)
+		{
+			if (m_HasOrderTarget && m_OrderTarget != null)
+			{
+				Vector3 currentTargetPoint = m_OrderTarget.position + m_OrderTargetAimOffset;
+				float currentDistance = Vector3.Distance(_origin, currentTargetPoint);
+				leadPoint = ProjectileLaunchPermit.ApplyRocketLead(
+					currentTargetPoint,
+					m_OrderTargetVelocity,
+					currentDistance,
+					_muzzleSpeed);
+			}
+		}
+		else
+		{
+			float distance = Vector3.Distance(_origin, aimPoint);
+			leadPoint = ProjectileLaunchPermit.ApplyRocketLead(
+				aimPoint,
+				m_TargetSelector != null ? m_TargetSelector.SelectedTargetVelocity : Vector3.zero,
+				distance,
+				_muzzleSpeed);
+		}
 
-		RocketBallistics.TrySolveAimDirection(
+		bool solved = RocketBallistics.TrySolveAimDirection(
 			_origin,
 			leadPoint,
 			_muzzleSpeed,
 			_gravity,
 			out Vector3 aimDirection,
 			out _);
-		return aimDirection.sqrMagnitude > 0.0001f ? aimDirection.normalized : Vector3.zero;
+		return solved && aimDirection.sqrMagnitude > 0.0001f
+			? aimDirection.normalized
+			: Vector3.zero;
 	}
 
 	private bool TryAuthorizeRocketLaunch(Vector3 _origin, out ProjectileLaunchDeny _reason)
@@ -1259,6 +1799,22 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		{
 			_reason = ProjectileLaunchDeny.NoAimPoint;
 			return false;
+		}
+
+		if (m_HasOrderAimPoint)
+		{
+			Vector3 orderAimPoint = ResolveCurrentOrderAimPoint();
+
+			// Ручной приказ по точке: игрок сам выбрал точку, поэтому мировая геометрия
+			// на линии не отменяет выстрел — ракета столкнётся с ней уже в полёте.
+			bool lineBlocked = !m_ManualPointOrder &&
+			                   m_FireController.IsWorldLineOfFireBlocked(_origin, orderAimPoint);
+			return m_FireController.TryAuthorizeProjectileLaunchAtPoint(
+				_origin,
+				orderAimPoint,
+				lineBlocked,
+				0f,
+				out _reason);
 		}
 
 		return m_FireController.TryAuthorizeProjectileLaunch(_origin, out _reason);
@@ -1370,6 +1926,13 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 			? m_Data.GetHalfAngleDegrees(type, distanceMeters, CalculateExternalDispersionMultiplier())
 			: 1f;
 
+		if (SuppressDispersionForDiagnostics)
+		{
+			m_LastDispersionHalfAngle = 0f;
+			return _perfectDirection.normalized;
+		}
+
+		m_LastDispersionHalfAngle = halfAngle;
 		return ApplyConeSpread(_perfectDirection.normalized, halfAngle);
 	}
 
@@ -1390,11 +1953,13 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 
 	private void CacheMuzzleAndBackblast(Transform _root)
 	{
+		m_LauncherVisualTransform = null;
 		m_MuzzleTransform = null;
 		m_BackblastTransform = null;
 		if (_root == null)
 			return;
 
+		m_LauncherVisualTransform = FindChildRecursive(_root, "Visual");
 		Transform muzzle = _root.Find("Muzzle");
 		Transform backblast = _root.Find("Backblast");
 		if (muzzle == null || backblast == null)
@@ -1485,6 +2050,9 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 			m_HandLauncherInstance = null;
 		}
 
+		m_LauncherVisualTransform = null;
+		m_MuzzleTransform = null;
+		m_BackblastTransform = null;
 		m_RightHandIkTargetTransform = null;
 		m_RightHandIkTargetNotReadyTransform = null;
 		m_LeftHandIkTargetTransform = null;
@@ -1719,6 +2287,9 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 
 	private float EstimateTargetDistanceMeters()
 	{
+		if (m_HasOrderAimPoint)
+			return Vector3.Distance(transform.position, ResolveCurrentOrderAimPoint());
+
 		Transform target = m_TargetSelector != null ? m_TargetSelector.GetEngageableSelectedTarget() : null;
 		if (target == null)
 			return 0f;
@@ -1760,6 +2331,51 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		m_Animator.SetBool(s_Aim, _aiming);
 	}
 
+	private static bool IsFinite(Vector3 _value)
+	{
+		return !float.IsNaN(_value.x) && !float.IsNaN(_value.y) && !float.IsNaN(_value.z) &&
+		       !float.IsInfinity(_value.x) && !float.IsInfinity(_value.y) && !float.IsInfinity(_value.z);
+	}
+
+	private void StartNavHold()
+	{
+		if (m_NavAgent == null)
+			m_NavAgent = GetComponent<NavMeshAgent>();
+		if (m_NavAgent == null)
+			return;
+		if (m_NavHoldCoroutine != null)
+			StopCoroutine(m_NavHoldCoroutine);
+		m_NavHoldCoroutine = StartCoroutine(NavHoldRoutine());
+	}
+
+	private IEnumerator NavHoldRoutine()
+	{
+		while (m_Phase != RocketLauncherOrderPhase.None)
+		{
+			if (m_NavAgent != null && m_NavAgent.isOnNavMesh)
+			{
+				m_NavAgent.isStopped = true;
+				m_NavAgent.velocity = Vector3.zero;
+			}
+
+			yield return null;
+		}
+
+		m_NavHoldCoroutine = null;
+	}
+
+	private void StopNavHold()
+	{
+		if (m_NavHoldCoroutine != null)
+		{
+			StopCoroutine(m_NavHoldCoroutine);
+			m_NavHoldCoroutine = null;
+		}
+
+		if (m_NavAgent != null && m_NavAgent.isOnNavMesh)
+			m_NavAgent.isStopped = false;
+	}
+
 	private void TriggerFire()
 	{
 		if (m_Animator == null)
@@ -1781,6 +2397,37 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	private void ResolveAimLayerIndex()
 	{
 		m_AimLayerIndex = m_Animator != null ? m_Animator.GetLayerIndex(AimLayerName) : -1;
+	}
+
+	private void EnsureAimLayerWeight()
+	{
+		if (m_Animator == null)
+			return;
+
+		if (m_AimLayerIndex < 0)
+			ResolveAimLayerIndex();
+		if (m_AimLayerIndex >= 0)
+			m_Animator.SetLayerWeight(m_AimLayerIndex, 1f);
+	}
+
+	/// <summary>
+	/// Возвращает Aim-слой в дефолтный pitch-blend после приказа (вес 0, визуально скрыто).
+	/// Иначе слой остаётся в RocketLauncher_* на последнем кадре, и следующий приказ в то же
+	/// состояние не перезапускается (AnyState transition has canTransitionToSelf=false).
+	/// </summary>
+	private void ResetAimLayerStateAfterOrder()
+	{
+		if (m_Animator == null)
+			return;
+
+		if (m_AimLayerIndex < 0)
+			ResolveAimLayerIndex();
+		if (m_AimLayerIndex < 0)
+			return;
+
+		bool crouched = m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Crouch;
+		int defaultState = crouched ? s_CrouchAimPitchBlend : s_StandAimPitchBlend;
+		m_Animator.CrossFadeInFixedTime(defaultState, 0.05f, m_AimLayerIndex, 0f);
 	}
 	#endregion
 

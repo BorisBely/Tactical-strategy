@@ -127,6 +127,15 @@ MonoBehaviour:
   m_ThrowClips:
     m_Clips: []
   m_ThrowVolume: 0.85
+  m_GearRustleClips:
+    m_Clips:
+    - {fileID: 8300000, guid: c87591962fce82741b72b6fc74ede9aa, type: 3}
+    - {fileID: 8300000, guid: 167c12a727eb5ef438779b0e4ab1c608, type: 3}
+    - {fileID: 8300000, guid: b0257f433b9d54941b550c08988948b1, type: 3}
+    - {fileID: 8300000, guid: b538b3024055ea741877fbda479eef88, type: 3}
+    - {fileID: 8300000, guid: 1400aa8adacb4414da91f65a3ed13857, type: 3}
+  m_GearRustleVolume: 0.5
+  m_GearRustleMaxDistance: 14
   m_HardImpactClips:
     m_Clips:
     - {fileID: 8300000, guid: 7496bc9a971246479e72bf373ffb7e9e, type: 3}
