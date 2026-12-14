@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text;
 using TMPro;
 using UnityEngine;
@@ -107,6 +107,11 @@ public sealed class HealthStatusTooltip : MonoBehaviour
 
 		HealthStatusEntryData data = _source.EntryData;
 		string description = data.GetLocalizedDescriptionText();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		if (data.PelletHits > 1)
+			description = (string.IsNullOrWhiteSpace(description) ? string.Empty : description + "\n") +
+				LocalizationManager.Get("health.tooltip.pellets", "Дробин: ") + data.PelletHits;
+#endif
 		string debuffsText = data.GetLocalizedDebuffsText();
 		if (string.IsNullOrWhiteSpace(description) && string.IsNullOrWhiteSpace(debuffsText))
 		{
@@ -127,7 +132,7 @@ public sealed class HealthStatusTooltip : MonoBehaviour
 
 		m_ActiveSource = _source;
 		m_LastScreenPosition = _screenPosition;
-		m_TitleText.text = data.GetLocalizedStatusText();
+		m_TitleText.text = BuildTooltipTitle(data);
 		m_DescriptionText.text = description ?? string.Empty;
 		m_DescriptionText.gameObject.SetActive(!string.IsNullOrWhiteSpace(description));
 		m_DebuffsText.text = debuffsText ?? string.Empty;
@@ -180,6 +185,17 @@ public sealed class HealthStatusTooltip : MonoBehaviour
 		var rootObject = new GameObject(nameof(HealthStatusTooltip));
 		s_Instance = rootObject.AddComponent<HealthStatusTooltip>();
 		return s_Instance;
+	}
+
+	private static string BuildTooltipTitle(in HealthStatusEntryData _data)
+	{
+		string title = _data.GetLocalizedStatusText();
+		if (_data.BodyPart != BodyPartType.Unknown)
+			title += " · " + BodyPartTypeUtility.GetDisplayName(_data.BodyPart);
+		string severity = _data.GetLocalizedSeverityText();
+		if (!string.IsNullOrWhiteSpace(severity))
+			title += " · " + severity;
+		return title;
 	}
 
 	private void EnsureUi()
@@ -427,3 +443,4 @@ public sealed class HealthStatusTooltip : MonoBehaviour
 	}
 	#endregion
 }
+

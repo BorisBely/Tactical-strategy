@@ -178,6 +178,14 @@
       "value": "Стабилизировано"
     },
     {
+      "key": "health.condition.evacuation_required",
+      "value": "Стабилизирован, требуется эвакуация"
+    },
+    {
+      "key": "health.status.evacuation_required",
+      "value": "Стабилизирован, требуется эвакуация"
+    },
+    {
       "key": "health.body_part.head",
       "value": "Голова"
     },
@@ -444,6 +452,66 @@
     {
       "key": "health.debuff.no_long_run",
       "value": "Нельзя долго бежать"
+    },
+    {
+      "key": "health.injury.blast_lung",
+      "value": "Разрыв лёгких"
+    },
+    {
+      "key": "health.injury.blast_lung.desc",
+      "value": "Взрывная волна повредила лёгкие. Дыхание нарушено, запас выносливости падает."
+    },
+    {
+      "key": "health.injury.blast_concussion",
+      "value": "Контузия от взрыва"
+    },
+    {
+      "key": "health.injury.blast_concussion.desc",
+      "value": "Взрывная волна вызвала контузию. Координация нарушена, бег невозможен."
+    },
+    {
+      "key": "health.injury.blast_polytrauma",
+      "value": "Взрывная политравма"
+    },
+    {
+      "key": "health.injury.blast_polytrauma.desc",
+      "value": "Тяжёлая политравма от взрывной волны. Критическое состояние."
+    },
+    {
+      "key": "health.injury.blast_limb_trauma",
+      "value": "Взрывная травма конечности"
+    },
+    {
+      "key": "health.injury.blast_limb_trauma.desc",
+      "value": "Взрывная волна повредила конечность. Движение затруднено."
+    },
+    {
+      "key": "health.injury.graze",
+      "value": "Касательное ранение"
+    },
+    {
+      "key": "health.injury.graze.desc",
+      "value": "Лёгкая касательная рана со слабым кровотечением."
+    },
+    {
+      "key": "health.condition.graze",
+      "value": "Касательное ранение"
+    },
+    {
+      "key": "health.severity.graze",
+      "value": "Касательное"
+    },
+    {
+      "key": "health.severity.normal",
+      "value": "Обычное"
+    },
+    {
+      "key": "health.severity.severe",
+      "value": "Тяжёлое"
+    },
+    {
+      "key": "health.tooltip.pellets",
+      "value": "Дробин: "
     },
     {
       "key": "health.tooltip.debuffs_header",

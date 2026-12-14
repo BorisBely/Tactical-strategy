@@ -116,6 +116,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	private Vector3 m_LastFireDirection;
 	private Vector3 m_LastMuzzleForward;
 	private Vector3 m_LastRootForward;
+	private Vector3 m_LastRootPosition;
 	private Vector3 m_LastLauncherAxisForward;
 	private float m_LastAxisTargetAngle;
 	private float m_LastFireTime = -1f;
@@ -130,6 +131,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 	public Vector3 LastFireDirection => m_LastFireDirection;
 	public Vector3 LastMuzzleForward => m_LastMuzzleForward;
 	public Vector3 LastRootForward => m_LastRootForward;
+	public Vector3 LastRootPosition => m_LastRootPosition;
 	public Vector3 LastLauncherAxisForward => m_LastLauncherAxisForward;
 	public float LastAxisTargetAngle => m_LastAxisTargetAngle;
 	public float LastFireTime => m_LastFireTime;
@@ -1550,6 +1552,7 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		m_LastPerfectDirection = perfectDirection;
 		m_LastMuzzleForward = m_MuzzleTransform != null ? m_MuzzleTransform.forward : transform.forward;
 		m_LastRootForward = transform.forward;
+		m_LastRootPosition = transform.position;
 		m_LastLauncherAxisForward = ResolveLauncherAxisForward();
 		m_LastAxisTargetAngle = Vector3.Angle(m_LastLauncherAxisForward, direction);
 		m_LastFireTime = Time.time;

@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 
 using UnityEngine;
 
@@ -452,9 +452,9 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 
 			return Fail("helper is dead", out _failureReason);
 
-		if (m_Consciousness != null && !m_Consciousness.IsConscious)
+		if (m_Consciousness != null && !m_Consciousness.CanAct)
 
-			return Fail("helper is unconscious", out _failureReason);
+			return Fail("helper cannot act", out _failureReason);
 
 		if (m_BusyState != null && m_BusyState.IsBusy)
 
@@ -472,9 +472,9 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 
 		_victimConsciousness = _victim.GetComponent<UnitConsciousness>();
 
-		if (_victimConsciousness == null || _victimConsciousness.IsConscious)
+		if (_victimConsciousness == null || _victimConsciousness.CanAct)
 
-			return Fail("victim is conscious", out _failureReason);
+			return Fail("victim can still fight", out _failureReason);
 
 
 
@@ -518,7 +518,7 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 
 			return false;
 
-		if (m_Consciousness != null && !m_Consciousness.IsConscious)
+		if (m_Consciousness != null && !m_Consciousness.CanAct)
 
 			return false;
 
@@ -526,7 +526,7 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 
 			return false;
 
-		if (m_VictimConsciousness != null && m_VictimConsciousness.IsConscious)
+		if (m_VictimConsciousness != null && m_VictimConsciousness.CanAct)
 
 			return false;
 
@@ -576,7 +576,7 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 
 
 
-		if (!_victimHealth.TryGetWorstUnstabilizedInjury(out InjuryUiEntry injury, out _))
+		if (!_victimHealth.TryGetTreatmentTarget(out InjuryUiEntry injury, out _))
 
 			return false;
 
@@ -694,7 +694,7 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 
 			return false;
 
-		if (!m_VictimHealth.TryGetWorstUnstabilizedInjury(out _injury, out _injuryIndex))
+		if (!m_VictimHealth.TryGetTreatmentTarget(out _injury, out _injuryIndex))
 
 			return false;
 
@@ -1111,7 +1111,7 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 
 		m_DebugSmoothedInjuryProgress01 = 0f;
 
-		m_DebugRequiredHealCycles = SelfHealPresentationTiming.ResolveHealCycles(_injury.SortPriority);
+		m_DebugRequiredHealCycles = SelfHealPresentationTiming.ResolveHealCycles(in _injury);
 
 		m_CurrentInjuryUsesHealStart = _playHealStart;
 
@@ -2008,3 +2008,4 @@ public sealed class UnitStabilizeOtherController : MonoBehaviour
 	#endregion
 
 }
+

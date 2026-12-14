@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 
 using UnityEngine;
 
@@ -155,7 +155,10 @@ public sealed class UnitSelfStabilizationController : MonoBehaviour
 		}
 
 		if (m_Consciousness != null)
+		{
 			m_Consciousness.ConsciousnessChanged += HandleConsciousnessChanged;
+			m_Consciousness.CombatIncapacitationChanged += HandleCombatIncapacitationChanged;
+		}
 
 
 
@@ -178,7 +181,10 @@ public sealed class UnitSelfStabilizationController : MonoBehaviour
 			m_Health.Changed -= HandleHealthChanged;
 
 		if (m_Consciousness != null)
+		{
 			m_Consciousness.ConsciousnessChanged -= HandleConsciousnessChanged;
+			m_Consciousness.CombatIncapacitationChanged -= HandleCombatIncapacitationChanged;
+		}
 
 
 
@@ -430,6 +436,12 @@ public sealed class UnitSelfStabilizationController : MonoBehaviour
 			StopSelfStabilizationWithoutUserCancel();
 	}
 
+	private void HandleCombatIncapacitationChanged(bool _isIncapacitated)
+	{
+		if (_isIncapacitated)
+			StopSelfStabilizationWithoutUserCancel();
+	}
+
 	private bool CanContinueCurrentTreatment()
 	{
 		if (!isActiveAndEnabled)
@@ -441,7 +453,7 @@ public sealed class UnitSelfStabilizationController : MonoBehaviour
 		if (m_Health == null || m_Health.IsDead)
 			return false;
 
-		if (m_Consciousness != null && !m_Consciousness.IsConscious)
+		if (m_Consciousness != null && !m_Consciousness.CanAct)
 			return false;
 
 		return true;
@@ -539,15 +551,15 @@ public sealed class UnitSelfStabilizationController : MonoBehaviour
 
 			return Fail("нет UnitHealth или юнит погиб");
 
-		if (m_Consciousness != null && !m_Consciousness.IsConscious)
+		if (m_Consciousness != null && !m_Consciousness.CanAct)
 
-			return Fail("юнит без сознания");
+			return Fail("юнит не может действовать");
 
 		if (!_allowDuringSelfStabilizationSession && m_BusyState != null && m_BusyState.IsBusy)
 
 			return Fail("юнит занят");
 
-		if (!m_Health.TryGetWorstUnstabilizedInjury(out InjuryUiEntry injury, out _injuryIndex))
+		if (!m_Health.TryGetTreatmentTarget(out InjuryUiEntry injury, out _injuryIndex))
 
 			return Fail("нет нестабилизированных травм");
 
@@ -733,7 +745,7 @@ public sealed class UnitSelfStabilizationController : MonoBehaviour
 
 		m_DebugSmoothedInjuryProgress01 = 0f;
 
-		m_DebugRequiredHealCycles = SelfHealPresentationTiming.ResolveHealCycles(_injury.SortPriority);
+		m_DebugRequiredHealCycles = SelfHealPresentationTiming.ResolveHealCycles(in _injury);
 
 		m_ActiveMedkitDefinition = _medkitSlot.InstanceState?.MedkitState?.Definition;
 
@@ -1359,5 +1371,6 @@ public sealed class UnitSelfStabilizationController : MonoBehaviour
 	#endregion
 
 }
+
 
 

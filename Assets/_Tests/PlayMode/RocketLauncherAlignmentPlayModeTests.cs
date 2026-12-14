@@ -84,7 +84,7 @@ public sealed class RocketLauncherAlignmentPlayModeTests
 				"launcher prefab root must remain identity in the hand");
 			Assert.That(controller.LastFireTime, Is.GreaterThanOrEqualTo(startedAt));
 
-			Vector3 aimDirection = controller.LastAimPoint - unit.transform.position;
+			Vector3 aimDirection = controller.LastAimPoint - controller.LastRootPosition;
 			aimDirection.y = 0f;
 			Vector3 rootDirection = controller.LastRootForward;
 			rootDirection.y = 0f;

@@ -1,4 +1,4 @@
-/// <summary>
+﻿/// <summary>
 /// Баланс первой версии брони:
 /// - цель по живучести плиты: 3-4 винтовочных попадания или 1-2 снайперских;
 /// - винтовочный tier: Penetration ниже <see cref="SniperPenetrationThreshold"/> (текущие 5.56 / 7.62);
@@ -21,8 +21,11 @@ public static class UnitArmorCombatDesign
 	public const float HeavyChestBulletBlockChance = 0.70f;
 	public const float HeavyAbdomenBulletBlockChance = 0.60f;
 
-	public const float HeavyFragmentExplosiveBlockChance = 0.85f;
+	public const float HeavyFragmentExplosiveBlockChance = 0.75f;
+	public const float FragmentArmorDamageOnBlock = 6f;
+	public const float FragmentArmorDamageOnPenetration = 3f;
 
 	public const float LightArmorWeightKg = 8f;
 	public const float HeavyArmorWeightKg = 15f;
 }
+

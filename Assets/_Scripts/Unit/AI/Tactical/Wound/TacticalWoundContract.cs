@@ -94,7 +94,8 @@ public static class TacticalWoundContract
 
 	public static TacticalWoundState StateFrom(UnitHealth _health, UnitLifeState _life)
 	{
-		if (_life == UnitLifeState.Dead || _life == UnitLifeState.Unconscious)
+		if (_life == UnitLifeState.Dead || _life == UnitLifeState.Unconscious ||
+		    _life == UnitLifeState.Incapacitated)
 			return TacticalWoundState.Incapacitated;
 		if (_health != null && (_health.IsDead || _health.HasInjuries))
 			return TacticalWoundState.Injured;

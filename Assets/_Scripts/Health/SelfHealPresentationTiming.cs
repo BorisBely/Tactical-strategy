@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
 /// Длительности фаз самолечения с учётом длины клипов и speed состояний в UnitAnimController.
@@ -27,6 +27,17 @@ public static class SelfHealPresentationTiming
 	#endregion
 
 	#region Public Methods
+	public static int ResolveHealCycles(in InjuryUiEntry _injury)
+	{
+		if (_injury.Definition != null && _injury.Definition.HealCycles > 0)
+			return _injury.Definition.HealCycles;
+		if (_injury.TryResolveDefinition(out InjuryDefinition resolved) && resolved.HealCycles > 0)
+			return resolved.HealCycles;
+
+		return ResolveHealCycles(_injury.SortPriority);
+	}
+
+	/// <summary>Legacy fallback for sort-priority based callers.</summary>
 	public static int ResolveHealCycles(int _sortPriority)
 	{
 		if (_sortPriority <= 10)
@@ -61,3 +72,4 @@ public static class SelfHealPresentationTiming
 	}
 	#endregion
 }
+

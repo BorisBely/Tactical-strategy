@@ -29,6 +29,9 @@ public sealed class AIUnitWoundSafetyTests
 				TacticalWoundState.Injured, UnitLifeState.Dead),
 			Is.False);
 		Assert.That(TacticalWoundContract.CanContinueFighting(
+				TacticalWoundState.Injured, UnitLifeState.Incapacitated),
+			Is.False);
+		Assert.That(TacticalWoundContract.CanContinueFighting(
 				TacticalWoundState.Incapacitated, UnitLifeState.Alive),
 			Is.False);
 		Assert.That(TacticalWoundContract.CanContinueFighting(
@@ -42,6 +45,8 @@ public sealed class AIUnitWoundSafetyTests
 		Assert.That(TacticalWoundContract.StateFrom(null, UnitLifeState.Dead),
 			Is.EqualTo(TacticalWoundState.Incapacitated));
 		Assert.That(TacticalWoundContract.StateFrom(null, UnitLifeState.Unconscious),
+			Is.EqualTo(TacticalWoundState.Incapacitated));
+		Assert.That(TacticalWoundContract.StateFrom(null, UnitLifeState.Incapacitated),
 			Is.EqualTo(TacticalWoundState.Incapacitated));
 		Assert.That(TacticalWoundContract.StateFrom(null, UnitLifeState.Alive),
 			Is.EqualTo(TacticalWoundState.NotInjured));

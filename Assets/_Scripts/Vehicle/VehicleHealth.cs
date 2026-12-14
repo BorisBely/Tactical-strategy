@@ -57,7 +57,11 @@ public sealed class VehicleHealth : MonoBehaviour, IExplosionDamageReceiver
 	#region Public Methods
 	public void ApplyExplosionHit(ExplosionHit _hit)
 	{
-		ApplyDamage(_hit.Damage);
+		float total = Mathf.Max(0f, _hit.FragmentDamage) + Mathf.Max(0f, _hit.BlastDamage);
+		if (total <= 0f)
+			return;
+
+		ApplyDamage(total);
 	}
 
 	public void SetInvulnerable(bool _invulnerable)

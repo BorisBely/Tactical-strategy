@@ -2,8 +2,8 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>
-/// Owns Alive / Unconscious / Dead gates. Not an AI state. Does not Destroy the unit.
-/// Health / ragdoll / visuals stay on. Cover is released on Unconscious and Dead.
+/// Owns Alive / Unconscious / Incapacitated / Dead gates. Not an AI state. Does not Destroy the unit.
+/// Health / ragdoll / visuals stay on. Cover is released whenever the unit cannot fight.
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(-20)]
@@ -66,6 +66,7 @@ public sealed class UnitLifeGate : MonoBehaviour
 	#region Public Methods
 	public void Refresh()
 	{
+		Cache();
 		Apply(UnitLifeStateMath.Resolve(m_Health, m_Consciousness), false);
 	}
 	#endregion
@@ -109,6 +110,8 @@ public sealed class UnitLifeGate : MonoBehaviour
 		{
 			m_Consciousness.ConsciousnessChanged -= HandleConsciousness;
 			m_Consciousness.ConsciousnessChanged += HandleConsciousness;
+			m_Consciousness.CombatIncapacitationChanged -= HandleCombatIncapacitation;
+			m_Consciousness.CombatIncapacitationChanged += HandleCombatIncapacitation;
 		}
 	}
 
@@ -117,7 +120,10 @@ public sealed class UnitLifeGate : MonoBehaviour
 		if (m_Health != null)
 			m_Health.Changed -= HandleChanged;
 		if (m_Consciousness != null)
+		{
 			m_Consciousness.ConsciousnessChanged -= HandleConsciousness;
+			m_Consciousness.CombatIncapacitationChanged -= HandleCombatIncapacitation;
+		}
 	}
 
 	private void HandleChanged()
@@ -126,6 +132,11 @@ public sealed class UnitLifeGate : MonoBehaviour
 	}
 
 	private void HandleConsciousness(bool _)
+	{
+		Apply(UnitLifeStateMath.Resolve(m_Health, m_Consciousness), true);
+	}
+
+	private void HandleCombatIncapacitation(bool _)
 	{
 		Apply(UnitLifeStateMath.Resolve(m_Health, m_Consciousness), true);
 	}

@@ -1,25 +1,15 @@
-using System;
 using UnityEngine;
 
 /// <summary>
-/// Скорость накопления летального давления по типу травмы (ед/сек до порога 100).
-/// После стабилизации: худшая травма ≈10 мин, лёгкая ≈45 мин (с учётом циклов лечения).
+/// Скорость накопления летального давления по типу травмы.
+/// Runtime-значения берутся из кэша <see cref="InjuryUiEntry"/>; fallback по SortPriority удалён.
 /// </summary>
 public static class InjuryDeteriorationTable
 {
-	#region Serializable Types
-	[Serializable]
-	public struct InjuryPressureEntry
-	{
-		public string InjuryStatusLocalizationKey;
-		[Min(0f)] public float PressurePerSecond;
-		[Min(0f)] public float StabilizedPressurePerSecond;
-	}
-	#endregion
-
 	#region Constants
 	public const float LethalPressureThreshold = 100f;
-	public const float DefaultUnconsciousPressureMultiplier = 1.35f;
+	// Сохранено для совместимости API оценок; сознание больше не ускоряет ухудшение.
+	public const float DefaultUnconsciousPressureMultiplier = 1f;
 	public const float DefaultSelfStabilizationRetreatMaxSeconds = 0f;
 
 	public const float WorstStabilizedSurvivalSeconds = 600f;
@@ -28,43 +18,28 @@ public static class InjuryDeteriorationTable
 	public const float LightBleedingPressurePerSecond = 0.10f;
 	#endregion
 
-	#region Default Injury Rates
-	private static readonly InjuryPressureEntry[] s_DefaultInjuryRates =
-	{
-		Entry("health.injury.neck_bleeding", 0.75f, 0.145f),
-		Entry("health.injury.internal_bleeding", 0.40f, 0.054f),
-		Entry("health.injury.lung_damage", 0.55f, 0.073f),
-		Entry("health.injury.chest_bleeding", 0.30f, 0.047f),
-		Entry("health.injury.head_wound", 0.22f, 0.042f),
-		Entry("health.injury.left_leg_bleeding", 0.14f, 0.038f),
-		Entry("health.injury.right_leg_bleeding", 0.14f, 0.038f),
-		Entry("health.injury.arm_bleeding", 0.12f, 0.037f),
-		Entry("health.injury.left_arm_bleeding", 0.12f, 0.037f),
-		Entry("health.injury.generic_wound", 0.10f, 0.037f),
-		Entry("health.injury.leg_fracture", 0f, 0f),
-		Entry("health.injury.right_leg_fracture", 0f, 0f),
-		Entry("health.injury.concussion", 0f, 0f)
-	};
-	#endregion
-
 	#region Public Methods
 	public static float GetPressurePerSecond(in InjuryUiEntry _injury)
 	{
-		if (TryGetInjuryEntry(_injury.StatusLocalizationKey, out InjuryPressureEntry entry))
-			return Mathf.Max(0f, entry.PressurePerSecond);
+		if (_injury.Definition != null)
+			return _injury.Definition.GetPressurePerSecond(false, _injury.Severity);
+		if (_injury.TryResolveDefinition(out InjuryDefinition definition))
+			return definition.GetPressurePerSecond(false, _injury.Severity);
 
-		return GetFallbackPressurePerSecond(_injury.SortPriority);
+		return 0f;
 	}
 
 	public static float GetStabilizedPressurePerSecond(in InjuryUiEntry _injury)
 	{
-		if (TryGetInjuryEntry(_injury.StatusLocalizationKey, out InjuryPressureEntry entry))
-			return Mathf.Max(0f, entry.StabilizedPressurePerSecond);
+		if (_injury.Definition != null)
+			return _injury.Definition.GetPressurePerSecond(true, _injury.Severity);
+		if (_injury.TryResolveDefinition(out InjuryDefinition definition))
+			return definition.GetPressurePerSecond(true, _injury.Severity);
 
-		float baseRate = GetFallbackPressurePerSecond(_injury.SortPriority);
-		return ResolveStabilizedPressurePerSecond(baseRate, _injury.SortPriority);
+		return 0f;
 	}
 
+	/// <summary>Legacy helper for migration tooling only; not used by runtime pressure.</summary>
 	public static float GetFallbackPressurePerSecond(int _sortPriority)
 	{
 		if (_sortPriority <= 10)
@@ -97,9 +72,8 @@ public static class InjuryDeteriorationTable
 		if (rate <= 0f)
 			return float.PositiveInfinity;
 
-		if (_isUnconscious)
-			rate *= Mathf.Max(1f, _unconsciousMultiplier);
-
+		// Параметры сознания оставлены в сигнатуре для совместимости со старыми вызовами.
+		// Ускорение допустимо только как свойство конкретной травмы, а не всего юнита.
 		float remaining = LethalPressureThreshold - Mathf.Max(0f, _startingPressure);
 		if (remaining <= 0f)
 			return 0f;
@@ -140,14 +114,7 @@ public static class InjuryDeteriorationTable
 
 		float ratePerSecond = 0f;
 		for (int i = 0; i < _health.InjuryCount; i++)
-		{
-			if (!_health.TryGetInjury(i, out InjuryUiEntry injury))
-				continue;
-
-			ratePerSecond += injury.IsStabilized
-				? GetStabilizedPressurePerSecond(injury)
-				: GetPressurePerSecond(injury);
-		}
+			ratePerSecond += _health.GetPressurePerSecond(i);
 
 		return EstimateSecondsToLethalPressure(
 			ratePerSecond,
@@ -181,31 +148,9 @@ public static class InjuryDeteriorationTable
 
 		return LocalizationManager.Get("health.survival.more_than_60_min", "более 1 часа");
 	}
-	#endregion
 
-	#region Private Methods
-	private static bool TryGetInjuryEntry(string _statusKey, out InjuryPressureEntry _entry)
-	{
-		_entry = default;
-		if (string.IsNullOrWhiteSpace(_statusKey))
-			return false;
-
-		for (int i = 0; i < s_DefaultInjuryRates.Length; i++)
-		{
-			if (string.Equals(
-				    s_DefaultInjuryRates[i].InjuryStatusLocalizationKey,
-				    _statusKey,
-				    StringComparison.Ordinal))
-			{
-				_entry = s_DefaultInjuryRates[i];
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	private static float ResolveStabilizedPressurePerSecond(float _baseRate, int _sortPriority)
+	/// <summary>Legacy migration helper: stabilized rate by old formula.</summary>
+	public static float ComputeLegacyStabilizedPressurePerSecond(float _baseRate, int _sortPriority)
 	{
 		if (_baseRate <= 0f)
 			return 0f;
@@ -220,7 +165,9 @@ public static class InjuryDeteriorationTable
 
 		return remainingPressure / afterHealSeconds;
 	}
+	#endregion
 
+	#region Private Methods
 	private static float ResolveTargetStabilizedSurvivalSeconds(float _baseRate)
 	{
 		float clampedRate = Mathf.Clamp(
@@ -234,19 +181,6 @@ public static class InjuryDeteriorationTable
 			WorstStabilizedSurvivalSeconds,
 			LightStabilizedSurvivalSeconds,
 			severity01);
-	}
-
-	private static InjuryPressureEntry Entry(
-		string _statusKey,
-		float _pressurePerSecond,
-		float _stabilizedPressurePerSecond)
-	{
-		return new InjuryPressureEntry
-		{
-			InjuryStatusLocalizationKey = _statusKey,
-			PressurePerSecond = _pressurePerSecond,
-			StabilizedPressurePerSecond = _stabilizedPressurePerSecond
-		};
 	}
 	#endregion
 }

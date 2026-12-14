@@ -2,34 +2,30 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// RTS-камера: обычный вид — орбита Q/E, зум колесом, панорама WASD.
-/// Удержание СКМ включает временный свободный полёт: мышь вращает, WASD летит по взгляду,
-/// колесо двигает вперёд/назад, Shift ускоряет. После отпускания pitch плавно возвращается в игровой диапазон.
+/// RTS-камера постоянного свободного полёта: WASD летит вдоль взгляда, A/D — горизонтальный strafe,
+/// Shift ускоряет, зажатая СКМ вращает взгляд без возврата наклона. Скорость адаптивна по высоте.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class RtsSceneFlyCameraController : MonoBehaviour
 {
 	#region Serialized Fields
 	[SerializeField] private Camera m_Camera;
-	[SerializeField] private float m_MoveSpeed = 10f;
-	[SerializeField] private float m_FastMoveMultiplier = 2.5f;
+	[SerializeField] private float m_MoveSpeed = 25f;
+	[SerializeField] private float m_FastMoveMultiplier = 3f;
 	[SerializeField, Range(0.01f, 2f)] private float m_LookSensitivity = 0.2f;
-	[SerializeField] private float m_MinDistance = 12f;
-	[SerializeField] private float m_MaxDistance = 100f;
-	[SerializeField] private float m_ZoomStep = 10f;
-	[SerializeField] private float m_MinGamePitch = 10f;
-	[SerializeField] private float m_MaxGamePitch = 85f;
-	[SerializeField] private float m_OrbitSpeedDegrees = 90f;
-	[SerializeField] private float m_MoveSmoothTime = 0.12f;
-	[SerializeField] private float m_RotationSmoothTime = 0.08f;
-	[SerializeField] private float m_ZoomSmoothTime = 0.1f;
+	[SerializeField] private float m_MinSpeedScale = 0.35f;
+	[SerializeField] private float m_MaxSpeedScale = 2f;
+	[SerializeField] private float m_SpeedScaleMaxAltitude = 60f;
+	[SerializeField] private float m_MoveSmoothTime = 0.08f;
+	[SerializeField] private float m_RotationSmoothTime = 0.03f;
+	[SerializeField] private float m_FocusSmoothTime = 0.1f;
 	[SerializeField] private bool m_ClampHorizontalBounds = true;
 	[SerializeField] private Bounds m_WorldBounds =
 		new Bounds(new Vector3(162.7f, 0f, 196.8f), new Vector3(385f, 10f, 404f));
 	[SerializeField] private float m_BoundsPadding = 8f;
-	[SerializeField] private float m_MinFlightY = 1f;
+	[SerializeField] private float m_MinFlightY = 0.2f;
 	[SerializeField] private float m_MaxFlightY = 150f;
-	[Tooltip("Не начинать вращение/полёт и не менять зум, когда курсор над UI. Начатое вращение не обрывается.")]
+	[Tooltip("Не начинать вращение, когда курсор над UI. Начатое вращение не обрывается; WASD не блокируется.")]
 	[SerializeField] private bool m_BlockInputOverUi = true;
 	#endregion
 
@@ -45,69 +41,55 @@ public sealed class RtsSceneFlyCameraController : MonoBehaviour
 		EnsureInitialized();
 	}
 
+	private void OnDisable()
+	{
+		m_WasRotateHeld = false;
+	}
+
 	private void Update()
 	{
 		if (PauseMenuController.IsPaused || GameInputGate.ShouldBlockGameplayInput())
 		{
-			EndTemporaryFreeFly();
+			m_WasRotateHeld = false;
 			return;
 		}
 
 		EnsureInitialized();
-
-		Keyboard keyboard = Keyboard.current;
-		if (keyboard == null)
+		if (!m_Initialized)
 			return;
 
+		Keyboard keyboard = Keyboard.current;
 		Mouse mouse = Mouse.current;
 		bool overUi = mouse != null && m_BlockInputOverUi && UiPointerUtility.IsPointerOverUi();
 		bool rotateHeld = mouse != null
 			&& mouse.middleButton.isPressed
 			&& (!overUi || m_WasRotateHeld);
 
-		if (rotateHeld && !m_WasRotateHeld)
-			m_Rig.SetFreeFly(true);
-		else if (!rotateHeld && m_WasRotateHeld)
-			m_Rig.SetFreeFly(false);
-
-		m_WasRotateHeld = rotateHeld;
-
-		Vector2 move = ReadMove(keyboard);
-		float orbit = (keyboard.qKey.isPressed ? 1f : 0f) - (keyboard.eKey.isPressed ? 1f : 0f);
-		if (rotateHeld)
-			orbit = 0f;
+		Vector2 move = keyboard != null ? ReadMove(keyboard) : Vector2.zero;
+		bool fastForward = keyboard != null
+			&& (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+		Vector2 lookDegrees = Vector2.zero;
 
 		RtsUnitSelectionManager selection = RtsUnitSelectionManager.Instance;
 		if (selection != null && selection.ShouldSuppressCameraInput)
 		{
 			move = Vector2.zero;
-			orbit = 0f;
+			lookDegrees = Vector2.zero;
+			rotateHeld = false;
+			fastForward = false;
 		}
 
-		Vector2 lookDegrees = Vector2.zero;
-		float zoom = 0f;
-		bool rightHeld = mouse != null && mouse.rightButton.isPressed;
+		if (rotateHeld && mouse != null)
+			lookDegrees = mouse.delta.ReadValue() * m_LookSensitivity;
 
-		if (mouse != null && (!overUi || rotateHeld))
-		{
-			if (rotateHeld)
-				lookDegrees = mouse.delta.ReadValue() * m_LookSensitivity;
-
-			if (!rightHeld)
-			{
-				float scroll = mouse.scroll.ReadValue().y;
-				zoom = Mathf.Abs(scroll) >= 10f ? scroll / 120f : scroll;
-			}
-		}
+		m_WasRotateHeld = rotateHeld;
 
 		RtsCameraInput input = new RtsCameraInput
 		{
 			Move = move,
 			LookDegrees = lookDegrees,
-			Orbit = orbit,
-			Zoom = zoom,
 			RotateHeld = rotateHeld,
-			FastForward = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed
+			FastForward = fastForward
 		};
 
 		m_Rig.Apply(input, Time.unscaledDeltaTime);
@@ -120,15 +102,22 @@ public sealed class RtsSceneFlyCameraController : MonoBehaviour
 	public void SyncAnglesFromTransform()
 	{
 		EnsureInitialized();
-		float distance = Mathf.Clamp(m_Rig.Distance, m_Rig.MinDistance, m_Rig.MaxDistance);
-		Vector3 target = transform.position + transform.forward * distance;
-		m_Rig.ResetFromViewPreservingPitch(transform.position, target);
+		if (m_Camera == null)
+			return;
+
+		m_Rig.ResetFromTransform(m_Camera.transform.position, m_Camera.transform.rotation);
 		m_WasRotateHeld = false;
 	}
 
 	public void FocusOn(Vector3 _worldPoint)
 	{
+		if (!isActiveAndEnabled)
+			return;
+
 		EnsureInitialized();
+		if (m_Camera == null)
+			return;
+
 		m_Rig.FocusOn(_worldPoint);
 		ApplyCameraTransform();
 	}
@@ -141,41 +130,27 @@ public sealed class RtsSceneFlyCameraController : MonoBehaviour
 			return;
 
 		if (m_Camera == null)
-			TryGetComponent(out m_Camera);
-
-		float minPitch = Mathf.Clamp(m_MinGamePitch, -89f, 89f);
-		float maxPitch = Mathf.Clamp(m_MaxGamePitch, -89f, 89f);
-		if (maxPitch < minPitch)
 		{
-			float swap = minPitch;
-			minPitch = maxPitch;
-			maxPitch = swap;
+			TryGetComponent(out m_Camera);
+			if (m_Camera == null)
+				return;
 		}
 
-		m_Rig.Configure(m_MoveSpeed, m_MinDistance, m_MaxDistance, m_ZoomStep, m_BoundsPadding);
-		m_Rig.ConfigureSmoothing(m_MoveSmoothTime, m_RotationSmoothTime, m_ZoomSmoothTime);
-		m_Rig.FastMoveMultiplier = Mathf.Max(1f, m_FastMoveMultiplier);
-		m_Rig.MinPitch = minPitch;
-		m_Rig.MaxPitch = maxPitch;
-		m_Rig.OrbitSpeedDegrees = Mathf.Max(0f, m_OrbitSpeedDegrees);
+		m_Rig.Configure(
+			m_MoveSpeed,
+			m_FastMoveMultiplier,
+			m_MinSpeedScale,
+			m_MaxSpeedScale,
+			m_SpeedScaleMaxAltitude,
+			m_BoundsPadding,
+			m_MinFlightY,
+			m_MaxFlightY);
+		m_Rig.ConfigureSmoothing(m_MoveSmoothTime, m_RotationSmoothTime, m_FocusSmoothTime);
 		m_Rig.ClampHorizontalBounds = m_ClampHorizontalBounds;
 		m_Rig.WorldBounds = m_WorldBounds;
-		m_Rig.MinFlightY = Mathf.Min(m_MinFlightY, m_MaxFlightY);
-		m_Rig.MaxFlightY = Mathf.Max(m_MinFlightY, m_MaxFlightY);
-
-		float distance = Mathf.Clamp(30f, m_Rig.MinDistance, m_Rig.MaxDistance);
-		m_Rig.ResetFromViewPreservingPitch(transform.position, transform.position + transform.forward * distance);
+		m_Rig.ResetFromTransform(m_Camera.transform.position, m_Camera.transform.rotation);
 
 		m_Initialized = true;
-	}
-
-	private void EndTemporaryFreeFly()
-	{
-		if (!m_WasRotateHeld)
-			return;
-
-		m_WasRotateHeld = false;
-		m_Rig.SetFreeFly(false);
 	}
 
 	private void ApplyCameraTransform()

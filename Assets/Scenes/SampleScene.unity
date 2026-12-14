@@ -5523,8 +5523,8 @@ Camera:
     y: 0
     width: 1
     height: 1
-  near clip plane: 0.3
-  far clip plane: 200
+  near clip plane: 0.15
+  far clip plane: 800
   field of view: 60
   orthographic: 0
   orthographic size: 80
@@ -5615,24 +5615,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RtsSceneFlyCameraController
   m_Camera: {fileID: 330585545}
-  m_MoveSpeed: 10
-  m_FastMoveMultiplier: 2.5
+  m_MoveSpeed: 25
+  m_FastMoveMultiplier: 3
   m_LookSensitivity: 0.2
-  m_MinDistance: 12
-  m_MaxDistance: 100
-  m_ZoomStep: 10
-  m_MinGamePitch: 10
-  m_MaxGamePitch: 85
-  m_OrbitSpeedDegrees: 90
-  m_MoveSmoothTime: 0.12
-  m_RotationSmoothTime: 0.08
-  m_ZoomSmoothTime: 0.1
+  m_MinSpeedScale: 0.35
+  m_MaxSpeedScale: 2
+  m_SpeedScaleMaxAltitude: 60
+  m_MoveSmoothTime: 0.08
+  m_RotationSmoothTime: 0.03
+  m_FocusSmoothTime: 0.1
   m_ClampHorizontalBounds: 1
   m_WorldBounds:
     m_Center: {x: 162.7, y: 0, z: 196.8}
     m_Extent: {x: 192.5, y: 5, z: 202}
   m_BoundsPadding: 8
-  m_MinFlightY: 1
+  m_MinFlightY: 0.2
   m_MaxFlightY: 150
   m_BlockInputOverUi: 1
 --- !u!114 &330585549
@@ -30403,11 +30400,11 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 1670619150}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0.000061035156}
-  m_SizeDelta: {x: -225.00008, y: -782.4399}
-  m_Pivot: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &2019722617
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -30423,12 +30420,12 @@ MonoBehaviour:
   m_Padding:
     m_Left: 0
     m_Right: 0
-    m_Top: 0
-    m_Bottom: 0
+    m_Top: 2
+    m_Bottom: 2
   m_ChildAlignment: 0
-  m_Spacing: 0
+  m_Spacing: 4
   m_ChildForceExpandWidth: 1
-  m_ChildForceExpandHeight: 1
+  m_ChildForceExpandHeight: 0
   m_ChildControlWidth: 0
   m_ChildControlHeight: 0
   m_ChildScaleWidth: 0
@@ -30446,8 +30443,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3245ec927659c4140ac4f8d17403cc18, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.ContentSizeFitter
-  m_HorizontalFit: 1
-  m_VerticalFit: 1
+  m_HorizontalFit: 0
+  m_VerticalFit: 2
 --- !u!1 &2026059076
 GameObject:
   m_ObjectHideFlags: 0

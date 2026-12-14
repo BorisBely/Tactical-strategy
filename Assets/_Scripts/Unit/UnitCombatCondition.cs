@@ -1,8 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Runtime-состояние юнита для будущих ранений, боли и подавления.
-/// Пока компонент отдаёт только множители для систем прицеливания и отдачи.
+/// Runtime-состояние юнита: флаги травм из snapshot, множители прицеливания/отдачи и подавление.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class UnitCombatCondition : MonoBehaviour
@@ -14,7 +13,7 @@ public sealed class UnitCombatCondition : MonoBehaviour
 	[SerializeField] private bool m_HeavyPain;
 	[SerializeField] private bool m_Suppressed;
 
-	[Header("Aim And Accuracy Penalties")]
+	[Header("Legacy Penalties (fallback when no injury snapshot)")]
 	[SerializeField, Min(0.01f)] private float m_ArmsWoundedDispersionMultiplier = 1.35f;
 	[SerializeField, Min(0.01f)] private float m_ArmsWoundedAimTimeMultiplier = 1.25f;
 	[SerializeField, Min(0.01f)] private float m_LegsWoundedMovingAimTimeMultiplier = 1.2f;
@@ -34,16 +33,27 @@ public sealed class UnitCombatCondition : MonoBehaviour
 	[SerializeField, Min(0.01f)] private float m_ReadyStaminaRecoilMultiplier = 1.5f;
 	#endregion
 
+	#region Private Fields
+	private bool m_IsReadyStaminaExhausted;
+	private float m_SuppressedUntil;
+
+	private float m_InjuryDispersionMultiplier = 1f;
+	private float m_InjuryAimTimeMultiplier = 1f;
+	private float m_InjuryRecoilAddedMultiplier = 1f;
+	private float m_InjuryRecoilRecoveryMultiplier = 1f;
+	private bool m_HasInjurySnapshot;
+	#endregion
+
 	#region Public Properties
 	public bool ArmsWounded => m_ArmsWounded;
 	public bool LegsWounded => m_LegsWounded;
 	public bool HeavyPain => m_HeavyPain;
 	public bool Suppressed => m_Suppressed;
-	#endregion
-
-	#region Private Fields
-	private bool m_IsReadyStaminaExhausted;
-	private float m_SuppressedUntil;
+	public float InjuryDispersionMultiplier => m_InjuryDispersionMultiplier;
+	public float InjuryAimTimeMultiplier => m_InjuryAimTimeMultiplier;
+	public float InjuryRecoilAddedMultiplier => m_InjuryRecoilAddedMultiplier;
+	public float InjuryRecoilRecoveryMultiplier => m_InjuryRecoilRecoveryMultiplier;
+	public bool HasInjurySnapshot => m_HasInjurySnapshot;
 	#endregion
 
 	#region Unity Lifecycle
@@ -60,10 +70,53 @@ public sealed class UnitCombatCondition : MonoBehaviour
 	#endregion
 
 	#region Public Methods
+	public void ApplyInjuryEffects(in UnitInjuryEffects _effects)
+	{
+		m_HasInjurySnapshot = true;
+		m_ArmsWounded = _effects.ArmsWounded;
+		m_LegsWounded = _effects.LegsWounded;
+		m_HeavyPain = _effects.HeavyPain;
+		m_InjuryDispersionMultiplier = Mathf.Max(0.01f, _effects.DispersionMultiplier);
+		m_InjuryAimTimeMultiplier = Mathf.Max(0.01f, _effects.AimTimeMultiplier);
+		m_InjuryRecoilAddedMultiplier = Mathf.Max(0.01f, _effects.RecoilAddedMultiplier);
+		m_InjuryRecoilRecoveryMultiplier = Mathf.Max(0.01f, _effects.RecoilRecoveryMultiplier);
+	}
+
+	public void SetInjuryFlags(bool _armsWounded, bool _legsWounded, bool _heavyPain)
+	{
+		m_HasInjurySnapshot = true;
+		m_ArmsWounded = _armsWounded;
+		m_LegsWounded = _legsWounded;
+		m_HeavyPain = _heavyPain;
+	}
+
+	public void SetInjuryMultipliers(float _dispersion, float _aimTime, float _recoilAdded, float _recoilRecovery)
+	{
+		m_HasInjurySnapshot = true;
+		m_InjuryDispersionMultiplier = Mathf.Max(0.01f, _dispersion);
+		m_InjuryAimTimeMultiplier = Mathf.Max(0.01f, _aimTime);
+		m_InjuryRecoilAddedMultiplier = Mathf.Max(0.01f, _recoilAdded);
+		m_InjuryRecoilRecoveryMultiplier = Mathf.Max(0.01f, _recoilRecovery);
+	}
+
+	public void ResetInjuryFlags()
+	{
+		m_HasInjurySnapshot = true;
+		m_ArmsWounded = false;
+		m_LegsWounded = false;
+		m_HeavyPain = false;
+		m_InjuryDispersionMultiplier = 1f;
+		m_InjuryAimTimeMultiplier = 1f;
+		m_InjuryRecoilAddedMultiplier = 1f;
+		m_InjuryRecoilRecoveryMultiplier = 1f;
+	}
+
 	public void SetReadyStaminaExhausted(bool _exhausted)
 	{
 		m_IsReadyStaminaExhausted = _exhausted;
 	}
+
+	/// <summary>Legacy setter kept for external callers; injury controller owns injury flags.</summary>
 	public void SetArmsWounded(bool _value)
 	{
 		m_ArmsWounded = _value;
@@ -97,11 +150,7 @@ public sealed class UnitCombatCondition : MonoBehaviour
 
 	public float GetDispersionMultiplier()
 	{
-		float multiplier = 1f;
-		if (m_ArmsWounded)
-			multiplier *= m_ArmsWoundedDispersionMultiplier;
-		if (m_HeavyPain)
-			multiplier *= m_HeavyPainDispersionMultiplier;
+		float multiplier = ResolveInjuryDispersion();
 		if (m_Suppressed)
 			multiplier *= m_SuppressedDispersionMultiplier;
 		if (m_IsReadyStaminaExhausted)
@@ -111,13 +160,7 @@ public sealed class UnitCombatCondition : MonoBehaviour
 
 	public float GetAimTimeMultiplier(bool _isMoving)
 	{
-		float multiplier = 1f;
-		if (m_ArmsWounded)
-			multiplier *= m_ArmsWoundedAimTimeMultiplier;
-		if (m_LegsWounded && _isMoving)
-			multiplier *= m_LegsWoundedMovingAimTimeMultiplier;
-		if (m_HeavyPain)
-			multiplier *= m_HeavyPainAimTimeMultiplier;
+		float multiplier = ResolveInjuryAimTime();
 		if (m_Suppressed)
 			multiplier *= m_SuppressedAimTimeMultiplier;
 		return Mathf.Max(0.01f, multiplier);
@@ -125,11 +168,7 @@ public sealed class UnitCombatCondition : MonoBehaviour
 
 	public float GetRecoilAddedMultiplier()
 	{
-		float multiplier = 1f;
-		if (m_ArmsWounded)
-			multiplier *= m_ArmsWoundedRecoilAddedMultiplier;
-		if (m_HeavyPain)
-			multiplier *= m_HeavyPainRecoilAddedMultiplier;
+		float multiplier = ResolveInjuryRecoilAdded();
 		if (m_IsReadyStaminaExhausted)
 			multiplier *= m_ReadyStaminaRecoilMultiplier;
 		return Mathf.Max(0.01f, multiplier);
@@ -137,12 +176,60 @@ public sealed class UnitCombatCondition : MonoBehaviour
 
 	public float GetRecoilRecoveryMultiplier()
 	{
+		float multiplier = ResolveInjuryRecoilRecovery();
+		return Mathf.Max(0.01f, multiplier);
+	}
+
+	private float ResolveInjuryDispersion()
+	{
+		if (m_HasInjurySnapshot)
+			return m_InjuryDispersionMultiplier;
+
+		float multiplier = 1f;
+		if (m_ArmsWounded)
+			multiplier *= m_ArmsWoundedDispersionMultiplier;
+		if (m_HeavyPain)
+			multiplier *= m_HeavyPainDispersionMultiplier;
+		return multiplier;
+	}
+
+	private float ResolveInjuryAimTime()
+	{
+		if (m_HasInjurySnapshot)
+			return m_InjuryAimTimeMultiplier;
+
+		float multiplier = 1f;
+		if (m_ArmsWounded)
+			multiplier *= m_ArmsWoundedAimTimeMultiplier;
+		if (m_HeavyPain)
+			multiplier *= m_HeavyPainAimTimeMultiplier;
+		return multiplier;
+	}
+
+	private float ResolveInjuryRecoilAdded()
+	{
+		if (m_HasInjurySnapshot)
+			return m_InjuryRecoilAddedMultiplier;
+
+		float multiplier = 1f;
+		if (m_ArmsWounded)
+			multiplier *= m_ArmsWoundedRecoilAddedMultiplier;
+		if (m_HeavyPain)
+			multiplier *= m_HeavyPainRecoilAddedMultiplier;
+		return multiplier;
+	}
+
+	private float ResolveInjuryRecoilRecovery()
+	{
+		if (m_HasInjurySnapshot)
+			return m_InjuryRecoilRecoveryMultiplier;
+
 		float multiplier = 1f;
 		if (m_ArmsWounded)
 			multiplier *= m_ArmsWoundedRecoilRecoveryMultiplier;
 		if (m_HeavyPain)
 			multiplier *= m_HeavyPainRecoilRecoveryMultiplier;
-		return Mathf.Max(0.01f, multiplier);
+		return multiplier;
 	}
 	#endregion
 }

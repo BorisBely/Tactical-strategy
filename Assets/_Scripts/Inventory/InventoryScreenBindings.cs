@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -47,6 +47,8 @@ public class InventoryScreenBindings : MonoBehaviour
 	private UnitHealth m_SubscribedPartnerHealth;
 	private UnitArmor m_SubscribedPartnerArmor;
 	private UnitStamina m_SubscribedUnitStamina;
+	private readonly System.Collections.Generic.List<InjuryIndexedEntry> m_InjurySortBuffer =
+		new System.Collections.Generic.List<InjuryIndexedEntry>(8);
 	#endregion
 
 	#region Public Properties
@@ -455,9 +457,9 @@ public class InventoryScreenBindings : MonoBehaviour
 
 		if (health != null)
 		{
-			IReadOnlyList<InjuryIndexedEntry> injuries = health.GetSortedIndexedInjuryEntries();
-			for (int i = 0; i < injuries.Count; i++)
-				m_HealthStatusPanel.TryAdd(injuries[i].Entry.ToEntryData(injuries[i].Index));
+			health.FillSortedIndexedInjuryEntries(m_InjurySortBuffer);
+			for (int i = 0; i < m_InjurySortBuffer.Count; i++)
+				m_HealthStatusPanel.TryAdd(m_InjurySortBuffer[i].Entry.ToEntryData(m_InjurySortBuffer[i].Index));
 		}
 
 		m_HealthStatusPanel.RebuildContentLayout();
@@ -532,9 +534,9 @@ public class InventoryScreenBindings : MonoBehaviour
 
 		if (health != null)
 		{
-			IReadOnlyList<InjuryIndexedEntry> injuries = health.GetSortedIndexedInjuryEntries();
-			for (int i = 0; i < injuries.Count; i++)
-				m_ExchangeHealthStatusPanel.TryAdd(injuries[i].Entry.ToEntryData(injuries[i].Index));
+			health.FillSortedIndexedInjuryEntries(m_InjurySortBuffer);
+			for (int i = 0; i < m_InjurySortBuffer.Count; i++)
+				m_ExchangeHealthStatusPanel.TryAdd(m_InjurySortBuffer[i].Entry.ToEntryData(m_InjurySortBuffer[i].Index));
 		}
 
 		m_ExchangeHealthStatusPanel.RebuildContentLayout();
@@ -594,11 +596,15 @@ public class InventoryScreenBindings : MonoBehaviour
 
 	private void HandleActiveUnitHealthChanged()
 	{
+		if (!IsInventoryOpen)
+			return;
 		RefreshHealthUi();
 	}
 
 	private void HandleActiveUnitHealthVitalsChanged()
 	{
+		if (!IsInventoryOpen)
+			return;
 		RefreshHealthVitalsSummary();
 	}
 
@@ -625,6 +631,8 @@ public class InventoryScreenBindings : MonoBehaviour
 
 	private void HandleActiveUnitArmorChanged()
 	{
+		if (!IsInventoryOpen)
+			return;
 		RefreshInventoryWeightTitle();
 		RefreshInventoryUnitHealthSummary();
 	}
@@ -652,6 +660,8 @@ public class InventoryScreenBindings : MonoBehaviour
 
 	private void HandleActiveUnitStaminaChanged(float _stamina)
 	{
+		if (!IsInventoryOpen)
+			return;
 		RefreshInventoryUnitHealthSummary();
 	}
 
@@ -735,12 +745,16 @@ public class InventoryScreenBindings : MonoBehaviour
 
 	private void HandlePartnerUnitHealthChanged()
 	{
+		if (!IsInventoryOpen)
+			return;
 		RefreshExchangePartnerHealthUi();
 		RefreshExchangePartnerUnitHealthSummary();
 	}
 
 	private void HandlePartnerUnitHealthVitalsChanged()
 	{
+		if (!IsInventoryOpen)
+			return;
 		RefreshExchangePartnerUnitHealthSummary();
 	}
 
@@ -767,6 +781,8 @@ public class InventoryScreenBindings : MonoBehaviour
 
 	private void HandlePartnerUnitArmorChanged()
 	{
+		if (!IsInventoryOpen)
+			return;
 		RefreshInventoryWeightTitle();
 		RefreshExchangePartnerUnitHealthSummary();
 	}
@@ -943,3 +959,4 @@ public class InventoryScreenBindings : MonoBehaviour
 	}
 	#endregion
 }
+

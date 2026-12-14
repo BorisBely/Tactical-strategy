@@ -25,6 +25,10 @@ public static class InfantryProfilerMarkers
 	public static readonly ProfilerMarker AiTick = new ProfilerMarker("Infantry.AI.Tick");
 	public static readonly ProfilerMarker Hitscan = new ProfilerMarker("Infantry.Combat.Hitscan");
 	public static readonly ProfilerMarker LineOfFire = new ProfilerMarker("Infantry.Combat.LineOfFire");
+	public static readonly ProfilerMarker InjuryCatalogRoll = new ProfilerMarker("Infantry.Health.InjuryCatalog.Roll");
+	public static readonly ProfilerMarker ShotgunCommit = new ProfilerMarker("Infantry.Health.Shotgun.Commit");
+	public static readonly ProfilerMarker ExplosionDamage = new ProfilerMarker("Infantry.Health.ExplosionDamage");
+	public static readonly ProfilerMarker InjuryEffectsRebuild = new ProfilerMarker("Infantry.Health.InjuryEffects.Rebuild");
 
 	public static readonly ProfilerMarker NavDriver = new ProfilerMarker("Infantry.Nav.Driver");
 	public static readonly ProfilerMarker NavRtsMember = new ProfilerMarker("Infantry.Nav.RtsMember");

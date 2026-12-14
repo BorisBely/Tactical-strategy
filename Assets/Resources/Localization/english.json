@@ -178,6 +178,14 @@
       "value": "Stabilized"
     },
     {
+      "key": "health.condition.evacuation_required",
+      "value": "Stabilized, evacuation required"
+    },
+    {
+      "key": "health.status.evacuation_required",
+      "value": "Stabilized, evacuation required"
+    },
+    {
       "key": "health.body_part.head",
       "value": "Head"
     },
@@ -304,6 +312,66 @@
     {
       "key": "health.injury.vehicle_polytrauma.desc",
       "value": "Multiple injuries from a vehicle strike. Critical condition."
+    },
+    {
+      "key": "health.injury.blast_lung",
+      "value": "Blast lung injury"
+    },
+    {
+      "key": "health.injury.blast_lung.desc",
+      "value": "The blast wave damaged the lungs. Breathing is impaired and stamina capacity drops."
+    },
+    {
+      "key": "health.injury.blast_concussion",
+      "value": "Blast concussion"
+    },
+    {
+      "key": "health.injury.blast_concussion.desc",
+      "value": "The blast wave caused a concussion. Coordination is impaired and sprinting is impossible."
+    },
+    {
+      "key": "health.injury.blast_polytrauma",
+      "value": "Blast polytrauma"
+    },
+    {
+      "key": "health.injury.blast_polytrauma.desc",
+      "value": "Severe polytrauma from the blast wave. Critical condition."
+    },
+    {
+      "key": "health.injury.blast_limb_trauma",
+      "value": "Blast limb trauma"
+    },
+    {
+      "key": "health.injury.blast_limb_trauma.desc",
+      "value": "The blast wave injured a limb. Movement is impaired."
+    },
+    {
+      "key": "health.injury.graze",
+      "value": "Graze wound"
+    },
+    {
+      "key": "health.injury.graze.desc",
+      "value": "A light graze wound with minor bleeding."
+    },
+    {
+      "key": "health.condition.graze",
+      "value": "Graze"
+    },
+    {
+      "key": "health.severity.graze",
+      "value": "Graze"
+    },
+    {
+      "key": "health.severity.normal",
+      "value": "Normal"
+    },
+    {
+      "key": "health.severity.severe",
+      "value": "Severe"
+    },
+    {
+      "key": "health.tooltip.pellets",
+      "value": "Pellets: "
     },
     {
       "key": "item.generic",

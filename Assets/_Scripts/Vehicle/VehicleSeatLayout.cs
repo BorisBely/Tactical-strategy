@@ -565,7 +565,7 @@ public sealed class VehicleSeatLayout : MonoBehaviour
 		if (_unit == null)
 			return false;
 		UnitConsciousness consciousness = _unit.GetComponentInChildren<UnitConsciousness>(true);
-		return consciousness != null && !consciousness.IsConscious;
+		return consciousness != null && !consciousness.CanAct;
 	}
 	#endregion
 }

@@ -3610,7 +3610,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			return null;
 
 		UnitConsciousness consciousness = _hit.collider.GetComponentInParent<UnitConsciousness>();
-		if (consciousness != null && !consciousness.IsConscious)
+		if (consciousness != null && !consciousness.CanAct)
 		{
 			RtsUnitMember member = consciousness.GetComponentInChildren<RtsUnitMember>(true);
 			if (member != null)

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -96,6 +96,8 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 	private readonly Dictionary<DamageableTarget, ShotgunTargetPelletBudget> m_ShotgunPelletBudgets =
 		new Dictionary<DamageableTarget, ShotgunTargetPelletBudget>();
 	private readonly HashSet<ShootingRangeTarget> m_RangeTargetsHitThisShot = new HashSet<ShootingRangeTarget>();
+	private readonly List<DamageableTarget> m_BatchedDamageTargets = new List<DamageableTarget>(4);
+	private readonly HashSet<DamageableTarget> m_BatchedDamageTargetSet = new HashSet<DamageableTarget>();
 	private Transform m_IncomingFireAimTarget;
 	private bool m_IncomingFirePublishedThisShot;
 	private bool m_ShotHitEventPublishedThisShot;
@@ -307,35 +309,46 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 
 		m_ShotgunPelletBudgets.Clear();
 		m_RangeTargetsHitThisShot.Clear();
+		m_BatchedDamageTargets.Clear();
+		m_BatchedDamageTargetSet.Clear();
 
 		int projectileCount = Mathf.Max(1, _ammo.ProjectileCount);
-		// Pellets scatter around the same RecoilOffset direction; they do not get a second P-cone.
-		if (_ammo.UsesShotgunPelletPattern)
+		bool aggregateDamage = _ammo.UsesShotgunPelletPattern && projectileCount > 1;
+		long damageBatchId = aggregateDamage ? DamageBatchIds.Next() : 0L;
+		try
 		{
-			float shotgunHalfAngle = halfAngle * _ammo.GetShotgunSpreadDistanceScale(accuracyContext.TargetDistanceMeters);
-			float patternYawDegrees = Random.Range(0f, 360f);
-			for (int i = 0; i < projectileCount; i++)
+			// Pellets scatter around the same RecoilOffset direction; they do not get a second P-cone.
+			if (_ammo.UsesShotgunPelletPattern)
 			{
-				Vector3 dir = ApplyShotgunPelletOffset(
-					shotDirection,
-					shotgunHalfAngle,
-					i,
-					projectileCount,
-					_ammo.ShotgunInnerRingRadius01,
-					_ammo.ShotgunOuterRingRadius01,
-					patternYawDegrees);
-				WeaponShotOutcome outcome = TryHit(origin, dir, _ammo);
-				LogActionShot(origin, dir, _ammo, outcome, i, projectileCount, accuracyContext);
+				float shotgunHalfAngle = halfAngle * _ammo.GetShotgunSpreadDistanceScale(accuracyContext.TargetDistanceMeters);
+				float patternYawDegrees = Random.Range(0f, 360f);
+				for (int i = 0; i < projectileCount; i++)
+				{
+					Vector3 dir = ApplyShotgunPelletOffset(
+						shotDirection,
+						shotgunHalfAngle,
+						i,
+						projectileCount,
+						_ammo.ShotgunInnerRingRadius01,
+						_ammo.ShotgunOuterRingRadius01,
+						patternYawDegrees);
+					WeaponShotOutcome outcome = TryHit(origin, dir, _ammo, damageBatchId, i, aggregateDamage);
+					LogActionShot(origin, dir, _ammo, outcome, i, projectileCount, accuracyContext);
+				}
+			}
+			else
+			{
+				for (int i = 0; i < projectileCount; i++)
+				{
+					Vector3 dir = ApplyConeSpread(shotDirection, halfAngle);
+					WeaponShotOutcome outcome = TryHit(origin, dir, _ammo, 0L, i, false);
+					LogActionShot(origin, dir, _ammo, outcome, i, projectileCount, accuracyContext);
+				}
 			}
 		}
-		else
+		finally
 		{
-			for (int i = 0; i < projectileCount; i++)
-			{
-				Vector3 dir = ApplyConeSpread(shotDirection, halfAngle);
-				WeaponShotOutcome outcome = TryHit(origin, dir, _ammo);
-				LogActionShot(origin, dir, _ammo, outcome, i, projectileCount, accuracyContext);
-			}
+			EndBatchedDamageTargets(damageBatchId);
 		}
 
 		m_ShotgunPelletBudgets.Clear();
@@ -540,15 +553,27 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		return weaponState.CurrentAmmoDefinition;
 	}
 
-	private WeaponShotOutcome TryHit(Vector3 _origin, Vector3 _direction, AmmoDefinition _ammo)
+	private WeaponShotOutcome TryHit(
+		Vector3 _origin,
+		Vector3 _direction,
+		AmmoDefinition _ammo,
+		long _damageBatchId,
+		int _pelletIndex,
+		bool _aggregateDamage)
 	{
 		using (InfantryProfilerMarkers.Hitscan.Auto())
 		{
-			return TryHitUnguarded(_origin, _direction, _ammo);
+			return TryHitUnguarded(_origin, _direction, _ammo, _damageBatchId, _pelletIndex, _aggregateDamage);
 		}
 	}
 
-	private WeaponShotOutcome TryHitUnguarded(Vector3 _origin, Vector3 _direction, AmmoDefinition _ammo)
+	private WeaponShotOutcome TryHitUnguarded(
+		Vector3 _origin,
+		Vector3 _direction,
+		AmmoDefinition _ammo,
+		long _damageBatchId,
+		int _pelletIndex,
+		bool _aggregateDamage)
 	{
 		Vector3 dir = _direction.normalized;
 		float maxDist = GetCappedMaxDistance();
@@ -578,6 +603,8 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		RaycastHit? firstSelfHit = null;
 		WeaponShotOutcome lastOutcome = default;
 		bool hadProcessedHit = false;
+		DamageableTarget firstDamageableTarget = null;
+		float energyMultiplier = 1f;
 		m_ProcessedBodyPartHits.Clear();
 
 		for (int i = 0; i < hitCount; i++)
@@ -589,16 +616,44 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 				continue;
 			}
 
-			if (ShouldSkipDuplicateBodyPartHit(hit.collider))
+			UnitBodyHitZone hitZone = ResolveHitZone(hit.collider);
+			DamageableTarget hitTarget = ResolveDamageableTarget(hit.collider, hitZone);
+			if (ShouldSkipDuplicateBodyPartHit(hitTarget, hitZone))
 				continue;
 
-			WeaponShotOutcome outcome = ProcessRaycastHit(_origin, dir, hit, _ammo);
+			if (hitTarget != null)
+			{
+				if (firstDamageableTarget == null)
+					firstDamageableTarget = hitTarget;
+				else if (firstDamageableTarget != hitTarget)
+					return hadProcessedHit ? lastOutcome : WeaponShotOutcome.Miss();
+			}
+
+			bool limbHit = hitZone != null && BodyPartTypeUtility.IsLimb(hitZone.BodyPart);
+
+			WeaponShotOutcome outcome = ProcessRaycastHit(
+				_origin,
+				dir,
+				hit,
+				_ammo,
+				energyMultiplier,
+				_damageBatchId,
+				_pelletIndex,
+				_aggregateDamage,
+				hitTarget,
+				hitZone);
 			lastOutcome = outcome;
 			hadProcessedHit = true;
-			RegisterProcessedBodyPartHit(hit.collider, outcome);
+			RegisterProcessedBodyPartHit(hitTarget, outcome);
 
-			if (!BodyPartTypeUtility.IsLimb(outcome.BodyPart))
+			bool canPenetrateLimb = limbHit &&
+			                        hitTarget != null &&
+			                        outcome.HasUnitHealth &&
+			                        outcome.Damage > 0f;
+			if (!canPenetrateLimb)
 				return outcome;
+
+			energyMultiplier *= InjurySeverityTable.AfterLimbEnergyMultiplier;
 		}
 
 		if (hadProcessedHit)
@@ -640,12 +695,19 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		}
 	}
 
-	private WeaponShotOutcome ProcessRaycastHit(Vector3 _origin, Vector3 _dir, RaycastHit _hit, AmmoDefinition _ammo)
+	private WeaponShotOutcome ProcessRaycastHit(
+		Vector3 _origin,
+		Vector3 _dir,
+		RaycastHit _hit,
+		AmmoDefinition _ammo,
+		float _energyMultiplier,
+		long _damageBatchId,
+		int _pelletIndex,
+		bool _aggregateDamage,
+		DamageableTarget target,
+		UnitBodyHitZone hitZone)
 	{
-		DamageableTarget target = _hit.collider.GetComponentInParent<DamageableTarget>();
 		bool hitVisibleTarget = IsHitOnVisibleTarget(_hit.collider);
-		UnitBodyHitZone hitZone = _hit.collider.GetComponent<UnitBodyHitZone>() ??
-		                          _hit.collider.GetComponentInParent<UnitBodyHitZone>();
 		BodyPartType bodyPartPreview = hitZone != null ? hitZone.BodyPart : BodyPartType.Unknown;
 
 		float damage = _ammo.BaseDamage;
@@ -653,6 +715,7 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 			damage *= shotgunFalloff;
 		else if (m_UseDistanceFalloff)
 			damage *= ComputeFalloffMultiplier(_hit.distance, _ammo);
+		damage *= Mathf.Max(0f, _energyMultiplier);
 
 		if (m_DrawDebugRays)
 			Debug.DrawRay(_origin, _dir * _hit.distance, Color.red, m_DebugRayDuration);
@@ -674,6 +737,9 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 			}
 			else
 			{
+				if (_aggregateDamage)
+					EnsureDamageBatchTarget(target, _damageBatchId);
+
 				damageApplied = target.ApplyDamage(
 					damage,
 					_hit.point,
@@ -681,6 +747,8 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 					-_dir,
 					_ammo,
 					_hit.collider,
+					_damageBatchId,
+					_pelletIndex,
 					out resolvedInjury,
 					out armorFullyBlocked);
 				target.TryGetComponent(out targetHealth);
@@ -788,8 +856,12 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		if (_target == null || m_Team == null)
 			return false;
 
-		UnitTeam targetTeam = _target.GetComponent<UnitTeam>() ??
-		                      _target.GetComponentInParent<UnitTeam>();
+		UnitTeam targetTeam = _target.Team;
+		if (targetTeam == null)
+		{
+			targetTeam = _target.GetComponent<UnitTeam>() ??
+			             _target.GetComponentInParent<UnitTeam>();
+		}
 
 		if (targetTeam == null)
 			return false;
@@ -797,43 +869,47 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		return targetTeam.Team == m_Team.Team || targetTeam.Team == UnitTeamId.Neutral;
 	}
 
-	private bool ShouldSkipDuplicateBodyPartHit(Collider _collider)
+	private bool ShouldSkipDuplicateBodyPartHit(DamageableTarget _target, UnitBodyHitZone _hitZone)
 	{
-		if (!TryResolveProcessedBodyPartHit(_collider, out ProcessedBodyPartHit processedHit))
+		if (_target == null || _hitZone == null || _hitZone.BodyPart == BodyPartType.Unknown)
 			return false;
 
-		return m_ProcessedBodyPartHits.Contains(processedHit);
+		return m_ProcessedBodyPartHits.Contains(new ProcessedBodyPartHit(_target, _hitZone.BodyPart));
 	}
 
-	private void RegisterProcessedBodyPartHit(Collider _collider, WeaponShotOutcome _outcome)
+	private void RegisterProcessedBodyPartHit(DamageableTarget _target, WeaponShotOutcome _outcome)
 	{
-		if (_outcome.BodyPart == BodyPartType.Unknown)
+		if (_target == null || _outcome.BodyPart == BodyPartType.Unknown)
 			return;
 
-		DamageableTarget target = _collider != null ? _collider.GetComponentInParent<DamageableTarget>() : null;
-		if (target == null)
-			return;
-
-		m_ProcessedBodyPartHits.Add(new ProcessedBodyPartHit(target, _outcome.BodyPart));
+		m_ProcessedBodyPartHits.Add(new ProcessedBodyPartHit(_target, _outcome.BodyPart));
 	}
 
-	private static bool TryResolveProcessedBodyPartHit(Collider _collider, out ProcessedBodyPartHit _hit)
+	private static UnitBodyHitZone ResolveHitZone(Collider _collider)
 	{
-		_hit = default;
 		if (_collider == null)
-			return false;
+			return null;
 
-		DamageableTarget target = _collider.GetComponentInParent<DamageableTarget>();
-		if (target == null)
-			return false;
+		return _collider.TryGetComponent(out UnitBodyHitZone zone)
+			? zone
+			: _collider.GetComponentInParent<UnitBodyHitZone>();
+	}
 
-		UnitBodyHitZone hitZone = _collider.GetComponent<UnitBodyHitZone>() ??
-		                          _collider.GetComponentInParent<UnitBodyHitZone>();
-		if (hitZone == null || hitZone.BodyPart == BodyPartType.Unknown)
-			return false;
+	private static DamageableTarget ResolveDamageableTarget(Collider _collider, UnitBodyHitZone _hitZone)
+	{
+		if (_hitZone != null)
+		{
+			DamageableTarget owner = _hitZone.OwnerTarget;
+			if (owner != null)
+				return owner;
+		}
 
-		_hit = new ProcessedBodyPartHit(target, hitZone.BodyPart);
-		return true;
+		if (_collider == null)
+			return null;
+
+		return _collider.TryGetComponent(out DamageableTarget direct)
+			? direct
+			: _collider.GetComponentInParent<DamageableTarget>();
 	}
 
 	private float ComputeFalloffMultiplier(float _distance, AmmoDefinition _ammo)
@@ -1055,6 +1131,33 @@ public sealed class UnitWeaponHitscanShooting : MonoBehaviour
 		_angleDegrees = outerBaseAngle + Random.Range(-c_ShotgunOuterAngleJitterDegrees, c_ShotgunOuterAngleJitterDegrees);
 	}
 
+	private void EnsureDamageBatchTarget(DamageableTarget _target, long _batchId)
+	{
+		if (_target == null || _batchId == 0L)
+			return;
+		if (!m_BatchedDamageTargetSet.Add(_target))
+			return;
+
+		m_BatchedDamageTargets.Add(_target);
+		_target.BeginDamageBatch(_batchId);
+	}
+
+	private void EndBatchedDamageTargets(long _batchId)
+	{
+		if (_batchId != 0L)
+		{
+			for (int i = 0; i < m_BatchedDamageTargets.Count; i++)
+			{
+				DamageableTarget target = m_BatchedDamageTargets[i];
+				if (target != null)
+					target.EndDamageBatch(_batchId);
+			}
+		}
+
+		m_BatchedDamageTargets.Clear();
+		m_BatchedDamageTargetSet.Clear();
+	}
+
 	private bool TryConsumeShotgunPelletBudget(DamageableTarget _target, BodyPartType _bodyPart, AmmoDefinition _ammo)
 	{
 		if (_target == null || _ammo == null || !_ammo.UsesShotgunPelletPattern)
@@ -1227,3 +1330,5 @@ public struct WeaponShotTraceInfo
 			false);
 	}
 }
+
+

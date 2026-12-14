@@ -21,7 +21,50 @@ public sealed class HealthStatusPanelView : MonoBehaviour
 	private void Awake()
 	{
 		ApplyScrollSensitivity();
+		NormalizeSlotsLayout();
 		RefreshSlotsFromHierarchy();
+	}
+	#endregion
+
+	#region Private Layout Normalization
+	private void NormalizeSlotsLayout()
+	{
+		if (!(m_SlotsContainer is RectTransform content))
+			return;
+
+		content.anchorMin = new Vector2(0f, 1f);
+		content.anchorMax = new Vector2(1f, 1f);
+		content.pivot = new Vector2(0.5f, 1f);
+		content.anchoredPosition = Vector2.zero;
+		content.sizeDelta = new Vector2(0f, 0f);
+
+		VerticalLayoutGroup layout = content.GetComponent<VerticalLayoutGroup>();
+		if (layout != null)
+		{
+			layout.childControlWidth = false;
+			layout.childControlHeight = false;
+			layout.childForceExpandWidth = true;
+			layout.childForceExpandHeight = false;
+			layout.spacing = Mathf.Max(4f, layout.spacing);
+		}
+
+		ContentSizeFitter fitter = content.GetComponent<ContentSizeFitter>();
+		if (fitter != null)
+		{
+			fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+			fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+		}
+	}
+
+	private static void NormalizeSlotRect(HealthStatusSlotView _slot)
+	{
+		if (_slot == null || !(_slot.transform is RectTransform rect))
+			return;
+
+		rect.anchorMin = new Vector2(0.5f, 1f);
+		rect.anchorMax = new Vector2(0.5f, 1f);
+		rect.pivot = new Vector2(0.5f, 1f);
+		rect.sizeDelta = new Vector2(225f, 64f);
 	}
 	#endregion
 
@@ -39,6 +82,8 @@ public sealed class HealthStatusPanelView : MonoBehaviour
 		m_Slots.Clear();
 		Transform root = m_SlotsContainer != null ? m_SlotsContainer : transform;
 		m_Slots.AddRange(root.GetComponentsInChildren<HealthStatusSlotView>(true));
+		for (int i = 0; i < m_Slots.Count; i++)
+			NormalizeSlotRect(m_Slots[i]);
 		m_SpawnedSlots.RemoveAll(_slot => _slot == null);
 		for (int i = m_SpawnedSlots.Count - 1; i >= 0; i--)
 		{
@@ -123,6 +168,7 @@ public sealed class HealthStatusPanelView : MonoBehaviour
 	{
 		HealthStatusSlotView created = Instantiate(m_SlotPrefab, m_SlotsContainer);
 		created.gameObject.name = $"{m_SlotPrefab.name}_{m_SpawnedSlots.Count}";
+		NormalizeSlotRect(created);
 		created.Clear();
 		created.MarkRuntimeSpawned();
 		HealthStatusSlotUiUtility.EnsureDescriptionHover(created);

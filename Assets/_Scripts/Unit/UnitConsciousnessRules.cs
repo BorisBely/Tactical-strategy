@@ -1,37 +1,19 @@
-using System.Collections;
-using UnityEngine;
+﻿using UnityEngine;
 
 /// <summary>
-/// Боевая v1: переводит юнита в бессознание по травмам из <see cref="UnitHealth"/>.
+/// Боевая модель: мгновенный нокаут зависит от травмы, тяжести и источника.
+/// Две ноги и накопленные раны выводят из боя без обязательной потери сознания.
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(UnitConsciousness))]
 [RequireComponent(typeof(UnitHealth))]
 public sealed class UnitConsciousnessRules : MonoBehaviour
 {
-	#region Constants
-	private static readonly string[] s_InstantKnockoutInjuryKeys =
-	{
-		"health.injury.neck_bleeding",
-		"health.injury.lung_damage",
-		"health.injury.internal_bleeding",
-		"health.injury.head_wound",
-		"health.injury.concussion",
-		"health.injury.vehicle_impact_trauma",
-		"health.injury.vehicle_crush_chest",
-		"health.injury.vehicle_polytrauma"
-	};
-	#endregion
-
 	#region Serialized Fields
 	[SerializeField] private UnitConsciousness m_Consciousness;
 	[SerializeField] private UnitHealth m_UnitHealth;
 
-	[Header("Instant Knockout")]
-	[SerializeField] private int m_CriticalSortPriorityThreshold = 15;
-
 	[Header("Delayed Knockout")]
-	[SerializeField] private int m_SeriousSortPriorityThreshold = 25;
 	[SerializeField, Min(2)] private int m_SeriousInjuryCountForKnockout = 2;
 	[SerializeField, Min(2)] private int m_TotalInjuryCountForKnockout = 3;
 	[SerializeField, Min(0f)] private float m_DelayedKnockoutMinSeconds = 8f;
@@ -46,69 +28,101 @@ public sealed class UnitConsciousnessRules : MonoBehaviour
 	#endregion
 
 	#region Private Fields
-	private Coroutine m_DelayedKnockoutRoutine;
+	private bool m_HasDelayedKnockout;
+	private float m_DelayedKnockoutAt;
+	private DamageHitInfo m_DelayedHitInfo;
+	private UnitRagdollController.RagdollFallProfile m_DelayedFallProfile;
+	private bool m_Subscribed;
+	#endregion
+
+	#region Public Properties
+	public bool HasScheduledDelayedKnockout => m_HasDelayedKnockout;
+	public float DelayedKnockoutAt => m_DelayedKnockoutAt;
 	#endregion
 
 	#region Unity Lifecycle
 	private void Awake()
 	{
 		ResolveReferences();
+		Subscribe();
 	}
 
 	private void OnDisable()
 	{
 		CancelDelayedKnockout();
 	}
+
+	private void OnDestroy()
+	{
+		Unsubscribe();
+	}
 	#endregion
 
 	#region Public Methods
+	/// <summary>Совместимость: ручная оценка после попадания вне пакета.</summary>
 	public void EvaluateAfterInjury(DamageHitInfo _hitInfo, InjuryUiEntry _newInjury)
 	{
 		ResolveReferences();
-		if (m_Consciousness == null || m_UnitHealth == null)
-		{
-			Log("пропуск: нет Consciousness или UnitHealth");
+		if (m_UnitHealth == null)
 			return;
-		}
 
-		if (!m_Consciousness.IsConscious)
-		{
-			Log("пропуск: юнит уже без сознания");
+		EvaluateCurrentState(_hitInfo);
+	}
+
+	/// <summary>Проверяется на секундном тике здоровья; корутины нет.</summary>
+	public void TickDelayedKnockout(float _now)
+	{
+		if (!m_HasDelayedKnockout)
 			return;
-		}
 
-		UnitRagdollController.RagdollFallProfile fallProfile = ResolveFallProfile(_hitInfo.BodyPart, _newInjury, _hitInfo.IncomingDirection);
-		int seriousCount = m_UnitHealth.CountInjuriesWithPriorityAtMost(m_SeriousSortPriorityThreshold);
+		ResolveReferences();
 
-		if (ShouldKnockoutInstantly(_newInjury))
+		if (m_UnitHealth == null || m_UnitHealth.IsDead ||
+		    m_Consciousness == null || !m_Consciousness.CanAct)
 		{
-			Log(
-				$"мгновенное падение | травма={_newInjury.StatusLocalizationKey} | " +
-				$"profile={fallProfile} | minPriority={m_UnitHealth.MinInjurySortPriority} | serious={seriousCount} | total={m_UnitHealth.InjuryCount}");
 			CancelDelayedKnockout();
-			m_Consciousness.EnterUnconscious(_hitInfo, fallProfile);
 			return;
 		}
 
-		if (!ShouldScheduleDelayedKnockout())
-		{
-			Log(
-				$"без падения | травма={_newInjury.StatusLocalizationKey} | " +
-				$"minPriority={m_UnitHealth.MinInjurySortPriority} | serious={seriousCount}/{m_SeriousInjuryCountForKnockout} | " +
-				$"total={m_UnitHealth.InjuryCount}/{m_TotalInjuryCountForKnockout}");
+		if (_now < m_DelayedKnockoutAt)
 			return;
-		}
 
-		float minDelay = Mathf.Min(m_DelayedKnockoutMinSeconds, m_DelayedKnockoutMaxSeconds);
-		float maxDelay = Mathf.Max(m_DelayedKnockoutMinSeconds, m_DelayedKnockoutMaxSeconds);
-		float delay = maxDelay <= minDelay ? minDelay : Random.Range(minDelay, maxDelay);
-		Log(
-			$"отложенное падение через {delay:F1}с | serious={seriousCount} | total={m_UnitHealth.InjuryCount}");
-		ScheduleDelayedKnockout(_hitInfo, fallProfile, delay);
+		m_HasDelayedKnockout = false;
+		Log("отложенное выбывание из боя выполнено");
+		m_Consciousness.EnterCombatIncapacitated(m_DelayedHitInfo, m_DelayedFallProfile);
+	}
+
+	public void CancelDelayedKnockout()
+	{
+		if (!m_HasDelayedKnockout)
+			return;
+
+		m_HasDelayedKnockout = false;
+		Log("отложенное падение отменено");
 	}
 	#endregion
 
 	#region Private Methods
+	private void Subscribe()
+	{
+		if (m_Subscribed || m_UnitHealth == null)
+			return;
+
+		m_UnitHealth.Changed += HandleHealthChanged;
+		m_UnitHealth.InjuriesCleared += HandleInjuriesCleared;
+		m_Subscribed = true;
+	}
+
+	private void Unsubscribe()
+	{
+		if (!m_Subscribed || m_UnitHealth == null)
+			return;
+
+		m_UnitHealth.Changed -= HandleHealthChanged;
+		m_UnitHealth.InjuriesCleared -= HandleInjuriesCleared;
+		m_Subscribed = false;
+	}
+
 	private void ResolveReferences()
 	{
 		if (m_Consciousness == null)
@@ -117,85 +131,145 @@ public sealed class UnitConsciousnessRules : MonoBehaviour
 			m_UnitHealth = GetComponent<UnitHealth>();
 	}
 
-	private bool ShouldKnockoutInstantly(InjuryUiEntry _newInjury)
+	private void HandleHealthChanged()
 	{
-		if (IsInstantKnockoutInjury(_newInjury.StatusLocalizationKey))
-			return true;
-
-		return m_UnitHealth.MinInjurySortPriority <= m_CriticalSortPriorityThreshold;
-	}
-
-	private bool ShouldScheduleDelayedKnockout()
-	{
-		if (m_UnitHealth.InjuryCount >= m_TotalInjuryCountForKnockout)
-			return true;
-
-		return m_UnitHealth.CountInjuriesWithPriorityAtMost(m_SeriousSortPriorityThreshold) >=
-		       m_SeriousInjuryCountForKnockout;
-	}
-
-	private static bool IsInstantKnockoutInjury(string _localizationKey)
-	{
-		if (string.IsNullOrWhiteSpace(_localizationKey))
-			return false;
-
-		for (int i = 0; i < s_InstantKnockoutInjuryKeys.Length; i++)
+		ResolveReferences();
+		if (m_UnitHealth == null || m_Consciousness == null)
+			return;
+		if (m_UnitHealth.IsDead)
 		{
-			if (_localizationKey == s_InstantKnockoutInjuryKeys[i])
+			CancelDelayedKnockout();
+			return;
+		}
+		if (!m_UnitHealth.HasInjuries)
+		{
+			CancelDelayedKnockout();
+			m_Consciousness.ClearCombatIncapacitation();
+			return;
+		}
+
+		EvaluateCurrentState(m_UnitHealth.LastDamageContext);
+	}
+
+	private void HandleInjuriesCleared()
+	{
+		CancelDelayedKnockout();
+		m_Consciousness?.ClearCombatIncapacitation();
+	}
+
+	private void EvaluateCurrentState(DamageHitInfo _hitInfo)
+	{
+		if (m_Consciousness == null || m_UnitHealth == null)
+			return;
+		if (!m_Consciousness.CanAct || m_UnitHealth.IsDead)
+			return;
+
+		// Явный нокаут проверяется до правила двух ног: взрывная травма лёгких
+		// не должна превращаться в простое выбывание только из-за переломов ног.
+		if (TryFindInstantUnconsciousInjury(out InjuryUiEntry instantInjury))
+		{
+			BodyPartType bodyPart = instantInjury.BodyPart != BodyPartType.Unknown
+				? instantInjury.BodyPart
+				: _hitInfo.BodyPart;
+			UnitRagdollController.RagdollFallProfile profile =
+				ResolveFallProfile(bodyPart, instantInjury, _hitInfo.IncomingDirection);
+			Log($"мгновенное падение | травма={instantInjury.StatusLocalizationKey} | profile={profile}");
+			KnockoutNow(_hitInfo, profile);
+			return;
+		}
+
+		if (m_UnitHealth.HasTwoIncapacitatingLegInjuries)
+		{
+			Log("выбывание из боя: обе ноги incapacitating, сознание сохранено");
+			CancelDelayedKnockout();
+			m_Consciousness.EnterCombatIncapacitated(
+				_hitInfo,
+				UnitRagdollController.RagdollFallProfile.LegBuckle);
+			return;
+		}
+
+		if (!ShouldScheduleDelayedKnockout())
+		{
+			Log(
+				$"без падения | serious={m_UnitHealth.SeriousInjuryCount}/{m_SeriousInjuryCountForKnockout} | " +
+				$"total={m_UnitHealth.NormalPlusInjuryCount}/{m_TotalInjuryCountForKnockout}");
+			return;
+		}
+
+		ScheduleDelayedKnockout(_hitInfo);
+	}
+
+	private bool TryFindInstantUnconsciousInjury(out InjuryUiEntry _injury)
+	{
+		_injury = default;
+		for (int i = 0; i < m_UnitHealth.InjuryCount; i++)
+		{
+			if (!m_UnitHealth.TryGetInjury(i, out InjuryUiEntry injury))
+				continue;
+			if (injury.IsStabilized)
+				continue;
+
+			InjuryDefinition definition = injury.Definition;
+			if (definition == null && !injury.TryResolveDefinition(out definition))
+				continue;
+
+			if (definition.CanCauseInstantUnconscious(injury.Severity, injury.Source))
+			{
+				_injury = injury;
 				return true;
+			}
 		}
 
 		return false;
 	}
 
-	private void ScheduleDelayedKnockout(
-		DamageHitInfo _hitInfo,
-		UnitRagdollController.RagdollFallProfile _fallProfile,
-		float _delay)
+	private bool ShouldScheduleDelayedKnockout()
 	{
-		if (m_DelayedKnockoutRoutine != null)
-			return;
+		if (m_UnitHealth.NormalPlusInjuryCount >= m_TotalInjuryCountForKnockout)
+			return true;
 
-		m_DelayedKnockoutRoutine = StartCoroutine(DelayedKnockoutRoutine(_hitInfo, _fallProfile, _delay));
+		return m_UnitHealth.SeriousInjuryCount >= m_SeriousInjuryCountForKnockout;
 	}
 
-	private IEnumerator DelayedKnockoutRoutine(
-		DamageHitInfo _hitInfo,
-		UnitRagdollController.RagdollFallProfile _fallProfile,
-		float _delay)
+	private void ScheduleDelayedKnockout(DamageHitInfo _hitInfo)
 	{
-		yield return new WaitForSeconds(_delay);
+		if (m_HasDelayedKnockout)
+			return;
 
-		m_DelayedKnockoutRoutine = null;
+		float minDelay = Mathf.Min(m_DelayedKnockoutMinSeconds, m_DelayedKnockoutMaxSeconds);
+		float maxDelay = Mathf.Max(m_DelayedKnockoutMinSeconds, m_DelayedKnockoutMaxSeconds);
+		float delay = maxDelay <= minDelay ? minDelay : Random.Range(minDelay, maxDelay);
+
+		m_HasDelayedKnockout = true;
+		m_DelayedKnockoutAt = Time.time + delay;
+		m_DelayedHitInfo = _hitInfo;
+		m_DelayedFallProfile = ResolveFallProfile(
+			_hitInfo.BodyPart,
+			m_UnitHealth.LastAppliedInjury,
+			_hitInfo.IncomingDirection);
+		Log(
+			$"отложенное падение через {delay:F1}с | serious={m_UnitHealth.SeriousInjuryCount} | " +
+			$"total={m_UnitHealth.NormalPlusInjuryCount}");
+	}
+
+	private void KnockoutNow(DamageHitInfo _hitInfo, UnitRagdollController.RagdollFallProfile _profile)
+	{
+		CancelDelayedKnockout();
+		EnterUnconscious(_hitInfo, _profile);
+	}
+
+	private void EnterUnconscious(DamageHitInfo _hitInfo, UnitRagdollController.RagdollFallProfile _profile)
+	{
 		if (m_Consciousness == null || !m_Consciousness.IsConscious)
-		{
-			Log("отложенное падение отменено: юнит уже без сознания или сознание отсутствует");
-			yield break;
-		}
-
-		Log("отложенное падение выполнено");
-		m_Consciousness.EnterUnconscious(_hitInfo, _fallProfile);
-	}
-
-	private void CancelDelayedKnockout()
-	{
-		if (m_DelayedKnockoutRoutine == null)
 			return;
 
-		StopCoroutine(m_DelayedKnockoutRoutine);
-		m_DelayedKnockoutRoutine = null;
+		m_Consciousness.EnterUnconscious(_hitInfo, _profile);
 	}
 
-	private Vector3 ResolveImpulse(DamageHitInfo _hitInfo)
-	{
-		Vector3 direction = _hitInfo.IncomingDirection;
-		if (direction.sqrMagnitude < 0.0001f)
-			return Vector3.zero;
-
-		return direction.normalized * m_HitImpulse + Vector3.up * m_HitUpImpulse;
-	}
-
-	private UnitRagdollController.RagdollFallProfile ResolveFallProfile(BodyPartType _bodyPart, InjuryUiEntry _injury, Vector3 _hitDirection)
+	private UnitRagdollController.RagdollFallProfile ResolveFallProfile(
+		BodyPartType _bodyPart,
+		InjuryUiEntry _injury,
+		Vector3 _hitDirection)
 	{
 		float forwardness = _hitDirection.sqrMagnitude > 0.0001f
 			? Vector3.Dot(_hitDirection.normalized, transform.forward)
@@ -244,3 +318,4 @@ public sealed class UnitConsciousnessRules : MonoBehaviour
 	}
 	#endregion
 }
+

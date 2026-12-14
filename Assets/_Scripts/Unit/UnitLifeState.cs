@@ -6,5 +6,6 @@ public enum UnitLifeState
 {
 	Alive = 0,
 	Unconscious = 1,
-	Dead = 2
+	Dead = 2,
+	Incapacitated = 3
 }

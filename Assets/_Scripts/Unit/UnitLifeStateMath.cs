@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Resolves Alive / Unconscious / Dead from existing Health + Consciousness.
+/// Resolves Alive / Unconscious / Incapacitated / Dead from existing Health + Consciousness.
 /// Does not change injury rules.
 /// </summary>
 public static class UnitLifeStateMath
@@ -22,6 +22,8 @@ public static class UnitLifeStateMath
 			return UnitLifeState.Dead;
 		if (_consciousness != null && !_consciousness.IsConscious)
 			return UnitLifeState.Unconscious;
+		if (_consciousness != null && _consciousness.IsCombatIncapacitated)
+			return UnitLifeState.Incapacitated;
 		return UnitLifeState.Alive;
 	}
 
@@ -47,7 +49,9 @@ public static class UnitLifeStateMath
 
 	public static bool RequiresCoverRelease(UnitLifeState _state)
 	{
-		return _state == UnitLifeState.Unconscious || _state == UnitLifeState.Dead;
+		return _state == UnitLifeState.Unconscious ||
+		       _state == UnitLifeState.Incapacitated ||
+		       _state == UnitLifeState.Dead;
 	}
 	#endregion
 }

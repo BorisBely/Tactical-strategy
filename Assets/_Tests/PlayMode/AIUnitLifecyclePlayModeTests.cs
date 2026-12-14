@@ -63,6 +63,34 @@ public sealed class AIUnitLifecyclePlayModeTests
 	}
 
 	[UnityTest]
+	public IEnumerator ConsciousCombatIncapacitation_ClosesCombatGatesAndRejectsCommands()
+	{
+		GameObject unit = AIUnitPlayModeTestKit.SpawnArmed(Vector3.zero, Quaternion.identity);
+		yield return null;
+		UnitAIController ai = unit.GetComponentInChildren<UnitAIController>(true);
+		DetectionProcessor detection = unit.GetComponentInChildren<DetectionProcessor>(true);
+		TargetSelector selector = unit.GetComponentInChildren<TargetSelector>(true);
+		UnitConsciousness consciousness = unit.GetComponentInChildren<UnitConsciousness>(true);
+		UnitHealth health = unit.GetComponentInChildren<UnitHealth>(true);
+		UnitLifeGate lifeGate = unit.GetComponentInChildren<UnitLifeGate>(true);
+		ai.EnsureStarted();
+
+		consciousness.EnterCombatIncapacitated();
+		yield return null;
+
+		Assert.That(consciousness.IsConscious, Is.True);
+		Assert.That(consciousness.IsCombatIncapacitated, Is.True);
+		Assert.That(health.IsDead, Is.False);
+		Assert.That(lifeGate.State, Is.EqualTo(UnitLifeState.Incapacitated));
+		Assert.That(ai.enabled, Is.False, "AI must be gated off while combat-incapacitated");
+		Assert.That(detection.enabled, Is.False);
+		Assert.That(selector.enabled, Is.False);
+		Assert.That(
+			ai.IssueCommand(TacticalCommand.Attack(new Vector3(0f, 0f, 5f))).Accepted,
+			Is.False);
+	}
+
+	[UnityTest]
 	public IEnumerator Death_ClearsSelectionAndStopsNavigation()
 	{
 		GameObject unit = AIUnitPlayModeTestKit.SpawnArmed(Vector3.zero, Quaternion.identity);

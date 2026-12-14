@@ -367,6 +367,7 @@ public sealed class SquadCombatTests
 		bool previousVisibleGate = pair.Shooter.Fire.RequireVisibleTarget;
 		pair.Shooter.Fire.RequireBarrelAlignedToFire = true;
 		pair.Shooter.Fire.RequireVisibleTarget = false;
+		pair.Shooter.Runtime.SetNextAllowedShotTime(0f);
 		WeaponShotAttemptResult fireResult = pair.Shooter.Fire.TryFireSingleShot();
 		pair.Shooter.Fire.RequireBarrelAlignedToFire = previousBarrelGate;
 		pair.Shooter.Fire.RequireVisibleTarget = previousVisibleGate;

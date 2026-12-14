@@ -138,7 +138,7 @@ public sealed class UnitVehicleImpactReceiver : MonoBehaviour, IVehicleUnitHitRe
 
 	private bool ShouldIgnore(in VehicleUnitHitEvent _hit)
 	{
-		if (m_Consciousness != null && !m_Consciousness.IsConscious)
+		if (m_Consciousness != null && !m_Consciousness.CanAct)
 			return true;
 
 		if (TryGetComponent(out VehiclePassengerState passenger) && passenger.IsAttached)

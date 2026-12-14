@@ -125,11 +125,20 @@ public sealed class UnitClickToMove : MonoBehaviour
 	public void ForceWalkMoveMode(FastMoveExitReason _reason) =>
 		m_LocomotionDriver.ForceWalkMoveMode(_reason);
 
+	public void SetInjuryMovement(bool _blocksFastMove)
+	{
+		if (m_LocomotionDriver != null && m_LocomotionDriver.InjuryBlocksFastMove != _blocksFastMove)
+			m_LocomotionDriver.SetInjuryMovement(_blocksFastMove, m_LocomotionDriver.InjurySpeedMultiplier);
+	}
+
 	public bool TrySetDestination(Vector3 _worldPosition) =>
 		m_LocomotionDriver.TrySetDestination(_worldPosition);
 
 	public bool IssueNavOrder(Vector3 _worldPosition, MoveTier _mode, bool _cancelStabilizeOther = true)
 	{
+		if (_mode != MoveTier.Walk && m_LocomotionDriver != null && m_LocomotionDriver.InjuryBlocksFastMove)
+			_mode = MoveTier.Walk;
+
 		if (_cancelStabilizeOther)
 			TryCancelStabilizeOtherForNewMove();
 
@@ -166,6 +175,9 @@ public sealed class UnitClickToMove : MonoBehaviour
 
 	public bool IssueNavOrderContinuous(Vector3 _worldPosition, MoveTier _mode, bool _cancelStabilizeOther = true)
 	{
+		if (_mode != MoveTier.Walk && m_LocomotionDriver != null && m_LocomotionDriver.InjuryBlocksFastMove)
+			_mode = MoveTier.Walk;
+
 		if (_cancelStabilizeOther)
 			TryCancelStabilizeOtherForNewMove();
 
@@ -311,7 +323,7 @@ public sealed class UnitClickToMove : MonoBehaviour
 
 	private bool IsConscious()
 	{
-		return m_Consciousness == null || m_Consciousness.IsConscious;
+		return m_Consciousness == null || m_Consciousness.CanAct;
 	}
 
 	private void TryCancelStabilizeOtherForNewMove()

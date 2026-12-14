@@ -1,6 +1,6 @@
 # План переработки здоровья, урона и взрывов
 
-**Статус:** проверенный план, реализации ещё нет  
+**Статус:** этапы 1–5 реализованы и проверены тестами; профилирование CPU/GC в development build не выполнялось (см. раздел 12)  
 **Проект:** `My project 001`  
 **Дата:** 2026-12-13  
 **Ревизия:** добавлены устранение противоречий нокаута, доза blast, пакетная обработка урона и требования к производительности  
@@ -1198,3 +1198,35 @@ BeginShot(DamageBatchId)
 - [ ] Sustained/spike-профилирование выполнено, CPU p95/p99 соответствует бюджету этапа 0.
 - [ ] Все EditMode/PlayMode тесты зелёные.
 - [ ] Старые сцены/сохранения не ломаются.
+
+---
+
+## 12. Журнал реализации (2026-12-14)
+
+### Реализовано
+
+- **Этап 1, каталог:** `InjuryDefinition`, `InjuryCatalog`, `InjuryCatalogProvider`, `InjuryEffectMapping`, ассет каталога (24 травмы, 42 roll-группы), миграция legacy-травм по `StatusLocalizationKey`; `InjuryRollTable`, `InjuryDeteriorationTable`, `MedkitDefinition`, `SelfHealPresentationTiming` переведены на каталог; удалён runtime fallback давления по `SortPriority`.
+- **Этап 1, UnitHealth:** кэши `MinInjurySortPriority`, serious/normal-plus счётчиков, total pressure, leg-маски, pressure rates на запись; `BeginDamageBatch`/`EndDamageBatch`, `ApplyRangedDamage`, `UpgradeInjury`, `HasActiveInjuryOnBodyPart`, агрегация дробовика по `BatchId + зона`, один `Changed` на пакет; debug-травмы из каталога.
+- **Этап 2:** `UnitInjuryEffectsController` + `UnitInjuryEffects` без `Update`; `UnitCombatCondition` snapshot-множители/флаги; `UnitNavLocomotionDriver`/`UnitClickToMove`/`RtsUnitMember` injury speed/sprint gate; `UnitStamina` effective max/drain/recovery; правило двух ног; удалён instant KO по `SortPriority`; delayed KO на timestamp секундного тика; deterioration отключается для здоровых/мёртвых, фактический dt, распределение стартовых тиков; `UnitBodyHitZone.ApplyConditionEffects` больше не ставит флаги.
+- **Этап 3:** `WoundEnergy`/`Graze-Normal-Severe`, множитель зоны применяется один раз; `DamageBatchId`/`PelletIndex` в `DamageHitInfo`; пробитие конечностей ×0.75 по существующему `RaycastNonAlloc` без новых лучей; двухфазная агрегация дробовика; кэш `UnitBodyHitZone.OwnerTarget`, ссылок `DamageableTarget` и команды; `InjuryResolver` без `GetComponent` на попадание.
+- **Этап 4:** `DamageSourceType.Blast`; `ExplosionProfile` (fragment + blast, пороги дозы, vehicle blast, armor damage, layer masks); `ExplosionDamageService` переписан на пул контекстов: один overlap, сортировка по дистанции, `MaxTargets` детерминированно, ≤2 fragment-луча и 1 blast-LOS на цель, буферы растут до предела с development-warning; `ExplosionZoneHit`/`ExplosionHit`; `UnitArmor.TryMitigateFragment` 75% + прочность (6/3), пакетный `Changed`; тяжёлая броня не защищает от blast; `VehicleHealth` получает оба канала одним применением; обновлены 3 ассета взрывов.
+- **Этап 5:** UI показывает часть тела/тяжесть/эффекты, pellet count только в development tooltip; списки сортировки переиспользуются; обновления UI только при открытом инвентаре; локализация новых ключей в `russian.json`/`english.json`; добавлен `HealthReworkTests` (21 тест).
+
+### Отклонения и замечания
+
+- Ассет каталога размещён в `Assets/Resources/Health/InjuryCatalog.asset` (вместо `Assets/GameData/Health/...`), чтобы выполнялся один `Resources.Load` на bootstrap; пересборка — `Polygone/Health/Rebuild Injury Catalog` (`InjuryCatalogAssetBuilder`).
+- `PelletHits` в каталоге/UI сохраняется, но `ReloadSpeedMultiplier` намеренно не подключён и не показывается как активный дебаф (по плану — после аудита аниматора).
+- `ExplosionProfile` использует явные layer masks (`TargetLayers=8129`, `WorldOccluderLayers=577`); blast-LOS дополнительно пропускает character/vehicle коллайдеры.
+- После плейтеста поправлен UI травм: строка 64 px, автоуменьшение/ellipsis текста, content растягивается по ширине панели; исправлено обрезание левого края записей.
+- Для взрыва вплотную (≤0.75 м до ближайшей точки тела) blast-LOS не блокируется рельефом/снарядом; начальные попадания ≤0.12 м игнорируются. Это гарантирует «под ногами → обе ноги + внутренняя травма», при этом дальние стены по-прежнему экранируют blast.
+
+### Проверка
+
+- После плейтеста добавлены и пройдены PlayMode-тесты `HealthStatusUiPlayModeTests`: 3 травмы рендерятся тремя строками 225×64 без обрезания; реальный `UnitTemplate` из TestArena с профилем гранаты под ногами получает ≥3 травмы (обе ноги `blast_limb_trauma` + `blast_lung`/`blast_polytrauma`).
+- EditMode health subset (`HealthReworkTests`, `HealthContractTests`, `ExplosionDamageTests`): 42/42 passed.
+- UI-фикс после регрессии: слоты снова используют точечные якоря и ширину 225 px (stretch-якоря сбрасывались `VerticalLayoutGroup` в 0), контент растянут по ширине панели, высота 64 px, TMP auto-size/ellipsis.
+
+- EditMode: 706/707 passed. Единственное падение — `DetectionProcessorChangeSemanticsTests.SoundConfidenceDecay_DoesNotRaiseContactsChanged_UntilEvidenceExpires`; тест падает и в более ранних результатах (`TestResults-editmode-audiofix.xml`, `TestResults-editmode-detection-recheck.xml`) до изменений здоровья и относится к системе восприятия.
+- PlayMode targeted: `ExplosionDamagePlayModeTests`, `ShootingRangeShotgunHitCounterPlayModeTests`, `WeaponEngagementPosePlayModeTests`, `AIUnitLifecyclePlayModeTests`, `GroupFormationPlayModeTests`, `SquadSelectionPlayModeTests`, `FacingContinuityTests` — все зелёные (36 + 61 passed).
+- PlayMode `FastMoveReadyPlayModeTests` и часть `SquadCombatTests` имеют нестабильные падения, связанные с автоматическим выстрелом ИИ по цели во время теста и мгновенным нокаутом от существующей травмы `internal_bleeding`; эти же тесты падали в исторических прогонах (`TestResults-squad-combat-after-rpg.xml`, `TestResults-playmode-suite2.xml`). Функциональные проверки плана покрыты EditMode-тестами.
+- Не выполнено: снятие CPU p95/p99 и GC-профиля в development build на сценах sustained/spike (раздел 5.7); для этого нужен прогон Profiler на целевом оборудовании.

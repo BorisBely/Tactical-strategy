@@ -7,272 +7,248 @@ public sealed class RtsCameraRig
 	#endregion
 
 	#region Public Properties
-	public float MoveSpeed { get; set; } = 10f;
-	public float FastMoveMultiplier { get; set; } = 2.5f;
-	public float MinDistance { get; set; } = 12f;
-	public float MaxDistance { get; set; } = 100f;
-	public float ZoomStep { get; set; } = 10f;
-	public float MinPitch { get; set; } = 10f;
-	public float MaxPitch { get; set; } = 85f;
+	public float MoveSpeed { get; set; } = 25f;
+	public float FastMoveMultiplier { get; set; } = 3f;
+	public float MinSpeedScale { get; set; } = 0.35f;
+	public float MaxSpeedScale { get; set; } = 2f;
+	public float SpeedScaleMaxAltitude { get; set; } = 60f;
 	public float BoundsPadding { get; set; }
-	public float MoveSmoothTime { get; set; } = 0.12f;
-	public float RotationSmoothTime { get; set; } = 0.08f;
-	public float ZoomSmoothTime { get; set; } = 0.1f;
-	public float OrbitSpeedDegrees { get; set; } = 90f;
-	public float MinFlightY { get; set; } = -10f;
+	public float MoveSmoothTime { get; set; } = 0.08f;
+	public float RotationSmoothTime { get; set; } = 0.03f;
+	public float FocusSmoothTime { get; set; } = 0.1f;
+	public float MinFlightY { get; set; } = 0.2f;
 	public float MaxFlightY { get; set; } = 150f;
 	public bool ClampHorizontalBounds { get; set; }
 	public Bounds WorldBounds { get; set; }
 
-	public bool FreeFlyEnabled { get; private set; }
-	public Vector3 Focus { get; private set; }
-	public Vector3 TargetFocus { get; private set; }
+	public Vector3 Position { get; private set; }
+	public Vector3 TargetPosition { get; private set; }
 	public float YawDegrees { get; private set; }
 	public float TargetYawDegrees { get; private set; }
 	public float PitchDegrees { get; private set; }
 	public float TargetPitchDegrees { get; private set; }
-	public float Distance { get; private set; } = 30f;
-	public float TargetDistance { get; private set; } = 30f;
 	#endregion
 
 	#region Private Fields
-	private bool m_RecoveringPitch;
+	private Vector3 m_CurrentVelocity;
+	private bool m_FocusTransitionActive;
 	#endregion
 
 	#region Public Methods
 	public void Configure(
 		float _moveSpeed,
-		float _minDistance,
-		float _maxDistance,
-		float _zoomStep,
-		float _boundsPadding)
+		float _fastMoveMultiplier,
+		float _minSpeedScale,
+		float _maxSpeedScale,
+		float _speedScaleMaxAltitude,
+		float _boundsPadding,
+		float _minFlightY,
+		float _maxFlightY)
 	{
-		MoveSpeed = Mathf.Max(0.01f, _moveSpeed);
-		MinDistance = Mathf.Max(0.01f, _minDistance);
-		MaxDistance = Mathf.Max(MinDistance, _maxDistance);
-		ZoomStep = Mathf.Max(0.01f, _zoomStep);
-		BoundsPadding = Mathf.Max(0f, _boundsPadding);
-		TargetDistance = Mathf.Clamp(TargetDistance, MinDistance, MaxDistance);
-		Distance = Mathf.Clamp(Distance, MinDistance, MaxDistance);
+		MoveSpeed = IsFinite(_moveSpeed) ? Mathf.Max(0f, _moveSpeed) : 25f;
+		FastMoveMultiplier = IsFinite(_fastMoveMultiplier) ? Mathf.Max(1f, _fastMoveMultiplier) : 1f;
+
+		float minFlightY = IsFinite(_minFlightY) ? _minFlightY : 0.2f;
+		float maxFlightY = IsFinite(_maxFlightY) ? _maxFlightY : 150f;
+		MinFlightY = Mathf.Min(minFlightY, maxFlightY);
+		MaxFlightY = Mathf.Max(minFlightY, maxFlightY);
+
+		MinSpeedScale = IsFinite(_minSpeedScale) ? Mathf.Max(0f, _minSpeedScale) : 0f;
+		MaxSpeedScale = IsFinite(_maxSpeedScale) ? Mathf.Max(MinSpeedScale, _maxSpeedScale) : MinSpeedScale;
+
+		float maxAltitude = IsFinite(_speedScaleMaxAltitude) ? _speedScaleMaxAltitude : MaxFlightY;
+		SpeedScaleMaxAltitude = Mathf.Max(MinFlightY + 0.01f, maxAltitude);
+		BoundsPadding = IsFinite(_boundsPadding) ? Mathf.Max(0f, _boundsPadding) : 0f;
+
+		Position = ClampPosition(Position);
+		TargetPosition = ClampPosition(TargetPosition);
 	}
 
-	public void ConfigureSmoothing(float _moveSmoothTime, float _rotationSmoothTime, float _zoomSmoothTime)
+	public void ConfigureSmoothing(float _moveSmoothTime, float _rotationSmoothTime, float _focusSmoothTime)
 	{
-		MoveSmoothTime = Mathf.Max(0f, _moveSmoothTime);
-		RotationSmoothTime = Mathf.Max(0f, _rotationSmoothTime);
-		ZoomSmoothTime = Mathf.Max(0f, _zoomSmoothTime);
+		MoveSmoothTime = IsFinite(_moveSmoothTime) ? Mathf.Max(0f, _moveSmoothTime) : 0f;
+		RotationSmoothTime = IsFinite(_rotationSmoothTime) ? Mathf.Max(0f, _rotationSmoothTime) : 0f;
+		FocusSmoothTime = IsFinite(_focusSmoothTime) ? Mathf.Max(0f, _focusSmoothTime) : 0f;
 	}
 
-	public void Reset(Vector3 _focus, float _yawDegrees, float _pitchDegrees, float _distance)
+	public void ResetFromView(Vector3 _position, float _yawDegrees, float _pitchDegrees)
 	{
-		ResetInternal(_focus, _yawDegrees, _pitchDegrees, _distance, true);
-	}
-
-	public void ResetFromView(Vector3 _cameraPosition, Vector3 _target)
-	{
-		ResetFromViewInternal(_cameraPosition, _target, true);
-	}
-
-	public void ResetFromViewPreservingPitch(Vector3 _cameraPosition, Vector3 _target)
-	{
-		ResetFromViewInternal(_cameraPosition, _target, false);
-	}
-
-	public void SetFreeFly(bool _enabled)
-	{
-		if (FreeFlyEnabled == _enabled)
+		if (!IsFinite(_position))
 			return;
 
-		Vector3 position = GetCameraPosition();
+		float yawDegrees = IsFinite(_yawDegrees) ? Mathf.Repeat(_yawDegrees, 360f) : 0f;
+		float pitchDegrees = IsFinite(_pitchDegrees)
+			? Mathf.Clamp(_pitchDegrees, -c_FlightPitchLimit, c_FlightPitchLimit)
+			: 0f;
+		Vector3 position = ClampPosition(_position);
 
-		if (_enabled)
-		{
-			FreeFlyEnabled = true;
-			m_RecoveringPitch = false;
-			Focus = position;
-			TargetFocus = position;
+		Position = position;
+		TargetPosition = position;
+		YawDegrees = yawDegrees;
+		TargetYawDegrees = yawDegrees;
+		PitchDegrees = pitchDegrees;
+		TargetPitchDegrees = pitchDegrees;
+		m_CurrentVelocity = Vector3.zero;
+		m_FocusTransitionActive = false;
+	}
+
+	public void ResetFromTransform(Vector3 _position, Quaternion _rotation)
+	{
+		if (!IsFinite(_position) || !IsFinite(_rotation))
 			return;
-		}
 
-		Vector3 forward = GetForward(YawDegrees, PitchDegrees);
-		FreeFlyEnabled = false;
-		m_RecoveringPitch = PitchDegrees < MinPitch || PitchDegrees > MaxPitch;
-		TargetPitchDegrees = Mathf.Clamp(TargetPitchDegrees, MinPitch, MaxPitch);
-		Focus = position + forward * Distance;
-		TargetFocus = Focus;
+		Vector3 forward = _rotation * Vector3.forward;
+		if (!IsFinite(forward))
+			return;
+
+		float yawDegrees = Mathf.Atan2(-forward.x, forward.z) * Mathf.Rad2Deg;
+		float pitchDegrees = -Mathf.Asin(Mathf.Clamp(forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+		ResetFromView(_position, yawDegrees, pitchDegrees);
 	}
 
 	public void FocusOn(Vector3 _worldPoint)
 	{
-		Vector3 focus = Focus;
-		focus.x = _worldPoint.x;
-		focus.z = _worldPoint.z;
-		focus = ClampPosition(focus);
-		Focus = focus;
-		TargetFocus = focus;
-	}
-
-	public void Apply(RtsCameraInput _input, float _deltaSeconds)
-	{
-		if (float.IsNaN(_deltaSeconds) || float.IsInfinity(_deltaSeconds) || _deltaSeconds <= 0f)
+		if (!IsFinite(_worldPoint))
 			return;
 
-		if (_input.RotateHeld)
-		{
-			TargetYawDegrees = Mathf.Repeat(TargetYawDegrees - _input.LookDegrees.x, 360f);
-			float minPitch = FreeFlyEnabled ? -c_FlightPitchLimit : MinPitch;
-			float maxPitch = FreeFlyEnabled ? c_FlightPitchLimit : MaxPitch;
-			TargetPitchDegrees = Mathf.Clamp(TargetPitchDegrees - _input.LookDegrees.y, minPitch, maxPitch);
-		}
+		Vector3 forward = GetForward(TargetYawDegrees, TargetPitchDegrees);
+		Vector3 targetPosition;
 
-		if (IsFinite(_input.Orbit) && _input.Orbit != 0f)
+		if (forward.y < -0.01f)
 		{
-			TargetYawDegrees = Mathf.Repeat(
-				TargetYawDegrees
-					+ Mathf.Clamp(_input.Orbit, -1f, 1f) * OrbitSpeedDegrees * _deltaSeconds,
-				360f);
-		}
+			float t = (Position.y - _worldPoint.y) / (-forward.y);
 
-		if (IsFinite(_input.Zoom) && _input.Zoom != 0f)
-		{
-			if (FreeFlyEnabled)
+			if (IsFinite(t) && t > 0f)
 			{
-				TargetFocus += GetForward(TargetYawDegrees, TargetPitchDegrees)
-					* (_input.Zoom * ZoomStep);
+				Vector3 currentGroundCenter = Position + forward * t;
+				Vector3 cameraOffset = Position - currentGroundCenter;
+				targetPosition = _worldPoint + cameraOffset;
+				targetPosition.y = Position.y;
 			}
 			else
 			{
-				TargetDistance = Mathf.Clamp(
-					TargetDistance - _input.Zoom * ZoomStep,
-					MinDistance,
-					MaxDistance);
-			}
-		}
-
-		Vector2 move = _input.Move;
-		if (move.sqrMagnitude > 1f)
-			move.Normalize();
-
-		if (move.sqrMagnitude > 0f)
-		{
-			float yawRadians = YawDegrees * Mathf.Deg2Rad;
-			Vector3 horizontalForward = new Vector3(-Mathf.Sin(yawRadians), 0f, Mathf.Cos(yawRadians));
-			Vector3 forward = FreeFlyEnabled
-				? GetForward(YawDegrees, PitchDegrees)
-				: horizontalForward;
-			Vector3 right = Vector3.Cross(Vector3.up, horizontalForward).normalized;
-			Vector3 direction = right * move.x + forward * move.y;
-
-			if (direction.sqrMagnitude > 1f)
-				direction.Normalize();
-
-			float speed = MoveSpeed * Mathf.Clamp(Distance / 30f, 0.35f, 4f);
-			if (_input.FastForward)
-				speed *= FastMoveMultiplier;
-
-			TargetFocus += direction * (speed * _deltaSeconds);
-		}
-
-		TargetFocus = ClampPosition(TargetFocus);
-
-		float moveWeight = SmoothWeight(_deltaSeconds, MoveSmoothTime);
-		float rotationWeight = SmoothWeight(_deltaSeconds, RotationSmoothTime);
-		float zoomWeight = SmoothWeight(_deltaSeconds, ZoomSmoothTime);
-
-		Focus = Vector3.Lerp(Focus, TargetFocus, moveWeight);
-		YawDegrees = Mathf.LerpAngle(YawDegrees, TargetYawDegrees, rotationWeight);
-		PitchDegrees = Mathf.Lerp(PitchDegrees, TargetPitchDegrees, rotationWeight);
-		Distance = Mathf.Lerp(Distance, TargetDistance, zoomWeight);
-
-		Focus = ClampPosition(Focus);
-		Distance = Mathf.Clamp(Distance, MinDistance, MaxDistance);
-
-		if (FreeFlyEnabled)
-		{
-			PitchDegrees = Mathf.Clamp(PitchDegrees, -c_FlightPitchLimit, c_FlightPitchLimit);
-			m_RecoveringPitch = false;
-		}
-		else if (m_RecoveringPitch && !_input.RotateHeld && Mathf.Abs(_input.Orbit) < 0.0001f)
-		{
-			TargetPitchDegrees = Mathf.Clamp(TargetPitchDegrees, MinPitch, MaxPitch);
-
-			if (PitchDegrees >= MinPitch && PitchDegrees <= MaxPitch)
-			{
-				PitchDegrees = Mathf.Clamp(PitchDegrees, MinPitch, MaxPitch);
-				m_RecoveringPitch = false;
+				targetPosition = new Vector3(_worldPoint.x, Position.y, _worldPoint.z);
 			}
 		}
 		else
 		{
-			PitchDegrees = Mathf.Clamp(PitchDegrees, MinPitch, MaxPitch);
-			m_RecoveringPitch = false;
+			targetPosition = new Vector3(_worldPoint.x, Position.y, _worldPoint.z);
 		}
+
+		TargetPosition = ClampPosition(targetPosition);
+		m_FocusTransitionActive = true;
+	}
+
+	public void Apply(RtsCameraInput _input, float _deltaSeconds)
+	{
+		if (!IsFinite(_deltaSeconds) || _deltaSeconds <= 0f)
+			return;
+
+		if (_input.RotateHeld)
+		{
+			Vector2 look = IsFinite(_input.LookDegrees) ? _input.LookDegrees : Vector2.zero;
+			TargetYawDegrees = Mathf.Repeat(TargetYawDegrees - look.x, 360f);
+			TargetPitchDegrees = Mathf.Clamp(
+				TargetPitchDegrees - look.y,
+				-c_FlightPitchLimit,
+				c_FlightPitchLimit);
+		}
+
+		Vector2 move = IsFinite(_input.Move) ? _input.Move : Vector2.zero;
+		if (move.sqrMagnitude > 1f)
+			move.Normalize();
+
+		bool hasManualMove = move.sqrMagnitude > 0f;
+		if (hasManualMove)
+			m_FocusTransitionActive = false;
+
+		if (m_FocusTransitionActive)
+		{
+			m_CurrentVelocity = Vector3.zero;
+			float focusWeight = SmoothWeight(_deltaSeconds, FocusSmoothTime);
+			Position = ClampPosition(Vector3.Lerp(Position, TargetPosition, focusWeight));
+
+			if ((TargetPosition - Position).sqrMagnitude < 0.0001f)
+			{
+				Position = TargetPosition;
+				m_FocusTransitionActive = false;
+			}
+		}
+		else
+		{
+			Vector3 desiredVelocity = Vector3.zero;
+
+			if (hasManualMove)
+			{
+				float yawRadians = YawDegrees * Mathf.Deg2Rad;
+				Vector3 horizontalForward = new Vector3(-Mathf.Sin(yawRadians), 0f, Mathf.Cos(yawRadians));
+				Vector3 forward = GetForward(YawDegrees, PitchDegrees);
+				Vector3 right = Vector3.Cross(Vector3.up, horizontalForward).normalized;
+				Vector3 direction = right * move.x + forward * move.y;
+
+				if (direction.sqrMagnitude > 0f)
+				{
+					direction.Normalize();
+					float altitudeScale = Mathf.InverseLerp(MinFlightY, SpeedScaleMaxAltitude, Position.y);
+					float speedScale = Mathf.Lerp(MinSpeedScale, MaxSpeedScale, altitudeScale);
+					float speed = MoveSpeed * speedScale;
+					if (_input.FastForward)
+						speed *= FastMoveMultiplier;
+
+					desiredVelocity = direction * speed;
+				}
+			}
+
+			if (!IsFinite(desiredVelocity))
+				desiredVelocity = Vector3.zero;
+
+			float moveWeight = SmoothWeight(_deltaSeconds, MoveSmoothTime);
+			m_CurrentVelocity = Vector3.Lerp(m_CurrentVelocity, desiredVelocity, moveWeight);
+			if (!IsFinite(m_CurrentVelocity))
+				m_CurrentVelocity = Vector3.zero;
+
+			Vector3 nextPosition = Position + m_CurrentVelocity * _deltaSeconds;
+			if (IsFinite(nextPosition))
+			{
+				Vector3 clampedPosition = ClampPosition(nextPosition);
+
+				if (clampedPosition.x != nextPosition.x)
+					m_CurrentVelocity.x = 0f;
+				if (clampedPosition.y != nextPosition.y)
+					m_CurrentVelocity.y = 0f;
+				if (clampedPosition.z != nextPosition.z)
+					m_CurrentVelocity.z = 0f;
+
+				Position = clampedPosition;
+			}
+			else
+			{
+				m_CurrentVelocity = Vector3.zero;
+			}
+
+			TargetPosition = Position;
+		}
+
+		float rotationWeight = SmoothWeight(_deltaSeconds, RotationSmoothTime);
+		YawDegrees = Mathf.Repeat(Mathf.LerpAngle(YawDegrees, TargetYawDegrees, rotationWeight), 360f);
+		PitchDegrees = Mathf.Clamp(
+			Mathf.Lerp(PitchDegrees, TargetPitchDegrees, rotationWeight),
+			-c_FlightPitchLimit,
+			c_FlightPitchLimit);
 	}
 
 	public Vector3 GetCameraPosition()
 	{
-		if (FreeFlyEnabled)
-			return Focus;
-
-		float yawRadians = YawDegrees * Mathf.Deg2Rad;
-		float pitchRadians = PitchDegrees * Mathf.Deg2Rad;
-		float horizontal = Mathf.Cos(pitchRadians) * Distance;
-		Vector3 offset = new Vector3(
-			Mathf.Sin(yawRadians) * horizontal,
-			Mathf.Sin(pitchRadians) * Distance,
-			-Mathf.Cos(yawRadians) * horizontal);
-
-		return Focus + offset;
+		return Position;
 	}
 
 	public Quaternion GetCameraRotation()
 	{
-		if (FreeFlyEnabled)
-			return Quaternion.LookRotation(GetForward(YawDegrees, PitchDegrees), Vector3.up);
-
-		Vector3 position = GetCameraPosition();
-		Vector3 direction = Focus - position;
-
-		if (direction.sqrMagnitude < 0.0001f)
-			return Quaternion.identity;
-
-		return Quaternion.LookRotation(direction, Vector3.up);
+		return Quaternion.LookRotation(GetForward(YawDegrees, PitchDegrees), Vector3.up);
 	}
 	#endregion
 
 	#region Private Methods
-	private void ResetFromViewInternal(Vector3 _cameraPosition, Vector3 _target, bool _clampPitch)
-	{
-		Vector3 offset = _cameraPosition - _target;
-		float distance = offset.magnitude;
-
-		if (distance < 0.01f)
-		{
-			ResetInternal(_target, 0f, 30f, MinDistance, _clampPitch);
-			return;
-		}
-
-		float pitchDegrees = Mathf.Asin(Mathf.Clamp(offset.y / distance, -1f, 1f)) * Mathf.Rad2Deg;
-		float yawDegrees = Mathf.Atan2(offset.x, -offset.z) * Mathf.Rad2Deg;
-		ResetInternal(_target, yawDegrees, pitchDegrees, distance, _clampPitch);
-	}
-
-	private void ResetInternal(Vector3 _focus, float _yawDegrees, float _pitchDegrees, float _distance, bool _clampPitch)
-	{
-		FreeFlyEnabled = false;
-		TargetFocus = _focus;
-		Focus = _focus;
-		TargetYawDegrees = Mathf.Repeat(_yawDegrees, 360f);
-		YawDegrees = TargetYawDegrees;
-		TargetPitchDegrees = _clampPitch
-			? Mathf.Clamp(_pitchDegrees, MinPitch, MaxPitch)
-			: _pitchDegrees;
-		PitchDegrees = TargetPitchDegrees;
-		TargetDistance = Mathf.Clamp(_distance, MinDistance, MaxDistance);
-		Distance = TargetDistance;
-		m_RecoveringPitch = !_clampPitch && (_pitchDegrees < MinPitch || _pitchDegrees > MaxPitch);
-	}
-
 	private Vector3 ClampPosition(Vector3 _position)
 	{
 		if (ClampHorizontalBounds && WorldBounds.size.sqrMagnitude > 0f)
@@ -309,6 +285,21 @@ public sealed class RtsCameraRig
 	private static bool IsFinite(float _value)
 	{
 		return !float.IsNaN(_value) && !float.IsInfinity(_value);
+	}
+
+	private static bool IsFinite(Vector2 _value)
+	{
+		return IsFinite(_value.x) && IsFinite(_value.y);
+	}
+
+	private static bool IsFinite(Vector3 _value)
+	{
+		return IsFinite(_value.x) && IsFinite(_value.y) && IsFinite(_value.z);
+	}
+
+	private static bool IsFinite(Quaternion _value)
+	{
+		return IsFinite(_value.x) && IsFinite(_value.y) && IsFinite(_value.z) && IsFinite(_value.w);
 	}
 	#endregion
 }

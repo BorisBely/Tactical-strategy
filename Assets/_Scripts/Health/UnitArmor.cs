@@ -20,6 +20,11 @@ public sealed class UnitArmor : MonoBehaviour
 	[SerializeField] private bool m_LogArmor;
 	#endregion
 
+	#region Private Fields
+	private int m_BatchDepth;
+	private bool m_BatchDirty;
+	#endregion
+
 	#region Public Properties
 	public UnitArmorType ArmorType => m_ArmorType;
 	public float MaxDurability => m_MaxDurability;
@@ -27,13 +32,16 @@ public sealed class UnitArmor : MonoBehaviour
 	public bool HasArmor => m_ArmorType != UnitArmorType.None;
 	public bool IsDestroyed => HasArmor && m_Durability <= 0f;
 	public UnitArmorCondition Condition => ResolveCondition();
+	public bool IsInBatch => m_BatchDepth > 0;
 	#endregion
 
 	#region Unity Lifecycle
 	private void Awake()
 	{
-		if (HasArmor && m_Durability <= 0f)
-			m_Durability = m_MaxDurability;
+		// Сериализованные 0 прочности означают destroyed и не восстанавливаются при загрузке.
+		// Новый предмет инициализируется через SetArmor(..., resetDurability: true).
+		m_MaxDurability = Mathf.Max(0f, m_MaxDurability);
+		m_Durability = Mathf.Clamp(m_Durability, 0f, m_MaxDurability);
 	}
 
 #if UNITY_EDITOR
@@ -46,6 +54,29 @@ public sealed class UnitArmor : MonoBehaviour
 	#endregion
 
 	#region Public Methods
+	public void BeginBatch()
+	{
+		if (m_BatchDepth == 0)
+			m_BatchDirty = false;
+		m_BatchDepth++;
+	}
+
+	public void EndBatch()
+	{
+		if (m_BatchDepth <= 0)
+			return;
+
+		m_BatchDepth--;
+		if (m_BatchDepth > 0)
+			return;
+
+		if (!m_BatchDirty)
+			return;
+
+		m_BatchDirty = false;
+		NotifyChanged();
+	}
+
 	public void SetArmorFromPresetIndex(int _armorIndex)
 	{
 		UnitArmorType type = _armorIndex == MissionPrepUnitArmorVisualController.HeavyArmorIndex
@@ -97,34 +128,11 @@ public sealed class UnitArmor : MonoBehaviour
 	public ArmorMitigationResult TryMitigateBullet(BodyPartType _bodyPart, AmmoDefinition _ammo)
 	{
 		if (!HasArmor || IsDestroyed || _ammo == null)
-		{
-			if (m_LogArmor)
-			{
-				string reason = !HasArmor
-					? "броня не экипирована"
-					: IsDestroyed
-						? "броня разрушена"
-						: "нет данных патрона";
-				Debug.Log(
-					$"[Броня] {name} | зона={FormatBodyPart(_bodyPart)} | не проверяется ({reason})",
-					this);
-			}
-
 			return ArmorMitigationResult.NotProtected;
-		}
 
 		float blockChance = GetBulletBlockChance(_bodyPart);
 		if (blockChance <= 0f)
-		{
-			if (m_LogArmor)
-			{
-				Debug.Log(
-					$"[Броня] {name} | зона={FormatBodyPart(_bodyPart)} | не защищена (тип={m_ArmorType})",
-					this);
-			}
-
 			return ArmorMitigationResult.NotProtected;
-		}
 
 		float armorDamage = ResolveArmorDamage(_ammo);
 		float appliedArmorDamage = armorDamage;
@@ -150,6 +158,45 @@ public sealed class UnitArmor : MonoBehaviour
 			: ArmorMitigationResult.Penetrated;
 	}
 
+	/// <summary>
+	/// Тяжёлая броня против осколков: 75%, зоны Chest/Abdomen/Neck, расход прочности при блоке и пробитии.
+	/// </summary>
+	public ArmorMitigationResult TryMitigateFragment(
+		BodyPartType _bodyPart,
+		float _damageOnBlock,
+		float _damageOnPenetration,
+		DamageSourceType _source)
+	{
+		if (m_ArmorType != UnitArmorType.Heavy || IsDestroyed)
+			return ArmorMitigationResult.NotProtected;
+		if (_source != DamageSourceType.Fragment && _source != DamageSourceType.Explosive)
+			return ArmorMitigationResult.NotProtected;
+		if (_bodyPart != BodyPartType.Chest && _bodyPart != BodyPartType.Neck && _bodyPart != BodyPartType.Abdomen)
+			return ArmorMitigationResult.NotProtected;
+
+		bool blocked = UnityEngine.Random.value < UnitArmorCombatDesign.HeavyFragmentExplosiveBlockChance;
+		float blockDamage = _damageOnBlock > 0f
+			? _damageOnBlock
+			: UnitArmorCombatDesign.FragmentArmorDamageOnBlock;
+		float penetrationDamage = _damageOnPenetration > 0f
+			? _damageOnPenetration
+			: UnitArmorCombatDesign.FragmentArmorDamageOnPenetration;
+		float before = m_Durability;
+		ApplyDurabilityDamage(blocked ? blockDamage : penetrationDamage);
+
+		if (m_LogArmor)
+		{
+			Debug.Log(
+				$"[Броня] {name} | осколки | зона={FormatBodyPart(_bodyPart)} | " +
+				$"результат={(blocked ? "БЛОК" : "ПРОБИТИЕ")} | прочность {before:F0}->{m_Durability:F0} | {Condition}",
+				this);
+		}
+
+		return blocked
+			? ArmorMitigationResult.Blocked
+			: ArmorMitigationResult.Penetrated;
+	}
+
 	public float GetWeightKg()
 	{
 		return m_ArmorType switch
@@ -158,18 +205,6 @@ public sealed class UnitArmor : MonoBehaviour
 			UnitArmorType.Heavy => UnitArmorCombatDesign.HeavyArmorWeightKg,
 			_ => 0f
 		};
-	}
-
-	public bool TryMitigateFragmentExplosive(BodyPartType _bodyPart, DamageSourceType _source)
-	{
-		if (m_ArmorType != UnitArmorType.Heavy || IsDestroyed)
-			return false;
-		if (_source != DamageSourceType.Fragment && _source != DamageSourceType.Explosive)
-			return false;
-		if (_bodyPart != BodyPartType.Chest && _bodyPart != BodyPartType.Neck && _bodyPart != BodyPartType.Abdomen)
-			return false;
-
-		return UnityEngine.Random.value < UnitArmorCombatDesign.HeavyFragmentExplosiveBlockChance;
 	}
 	#endregion
 
@@ -226,8 +261,15 @@ public sealed class UnitArmor : MonoBehaviour
 		if (_damage <= 0f)
 			return;
 
+		float before = m_Durability;
 		m_Durability = Mathf.Max(0f, m_Durability - _damage);
-		NotifyChanged();
+		if (Mathf.Approximately(before, m_Durability))
+			return;
+
+		if (m_BatchDepth > 0)
+			m_BatchDirty = true;
+		else
+			NotifyChanged();
 	}
 
 	private void NotifyChanged()

@@ -252,7 +252,7 @@ public sealed class UnitFallenDragController : MonoBehaviour
 
 	private bool IsDraggerOperational()
 	{
-		if (m_Consciousness != null && !m_Consciousness.IsConscious)
+		if (m_Consciousness != null && !m_Consciousness.CanAct)
 			return false;
 		if (m_Health != null && m_Health.IsDead)
 			return false;

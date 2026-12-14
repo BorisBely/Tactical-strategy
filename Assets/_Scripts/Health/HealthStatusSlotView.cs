@@ -1,4 +1,4 @@
-using TMPro;
+﻿using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -160,13 +160,13 @@ public sealed class HealthStatusSlotView : MonoBehaviour
 	{
 		if (m_StatusText != null)
 		{
-			m_StatusText.text = m_HasEntry ? m_Data.GetLocalizedStatusText() : string.Empty;
+			m_StatusText.text = m_HasEntry ? BuildStatusTitle() : string.Empty;
 			m_StatusText.color = ResolveTextColor();
 		}
 
 		if (m_ConditionText != null)
 		{
-			string conditionText = m_HasEntry ? m_Data.GetLocalizedConditionText() : string.Empty;
+			string conditionText = m_HasEntry ? BuildConditionLine() : string.Empty;
 			m_ConditionText.text = conditionText;
 			m_ConditionText.color = ResolveTextColor();
 			m_ConditionText.gameObject.SetActive(!string.IsNullOrWhiteSpace(conditionText));
@@ -176,6 +176,26 @@ public sealed class HealthStatusSlotView : MonoBehaviour
 			m_OccupiedRoot.SetActive(m_HasEntry);
 		if (m_EmptyRoot != null)
 			m_EmptyRoot.SetActive(!m_HasEntry);
+	}
+
+	private string BuildStatusTitle()
+	{
+		string status = m_Data.GetLocalizedStatusText();
+		if (m_Data.BodyPart == BodyPartType.Unknown)
+			return status;
+
+		return status + " · " + BodyPartTypeUtility.GetDisplayName(m_Data.BodyPart);
+	}
+
+	private string BuildConditionLine()
+	{
+		string severity = m_Data.GetLocalizedSeverityText();
+		string condition = m_Data.GetLocalizedConditionText();
+		if (string.IsNullOrWhiteSpace(condition))
+			return severity;
+		if (string.IsNullOrWhiteSpace(severity))
+			return condition;
+		return condition + " · " + severity;
 	}
 
 	private Color ResolveTextColor()
@@ -213,6 +233,9 @@ public struct HealthStatusEntryData
 	public int InjuryIndex;
 	public bool IsStabilized;
 	public float AccumulatedLethalPressure;
+	public BodyPartType BodyPart;
+	public WoundSeverity Severity;
+	public int PelletHits;
 
 	public bool IsEmpty => string.IsNullOrWhiteSpace(StatusDisplayName) && string.IsNullOrWhiteSpace(StatusLocalizationKey);
 
@@ -230,6 +253,19 @@ public struct HealthStatusEntryData
 			return LocalizationManager.Get(ConditionLocalizationKey, ConditionDisplayName);
 
 		return ConditionDisplayName;
+	}
+
+	public string GetLocalizedSeverityText()
+	{
+		switch (Severity)
+		{
+			case WoundSeverity.Graze:
+				return LocalizationManager.Get("health.severity.graze", "Касательное");
+			case WoundSeverity.Severe:
+				return LocalizationManager.Get("health.severity.severe", "Тяжёлое");
+			default:
+				return LocalizationManager.Get("health.severity.normal", "Обычное");
+		}
 	}
 
 	public string GetLocalizedDescriptionText()
@@ -289,3 +325,4 @@ public struct HealthStatusEntryData
 		};
 	}
 }
+

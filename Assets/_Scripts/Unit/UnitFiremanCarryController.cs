@@ -381,7 +381,7 @@ public sealed class UnitFiremanCarryController : MonoBehaviour
 
 			return Fail("carrier is dead", out _failureReason);
 
-		if (m_Consciousness != null && !m_Consciousness.IsConscious)
+		if (m_Consciousness != null && !m_Consciousness.CanAct)
 
 			return Fail("carrier is unconscious", out _failureReason);
 

@@ -1515,7 +1515,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (UnitFallenStateUtility.IsFallenOrDead(this))
 			LogRouteDebugEvent($"MOVE_ORDER_BLOCKED fallen dest={FormatRoutePoint(_worldPosition)}");
 #endif
-		IssueRouteMoveOrder(_worldPosition, _moveTier, _continuous: false, _groupStaggerDelaySeconds);
+		IssueRouteMoveOrder(_worldPosition, DowngradeTierForInjury(_moveTier), _continuous: false, _groupStaggerDelaySeconds);
 	}
 
 	public void BeginActiveRouteMovement(UnitClickToMove.MoveTier _moveTier)
@@ -1523,6 +1523,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (!m_HasActiveDestination || m_Waypoints.Count == 0)
 			return;
 
+		_moveTier = DowngradeTierForInjury(_moveTier);
 		m_ActiveMoveTier = _moveTier;
 		m_ActiveRouteStance = ResolveDefaultRouteStance(_moveTier);
 		IssueMoveOrderForCurrentWaypoint(m_Waypoints[0], _moveTier);
@@ -1550,10 +1551,28 @@ public sealed class RtsUnitMember : MonoBehaviour
 			_groupStaggerDelaySeconds);
 	}
 
+	private UnitClickToMove.MoveTier DowngradeTierForInjury(UnitClickToMove.MoveTier _tier)
+	{
+		if (_tier == UnitClickToMove.MoveTier.Walk)
+			return _tier;
+
+		if (m_Health == null)
+			m_Health = GetComponentInChildren<UnitHealth>(true);
+		if (m_Health == null || !m_Health.HasInjuries)
+			return _tier;
+
+		UnitInjuryEffectsController effects = GetComponent<UnitInjuryEffectsController>();
+		if (effects != null && effects.CurrentEffects.NoSprint)
+			return UnitClickToMove.MoveTier.Walk;
+
+		return _tier;
+	}
+
 	private UnitClickToMove.MoveTier ResolveScheduledNavTier(
 		Vector3 _destination,
 		UnitClickToMove.MoveTier _requestedTier)
 	{
+		_requestedTier = DowngradeTierForInjury(_requestedTier);
 		if (!m_HasActiveDestination || m_Waypoints.Count == 0)
 			return _requestedTier;
 		if (!IsNearDestination(m_Waypoints[0], _destination, 0.75f))
@@ -1573,6 +1592,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		UnitClickToMove.MoveTier _moveTier,
 		bool _continuous)
 	{
+		_moveTier = DowngradeTierForInjury(_moveTier);
 		VehicleBoardController.NotifyUnitMoveOrderIssued(this, _worldPosition);
 
 		UnitSelfStabilizationController selfStabilization = ResolveSelfStabilizationController();

@@ -231,6 +231,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	private float m_TargetAgentSpeed;
 	public float FormationSpeedMultiplier = 1f;
 	public float StaminaSpeedMultiplier = 1f;
+	[System.NonSerialized] public float InjurySpeedMultiplier = 1f;
+	[System.NonSerialized] public bool InjuryBlocksFastMove;
 	[System.NonSerialized] public float? OverrideFacingAngle;
 	private float m_AlertFacingAngle;
 	private float m_AlertFacingUntilTime;
@@ -436,9 +438,33 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	{
 		if (_moveTier == MoveTier.Walk)
 			return MoveTier.Walk;
+		if (InjuryBlocksFastMove)
+			return MoveTier.Walk;
 		if (m_ReadyHands != null && m_ReadyHands.IsFastMoveBlockedByExhaustion)
 			return MoveTier.Walk;
 		return _moveTier;
+	}
+
+	public void SetInjuryMovement(bool _blocksFastMove, float _speedMultiplier)
+	{
+		float speed = Mathf.Max(0.01f, _speedMultiplier);
+		bool blockChanged = InjuryBlocksFastMove != _blocksFastMove;
+		bool speedChanged = !Mathf.Approximately(InjurySpeedMultiplier, speed);
+		InjuryBlocksFastMove = _blocksFastMove;
+		InjurySpeedMultiplier = speed;
+		if (!blockChanged && !speedChanged)
+			return;
+
+		if (_blocksFastMove &&
+		    (m_Mode == MoveTier.Run || m_Mode == MoveTier.Sprint ||
+		     (m_HasPendingNavOrder && m_PendingNavOverridesMode &&
+		      (m_PendingNavMode == MoveTier.Run || m_PendingNavMode == MoveTier.Sprint))))
+		{
+			ForceWalkMoveMode(FastMoveExitReason.Life);
+		}
+
+		if (m_Agent != null)
+			ApplyTierSpeed();
 	}
 
 	private void ApplyFastMoveReadyForTier(MoveTier _moveTier)
@@ -1500,7 +1526,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 		m_TargetAgentSpeed = ResolveCurrentCruiseSpeed();
 
-		float target = Mathf.Max(0.01f, m_TargetAgentSpeed * FormationSpeedMultiplier * StaminaSpeedMultiplier);
+		float target = Mathf.Max(
+			0.01f,
+			m_TargetAgentSpeed * FormationSpeedMultiplier * StaminaSpeedMultiplier * InjurySpeedMultiplier);
 
 		if (m_AgentSpeedSmoothSeconds <= 0.0001f)
 		{
@@ -2545,7 +2573,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	private bool IsConscious()
 	{
 		UnitConsciousness consciousness = ResolveComponent(ref m_Consciousness);
-		return consciousness == null || consciousness.IsConscious;
+		return consciousness == null || consciousness.CanAct;
 	}
 
 	private bool IsHealingBlocked()

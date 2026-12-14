@@ -114,6 +114,10 @@ public sealed class UnitBodyHitZone : MonoBehaviour
 	[SerializeField, Min(0f)] private float m_MinDamageForConditionEffect = 1f;
 	#endregion
 
+	#region Private Fields
+	private DamageableTarget m_OwnerTarget;
+	#endregion
+
 	#region Public Properties
 	public BodyPartType BodyPart => m_BodyPart;
 	public CombatBodyZone Zone => m_BodyPart != BodyPartType.Unknown
@@ -121,9 +125,28 @@ public sealed class UnitBodyHitZone : MonoBehaviour
 		: m_LegacyZone;
 	public float DamageMultiplier => m_DamageMultiplier;
 	public bool IncludeInVision => m_IncludeInVision;
+	public DamageableTarget OwnerTarget
+	{
+		get
+		{
+			if (m_OwnerTarget == null)
+				m_OwnerTarget = GetComponentInParent<DamageableTarget>();
+			return m_OwnerTarget;
+		}
+	}
 	#endregion
 
 	#region Unity Lifecycle
+	private void Awake()
+	{
+		m_OwnerTarget = GetComponentInParent<DamageableTarget>();
+	}
+
+	public void NotifyTargetCached(DamageableTarget _target)
+	{
+		m_OwnerTarget = _target;
+	}
+
 #if UNITY_EDITOR
 	private void OnValidate()
 	{
@@ -138,17 +161,12 @@ public sealed class UnitBodyHitZone : MonoBehaviour
 	#endregion
 
 	#region Public Methods
+	/// <summary>
+	/// Deprecated: постоянные флаги состояния теперь приходят только из <see cref="UnitInjuryEffectsController"/>.
+	/// </summary>
+	[System.Obsolete("Injury effects are owned by UnitInjuryEffectsController; this method no longer sets permanent flags.")]
 	public void ApplyConditionEffects(UnitCombatCondition _condition, float _appliedDamage)
 	{
-		if (_condition == null || _appliedDamage < m_MinDamageForConditionEffect)
-			return;
-
-		if (m_MarksArmsWounded)
-			_condition.SetArmsWounded(true);
-		if (m_MarksLegsWounded)
-			_condition.SetLegsWounded(true);
-		if (m_MarksHeavyPain)
-			_condition.SetHeavyPain(true);
 	}
 	#endregion
 }

@@ -128,6 +128,7 @@ public sealed class HealthContractTests
 	{
 		InjuryUiEntry neck = InjuryRollTable.Roll(BodyPartType.Neck, DamageSourceType.Bullet);
 		Assert.That(neck.StatusLocalizationKey, Is.EqualTo("health.injury.neck_bleeding"));
+		Assert.That(neck.Source, Is.EqualTo(DamageSourceType.Bullet));
 
 		InjuryUiEntry abdomen = InjuryRollTable.Roll(BodyPartType.Abdomen, DamageSourceType.Bullet);
 		Assert.That(abdomen.StatusLocalizationKey, Is.EqualTo("health.injury.internal_bleeding"));
@@ -147,6 +148,7 @@ public sealed class HealthContractTests
 	public void InjuryRoll_BluntSource_UsesBluntTable()
 	{
 		InjuryUiEntry blunt = InjuryRollTable.Roll(BodyPartType.Chest, DamageSourceType.Blunt);
+		Assert.That(blunt.Source, Is.EqualTo(DamageSourceType.Blunt));
 		Assert.That(blunt.StatusLocalizationKey, Is.EqualTo("health.injury.vehicle_bruise")
 			.Or.EqualTo("health.injury.vehicle_soft_tissue"));
 

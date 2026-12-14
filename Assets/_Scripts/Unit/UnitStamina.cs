@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -64,11 +64,17 @@ public class UnitStamina : MonoBehaviour
 	private float m_BaseRotateSpeed = 6f;
 	private float m_RankReduction;
 	private float m_TickAccumulator;
+	private float m_InjuryCapacityMultiplier = 1f;
+	private float m_InjuryDrainMultiplier = 1f;
+	private float m_InjuryRecoveryMultiplier = 1f;
 	#endregion
 
 	#region Public Properties
 	public float Stamina => m_Stamina;
-	public float StaminaRatio => m_Stamina / MaxStamina;
+	public float EffectiveMaxStamina => MaxStamina * m_InjuryCapacityMultiplier;
+	public float EffectiveDrainMultiplier => m_InjuryDrainMultiplier;
+	public float EffectiveRecoveryMultiplier => m_InjuryRecoveryMultiplier;
+	public float StaminaRatio => EffectiveMaxStamina > 0.0001f ? m_Stamina / EffectiveMaxStamina : 0f;
 	public bool IsExhausted => m_Stamina <= 0f;
 	#endregion
 
@@ -153,6 +159,24 @@ public class UnitStamina : MonoBehaviour
 	#endregion
 
 	#region Public Methods
+	public void SetInjuryModifiers(float _capacityMultiplier, float _drainMultiplier, float _recoveryMultiplier)
+	{
+		float capacity = Mathf.Max(0.01f, _capacityMultiplier);
+		float drain = Mathf.Max(0.01f, _drainMultiplier);
+		float recovery = Mathf.Max(0.01f, _recoveryMultiplier);
+		if (Mathf.Approximately(capacity, m_InjuryCapacityMultiplier) &&
+		    Mathf.Approximately(drain, m_InjuryDrainMultiplier) &&
+		    Mathf.Approximately(recovery, m_InjuryRecoveryMultiplier))
+			return;
+
+		m_InjuryCapacityMultiplier = capacity;
+		m_InjuryDrainMultiplier = drain;
+		m_InjuryRecoveryMultiplier = recovery;
+		float effectiveMax = EffectiveMaxStamina;
+		if (m_Stamina > effectiveMax)
+			m_Stamina = effectiveMax;
+	}
+
 	public string GetLocalizedStaminaStatus()
 	{
 		float ratio = StaminaRatio;
@@ -190,7 +214,8 @@ public class UnitStamina : MonoBehaviour
 	private void DrainStamina(float _dt)
 	{
 		m_LoadRatio = GetEffectiveLoadRatio();
-		m_CurrentDrainRate = m_LoadRatio <= LoadLight ? DrainLight : m_LoadRatio <= LoadHeavy ? DrainMedium : DrainHeavy;
+		float baseDrain = m_LoadRatio <= LoadLight ? DrainLight : m_LoadRatio <= LoadHeavy ? DrainMedium : DrainHeavy;
+		m_CurrentDrainRate = baseDrain * m_InjuryDrainMultiplier;
 		m_Stamina = Mathf.Max(0f, m_Stamina - m_CurrentDrainRate * _dt);
 
 		if (m_Stamina <= 0f && !m_ForceWalkActive)
@@ -201,8 +226,8 @@ public class UnitStamina : MonoBehaviour
 
 	private void RecoverStamina(float _dt)
 	{
-		m_CurrentRecoveryRate = GetRecoveryRate();
-		m_Stamina = Mathf.Min(MaxStamina, m_Stamina + m_CurrentRecoveryRate * _dt);
+		m_CurrentRecoveryRate = GetRecoveryRate() * m_InjuryRecoveryMultiplier;
+		m_Stamina = Mathf.Min(EffectiveMaxStamina, m_Stamina + m_CurrentRecoveryRate * _dt);
 
 		if (m_Stamina > ExhaustedRecoveryThreshold && m_ForceWalkActive)
 			ClearForceWalk();
@@ -319,3 +344,4 @@ public class UnitStamina : MonoBehaviour
 	}
 	#endregion
 }
+

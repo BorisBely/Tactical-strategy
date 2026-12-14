@@ -1420,7 +1420,7 @@ public sealed class VehicleBoardController : MonoBehaviour
 		UnitConsciousness consciousness = _unit != null
 			? _unit.GetComponentInChildren<UnitConsciousness>(true)
 			: null;
-		return consciousness != null && !consciousness.IsConscious;
+		return consciousness != null && !consciousness.CanAct;
 	}
 
 	private static float HorizontalDistance(Vector3 _a, Vector3 _b)

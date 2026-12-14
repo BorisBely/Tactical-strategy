@@ -1580,7 +1580,7 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 
 	private bool IsConscious()
 	{
-		return m_Consciousness == null || m_Consciousness.IsConscious;
+		return m_Consciousness == null || m_Consciousness.CanAct;
 	}
 
 	private void TrySyncEngagementTarget()

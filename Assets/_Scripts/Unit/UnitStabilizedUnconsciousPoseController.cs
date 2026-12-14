@@ -347,7 +347,7 @@ public sealed class UnitStabilizedUnconsciousPoseController : MonoBehaviour
 		m_SmoothedLayerWeight = 0f;
 		m_DebugLayerWeight = 0f;
 
-		bool shouldRagdoll = m_Consciousness != null && !m_Consciousness.IsConscious;
+		bool shouldRagdoll = m_Consciousness != null && !m_Consciousness.CanAct;
 		if (shouldRagdoll && m_RagdollController != null && !m_RagdollController.IsRagdollActive)
 			m_RagdollController.SetRagdollActive(true);
 		else if (!shouldRagdoll)
@@ -666,7 +666,7 @@ public sealed class UnitStabilizedUnconsciousPoseController : MonoBehaviour
 		// Бессознательный / ragdoll — агент должен остаться выключенным.
 		if (m_RagdollController != null && m_RagdollController.IsRagdollActive)
 			return;
-		if (m_Consciousness != null && !m_Consciousness.IsConscious)
+		if (m_Consciousness != null && !m_Consciousness.CanAct)
 			return;
 
 		m_NavMeshAgent.enabled = true;

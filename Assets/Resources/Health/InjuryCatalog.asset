@@ -1,0 +1,1009 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: acea34e821700e248ba83ed22f94f433, type: 3}
+  m_Name: InjuryCatalog
+  m_EditorClassIdentifier: _Scripts::InjuryCatalog
+  m_Injuries:
+  - Id: health.injury.head_wound
+    StatusKey: health.injury.head_wound
+    ConditionKey: health.condition.moderate_bleeding
+    DescriptionKey: health.injury.head_wound.desc
+    AllowedBodyParts: 01000000
+    BaseSortPriority: 15
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.22
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 1
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 1
+    MedkitCost: 45
+    HealCycles: 6
+    MovementSpeedMultiplier: 1
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 1
+    AimTimeMultiplier: 1.2
+    DispersionMultiplier: 1.2
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.concussion
+    StatusKey: health.injury.concussion
+    ConditionKey: health.condition.internal
+    RequiresEvacuation: 1
+    DescriptionKey: health.injury.concussion.desc
+    AllowedBodyParts: 01000000
+    BaseSortPriority: 20
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 1
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 1
+    MedkitCost: 55
+    HealCycles: 5
+    MovementSpeedMultiplier: 1
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 1
+    StabilizedNoSprint: 0
+    HeavyPain: 1
+    AimTimeMultiplier: 1.3
+    DispersionMultiplier: 1.25
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.neck_bleeding
+    StatusKey: health.injury.neck_bleeding
+    ConditionKey: health.condition.moderate_bleeding
+    DescriptionKey: health.injury.neck_bleeding.desc
+    AllowedBodyParts: 02000000
+    BaseSortPriority: 10
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.75
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 1
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 1
+    MedkitCost: 120
+    HealCycles: 6
+    MovementSpeedMultiplier: 1
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 1
+    AimTimeMultiplier: 1.15
+    DispersionMultiplier: 1.15
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.lung_damage
+    StatusKey: health.injury.lung_damage
+    ConditionKey: health.condition.internal
+    RequiresEvacuation: 1
+    DescriptionKey: health.injury.lung_damage.desc
+    AllowedBodyParts: 03000000
+    BaseSortPriority: 20
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.55
+    StabilizedLethalPressurePerSecond: 0.073
+    InstantUnconscious: 1
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 1
+    MedkitCost: 85
+    HealCycles: 5
+    MovementSpeedMultiplier: 1
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 1
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 0.7
+    StaminaDrainMultiplier: 1.3
+    StaminaRecoveryMultiplier: 0.6
+  - Id: health.injury.chest_bleeding
+    StatusKey: health.injury.chest_bleeding
+    ConditionKey: health.condition.moderate_bleeding
+    DescriptionKey: health.injury.chest_bleeding.desc
+    AllowedBodyParts: 03000000
+    BaseSortPriority: 30
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.3
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 0
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 0
+    MedkitCost: 65
+    HealCycles: 4
+    MovementSpeedMultiplier: 1
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 0
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.internal_bleeding
+    StatusKey: health.injury.internal_bleeding
+    ConditionKey: health.condition.internal
+    RequiresEvacuation: 1
+    DescriptionKey: health.injury.internal_bleeding.desc
+    AllowedBodyParts: 04000000
+    BaseSortPriority: 15
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.4
+    StabilizedLethalPressurePerSecond: 0.054
+    InstantUnconscious: 1
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 1
+    MedkitCost: 95
+    HealCycles: 6
+    MovementSpeedMultiplier: 1
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 1
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.left_arm_bleeding
+    StatusKey: health.injury.left_arm_bleeding
+    ConditionKey: health.condition.moderate_bleeding
+    DescriptionKey: health.injury.left_arm_bleeding.desc
+    AllowedBodyParts: 05000000
+    BaseSortPriority: 40
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.12
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 0
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 0
+    MedkitCost: 35
+    HealCycles: 3
+    MovementSpeedMultiplier: 1
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 0
+    AimTimeMultiplier: 1.25
+    DispersionMultiplier: 1.25
+    ReloadSpeedMultiplier: 1.25
+    RecoilAddedMultiplier: 1.15
+    RecoilRecoveryMultiplier: 0.9
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.arm_bleeding
+    StatusKey: health.injury.arm_bleeding
+    ConditionKey: health.condition.moderate_bleeding
+    DescriptionKey: health.injury.arm_bleeding.desc
+    AllowedBodyParts: 06000000
+    BaseSortPriority: 40
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.12
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 0
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 0
+    MedkitCost: 35
+    HealCycles: 3
+    MovementSpeedMultiplier: 1
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 0
+    AimTimeMultiplier: 1.25
+    DispersionMultiplier: 1.25
+    ReloadSpeedMultiplier: 1.25
+    RecoilAddedMultiplier: 1.15
+    RecoilRecoveryMultiplier: 0.9
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.left_leg_bleeding
+    StatusKey: health.injury.left_leg_bleeding
+    ConditionKey: health.condition.moderate_bleeding
+    DescriptionKey: health.injury.left_leg_bleeding.desc
+    AllowedBodyParts: 07000000
+    BaseSortPriority: 35
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.14
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 0
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 0
+    MedkitCost: 40
+    HealCycles: 3
+    MovementSpeedMultiplier: 0.9
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 0
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.right_leg_bleeding
+    StatusKey: health.injury.right_leg_bleeding
+    ConditionKey: health.condition.moderate_bleeding
+    DescriptionKey: health.injury.right_leg_bleeding.desc
+    AllowedBodyParts: 08000000
+    BaseSortPriority: 35
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.14
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 0
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 0
+    MedkitCost: 40
+    HealCycles: 3
+    MovementSpeedMultiplier: 0.9
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 0
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.leg_fracture
+    StatusKey: health.injury.leg_fracture
+    ConditionKey: health.condition.fracture
+    DescriptionKey: health.injury.leg_fracture.desc
+    AllowedBodyParts: 07000000
+    BaseSortPriority: 30
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 0
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 0
+    MedkitCost: 70
+    HealCycles: 4
+    MovementSpeedMultiplier: 0.5
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 1
+    StabilizedNoSprint: 1
+    HeavyPain: 0
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.right_leg_fracture
+    StatusKey: health.injury.right_leg_fracture
+    ConditionKey: health.condition.fracture
+    DescriptionKey: health.injury.right_leg_fracture.desc
+    AllowedBodyParts: 08000000
+    BaseSortPriority: 30
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 0
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 0
+    MedkitCost: 70
+    HealCycles: 4
+    MovementSpeedMultiplier: 0.5
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 1
+    StabilizedNoSprint: 1
+    HeavyPain: 0
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.generic_wound
+    StatusKey: health.injury.generic_wound
+    ConditionKey: health.condition.moderate_bleeding
+    DescriptionKey: health.injury.generic_wound.desc
+    AllowedBodyParts: 0100000002000000030000000400000005000000060000000700000008000000
+    BaseSortPriority: 50
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.1
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 0
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 0
+    MedkitCost: 25
+    HealCycles: 3
+    MovementSpeedMultiplier: 0.9
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 0
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.graze
+    StatusKey: health.injury.graze
+    ConditionKey: health.condition.graze
+    DescriptionKey: health.injury.graze.desc
+    AllowedBodyParts: 0100000002000000030000000400000005000000060000000700000008000000
+    BaseSortPriority: 60
+    DefaultSeverity: 0
+    LethalPressurePerSecond: 0.06
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 0
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 0
+    MedkitCost: 15
+    HealCycles: 3
+    MovementSpeedMultiplier: 1
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 0
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.vehicle_bruise
+    StatusKey: health.injury.vehicle_bruise
+    ConditionKey: health.condition.bruise
+    DescriptionKey: health.injury.vehicle_bruise.desc
+    AllowedBodyParts: 0100000002000000030000000400000005000000060000000700000008000000
+    BaseSortPriority: 48
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.08
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 0
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 0
+    MedkitCost: 20
+    HealCycles: 3
+    MovementSpeedMultiplier: 1
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 0
+    AimTimeMultiplier: 1.1
+    DispersionMultiplier: 1.1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.vehicle_soft_tissue
+    StatusKey: health.injury.vehicle_soft_tissue
+    ConditionKey: health.condition.bruise
+    DescriptionKey: health.injury.vehicle_soft_tissue.desc
+    AllowedBodyParts: 0100000002000000030000000400000005000000060000000700000008000000
+    BaseSortPriority: 40
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.12
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 0
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 0
+    MedkitCost: 30
+    HealCycles: 3
+    MovementSpeedMultiplier: 0.9
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 0
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.vehicle_limb_sprain
+    StatusKey: health.injury.vehicle_limb_sprain
+    ConditionKey: health.condition.sprain
+    DescriptionKey: health.injury.vehicle_limb_sprain.desc
+    AllowedBodyParts: 05000000060000000700000008000000
+    BaseSortPriority: 42
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.08
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 0
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 0
+    MedkitCost: 35
+    HealCycles: 3
+    MovementSpeedMultiplier: 0.75
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 1
+    StabilizedNoSprint: 0
+    HeavyPain: 0
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.vehicle_impact_trauma
+    StatusKey: health.injury.vehicle_impact_trauma
+    ConditionKey: health.condition.internal
+    RequiresEvacuation: 1
+    DescriptionKey: health.injury.vehicle_impact_trauma.desc
+    AllowedBodyParts: 0100000002000000030000000400000005000000060000000700000008000000
+    BaseSortPriority: 10
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.7
+    StabilizedLethalPressurePerSecond: 0.117328346
+    InstantUnconscious: 1
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 1
+    MedkitCost: 75
+    HealCycles: 6
+    MovementSpeedMultiplier: 0.85
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 1
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.vehicle_crush_chest
+    StatusKey: health.injury.vehicle_crush_chest
+    ConditionKey: health.condition.internal
+    RequiresEvacuation: 1
+    DescriptionKey: health.injury.vehicle_crush_chest.desc
+    AllowedBodyParts: 0300000004000000
+    BaseSortPriority: 10
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.7
+    StabilizedLethalPressurePerSecond: 0.117328346
+    InstantUnconscious: 1
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 1
+    MedkitCost: 90
+    HealCycles: 6
+    MovementSpeedMultiplier: 1
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 1
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 0.75
+    StaminaDrainMultiplier: 1.2
+    StaminaRecoveryMultiplier: 0.65
+  - Id: health.injury.vehicle_polytrauma
+    StatusKey: health.injury.vehicle_polytrauma
+    ConditionKey: health.condition.internal
+    RequiresEvacuation: 1
+    DescriptionKey: health.injury.vehicle_polytrauma.desc
+    AllowedBodyParts: 0100000002000000030000000400000005000000060000000700000008000000
+    BaseSortPriority: 8
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.7
+    StabilizedLethalPressurePerSecond: 0.117328346
+    InstantUnconscious: 1
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 1
+    MedkitCost: 100
+    HealCycles: 6
+    MovementSpeedMultiplier: 0.8
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 1
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 0.7
+    StaminaDrainMultiplier: 1.3
+    StaminaRecoveryMultiplier: 0.6
+  - Id: health.injury.blast_polytrauma
+    StatusKey: health.injury.blast_polytrauma
+    ConditionKey: health.condition.internal
+    RequiresEvacuation: 1
+    DescriptionKey: health.injury.blast_polytrauma.desc
+    AllowedBodyParts: 0100000002000000030000000400000005000000060000000700000008000000
+    BaseSortPriority: 5
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 1
+    StabilizedLethalPressurePerSecond: 0.2
+    InstantUnconscious: 1
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 1
+    MedkitCost: 130
+    HealCycles: 6
+    MovementSpeedMultiplier: 0.8
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 1
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 0.7
+    StaminaDrainMultiplier: 1.3
+    StaminaRecoveryMultiplier: 0.6
+  - Id: health.injury.blast_lung
+    StatusKey: health.injury.blast_lung
+    ConditionKey: health.condition.internal
+    RequiresEvacuation: 1
+    DescriptionKey: health.injury.blast_lung.desc
+    AllowedBodyParts: 0100000002000000030000000400000005000000060000000700000008000000
+    BaseSortPriority: 8
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.8
+    StabilizedLethalPressurePerSecond: 0.16
+    InstantUnconscious: 1
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 1
+    MedkitCost: 110
+    HealCycles: 5
+    MovementSpeedMultiplier: 1
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 0
+    StabilizedNoSprint: 0
+    HeavyPain: 1
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 0.7
+    StaminaDrainMultiplier: 1.3
+    StaminaRecoveryMultiplier: 0.6
+  - Id: health.injury.blast_concussion
+    StatusKey: health.injury.blast_concussion
+    ConditionKey: health.condition.internal
+    RequiresEvacuation: 1
+    DescriptionKey: health.injury.blast_concussion.desc
+    AllowedBodyParts: 0100000002000000030000000400000005000000060000000700000008000000
+    BaseSortPriority: 12
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 1
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 1
+    MedkitCost: 70
+    HealCycles: 5
+    MovementSpeedMultiplier: 1
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 1
+    StabilizedNoSprint: 0
+    HeavyPain: 1
+    AimTimeMultiplier: 1.3
+    DispersionMultiplier: 1.25
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  - Id: health.injury.blast_limb_trauma
+    StatusKey: health.injury.blast_limb_trauma
+    ConditionKey: health.condition.fracture
+    DescriptionKey: health.injury.blast_limb_trauma.desc
+    AllowedBodyParts: 0700000008000000
+    BaseSortPriority: 15
+    DefaultSeverity: 1
+    LethalPressurePerSecond: 0.3
+    StabilizedLethalPressurePerSecond: 0
+    InstantUnconscious: 0
+    InstantUnconsciousMinimumSeverity: 1
+    BulletInstantUnconsciousMinimumSeverity: 2
+    CountsAsSeriousForDelayedUnconscious: 0
+    MedkitCost: 60
+    HealCycles: 4
+    MovementSpeedMultiplier: 0.7
+    StabilizedMovementSpeedMultiplier: 0
+    NoSprint: 1
+    StabilizedNoSprint: 1
+    HeavyPain: 0
+    AimTimeMultiplier: 1
+    DispersionMultiplier: 1
+    ReloadSpeedMultiplier: 1
+    RecoilAddedMultiplier: 1
+    RecoilRecoveryMultiplier: 1
+    StaminaCapacityMultiplier: 1
+    StaminaDrainMultiplier: 1
+    StaminaRecoveryMultiplier: 1
+  m_RollGroups:
+  - Source: 0
+    BodyPart: 1
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.head_wound
+      Weight: 55
+    - DefinitionId: health.injury.concussion
+      Weight: 45
+  - Source: 0
+    BodyPart: 2
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.neck_bleeding
+      Weight: 100
+  - Source: 0
+    BodyPart: 3
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.lung_damage
+      Weight: 60
+    - DefinitionId: health.injury.chest_bleeding
+      Weight: 40
+  - Source: 0
+    BodyPart: 4
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.internal_bleeding
+      Weight: 100
+  - Source: 0
+    BodyPart: 5
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.left_arm_bleeding
+      Weight: 100
+  - Source: 0
+    BodyPart: 6
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.arm_bleeding
+      Weight: 100
+  - Source: 0
+    BodyPart: 7
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.leg_fracture
+      Weight: 55
+    - DefinitionId: health.injury.left_leg_bleeding
+      Weight: 45
+  - Source: 0
+    BodyPart: 8
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.right_leg_fracture
+      Weight: 55
+    - DefinitionId: health.injury.right_leg_bleeding
+      Weight: 45
+  - Source: 1
+    BodyPart: 1
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.head_wound
+      Weight: 45
+    - DefinitionId: health.injury.concussion
+      Weight: 40
+  - Source: 1
+    BodyPart: 1
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.concussion
+      Weight: 45
+    - DefinitionId: health.injury.head_wound
+      Weight: 55
+  - Source: 1
+    BodyPart: 2
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.neck_bleeding
+      Weight: 100
+  - Source: 1
+    BodyPart: 2
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.neck_bleeding
+      Weight: 100
+  - Source: 1
+    BodyPart: 3
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.chest_bleeding
+      Weight: 55
+    - DefinitionId: health.injury.lung_damage
+      Weight: 35
+  - Source: 1
+    BodyPart: 3
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.lung_damage
+      Weight: 60
+    - DefinitionId: health.injury.chest_bleeding
+      Weight: 50
+  - Source: 1
+    BodyPart: 4
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.internal_bleeding
+      Weight: 100
+  - Source: 1
+    BodyPart: 4
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.internal_bleeding
+      Weight: 100
+  - Source: 1
+    BodyPart: 5
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.left_arm_bleeding
+      Weight: 100
+  - Source: 1
+    BodyPart: 5
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.left_arm_bleeding
+      Weight: 100
+  - Source: 1
+    BodyPart: 6
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.arm_bleeding
+      Weight: 100
+  - Source: 1
+    BodyPart: 6
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.arm_bleeding
+      Weight: 100
+  - Source: 1
+    BodyPart: 7
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.left_leg_bleeding
+      Weight: 60
+    - DefinitionId: health.injury.leg_fracture
+      Weight: 40
+  - Source: 1
+    BodyPart: 7
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.leg_fracture
+      Weight: 55
+    - DefinitionId: health.injury.left_leg_bleeding
+      Weight: 45
+  - Source: 1
+    BodyPart: 8
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.right_leg_bleeding
+      Weight: 60
+    - DefinitionId: health.injury.right_leg_fracture
+      Weight: 40
+  - Source: 1
+    BodyPart: 8
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.right_leg_fracture
+      Weight: 55
+    - DefinitionId: health.injury.right_leg_bleeding
+      Weight: 45
+  - Source: 3
+    BodyPart: 1
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.vehicle_bruise
+      Weight: 60
+    - DefinitionId: health.injury.vehicle_soft_tissue
+      Weight: 40
+  - Source: 3
+    BodyPart: 2
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.vehicle_bruise
+      Weight: 60
+    - DefinitionId: health.injury.vehicle_soft_tissue
+      Weight: 40
+  - Source: 3
+    BodyPart: 5
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.vehicle_limb_sprain
+      Weight: 70
+    - DefinitionId: health.injury.vehicle_bruise
+      Weight: 30
+  - Source: 3
+    BodyPart: 6
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.vehicle_limb_sprain
+      Weight: 70
+    - DefinitionId: health.injury.vehicle_bruise
+      Weight: 30
+  - Source: 3
+    BodyPart: 7
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.vehicle_limb_sprain
+      Weight: 70
+    - DefinitionId: health.injury.vehicle_bruise
+      Weight: 30
+  - Source: 3
+    BodyPart: 8
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.vehicle_limb_sprain
+      Weight: 70
+    - DefinitionId: health.injury.vehicle_bruise
+      Weight: 30
+  - Source: 3
+    BodyPart: 3
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.vehicle_bruise
+      Weight: 50
+    - DefinitionId: health.injury.vehicle_soft_tissue
+      Weight: 50
+  - Source: 3
+    BodyPart: 4
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.vehicle_bruise
+      Weight: 50
+    - DefinitionId: health.injury.vehicle_soft_tissue
+      Weight: 50
+  - Source: 3
+    BodyPart: 0
+    Severe: 0
+    Entries:
+    - DefinitionId: health.injury.vehicle_bruise
+      Weight: 50
+    - DefinitionId: health.injury.vehicle_soft_tissue
+      Weight: 50
+  - Source: 3
+    BodyPart: 1
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.vehicle_impact_trauma
+      Weight: 70
+    - DefinitionId: health.injury.vehicle_polytrauma
+      Weight: 30
+  - Source: 3
+    BodyPart: 2
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.vehicle_impact_trauma
+      Weight: 70
+    - DefinitionId: health.injury.vehicle_polytrauma
+      Weight: 30
+  - Source: 3
+    BodyPart: 3
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.vehicle_crush_chest
+      Weight: 65
+    - DefinitionId: health.injury.vehicle_polytrauma
+      Weight: 35
+  - Source: 3
+    BodyPart: 4
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.vehicle_crush_chest
+      Weight: 65
+    - DefinitionId: health.injury.vehicle_polytrauma
+      Weight: 35
+  - Source: 3
+    BodyPart: 7
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.vehicle_impact_trauma
+      Weight: 55
+    - DefinitionId: health.injury.vehicle_polytrauma
+      Weight: 45
+  - Source: 3
+    BodyPart: 8
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.vehicle_impact_trauma
+      Weight: 55
+    - DefinitionId: health.injury.vehicle_polytrauma
+      Weight: 45
+  - Source: 3
+    BodyPart: 5
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.vehicle_impact_trauma
+      Weight: 55
+    - DefinitionId: health.injury.vehicle_polytrauma
+      Weight: 45
+  - Source: 3
+    BodyPart: 6
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.vehicle_impact_trauma
+      Weight: 55
+    - DefinitionId: health.injury.vehicle_polytrauma
+      Weight: 45
+  - Source: 3
+    BodyPart: 0
+    Severe: 1
+    Entries:
+    - DefinitionId: health.injury.vehicle_impact_trauma
+      Weight: 50
+    - DefinitionId: health.injury.vehicle_polytrauma
+      Weight: 50

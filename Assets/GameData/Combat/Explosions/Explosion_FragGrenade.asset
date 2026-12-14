@@ -53,3 +53,13 @@ MonoBehaviour:
   m_MaxTargets: 64
   m_SuppressionRadiusMeters: 10
   m_SuppressionSeconds: 2.5
+  m_BlastRadiusMeters: 3
+  m_BlastDamageAtCenter: 200
+  m_BlastMinDamage: 0
+  m_BlastNormalThreshold01: 0.2
+  m_BlastSevereThreshold01: 0.75
+  m_VehicleBlastMultiplier: 0.5
+  m_FragmentArmorDamageOnBlock: 6
+  m_FragmentArmorDamageOnPenetration: 3
+  m_TargetLayers: 8129
+  m_WorldOccluderLayers: 577
