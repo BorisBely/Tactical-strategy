@@ -16,9 +16,11 @@ public sealed class RtsCameraRig
 	public float MoveSmoothTime { get; set; } = 0.08f;
 	public float RotationSmoothTime { get; set; } = 0.03f;
 	public float FocusSmoothTime { get; set; } = 0.1f;
+	public float ZoomSmoothTime { get; set; } = 0.08f;
 	public float MinFlightY { get; set; } = 0.2f;
 	public float MaxFlightY { get; set; } = 150f;
 	public float ZoomStep { get; set; } = 6f;
+	public float KeyRotateSpeedDegrees { get; set; } = 90f;
 	public bool ClampHorizontalBounds { get; set; }
 	public Bounds WorldBounds { get; set; }
 
@@ -34,6 +36,8 @@ public sealed class RtsCameraRig
 	#region Private Fields
 	private Vector3 m_CurrentVelocity;
 	private float m_PendingZoom;
+	private Vector3 m_ZoomAnchor;
+	private bool m_HasZoomAnchor;
 	private bool m_FocusTransitionActive;
 	#endregion
 
@@ -47,7 +51,8 @@ public sealed class RtsCameraRig
 		float _boundsPadding,
 		float _minFlightY,
 		float _maxFlightY,
-		float _zoomStep = 6f)
+		float _zoomStep = 6f,
+		float _keyRotateSpeedDegrees = 90f)
 	{
 		MoveSpeed = IsFinite(_moveSpeed) ? Mathf.Max(0f, _moveSpeed) : 25f;
 		FastMoveMultiplier = IsFinite(_fastMoveMultiplier) ? Mathf.Max(1f, _fastMoveMultiplier) : 1f;
@@ -64,16 +69,24 @@ public sealed class RtsCameraRig
 		SpeedScaleMaxAltitude = Mathf.Max(MinFlightY + 0.01f, maxAltitude);
 		BoundsPadding = IsFinite(_boundsPadding) ? Mathf.Max(0f, _boundsPadding) : 0f;
 		ZoomStep = IsFinite(_zoomStep) ? Mathf.Max(0f, _zoomStep) : 6f;
+		KeyRotateSpeedDegrees = IsFinite(_keyRotateSpeedDegrees) ? Mathf.Max(0f, _keyRotateSpeedDegrees) : 90f;
 
 		Position = ClampPosition(Position);
 		TargetPosition = ClampPosition(TargetPosition);
 	}
 
-	public void ConfigureSmoothing(float _moveSmoothTime, float _rotationSmoothTime, float _focusSmoothTime)
+	public void ConfigureSmoothing(
+		float _moveSmoothTime,
+		float _rotationSmoothTime,
+		float _focusSmoothTime,
+		float _zoomSmoothTime = -1f)
 	{
 		MoveSmoothTime = IsFinite(_moveSmoothTime) ? Mathf.Max(0f, _moveSmoothTime) : 0f;
 		RotationSmoothTime = IsFinite(_rotationSmoothTime) ? Mathf.Max(0f, _rotationSmoothTime) : 0f;
 		FocusSmoothTime = IsFinite(_focusSmoothTime) ? Mathf.Max(0f, _focusSmoothTime) : 0f;
+		ZoomSmoothTime = IsFinite(_zoomSmoothTime) && _zoomSmoothTime >= 0f
+			? _zoomSmoothTime
+			: MoveSmoothTime;
 	}
 
 	public void ResetFromView(Vector3 _position, float _yawDegrees, float _pitchDegrees)
@@ -96,6 +109,8 @@ public sealed class RtsCameraRig
 		Mode = RtsCameraMode.Pan;
 		m_CurrentVelocity = Vector3.zero;
 		m_PendingZoom = 0f;
+		m_ZoomAnchor = Vector3.zero;
+		m_HasZoomAnchor = false;
 		m_FocusTransitionActive = false;
 	}
 
@@ -144,6 +159,7 @@ public sealed class RtsCameraRig
 
 		TargetPosition = ClampPosition(targetPosition);
 		m_PendingZoom = 0f;
+		m_HasZoomAnchor = false;
 		m_FocusTransitionActive = true;
 	}
 
@@ -158,6 +174,7 @@ public sealed class RtsCameraRig
 			Mode = mode;
 			m_CurrentVelocity = Vector3.zero;
 			m_PendingZoom = 0f;
+			m_HasZoomAnchor = false;
 		}
 
 		if (Mode == RtsCameraMode.Fly && _input.RotateHeld)
@@ -170,11 +187,29 @@ public sealed class RtsCameraRig
 				c_FlightPitchLimit);
 		}
 
+		if (Mode == RtsCameraMode.Pan && IsFinite(_input.RotateAxis))
+		{
+			float rotateAxis = Mathf.Clamp(_input.RotateAxis, -1f, 1f);
+			if (rotateAxis != 0f)
+			{
+				TargetYawDegrees = Mathf.Repeat(
+					TargetYawDegrees - rotateAxis * KeyRotateSpeedDegrees * _deltaSeconds,
+					360f);
+			}
+		}
+
 		Vector2 move = IsFinite(_input.Move) ? _input.Move : Vector2.zero;
 		if (move.sqrMagnitude > 1f)
 			move.Normalize();
 
 		float scroll = Mode == RtsCameraMode.Pan && IsFinite(_input.Scroll) ? _input.Scroll : 0f;
+		if (scroll != 0f)
+		{
+			m_HasZoomAnchor = _input.ZoomToCursor && IsFinite(_input.ZoomAnchor);
+			if (m_HasZoomAnchor)
+				m_ZoomAnchor = _input.ZoomAnchor;
+		}
+
 		bool hasManualMove = move.sqrMagnitude > 0f;
 		if (hasManualMove || scroll != 0f)
 			m_FocusTransitionActive = false;
@@ -235,27 +270,46 @@ public sealed class RtsCameraRig
 			Vector3 nextPosition = Position;
 			if (Mode == RtsCameraMode.Pan && m_PendingZoom != 0f)
 			{
-				float zoomStep = m_PendingZoom * moveWeight;
+				float zoomWeight = SmoothWeight(_deltaSeconds, ZoomSmoothTime);
+				float zoomStep = m_PendingZoom * zoomWeight;
 				m_PendingZoom -= zoomStep;
 				if (Mathf.Abs(m_PendingZoom) < 0.0001f)
 					m_PendingZoom = 0f;
 
-				Vector3 zoomedPosition = nextPosition + GetForward(YawDegrees, PitchDegrees) * zoomStep;
+				Vector3 forward = GetForward(YawDegrees, PitchDegrees);
+				Vector3 zoomedPosition = nextPosition + forward * zoomStep;
 				if (IsFinite(zoomedPosition))
 				{
+					if (m_HasZoomAnchor && forward.y < -0.01f)
+					{
+						float startHeight = nextPosition.y - m_ZoomAnchor.y;
+						float targetHeight = Mathf.Clamp(zoomedPosition.y, MinFlightY, MaxFlightY) - m_ZoomAnchor.y;
+						if (startHeight > 0.01f && targetHeight > 0f)
+						{
+							float anchorScale = targetHeight / startHeight;
+							zoomedPosition.x = m_ZoomAnchor.x + (nextPosition.x - m_ZoomAnchor.x) * anchorScale;
+							zoomedPosition.y = targetHeight + m_ZoomAnchor.y;
+							zoomedPosition.z = m_ZoomAnchor.z + (nextPosition.z - m_ZoomAnchor.z) * anchorScale;
+						}
+					}
+
 					Vector3 clampedZoom = ClampPosition(zoomedPosition);
 					if (clampedZoom.x != zoomedPosition.x
 						|| clampedZoom.y != zoomedPosition.y
 						|| clampedZoom.z != zoomedPosition.z)
 					{
 						m_PendingZoom = 0f;
+						m_HasZoomAnchor = false;
 					}
 
 					nextPosition = clampedZoom;
+					if (m_PendingZoom == 0f)
+						m_HasZoomAnchor = false;
 				}
 				else
 				{
 					m_PendingZoom = 0f;
+					m_HasZoomAnchor = false;
 				}
 			}
 
@@ -287,6 +341,16 @@ public sealed class RtsCameraRig
 			Mathf.Lerp(PitchDegrees, TargetPitchDegrees, rotationWeight),
 			-c_FlightPitchLimit,
 			c_FlightPitchLimit);
+	}
+
+	/// <summary>Converts native Input System wheel ticks (usually 120) to wheel steps.</summary>
+	public static float NormalizeScroll(float _rawScroll)
+	{
+		if (!IsFinite(_rawScroll))
+			return 0f;
+
+		float normalized = Mathf.Abs(_rawScroll) > 1f ? _rawScroll / 120f : _rawScroll;
+		return Mathf.Clamp(normalized, -4f, 4f);
 	}
 
 	public Vector3 GetCameraPosition()

@@ -600,6 +600,56 @@ public sealed class RtsCameraRigTests
 	}
 
 	[Test]
+	public void NativeMouseScrollIsNormalizedAndClamped()
+	{
+		Assert.That(RtsCameraRig.NormalizeScroll(120f), Is.EqualTo(1f).Within(1e-5f));
+		Assert.That(RtsCameraRig.NormalizeScroll(-240f), Is.EqualTo(-2f).Within(1e-5f));
+		Assert.That(RtsCameraRig.NormalizeScroll(0.5f), Is.EqualTo(0.5f).Within(1e-5f));
+		Assert.That(RtsCameraRig.NormalizeScroll(1200f), Is.EqualTo(4f).Within(1e-5f));
+		Assert.That(RtsCameraRig.NormalizeScroll(float.NaN), Is.EqualTo(0f));
+	}
+
+	[Test]
+	public void CursorZoomKeepsAnchorOnTheSameViewRay()
+	{
+		RtsCameraRig rig = CreateRig();
+		rig.ResetFromView(new Vector3(0f, 30f, 0f), 0f, 30f);
+		Vector3 start = rig.Position;
+		Vector3 anchor = new Vector3(6f, 0f, 10f);
+		Vector3 offsetBefore = start - anchor;
+
+		rig.Apply(new RtsCameraInput
+		{
+			Mode = RtsCameraMode.Pan,
+			Scroll = 1f,
+			ZoomToCursor = true,
+			ZoomAnchor = anchor
+		}, 0.1f);
+
+		Vector3 offsetAfter = rig.Position - anchor;
+		Assert.That(rig.Position.y, Is.LessThan(start.y));
+		Assert.That(offsetAfter.magnitude, Is.LessThan(offsetBefore.magnitude));
+		Assert.That(Vector3.Dot(offsetAfter.normalized, offsetBefore.normalized), Is.GreaterThan(0.9999f));
+		Assert.That(Vector3.Cross(offsetBefore, offsetAfter).magnitude, Is.LessThan(1e-3f));
+	}
+
+	[Test]
+	public void ZoomUsesIndependentSmoothing()
+	{
+		RtsCameraRig rig = CreateRig();
+		rig.ConfigureSmoothing(0f, 0f, 0f, 0.12f);
+		rig.ResetFromView(new Vector3(0f, 30f, 0f), 0f, 30f);
+		Vector3 start = rig.Position;
+		float speedScale = Mathf.Lerp(0.35f, 2f, Mathf.InverseLerp(0.2f, 60f, 30f));
+		float zoomWeight = 1f - Mathf.Exp(-0.016f / 0.12f);
+		float expectedDistance = rig.ZoomStep * speedScale * zoomWeight;
+
+		rig.Apply(new RtsCameraInput { Mode = RtsCameraMode.Pan, Scroll = 1f }, 0.016f);
+
+		Assert.That(Vector3.Distance(start, rig.Position), Is.EqualTo(expectedDistance).Within(1e-4f));
+	}
+
+	[Test]
 	public void PanScrollZoomsAlongViewAndFlyIgnoresScroll()
 	{
 		RtsCameraRig rig = CreateRig();
@@ -776,10 +826,128 @@ public sealed class RtsCameraRigTests
 	}
 
 	[Test]
+	public void PanKeyRotationTurnsYawInPlaceWithoutChangingPitchOrPosition()
+	{
+		RtsCameraRig rig = CreateRig();
+		rig.ResetFromView(new Vector3(3f, 30f, -40f), 0f, 35f);
+		Vector3 start = rig.Position;
+		float pitch = rig.PitchDegrees;
+
+		rig.Apply(new RtsCameraInput { Mode = RtsCameraMode.Pan, RotateAxis = -1f }, 0.5f);
+
+		Assert.That(rig.TargetYawDegrees, Is.EqualTo(45f).Within(1e-3f));
+		Assert.That(rig.YawDegrees, Is.EqualTo(45f).Within(1e-3f));
+		Assert.That(rig.PitchDegrees, Is.EqualTo(pitch).Within(1e-4f));
+		Assert.That(rig.TargetPitchDegrees, Is.EqualTo(pitch).Within(1e-4f));
+		Assert.That(Vector3.Distance(rig.Position, start), Is.LessThan(1e-6f));
+
+		rig.ResetFromView(start, 0f, 35f);
+		rig.Apply(new RtsCameraInput { Mode = RtsCameraMode.Pan, RotateAxis = 1f }, 0.5f);
+
+		Assert.That(rig.TargetYawDegrees, Is.EqualTo(315f).Within(1e-3f));
+		Assert.That(rig.YawDegrees, Is.EqualTo(315f).Within(1e-3f));
+		Assert.That(rig.PitchDegrees, Is.EqualTo(pitch).Within(1e-4f));
+		Assert.That(Vector3.Distance(rig.Position, start), Is.LessThan(1e-6f));
+		AssertFinite(rig);
+	}
+
+	[Test]
+	public void PanKeyRotationWrapsYawAcrossZero()
+	{
+		RtsCameraRig rig = CreateRig();
+		rig.ResetFromView(new Vector3(0f, 30f, 0f), 10f, 20f);
+
+		rig.Apply(new RtsCameraInput { Mode = RtsCameraMode.Pan, RotateAxis = 1f }, 0.2f);
+
+		Assert.That(rig.TargetYawDegrees, Is.EqualTo(352f).Within(1e-3f));
+		Assert.That(rig.YawDegrees, Is.EqualTo(352f).Within(1e-3f));
+
+		rig.Apply(new RtsCameraInput { Mode = RtsCameraMode.Pan, RotateAxis = -1f }, 0.2f);
+
+		Assert.That(rig.YawDegrees, Is.EqualTo(10f).Within(1e-3f));
+	}
+
+	[Test]
+	public void PanKeyRotationUsesConfiguredSpeedAndSmoothing()
+	{
+		RtsCameraRig rig = CreateRig();
+		rig.Configure(25f, 3f, 0.35f, 2f, 60f, 0f, 0.2f, 150f, 6f, 120f);
+		rig.ConfigureSmoothing(0f, 0.05f, 0f);
+		rig.ResetFromView(new Vector3(0f, 30f, 0f), 0f, 0f);
+
+		rig.Apply(new RtsCameraInput { Mode = RtsCameraMode.Pan, RotateAxis = -1f }, 0.05f);
+
+		Assert.That(rig.TargetYawDegrees, Is.EqualTo(6f).Within(1e-3f));
+		Assert.That(rig.YawDegrees, Is.GreaterThan(0f));
+		Assert.That(rig.YawDegrees, Is.LessThan(6f));
+
+		for (int i = 0; i < 120; i++)
+			rig.Apply(new RtsCameraInput { Mode = RtsCameraMode.Pan }, 0.05f);
+
+		Assert.That(rig.YawDegrees, Is.EqualTo(6f).Within(1e-3f));
+		Assert.That(rig.TargetYawDegrees, Is.EqualTo(6f).Within(1e-3f));
+	}
+
+	[Test]
+	public void FlyModeIgnoresKeyRotationAxis()
+	{
+		RtsCameraRig rig = CreateRig();
+		rig.ResetFromView(new Vector3(0f, 30f, 0f), 25f, 30f);
+		Vector3 start = rig.Position;
+
+		rig.Apply(new RtsCameraInput { Mode = RtsCameraMode.Fly, RotateAxis = 1f }, 0.5f);
+
+		Assert.That(rig.YawDegrees, Is.EqualTo(25f).Within(1e-4f));
+		Assert.That(rig.TargetYawDegrees, Is.EqualTo(25f).Within(1e-4f));
+		Assert.That(rig.PitchDegrees, Is.EqualTo(30f).Within(1e-4f));
+		Assert.That(Vector3.Distance(rig.Position, start), Is.LessThan(1e-6f));
+	}
+
+	[Test]
+	public void PanMovementAfterKeyRotationUsesNewYawPlane()
+	{
+		RtsCameraRig rig = CreateRig();
+		rig.ResetFromView(new Vector3(0f, 30f, 0f), 0f, 30f);
+
+		rig.Apply(new RtsCameraInput { Mode = RtsCameraMode.Pan, RotateAxis = -1f }, 1f);
+		Assert.That(rig.YawDegrees, Is.EqualTo(90f).Within(1e-3f));
+
+		Vector3 start = rig.Position;
+		rig.Apply(new RtsCameraInput { Mode = RtsCameraMode.Pan, Move = new Vector2(0f, 1f) }, 0.1f);
+
+		Vector3 delta = rig.Position - start;
+		Assert.That(delta.sqrMagnitude, Is.GreaterThan(0.0001f));
+		Assert.That(Mathf.Abs(delta.y), Is.LessThan(1e-5f));
+		Assert.That(delta.normalized.x, Is.EqualTo(-1f).Within(1e-4f));
+		Assert.That(delta.normalized.z, Is.EqualTo(0f).Within(1e-4f));
+
+		Vector3 beforeZoom = rig.Position;
+		rig.Apply(new RtsCameraInput { Mode = RtsCameraMode.Pan, Scroll = 1f }, 0.1f);
+		Vector3 zoomDelta = rig.Position - beforeZoom;
+		Assert.That(zoomDelta.normalized.x, Is.EqualTo(-Mathf.Cos(30f * Mathf.Deg2Rad)).Within(1e-4f));
+		Assert.That(zoomDelta.normalized.y, Is.EqualTo(-0.5f).Within(1e-4f));
+		Assert.That(zoomDelta.normalized.z, Is.EqualTo(0f).Within(1e-4f));
+	}
+
+	[Test]
+	public void PanKeyRotationIgnoresNonFiniteAxis()
+	{
+		RtsCameraRig rig = CreateRig();
+		rig.ResetFromView(new Vector3(0f, 30f, 0f), 25f, 30f);
+
+		rig.Apply(new RtsCameraInput { Mode = RtsCameraMode.Pan, RotateAxis = float.NaN }, 0.1f);
+		rig.Apply(new RtsCameraInput { Mode = RtsCameraMode.Pan, RotateAxis = float.PositiveInfinity }, 0.1f);
+
+		AssertFinite(rig);
+		Assert.That(rig.YawDegrees, Is.EqualTo(25f).Within(1e-4f));
+		Assert.That(rig.TargetYawDegrees, Is.EqualTo(25f).Within(1e-4f));
+	}
+
+	[Test]
 	public void ConfigureNormalizesRanges()
 	{
 		RtsCameraRig rig = new RtsCameraRig();
-		rig.Configure(-5f, 0.5f, 2f, 1f, 10f, -2f, 150f, 0.2f, -3f);
+		rig.Configure(-5f, 0.5f, 2f, 1f, 10f, -2f, 150f, 0.2f, -3f, -10f);
 
 		Assert.That(rig.MoveSpeed, Is.EqualTo(0f));
 		Assert.That(rig.FastMoveMultiplier, Is.EqualTo(1f));
@@ -790,13 +958,16 @@ public sealed class RtsCameraRigTests
 		Assert.That(rig.SpeedScaleMaxAltitude, Is.GreaterThan(rig.MinFlightY));
 		Assert.That(rig.BoundsPadding, Is.EqualTo(0f));
 		Assert.That(rig.ZoomStep, Is.EqualTo(0f));
+		Assert.That(rig.KeyRotateSpeedDegrees, Is.EqualTo(0f));
 
 		rig.Configure(25f, 3f, 0.35f, 2f, 1f, 0f, 5f, 150f);
 		Assert.That(rig.SpeedScaleMaxAltitude, Is.GreaterThan(rig.MinFlightY));
 		Assert.That(rig.ZoomStep, Is.EqualTo(6f));
+		Assert.That(rig.KeyRotateSpeedDegrees, Is.EqualTo(90f));
 
-		rig.Configure(25f, 3f, 0.35f, 2f, 60f, 0f, 0.2f, 150f, 7.5f);
+		rig.Configure(25f, 3f, 0.35f, 2f, 60f, 0f, 0.2f, 150f, 7.5f, 120f);
 		Assert.That(rig.ZoomStep, Is.EqualTo(7.5f));
+		Assert.That(rig.KeyRotateSpeedDegrees, Is.EqualTo(120f));
 	}
 
 	private static RtsCameraRig CreateRig()

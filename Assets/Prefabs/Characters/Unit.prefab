@@ -10229,6 +10229,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UnitConsciousness
   m_RagdollController: {fileID: 0}
   m_IsConscious: 1
+  m_IsCombatIncapacitated: 0
 --- !u!114 &7912499842099294813
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10243,8 +10244,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UnitConsciousnessRules
   m_Consciousness: {fileID: 0}
   m_UnitHealth: {fileID: 0}
-  m_CriticalSortPriorityThreshold: 10
-  m_SeriousSortPriorityThreshold: 25
   m_SeriousInjuryCountForKnockout: 2
   m_TotalInjuryCountForKnockout: 3
   m_DelayedKnockoutMinSeconds: 8

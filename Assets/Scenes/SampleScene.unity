@@ -5615,24 +5615,26 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RtsSceneFlyCameraController
   m_Camera: {fileID: 330585545}
-  m_MoveSpeed: 25
-  m_FastMoveMultiplier: 3
-  m_LookSensitivity: 0.2
-  m_ZoomStep: 6
-  m_ScrollUnitsPerNotch: 120
-  m_MinSpeedScale: 0.35
-  m_MaxSpeedScale: 2
-  m_SpeedScaleMaxAltitude: 60
-  m_MoveSmoothTime: 0.08
-  m_RotationSmoothTime: 0.03
-  m_FocusSmoothTime: 0.1
+  m_MoveSpeed: 22
+  m_FastMoveMultiplier: 2.5
+  m_LookSensitivity: 0.16
+  m_ZoomStep: 8
+  m_ZoomToCursor: 1
+  m_KeyRotateSpeedDegrees: 80
+  m_MinSpeedScale: 0.45
+  m_MaxSpeedScale: 1.8
+  m_SpeedScaleMaxAltitude: 100
+  m_MoveSmoothTime: 0.09
+  m_RotationSmoothTime: 0.045
+  m_FocusSmoothTime: 0.14
+  m_ZoomSmoothTime: 0.12
   m_ClampHorizontalBounds: 1
   m_WorldBounds:
     m_Center: {x: 162.7, y: 0, z: 196.8}
     m_Extent: {x: 192.5, y: 5, z: 202}
-  m_BoundsPadding: 8
-  m_MinFlightY: 0.2
-  m_MaxFlightY: 150
+  m_BoundsPadding: 12
+  m_MinFlightY: 2
+  m_MaxFlightY: 120
   m_BlockInputOverUi: 1
 --- !u!114 &330585549
 MonoBehaviour:

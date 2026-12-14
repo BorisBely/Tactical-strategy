@@ -790,6 +790,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			return;
 		if (!WasKeyPressedThisFrame(m_ToggleReadyKey))
 			return;
+		if (!HasSelectionPriorityForToggleKey())
+			return;
 
 		if (IsControlHeld())
 		{
@@ -1185,6 +1187,15 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		if (TryGetComponent(out UnitVehicleMountState mount) && mount.IsMounted)
 			return false;
 		return true;
+	}
+
+	private bool HasSelectionPriorityForToggleKey()
+	{
+		RtsUnitSelectionManager selection = RtsUnitSelectionManager.Instance;
+		if (selection == null)
+			return true;
+		RtsUnitMember member = GetComponent<RtsUnitMember>();
+		return member != null && selection.IsUnitSelected(member);
 	}
 
 	private static bool WasKeyPressedThisFrame(Key _key)

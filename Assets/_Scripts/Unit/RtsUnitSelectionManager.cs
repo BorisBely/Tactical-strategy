@@ -308,6 +308,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	#region Public Properties
 	public static RtsUnitSelectionManager Instance => s_Instance;
 	public int SelectedUnitCount => m_SelectedUnits != null ? m_SelectedUnits.Count : 0;
+	public bool HasSelectedUnits => SelectedUnitCount > 0;
+	public bool HasAnySelection => HasSelectedUnits || HasSelectedVehicle;
 	public bool ShouldPinActiveExchangeInventory =>
 		InventoryExchangeController.Instance.IsActive && SelectedUnitCount > 0;
 	public InventoryPanelView GroundPanel => m_GroundPanel;
@@ -505,6 +507,11 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		ClearAllPathInteractions();
 		ClearSelectedVehicle();
 		SetSelection(new List<RtsUnitMember>(0));
+	}
+
+	public bool IsUnitSelected(RtsUnitMember _unit)
+	{
+		return _unit != null && m_SelectedUnits != null && m_SelectedUnits.Contains(_unit);
 	}
 
 	public void CopyValidSelectedUnits(List<RtsUnitMember> _buffer)
@@ -7399,7 +7406,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 		HandleVehicleKeyboardCommands();
 
-		if (m_SelectedUnits.Count == 0)
+		if (!HasSelectedUnits)
 			return;
 
 		if (Keyboard.current.fKey.wasPressedThisFrame && !m_FKeyConsumedThisFrame)
