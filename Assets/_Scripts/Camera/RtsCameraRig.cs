@@ -18,9 +18,11 @@ public sealed class RtsCameraRig
 	public float FocusSmoothTime { get; set; } = 0.1f;
 	public float MinFlightY { get; set; } = 0.2f;
 	public float MaxFlightY { get; set; } = 150f;
+	public float ZoomStep { get; set; } = 6f;
 	public bool ClampHorizontalBounds { get; set; }
 	public Bounds WorldBounds { get; set; }
 
+	public RtsCameraMode Mode { get; private set; } = RtsCameraMode.Pan;
 	public Vector3 Position { get; private set; }
 	public Vector3 TargetPosition { get; private set; }
 	public float YawDegrees { get; private set; }
@@ -31,6 +33,7 @@ public sealed class RtsCameraRig
 
 	#region Private Fields
 	private Vector3 m_CurrentVelocity;
+	private float m_PendingZoom;
 	private bool m_FocusTransitionActive;
 	#endregion
 
@@ -43,7 +46,8 @@ public sealed class RtsCameraRig
 		float _speedScaleMaxAltitude,
 		float _boundsPadding,
 		float _minFlightY,
-		float _maxFlightY)
+		float _maxFlightY,
+		float _zoomStep = 6f)
 	{
 		MoveSpeed = IsFinite(_moveSpeed) ? Mathf.Max(0f, _moveSpeed) : 25f;
 		FastMoveMultiplier = IsFinite(_fastMoveMultiplier) ? Mathf.Max(1f, _fastMoveMultiplier) : 1f;
@@ -59,6 +63,7 @@ public sealed class RtsCameraRig
 		float maxAltitude = IsFinite(_speedScaleMaxAltitude) ? _speedScaleMaxAltitude : MaxFlightY;
 		SpeedScaleMaxAltitude = Mathf.Max(MinFlightY + 0.01f, maxAltitude);
 		BoundsPadding = IsFinite(_boundsPadding) ? Mathf.Max(0f, _boundsPadding) : 0f;
+		ZoomStep = IsFinite(_zoomStep) ? Mathf.Max(0f, _zoomStep) : 6f;
 
 		Position = ClampPosition(Position);
 		TargetPosition = ClampPosition(TargetPosition);
@@ -88,7 +93,9 @@ public sealed class RtsCameraRig
 		TargetYawDegrees = yawDegrees;
 		PitchDegrees = pitchDegrees;
 		TargetPitchDegrees = pitchDegrees;
+		Mode = RtsCameraMode.Pan;
 		m_CurrentVelocity = Vector3.zero;
+		m_PendingZoom = 0f;
 		m_FocusTransitionActive = false;
 	}
 
@@ -136,6 +143,7 @@ public sealed class RtsCameraRig
 		}
 
 		TargetPosition = ClampPosition(targetPosition);
+		m_PendingZoom = 0f;
 		m_FocusTransitionActive = true;
 	}
 
@@ -144,7 +152,15 @@ public sealed class RtsCameraRig
 		if (!IsFinite(_deltaSeconds) || _deltaSeconds <= 0f)
 			return;
 
-		if (_input.RotateHeld)
+		RtsCameraMode mode = _input.Mode;
+		if (mode != Mode)
+		{
+			Mode = mode;
+			m_CurrentVelocity = Vector3.zero;
+			m_PendingZoom = 0f;
+		}
+
+		if (Mode == RtsCameraMode.Fly && _input.RotateHeld)
 		{
 			Vector2 look = IsFinite(_input.LookDegrees) ? _input.LookDegrees : Vector2.zero;
 			TargetYawDegrees = Mathf.Repeat(TargetYawDegrees - look.x, 360f);
@@ -158,13 +174,15 @@ public sealed class RtsCameraRig
 		if (move.sqrMagnitude > 1f)
 			move.Normalize();
 
+		float scroll = Mode == RtsCameraMode.Pan && IsFinite(_input.Scroll) ? _input.Scroll : 0f;
 		bool hasManualMove = move.sqrMagnitude > 0f;
-		if (hasManualMove)
+		if (hasManualMove || scroll != 0f)
 			m_FocusTransitionActive = false;
 
 		if (m_FocusTransitionActive)
 		{
 			m_CurrentVelocity = Vector3.zero;
+			m_PendingZoom = 0f;
 			float focusWeight = SmoothWeight(_deltaSeconds, FocusSmoothTime);
 			Position = ClampPosition(Vector3.Lerp(Position, TargetPosition, focusWeight));
 
@@ -176,6 +194,14 @@ public sealed class RtsCameraRig
 		}
 		else
 		{
+			float speedScale = GetSpeedScale(Position.y);
+			if (scroll != 0f)
+			{
+				m_PendingZoom += scroll * ZoomStep * speedScale;
+				if (!IsFinite(m_PendingZoom))
+					m_PendingZoom = 0f;
+			}
+
 			Vector3 desiredVelocity = Vector3.zero;
 
 			if (hasManualMove)
@@ -184,13 +210,12 @@ public sealed class RtsCameraRig
 				Vector3 horizontalForward = new Vector3(-Mathf.Sin(yawRadians), 0f, Mathf.Cos(yawRadians));
 				Vector3 forward = GetForward(YawDegrees, PitchDegrees);
 				Vector3 right = Vector3.Cross(Vector3.up, horizontalForward).normalized;
-				Vector3 direction = right * move.x + forward * move.y;
+				Vector3 moveForward = Mode == RtsCameraMode.Pan ? horizontalForward : forward;
+				Vector3 direction = right * move.x + moveForward * move.y;
 
 				if (direction.sqrMagnitude > 0f)
 				{
 					direction.Normalize();
-					float altitudeScale = Mathf.InverseLerp(MinFlightY, SpeedScaleMaxAltitude, Position.y);
-					float speedScale = Mathf.Lerp(MinSpeedScale, MaxSpeedScale, altitudeScale);
 					float speed = MoveSpeed * speedScale;
 					if (_input.FastForward)
 						speed *= FastMoveMultiplier;
@@ -207,16 +232,43 @@ public sealed class RtsCameraRig
 			if (!IsFinite(m_CurrentVelocity))
 				m_CurrentVelocity = Vector3.zero;
 
-			Vector3 nextPosition = Position + m_CurrentVelocity * _deltaSeconds;
-			if (IsFinite(nextPosition))
+			Vector3 nextPosition = Position;
+			if (Mode == RtsCameraMode.Pan && m_PendingZoom != 0f)
 			{
-				Vector3 clampedPosition = ClampPosition(nextPosition);
+				float zoomStep = m_PendingZoom * moveWeight;
+				m_PendingZoom -= zoomStep;
+				if (Mathf.Abs(m_PendingZoom) < 0.0001f)
+					m_PendingZoom = 0f;
 
-				if (clampedPosition.x != nextPosition.x)
+				Vector3 zoomedPosition = nextPosition + GetForward(YawDegrees, PitchDegrees) * zoomStep;
+				if (IsFinite(zoomedPosition))
+				{
+					Vector3 clampedZoom = ClampPosition(zoomedPosition);
+					if (clampedZoom.x != zoomedPosition.x
+						|| clampedZoom.y != zoomedPosition.y
+						|| clampedZoom.z != zoomedPosition.z)
+					{
+						m_PendingZoom = 0f;
+					}
+
+					nextPosition = clampedZoom;
+				}
+				else
+				{
+					m_PendingZoom = 0f;
+				}
+			}
+
+			Vector3 nextStep = nextPosition + m_CurrentVelocity * _deltaSeconds;
+			if (IsFinite(nextStep))
+			{
+				Vector3 clampedPosition = ClampPosition(nextStep);
+
+				if (clampedPosition.x != nextStep.x)
 					m_CurrentVelocity.x = 0f;
-				if (clampedPosition.y != nextPosition.y)
+				if (clampedPosition.y != nextStep.y)
 					m_CurrentVelocity.y = 0f;
-				if (clampedPosition.z != nextPosition.z)
+				if (clampedPosition.z != nextStep.z)
 					m_CurrentVelocity.z = 0f;
 
 				Position = clampedPosition;
@@ -261,6 +313,12 @@ public sealed class RtsCameraRig
 
 		_position.y = Mathf.Clamp(_position.y, MinFlightY, MaxFlightY);
 		return _position;
+	}
+
+	private float GetSpeedScale(float _altitude)
+	{
+		float altitudeScale = Mathf.InverseLerp(MinFlightY, SpeedScaleMaxAltitude, _altitude);
+		return Mathf.Lerp(MinSpeedScale, MaxSpeedScale, altitudeScale);
 	}
 
 	private static Vector3 GetForward(float _yawDegrees, float _pitchDegrees)

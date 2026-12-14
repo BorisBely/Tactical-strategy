@@ -5618,6 +5618,8 @@ MonoBehaviour:
   m_MoveSpeed: 25
   m_FastMoveMultiplier: 3
   m_LookSensitivity: 0.2
+  m_ZoomStep: 6
+  m_ScrollUnitsPerNotch: 120
   m_MinSpeedScale: 0.35
   m_MaxSpeedScale: 2
   m_SpeedScaleMaxAltitude: 60

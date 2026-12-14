@@ -2,8 +2,9 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// RTS-камера постоянного свободного полёта: WASD летит вдоль взгляда, A/D — горизонтальный strafe,
-/// Shift ускоряет, зажатая СКМ вращает взгляд без возврата наклона. Скорость адаптивна по высоте.
+/// RTS-камера: по умолчанию горизонтальное перемещение WASD с колесом-приближением и без вращения.
+/// Зажатая СКМ включает свободный полёт: мышь вращает взгляд, WASD летит вдоль взгляда.
+/// Скорость адаптивна по высоте.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class RtsSceneFlyCameraController : MonoBehaviour
@@ -13,6 +14,8 @@ public sealed class RtsSceneFlyCameraController : MonoBehaviour
 	[SerializeField] private float m_MoveSpeed = 25f;
 	[SerializeField] private float m_FastMoveMultiplier = 3f;
 	[SerializeField, Range(0.01f, 2f)] private float m_LookSensitivity = 0.2f;
+	[SerializeField] private float m_ZoomStep = 6f;
+	[SerializeField] private float m_ScrollUnitsPerNotch = 120f;
 	[SerializeField] private float m_MinSpeedScale = 0.35f;
 	[SerializeField] private float m_MaxSpeedScale = 2f;
 	[SerializeField] private float m_SpeedScaleMaxAltitude = 60f;
@@ -25,7 +28,7 @@ public sealed class RtsSceneFlyCameraController : MonoBehaviour
 	[SerializeField] private float m_BoundsPadding = 8f;
 	[SerializeField] private float m_MinFlightY = 0.2f;
 	[SerializeField] private float m_MaxFlightY = 150f;
-	[Tooltip("Не начинать вращение, когда курсор над UI. Начатое вращение не обрывается; WASD не блокируется.")]
+	[Tooltip("Не начинать вращение и не приближать колесом, когда курсор над UI. Начатое вращение не обрывается; WASD не блокируется.")]
 	[SerializeField] private bool m_BlockInputOverUi = true;
 	#endregion
 
@@ -68,11 +71,14 @@ public sealed class RtsSceneFlyCameraController : MonoBehaviour
 		Vector2 move = keyboard != null ? ReadMove(keyboard) : Vector2.zero;
 		bool fastForward = keyboard != null
 			&& (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+		bool suppressCameraInput = false;
 		Vector2 lookDegrees = Vector2.zero;
+		float scroll = 0f;
 
 		RtsUnitSelectionManager selection = RtsUnitSelectionManager.Instance;
 		if (selection != null && selection.ShouldSuppressCameraInput)
 		{
+			suppressCameraInput = true;
 			move = Vector2.zero;
 			lookDegrees = Vector2.zero;
 			rotateHeld = false;
@@ -82,12 +88,26 @@ public sealed class RtsSceneFlyCameraController : MonoBehaviour
 		if (rotateHeld && mouse != null)
 			lookDegrees = mouse.delta.ReadValue() * m_LookSensitivity;
 
+		if (!suppressCameraInput
+			&& !rotateHeld
+			&& !overUi
+			&& mouse != null
+			&& m_ScrollUnitsPerNotch > 0f)
+		{
+			float rawScroll = mouse.scroll.ReadValue().y;
+			if (!float.IsNaN(rawScroll) && !float.IsInfinity(rawScroll))
+				scroll = rawScroll / m_ScrollUnitsPerNotch;
+		}
+
 		m_WasRotateHeld = rotateHeld;
+		RtsCameraMode mode = rotateHeld ? RtsCameraMode.Fly : RtsCameraMode.Pan;
 
 		RtsCameraInput input = new RtsCameraInput
 		{
 			Move = move,
 			LookDegrees = lookDegrees,
+			Scroll = scroll,
+			Mode = mode,
 			RotateHeld = rotateHeld,
 			FastForward = fastForward
 		};
@@ -144,7 +164,8 @@ public sealed class RtsSceneFlyCameraController : MonoBehaviour
 			m_SpeedScaleMaxAltitude,
 			m_BoundsPadding,
 			m_MinFlightY,
-			m_MaxFlightY);
+			m_MaxFlightY,
+			m_ZoomStep);
 		m_Rig.ConfigureSmoothing(m_MoveSmoothTime, m_RotationSmoothTime, m_FocusSmoothTime);
 		m_Rig.ClampHorizontalBounds = m_ClampHorizontalBounds;
 		m_Rig.WorldBounds = m_WorldBounds;
