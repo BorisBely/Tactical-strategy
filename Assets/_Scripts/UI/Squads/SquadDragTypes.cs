@@ -1,5 +1,12 @@
 using System.Collections.Generic;
 
+public enum SquadDropPreviewState
+{
+	Invalid = 0,
+	Valid = 1,
+	NoOp = 2
+}
+
 public interface ISquadDragSource
 {
 	IReadOnlyList<UnitId> DraggedUnits { get; }

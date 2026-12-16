@@ -67,6 +67,8 @@ public sealed class SquadCardDrag : MonoBehaviour,
 	{
 		if (_eventData == null || m_SquadId.IsEmpty)
 			return;
+		if (_eventData.button != PointerEventData.InputButton.Left)
+			return;
 
 		m_Canvas = GetComponentInParent<Canvas>();
 		if (m_Canvas != null && m_Canvas.rootCanvas != null)
@@ -81,6 +83,10 @@ public sealed class SquadCardDrag : MonoBehaviour,
 
 		m_Dragging = true;
 		m_SuppressClick = true;
+		SquadDropHighlightVisual.ClearAll();
+		MissionPrepVehicleSeatSlotView.ClearAllDropHighlights();
+		MissionPrepVehicleRosterBlock.ClearAllDropHighlights();
+		SquadDragHintController.Hide();
 		_eventData.pointerDrag = gameObject;
 		CaptureDragOffset(_eventData);
 		UpdateDragVisual(_eventData);
@@ -397,6 +403,7 @@ public sealed class SquadCardDrag : MonoBehaviour,
 			m_HighlightedZone = null;
 		}
 
+		SquadDropHighlightVisual.ClearAll();
 		SquadDragHintController.Hide();
 	}
 

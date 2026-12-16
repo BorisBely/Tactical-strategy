@@ -6,9 +6,7 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public sealed class MissionPrepTransportDropZone : MonoBehaviour,
 	ISquadCardDropTarget,
-	IDropHandler,
-	IPointerEnterHandler,
-	IPointerExitHandler
+	IDropHandler
 {
 	private Func<SquadId, bool> m_Accept;
 	private Func<SquadId, bool> m_Preview;
@@ -38,7 +36,10 @@ public sealed class MissionPrepTransportDropZone : MonoBehaviour,
 		if (_active && m_HighlightOverlay == null)
 			m_HighlightOverlay = SquadDropHighlightVisual.Ensure(transform);
 
-		SquadDropHighlightVisual.Apply(m_HighlightOverlay, _active, _valid);
+		SquadDropHighlightVisual.Apply(
+			m_HighlightOverlay,
+			_active,
+			_valid ? SquadDropPreviewState.Valid : SquadDropPreviewState.Invalid);
 	}
 
 	public void OnDrop(PointerEventData _eventData)
@@ -51,32 +52,9 @@ public sealed class MissionPrepTransportDropZone : MonoBehaviour,
 		}
 
 		SquadDragHintController.Hide();
+		SquadDropHighlightVisual.ClearAll();
 		if (TryAcceptSquad(drag.DraggedSquadId))
-		{
 			drag.NotifyDropAccepted();
-			SetDragHighlight(false, true);
-		}
-	}
-
-	public void OnPointerEnter(PointerEventData _eventData)
-	{
-		if (_eventData == null || !_eventData.dragging)
-			return;
-
-		SquadCardDrag drag = SquadCardDrag.ResolveDragSource(_eventData);
-		if (drag != null)
-		{
-			SetDragHighlight(true, CanAcceptSquadPreview(drag.DraggedSquadId));
-			return;
-		}
-
-		m_Fallback?.OnPointerEnter(_eventData);
-	}
-
-	public void OnPointerExit(PointerEventData _eventData)
-	{
-		SetDragHighlight(false, true);
-		m_Fallback?.OnPointerExit(_eventData);
 	}
 
 	private void OnDisable()

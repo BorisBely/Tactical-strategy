@@ -61,6 +61,8 @@ public sealed class SquadSubgroupDrag : MonoBehaviour,
 	{
 		if (_eventData == null || m_SubgroupId.IsEmpty)
 			return;
+		if (_eventData.button != PointerEventData.InputButton.Left)
+			return;
 
 		m_Canvas = GetComponentInParent<Canvas>();
 		if (m_Canvas != null && m_Canvas.rootCanvas != null)
@@ -71,6 +73,8 @@ public sealed class SquadSubgroupDrag : MonoBehaviour,
 		m_Dragging = true;
 		m_DropHandled = false;
 		m_SuppressClick = true;
+		SquadDropHighlightVisual.ClearAll();
+		SquadDragHintController.Hide();
 		CreateDragVisual();
 		_eventData.pointerDrag = gameObject;
 		UpdateDragVisual(_eventData);
@@ -220,28 +224,39 @@ public sealed class SquadSubgroupDrag : MonoBehaviour,
 		if (zone == m_HighlightedZone)
 			return;
 
-		m_HighlightedZone?.SetDragHighlight(false, true);
+		ClearCurrentZoneHighlight();
 		m_HighlightedZone = zone;
-		if (m_HighlightedZone != null)
-		{
-			m_HighlightedZone.SetDragHighlight(
-				true,
-				m_HighlightedZone.CanAcceptSubgroupPreview(m_SubgroupId));
-		}
-		else
+		if (m_HighlightedZone == null)
 		{
 			SquadDragHintController.Hide();
+			return;
 		}
+
+		if (m_HighlightedZone is MissionPrepSquadBoardDropZone boardZone)
+		{
+			SquadDropPreviewState state = boardZone.PreviewSubgroupState(m_SubgroupId);
+			boardZone.SetDragHighlightState(true, state);
+			return;
+		}
+
+		m_HighlightedZone.SetDragHighlight(
+			true,
+			m_HighlightedZone.CanAcceptSubgroupPreview(m_SubgroupId));
+	}
+
+	private void ClearCurrentZoneHighlight()
+	{
+		if (m_HighlightedZone == null)
+			return;
+
+		m_HighlightedZone.SetDragHighlight(false, true);
+		m_HighlightedZone = null;
 	}
 
 	private void ClearHighlight()
 	{
-		if (m_HighlightedZone != null)
-		{
-			m_HighlightedZone.SetDragHighlight(false, true);
-			m_HighlightedZone = null;
-		}
-
+		ClearCurrentZoneHighlight();
+		SquadDropHighlightVisual.ClearAll();
 		SquadDragHintController.Hide();
 	}
 
@@ -277,7 +292,13 @@ public sealed class SquadSubgroupDrag : MonoBehaviour,
 		for (int i = 0; i < behaviours.Length; i++)
 		{
 			if (behaviours[i] is ISquadSubgroupDropTarget target)
+			{
+				if (target is MissionPrepSquadBoardDropZone boardZone && !boardZone.SupportsSubgroupDrop)
+					continue;
+				if (target is SquadCombatOverlayDropZone overlayZone && !overlayZone.SupportsSubgroupDrop)
+					continue;
 				return target;
+			}
 		}
 
 		return null;

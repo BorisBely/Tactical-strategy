@@ -116,6 +116,15 @@ public sealed class MissionPrepVehicleRosterBlock : MonoBehaviour, IDropHandler
 		return emptySeat != null && emptySeat.TryAcceptUnit(_unitRoot);
 	}
 
+	public bool CanAcceptUnitPreview(GameObject _unitRoot)
+	{
+		if (_unitRoot == null)
+			return false;
+
+		MissionPrepVehicleSeatSlotView emptySeat = FindFirstEmptySeat();
+		return emptySeat != null && emptySeat.CanAcceptUnitPreview(_unitRoot);
+	}
+
 	public bool HasEmptySeat()
 	{
 		return FindFirstEmptySeat() != null;
@@ -125,6 +134,17 @@ public sealed class MissionPrepVehicleRosterBlock : MonoBehaviour, IDropHandler
 	{
 		MissionPrepUnitCellView cell = GetComponent<MissionPrepUnitCellView>();
 		cell?.SetDropTargetHighlight(_highlighted);
+	}
+
+	public static void ClearAllDropHighlights()
+	{
+		MissionPrepVehicleRosterBlock[] blocks =
+			FindObjectsByType<MissionPrepVehicleRosterBlock>(FindObjectsInactive.Include);
+		for (int i = 0; i < blocks.Length; i++)
+		{
+			if (blocks[i] != null)
+				blocks[i].SetDropHighlight(false);
+		}
 	}
 
 	public static void SortVehiclesThenUnits(RectTransform _content)

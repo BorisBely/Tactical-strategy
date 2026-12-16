@@ -8,9 +8,7 @@ using UnityEngine.UI;
 public sealed class SquadCombatOverlayDropZone : MonoBehaviour,
 	ISquadDropTarget,
 	ISquadSubgroupDropTarget,
-	IDropHandler,
-	IPointerEnterHandler,
-	IPointerExitHandler
+	IDropHandler
 {
 	private Func<IReadOnlyList<UnitId>, bool> m_Accept;
 	private Func<IReadOnlyList<UnitId>, bool> m_Preview;
@@ -21,6 +19,8 @@ public sealed class SquadCombatOverlayDropZone : MonoBehaviour,
 	private Color m_ActiveColor = new Color(0.3f, 0.55f, 0.38f, 1f);
 	private Color m_InvalidColor = new Color(0.8f, 0.25f, 0.2f, 1f);
 	private Image m_InsertionLine;
+
+	public bool SupportsSubgroupDrop => m_AcceptSubgroup != null || m_PreviewSubgroup != null;
 
 	public void Configure(
 		Func<IReadOnlyList<UnitId>, bool> _accept,
@@ -90,34 +90,9 @@ public sealed class SquadCombatOverlayDropZone : MonoBehaviour,
 		SetDragHighlight(false, true);
 	}
 
-	public void OnPointerEnter(PointerEventData _eventData)
-	{
-		if (_eventData == null || !_eventData.dragging)
-			return;
-
-		SquadSubgroupDrag subgroupDrag = SquadSubgroupDrag.ResolveDragSource(_eventData);
-		if (subgroupDrag != null)
-		{
-			SetDragHighlight(
-				true,
-				CanAcceptSubgroupPreview(subgroupDrag.DraggedSubgroupId));
-			return;
-		}
-
-		ISquadDragSource source = ResolveDragSource(_eventData);
-		SetDragHighlight(true, source != null && CanAcceptUnitsPreview(source.DraggedUnits));
-	}
-
-	public void OnPointerExit(PointerEventData _eventData)
-	{
-		SetDragHighlight(false, true);
-		SquadDragHintController.Hide();
-	}
-
 	private void OnDisable()
 	{
 		SetDragHighlight(false, true);
-		SquadDragHintController.Hide();
 	}
 
 	private void EnsureInsertionLine()

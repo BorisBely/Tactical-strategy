@@ -312,6 +312,7 @@ public sealed class SquadCombatOverlayPlayModeTests
 
 		for (int i = 0; i < 60 && !overlay.IsInitialized; i++)
 			yield return null;
+		yield return null;
 
 		SquadId fullSquadId = system.Repository.GetSquadAt(0).Id;
 		SquadId sourceSquadId = system.Repository.GetSquadAt(1).Id;
@@ -332,14 +333,14 @@ public sealed class SquadCombatOverlayPlayModeTests
 			$"drag units={source.DraggedUnits.Count}");
 		data.dragging = true;
 
-		PointerEnter(fullSubgroup, data);
+		DragOver(source, data, fullSubgroup);
 		Assert.That(
 			SquadDragHintController.IsVisible,
 			Is.True,
 			$"hint text='{SquadDragHintController.Text}'");
 		Assert.That(SquadDragHintController.Text, Does.Contain("5 из 4"));
 
-		PointerEnter(newSubgroup, data);
+		DragOver(source, data, newSubgroup);
 		Assert.That(SquadDragHintController.Text, Does.Contain("Новая подгруппа: 1"));
 
 		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.endDragHandler);
@@ -358,12 +359,13 @@ public sealed class SquadCombatOverlayPlayModeTests
 		return data;
 	}
 
-	private static void PointerEnter(
-		SquadCombatOverlayDropZone _target,
-		PointerEventData _data)
+	private static void DragOver(
+		SquadBoardUnitDrag _source,
+		PointerEventData _data,
+		SquadCombatOverlayDropZone _target)
 	{
 		_data.position = ScreenPoint(_target.transform as RectTransform);
-		ExecuteEvents.Execute(_target.gameObject, _data, ExecuteEvents.pointerEnterHandler);
+		ExecuteEvents.Execute(_source.gameObject, _data, ExecuteEvents.dragHandler);
 	}
 
 	[UnityTest]
@@ -394,6 +396,7 @@ public sealed class SquadCombatOverlayPlayModeTests
 
 		for (int i = 0; i < 60 && !overlay.IsInitialized; i++)
 			yield return null;
+		yield return null;
 
 		SquadId targetSquadId = system.Repository.GetSquadAt(0).Id;
 		SquadId sourceSquadId = system.Repository.GetSquadAt(1).Id;
@@ -417,7 +420,7 @@ public sealed class SquadCombatOverlayPlayModeTests
 
 		data.dragging = true;
 		data.position = ScreenPoint(target.transform as RectTransform);
-		ExecuteEvents.Execute(target.gameObject, data, ExecuteEvents.pointerEnterHandler);
+		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.dragHandler);
 		Assert.That(SquadDragHintController.IsVisible, Is.True);
 		Assert.That(SquadDragHintController.Text, Does.Contain("Перенос подгруппы"));
 

@@ -17,7 +17,6 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 
 	private UnitId m_SourceUnitId;
 	private Func<UnitId, IReadOnlyList<UnitId>> m_ResolveUnits;
-	private Func<UnitId, GameObject> m_ResolveVisualSource;
 	private readonly List<UnitId> m_Units = new List<UnitId>(4);
 	private RectTransform m_SourceRect;
 	private Canvas m_Canvas;
@@ -26,6 +25,12 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 	private bool m_DropHandled;
 	private bool m_SuppressClick;
 	private ISquadDropTarget m_HighlightedZone;
+	private ScrollRect m_ParentScroll;
+	private bool m_ScrollWasEnabled = true;
+	private CanvasGroup m_SourceGroup;
+	private float m_SourceAlpha = 1f;
+	private bool m_SourceBlocksRaycasts = true;
+	private bool m_SourceInteractable = true;
 
 	private static readonly List<RaycastResult> s_RaycastBuffer = new List<RaycastResult>(24);
 
@@ -35,14 +40,12 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 	public void Configure(MissionPrepSquadBoardController _board, UnitId _unitId)
 	{
 		Configure(_unitId);
-		m_ResolveVisualSource = _board != null ? _board.ResolveDragVisualSource : null;
 	}
 
 	public void Configure(UnitId _unitId)
 	{
 		m_SourceUnitId = _unitId;
 		m_ResolveUnits = null;
-		m_ResolveVisualSource = null;
 		m_SourceRect = transform as RectTransform;
 	}
 
@@ -50,7 +53,6 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 	{
 		m_SourceUnitId = _unitId;
 		m_ResolveUnits = _resolveUnits;
-		m_ResolveVisualSource = null;
 		m_SourceRect = transform as RectTransform;
 	}
 
@@ -76,6 +78,8 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 	{
 		if (_eventData == null || m_SourceUnitId.IsEmpty)
 			return;
+		if (_eventData.button != PointerEventData.InputButton.Left)
+			return;
 
 		ResolveDraggedUnits();
 		if (m_Units.Count == 0)
@@ -91,7 +95,13 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		m_Dragging = true;
 		m_DropHandled = false;
 		m_SuppressClick = true;
+		SquadDropHighlightVisual.ClearAll();
+		MissionPrepVehicleSeatSlotView.ClearAllDropHighlights();
+		MissionPrepVehicleRosterBlock.ClearAllDropHighlights();
+		SquadDragHintController.Hide();
+		DisableParentScroll();
 		CreateDragVisual();
+		DimSource();
 		_eventData.pointerDrag = gameObject;
 		UpdateDragVisual(_eventData);
 		UpdateHighlight(_eventData);
@@ -141,6 +151,8 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		ClearHighlight();
 		SquadDragHintController.Hide();
 		DestroyDragVisual();
+		RestoreSource();
+		RestoreParentScroll();
 		m_Dragging = false;
 		m_DropHandled = false;
 		EscapeInputRouter.Remove(this);
@@ -151,6 +163,8 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		ClearHighlight();
 		SquadDragHintController.Hide();
 		DestroyDragVisual();
+		RestoreSource();
+		RestoreParentScroll();
 		m_Dragging = false;
 		EscapeInputRouter.Remove(this);
 	}
@@ -163,6 +177,8 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		ClearHighlight();
 		SquadDragHintController.Hide();
 		DestroyDragVisual();
+		RestoreSource();
+		RestoreParentScroll();
 		m_Dragging = false;
 		m_DropHandled = false;
 		EscapeInputRouter.Remove(this);
@@ -174,14 +190,8 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		if (m_SourceRect == null)
 			return;
 
-		GameObject visualSource = null;
-		if (m_ResolveVisualSource != null)
-			visualSource = m_ResolveVisualSource(m_SourceUnitId);
-
-		GameObject template = visualSource != null ? visualSource : gameObject;
-		bool fullCell = visualSource != null;
-		GameObject clone = Instantiate(template, m_Canvas.transform, false);
-		clone.name = fullCell ? "SquadBoardUnitCellDragVisual" : "SquadBoardUnitDragVisual";
+		GameObject clone = Instantiate(gameObject, m_Canvas.transform, false);
+		clone.name = "SquadBoardUnitDragVisual";
 		clone.SetActive(true);
 
 		StripDragVisualBehaviours(clone);
@@ -207,13 +217,6 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		if (layout == null)
 			layout = clone.AddComponent<LayoutElement>();
 		layout.ignoreLayout = true;
-		if (fullCell)
-		{
-			layout.minWidth = 0f;
-			layout.minHeight = 0f;
-			layout.preferredWidth = 0f;
-			layout.preferredHeight = 0f;
-		}
 
 		m_DragVisual = clone.transform as RectTransform;
 		if (m_DragVisual == null)
@@ -223,21 +226,60 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		m_DragVisual.anchorMin = new Vector2(0.5f, 0.5f);
 		m_DragVisual.anchorMax = new Vector2(0.5f, 0.5f);
 		m_DragVisual.pivot = new Vector2(0.5f, 0.5f);
-		m_DragVisual.sizeDelta = fullCell
-			? ResolveFullCellVisualSize(template)
-			: m_SourceRect.rect.size;
+		Vector2 visualSize = m_SourceRect.rect.size;
+		if (visualSize.x < 8f || visualSize.y < 8f)
+			visualSize = new Vector2(44f, 44f);
+		m_DragVisual.sizeDelta = visualSize;
 		m_DragVisual.localScale = Vector3.one;
 		m_DragVisual.localRotation = Quaternion.identity;
 		AddDragCountLabel(m_DragVisual.gameObject);
 	}
 
-	private static Vector2 ResolveFullCellVisualSize(GameObject _template)
+	private void DisableParentScroll()
 	{
-		RectTransform rect = _template != null ? _template.transform as RectTransform : null;
-		if (rect != null && rect.rect.width >= 8f && rect.rect.height >= 8f)
-			return rect.rect.size;
+		if (m_ParentScroll != null)
+			return;
 
-		return new Vector2(InventoryUiTheme.UnitCellWidth, InventoryUiTheme.UnitCellHeight);
+		m_ParentScroll = GetComponentInParent<ScrollRect>();
+		if (m_ParentScroll == null)
+			return;
+
+		m_ScrollWasEnabled = m_ParentScroll.enabled;
+		m_ParentScroll.enabled = false;
+	}
+
+	private void RestoreParentScroll()
+	{
+		if (m_ParentScroll != null)
+		{
+			m_ParentScroll.enabled = m_ScrollWasEnabled;
+			m_ParentScroll = null;
+		}
+	}
+
+	private void DimSource()
+	{
+		m_SourceGroup = gameObject.GetComponent<CanvasGroup>();
+		if (m_SourceGroup == null)
+			m_SourceGroup = gameObject.AddComponent<CanvasGroup>();
+
+		m_SourceAlpha = m_SourceGroup.alpha;
+		m_SourceBlocksRaycasts = m_SourceGroup.blocksRaycasts;
+		m_SourceInteractable = m_SourceGroup.interactable;
+		m_SourceGroup.alpha = m_SourceAlpha * 0.35f;
+		m_SourceGroup.blocksRaycasts = false;
+		m_SourceGroup.interactable = false;
+	}
+
+	private void RestoreSource()
+	{
+		if (m_SourceGroup == null)
+			return;
+
+		m_SourceGroup.alpha = m_SourceAlpha;
+		m_SourceGroup.blocksRaycasts = m_SourceBlocksRaycasts;
+		m_SourceGroup.interactable = m_SourceInteractable;
+		m_SourceGroup = null;
 	}
 
 	private static void StripDragVisualBehaviours(GameObject _clone)
@@ -264,6 +306,16 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		{
 			if (menuTriggers[i] != null)
 				Destroy(menuTriggers[i]);
+		}
+
+		MissionPrepSquadBoardDropZone[] boardZones =
+			_clone.GetComponentsInChildren<MissionPrepSquadBoardDropZone>(true);
+		for (int i = 0; i < boardZones.Length; i++)
+		{
+			if (boardZones[i] == null)
+				continue;
+			boardZones[i].enabled = false;
+			Destroy(boardZones[i]);
 		}
 
 		Button[] buttons = _clone.GetComponentsInChildren<Button>(true);
@@ -331,26 +383,39 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		if (zone == m_HighlightedZone)
 			return;
 
-		m_HighlightedZone?.SetDragHighlight(false, true);
+		ClearCurrentZoneHighlight();
 		m_HighlightedZone = zone;
-		if (m_HighlightedZone != null)
-		{
-			m_HighlightedZone.SetDragHighlight(true, m_HighlightedZone.CanAcceptUnitsPreview(m_Units));
-		}
-		else
+		if (m_HighlightedZone == null)
 		{
 			SquadDragHintController.Hide();
+			return;
 		}
+
+		if (m_HighlightedZone is MissionPrepSquadBoardDropZone boardZone)
+		{
+			SquadDropPreviewState state = boardZone.PreviewUnitsState(m_Units);
+			boardZone.SetDragHighlightState(true, state);
+			return;
+		}
+
+		m_HighlightedZone.SetDragHighlight(true, m_HighlightedZone.CanAcceptUnitsPreview(m_Units));
+	}
+
+	private void ClearCurrentZoneHighlight()
+	{
+		if (m_HighlightedZone == null)
+			return;
+
+		m_HighlightedZone.SetDragHighlight(false, true);
+		m_HighlightedZone = null;
 	}
 
 	private void ClearHighlight()
 	{
-		if (m_HighlightedZone != null)
-		{
-			m_HighlightedZone.SetDragHighlight(false, true);
-			m_HighlightedZone = null;
-		}
-
+		ClearCurrentZoneHighlight();
+		SquadDropHighlightVisual.ClearAll();
+		MissionPrepVehicleSeatSlotView.ClearAllDropHighlights();
+		MissionPrepVehicleRosterBlock.ClearAllDropHighlights();
 		SquadDragHintController.Hide();
 	}
 
@@ -368,6 +433,8 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 			if (hit == null)
 				continue;
 			if (m_DragVisual != null && hit.transform.IsChildOf(m_DragVisual))
+				continue;
+			if (m_SourceRect != null && hit.transform.IsChildOf(m_SourceRect))
 				continue;
 
 			ISquadDropTarget zone = ResolveDropTarget(hit);
@@ -387,7 +454,11 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		for (int i = 0; i < behaviours.Length; i++)
 		{
 			if (behaviours[i] is ISquadDropTarget target)
+			{
+				if (target is MissionPrepSquadBoardDropZone boardZone && !boardZone.SupportsUnitDrop)
+					continue;
 				return target;
+			}
 		}
 
 		return null;

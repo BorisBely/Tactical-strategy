@@ -66,6 +66,9 @@ public sealed class SquadDragHintController : MonoBehaviour
 		if (_request == null)
 			return string.Empty;
 
+		if (_preview != null && _preview.Status == SquadOperationStatus.NoOp)
+			return "Без изменений";
+
 		if (_preview != null && !_preview.CanApply && _preview.Status != SquadOperationStatus.NoOp)
 			return SquadValidationText.First(_preview.Validation);
 
@@ -167,6 +170,16 @@ public sealed class SquadDragHintController : MonoBehaviour
 	{
 		if (s_Instance == this)
 			s_Instance = null;
+	}
+
+	private void Update()
+	{
+		if (!m_Visible || m_Root == null || Mouse.current == null)
+			return;
+
+		Vector2 mousePosition = Mouse.current.position.ReadValue();
+		m_Root.position = new Vector3(mousePosition.x + 14f, mousePosition.y - 18f, 0f);
+		ClampToScreen();
 	}
 
 	private void BuildCanvas()

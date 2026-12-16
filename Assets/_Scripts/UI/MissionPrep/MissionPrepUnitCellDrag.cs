@@ -97,13 +97,15 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 		eventData.useDragThreshold = true;
 		m_SuppressNextClick = false;
 		m_PotentialDragPosition = eventData.position;
-		DisableParentScroll();
 	}
 
 	public void OnBeginDrag(PointerEventData eventData)
 	{
 		m_Dragging = false;
 		m_DropHandled = false;
+
+		if (eventData == null || eventData.button != PointerEventData.InputButton.Left)
+			return;
 
 		if (m_Cell == null)
 			m_Cell = GetComponent<MissionPrepUnitCellView>() ?? GetComponentInParent<MissionPrepUnitCellView>();
@@ -136,6 +138,10 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 
 		CaptureDragOffset(eventData);
 		HideSourceCellPlaceholder();
+		SquadDropHighlightVisual.ClearAll();
+		MissionPrepVehicleSeatSlotView.ClearAllDropHighlights();
+		MissionPrepVehicleRosterBlock.ClearAllDropHighlights();
+		SquadDragHintController.Hide();
 
 		m_Dragging = true;
 		m_SuppressNextClick = true;
@@ -175,7 +181,9 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 		ClearSeatDropHighlight();
 		ClearVehicleDropHighlight();
 		ClearColumnDropHighlight();
+		SquadDropHighlightVisual.ClearAll();
 		MissionPrepVehicleSeatSlotView.ClearAllDropHighlights();
+		MissionPrepVehicleRosterBlock.ClearAllDropHighlights();
 		MissionPrepRosterColumnDropZone.ClearAllHighlights();
 		MissionPrepUnitUnassignDropZone.ClearAllHighlights();
 		SquadDragHintController.Hide();
@@ -305,7 +313,10 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 
 		ApplySeatDropHighlight(seat);
 		ApplyVehicleDropHighlight(vehicle);
-		ApplyColumnDropHighlight(ResolveColumnFromHits(seat, vehicle));
+		IMissionPrepRosterDropTarget column = ResolveColumnFromHits(seat, vehicle);
+		ApplyColumnDropHighlight(column);
+		if (seat != null || vehicle != null || column == null)
+			SquadDragHintController.Hide();
 	}
 
 	private void ApplySeatDropHighlight(MissionPrepVehicleSeatSlotView _seat)
@@ -314,11 +325,15 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 			return;
 
 		if (m_HighlightedSeat != null)
-			m_HighlightedSeat.SetDropHighlight(false);
+			m_HighlightedSeat.SetDragHighlight(false, true);
 
 		m_HighlightedSeat = _seat;
 		if (m_HighlightedSeat != null)
-			m_HighlightedSeat.SetDropHighlight(true);
+		{
+			GameObject unitRoot = UnitRoot;
+			bool valid = unitRoot != null && m_HighlightedSeat.CanAcceptUnitPreview(unitRoot);
+			m_HighlightedSeat.SetDragHighlight(true, valid);
+		}
 	}
 
 	private void ApplyVehicleDropHighlight(MissionPrepVehicleRosterBlock _vehicle)
@@ -331,7 +346,11 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 
 		m_HighlightedVehicle = _vehicle;
 		if (m_HighlightedVehicle != null)
-			m_HighlightedVehicle.SetDropHighlight(true);
+		{
+			GameObject unitRoot = UnitRoot;
+			bool valid = unitRoot != null && m_HighlightedVehicle.CanAcceptUnitPreview(unitRoot);
+			m_HighlightedVehicle.SetDropHighlight(valid);
+		}
 	}
 
 	private void ApplyColumnDropHighlight(IMissionPrepRosterDropTarget _column)
@@ -341,15 +360,24 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 
 		m_HighlightedColumn?.SetDragHighlight(false, true);
 		m_HighlightedColumn = _column;
-		if (m_HighlightedColumn != null)
-			m_HighlightedColumn.SetDragHighlight(true, m_HighlightedColumn.CanAcceptPreview(m_Cell));
+		if (m_HighlightedColumn == null)
+			return;
+
+		if (m_HighlightedColumn is MissionPrepSquadBoardDropZone boardZone)
+		{
+			SquadDropPreviewState state = boardZone.PreviewCellState(m_Cell);
+			boardZone.SetDragHighlightState(true, state);
+			return;
+		}
+
+		m_HighlightedColumn.SetDragHighlight(true, m_HighlightedColumn.CanAcceptPreview(m_Cell));
 	}
 
 	private void ClearSeatDropHighlight()
 	{
 		if (m_HighlightedSeat != null)
 		{
-			m_HighlightedSeat.SetDropHighlight(false);
+			m_HighlightedSeat.SetDragHighlight(false, true);
 			m_HighlightedSeat = null;
 		}
 	}
@@ -423,15 +451,38 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 				return null;
 		}
 
+		bool unitCellDrag = m_Cell.BoundUnitRoot != null && !m_Cell.IsVehicleCell;
 		for (int i = 0; i < s_RaycastBuffer.Count; i++)
 		{
 			GameObject hit = s_RaycastBuffer[i].gameObject;
 			if (!IsValidDragHit(hit))
 				continue;
 
-			MissionPrepSquadBoardDropZone boardZone = hit.GetComponentInParent<MissionPrepSquadBoardDropZone>();
-			if (boardZone != null && !boardZone.OwnsCell(m_Cell))
+			MissionPrepSquadBoardDropZone boardZone = ResolveBoardZone(hit, unitCellDrag);
+			if (boardZone != null)
 				return boardZone;
+		}
+
+		return null;
+	}
+
+	private MissionPrepSquadBoardDropZone ResolveBoardZone(GameObject _hit, bool _unitCellDrag)
+	{
+		if (_hit == null)
+			return null;
+
+		Transform current = _hit.transform;
+		while (current != null)
+		{
+			MissionPrepSquadBoardDropZone boardZone = current.GetComponent<MissionPrepSquadBoardDropZone>();
+			if (boardZone != null
+			    && !boardZone.OwnsCell(m_Cell)
+			    && (!_unitCellDrag || boardZone.SupportsUnitDrop))
+			{
+				return boardZone;
+			}
+
+			current = current.parent;
 		}
 
 		return null;

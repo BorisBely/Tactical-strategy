@@ -42,7 +42,9 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour,
 	private readonly Color m_NormalEmptyColor = InventoryUiTheme.TitleBar;
 	private readonly Color m_NormalCompactColor = MissionPrepInventoryUiColors.CellBackground;
 	private readonly Color m_DropHighlightColor = InventoryUiTheme.UnitCellSelected;
+	private readonly Color m_InvalidDropHighlightColor = new Color(0.8f, 0.25f, 0.2f, 1f);
 	private bool m_DropHighlighted;
+	private bool m_DropHighlightValid = true;
 	private bool m_RosterExpanded;
 	private bool m_RosterVisible = true;
 	private Image m_HeaderBackground;
@@ -62,6 +64,9 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour,
 			       unitRoot != null;
 		}
 	}
+
+	public bool IsDropHighlighted => m_DropHighlighted;
+	public bool DropHighlightValid => m_DropHighlightValid;
 	#endregion
 
 	#region Public Methods
@@ -141,6 +146,11 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour,
 	public bool TryAcceptUnit(GameObject _unitRoot)
 	{
 		return TryAcceptUnit(_unitRoot, false);
+	}
+
+	public bool CanAcceptUnitPreview(GameObject _unitRoot)
+	{
+		return TryAcceptUnit(_unitRoot, true);
 	}
 
 	private bool TryAcceptUnit(GameObject _unitRoot, bool _validateOnly)
@@ -227,14 +237,15 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour,
 
 	public void SetDragHighlight(bool _active, bool _valid)
 	{
-		SetDropHighlight(_active && _valid);
+		SetDropHighlight(_active, _valid);
 	}
 
-	/// <summary>Green drop-target highlight while a unit cell is dragged over this seat / its title.</summary>
-	public void SetDropHighlight(bool _highlighted)
+	/// <summary>Drop-target highlight while a unit cell is dragged over this seat / its title.</summary>
+	public void SetDropHighlight(bool _highlighted, bool _valid = true)
 	{
 		EnsureUi();
 		m_DropHighlighted = _highlighted;
+		m_DropHighlightValid = _valid;
 		ApplyDropHighlightColors();
 	}
 
@@ -245,7 +256,7 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour,
 		for (int i = 0; i < seats.Length; i++)
 		{
 			if (seats[i] != null && seats[i].m_DropHighlighted)
-				seats[i].SetDropHighlight(false);
+				seats[i].SetDropHighlight(false, true);
 		}
 	}
 	#endregion
@@ -545,18 +556,20 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour,
 
 	private void ApplyDropHighlightColors()
 	{
-		Color compactColor = m_DropHighlighted ? m_DropHighlightColor : m_NormalCompactColor;
+		Color highlightColor = m_DropHighlightValid ? m_DropHighlightColor : m_InvalidDropHighlightColor;
+		Color compactColor = m_DropHighlighted ? highlightColor : m_NormalCompactColor;
 		if (m_CompactBackground != null)
 			m_CompactBackground.color = compactColor;
 
 		if (m_EmptyBackground != null)
-			m_EmptyBackground.color = m_DropHighlighted ? m_DropHighlightColor : m_NormalEmptyColor;
+			m_EmptyBackground.color = m_DropHighlighted ? highlightColor : m_NormalEmptyColor;
 
 		if (m_HeaderBackground != null)
-			m_HeaderBackground.color = m_DropHighlighted ? m_DropHighlightColor : m_HeaderNormalColor;
+			m_HeaderBackground.color = m_DropHighlighted ? highlightColor : m_HeaderNormalColor;
 
 		if (m_OccupiedCell != null)
-			m_OccupiedCell.SetDropTargetHighlight(m_DropHighlighted && m_RosterExpanded);
+			m_OccupiedCell.SetDropTargetHighlight(
+				m_DropHighlighted && m_DropHighlightValid && m_RosterExpanded);
 	}
 
 	private bool IsOccupiedCellDragSource()
