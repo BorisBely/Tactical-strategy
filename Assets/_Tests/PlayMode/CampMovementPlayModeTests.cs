@@ -264,16 +264,23 @@ public sealed class CampMovementPlayModeTests
 			Assert.That(viewport.x, Is.InRange(0.6f, 1.05f));
 			Assert.That(viewport.y, Is.InRange(0.15f, 0.9f));
 
+			Vector3 poseBeforeInventory = camera.transform.position;
+			Quaternion rotationBeforeInventory = camera.transform.rotation;
 			Assert.That(windowCoordinator.OpenInventory(), Is.True);
 			yield return null;
 			Assert.That(inventoryPanel.IsOpen, Is.True);
 			Assert.That(screen.IsOpen, Is.False);
 			Assert.That(manager.InputBlocked, Is.True);
+			Assert.That(cinematicCamera.IsActive, Is.False);
+			Assert.That(cinematicCamera.Target, Is.Null);
 			unitStart = selection.SelectedUnit.transform.position;
 			yield return new WaitForSecondsRealtime(0.7f);
 			Assert.That(PlanarDistance(selection.SelectedUnit.transform.position, unitStart), Is.GreaterThan(0.2f),
 				"Units must keep moving while the inventory panel is open.");
-			Assert.That(cinematicCamera.Target, Is.SameAs(selection.SelectedUnit));
+			Assert.That(cinematicCamera.IsActive, Is.False);
+			Assert.That(cinematicCamera.Target, Is.Null);
+			Assert.That(Vector3.Distance(camera.transform.position, poseBeforeInventory), Is.LessThan(0.01f));
+			Assert.That(Quaternion.Angle(camera.transform.rotation, rotationBeforeInventory), Is.LessThan(0.1f));
 
 			windowCoordinator.CloseInventory();
 			yield return null;
@@ -282,6 +289,7 @@ public sealed class CampMovementPlayModeTests
 			windowCoordinator.SyncCinematicCamera();
 			yield return null;
 			Assert.That(manager.InputBlocked, Is.False);
+			Assert.That(cinematicCamera.IsActive, Is.False);
 		}
 		finally
 		{

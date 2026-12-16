@@ -38,16 +38,14 @@ public sealed class CampWindowCoordinator : MonoBehaviour
 		if (m_CinematicCamera == null)
 			return;
 
-		bool windowOpen = (m_PresetScreen != null && m_PresetScreen.IsOpen) || IsInventoryOpen;
-		if (!windowOpen)
+		bool editorOpen = m_PresetScreen != null && m_PresetScreen.IsOpen;
+		if (!editorOpen)
 		{
 			m_CinematicCamera.Deactivate();
 			return;
 		}
 
-		CampSelectionService selection = m_PresetScreen != null
-			? m_PresetScreen.Selection
-			: CampSelectionService.Instance;
+		CampSelectionService selection = m_PresetScreen.Selection;
 		GameObject unit = selection != null ? selection.SelectedUnit : null;
 		if (unit != null)
 			m_CinematicCamera.SetTarget(unit);

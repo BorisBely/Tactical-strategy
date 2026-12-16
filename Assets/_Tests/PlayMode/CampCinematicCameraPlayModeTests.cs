@@ -7,7 +7,7 @@ using UnityEngine.TestTools;
 public sealed class CampCinematicCameraPlayModeTests
 {
 	[UnityTest]
-	public IEnumerator Camera_FramesTargetInRightViewport_AndRestoresRts()
+	public IEnumerator Camera_FramesTargetInRightViewport_AndKeepsPoseForRts()
 	{
 		var cameraObject = new GameObject("CampCinematicTestCamera");
 		cameraObject.transform.position = new Vector3(0f, 18f, -28f);
@@ -40,11 +40,17 @@ public sealed class CampCinematicCameraPlayModeTests
 			Assert.That(viewport.y, Is.InRange(0.42f, 0.62f));
 			Assert.That(cameraObject.transform.position.z, Is.GreaterThan(1.5f));
 
+			Vector3 cinematicPosition = cameraObject.transform.position;
+			Quaternion cinematicRotation = cameraObject.transform.rotation;
 			cinematic.Deactivate();
 			Assert.That(cinematic.IsActive, Is.False);
 			Assert.That(rts.enabled, Is.True);
-			Assert.That(Vector3.Distance(cameraObject.transform.position, rtsPosition), Is.LessThan(0.01f));
-			Assert.That(Quaternion.Angle(cameraObject.transform.rotation, rtsRotation), Is.LessThan(0.5f));
+			Assert.That(Vector3.Distance(cameraObject.transform.position, cinematicPosition), Is.LessThan(0.01f));
+			Assert.That(Quaternion.Angle(cameraObject.transform.rotation, cinematicRotation), Is.LessThan(0.5f));
+
+			yield return null;
+			Assert.That(Vector3.Distance(cameraObject.transform.position, rtsPosition), Is.GreaterThan(1f));
+			Assert.That(Quaternion.Angle(cameraObject.transform.rotation, rtsRotation), Is.GreaterThan(1f));
 		}
 		finally
 		{

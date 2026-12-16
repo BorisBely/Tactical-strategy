@@ -362,17 +362,23 @@ public sealed class CampRosterPlayModeTests
 			screen.Refresh();
 			Assert.That(screen.UnitRowCount, Is.EqualTo(24));
 
+			Vector3 poseBeforeInventory = cameraRoot.transform.position;
+			Quaternion rotationBeforeInventory = cameraRoot.transform.rotation;
 			Assert.That(coordinator.OpenInventory(), Is.True);
 			Assert.That(inventoryPanel.IsOpen, Is.True);
 			Assert.That(screen.IsOpen, Is.False);
 			Assert.That(inventoryPanel.BagRowCount, Is.GreaterThan(0));
-			Assert.That(cinematicCamera.IsActive, Is.True);
-			Assert.That(cinematicCamera.Target, Is.SameAs(selectedUnit));
+			Assert.That(cinematicCamera.IsActive, Is.False);
+			Assert.That(cinematicCamera.Target, Is.Null);
+			Assert.That(rtsController.enabled, Is.True);
+			Assert.That(Vector3.Distance(cameraRoot.transform.position, poseBeforeInventory), Is.LessThan(0.01f));
+			Assert.That(Quaternion.Angle(cameraRoot.transform.rotation, rotationBeforeInventory), Is.LessThan(0.1f));
 
 			coordinator.CloseInventory();
 			Assert.That(inventoryPanel.IsOpen, Is.False);
 			Assert.That(screen.IsOpen, Is.True);
 			Assert.That(cinematicCamera.IsActive, Is.True);
+			Assert.That(cinematicCamera.Target, Is.SameAs(selectedUnit));
 
 			GameObject secondUnit = roster.Units[1];
 			selection.Select(secondUnit);

@@ -38,9 +38,6 @@ public sealed class CampCinematicCameraController : MonoBehaviour
 	private VehicleTempSideCameraFollow m_DebugCamera;
 	private bool m_RtsWasEnabled;
 	private bool m_DebugWasEnabled;
-	private Vector3 m_RtsPosePosition;
-	private Quaternion m_RtsPoseRotation;
-	private bool m_HasRtsPose;
 
 	private GameObject m_Target;
 	private UnitPresentationHub m_PresentationHub;
@@ -114,9 +111,6 @@ public sealed class CampCinematicCameraController : MonoBehaviour
 		m_Target = null;
 		m_Phase = ShotPhase.Settled;
 
-		if (m_Camera != null && m_HasRtsPose)
-			m_Camera.transform.SetPositionAndRotation(m_RtsPosePosition, m_RtsPoseRotation);
-
 		if (m_RtsController != null)
 		{
 			m_RtsController.SyncAnglesFromTransform();
@@ -125,8 +119,6 @@ public sealed class CampCinematicCameraController : MonoBehaviour
 
 		if (m_DebugCamera != null)
 			m_DebugCamera.enabled = m_DebugWasEnabled;
-
-		m_HasRtsPose = false;
 	}
 	#endregion
 
@@ -167,10 +159,6 @@ public sealed class CampCinematicCameraController : MonoBehaviour
 		m_DebugWasEnabled = m_DebugCamera != null && m_DebugCamera.enabled;
 		if (m_DebugCamera != null && m_DebugCamera.enabled)
 			m_DebugCamera.enabled = false;
-
-		m_RtsPosePosition = m_Camera.transform.position;
-		m_RtsPoseRotation = m_Camera.transform.rotation;
-		m_HasRtsPose = true;
 
 		if (m_RtsController == null)
 			m_RtsController = m_Camera.GetComponent<RtsSceneFlyCameraController>();

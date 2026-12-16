@@ -154,6 +154,8 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		selection.SetSelection(new List<RtsUnitMember> { firstMember });
 		yield return null;
 
+		Vector3 initialRtsPosition = rtsCamera.transform.position;
+		Quaternion initialRtsRotation = rtsCamera.transform.rotation;
 		screenBindings.SetMissionPrepWindowOpen(true);
 		yield return null;
 		yield return null;
@@ -172,6 +174,8 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		yield return null;
 		Assert.That(adapter.CurrentCameraTarget, Is.SameAs(firstUnit));
 
+		yield return new WaitForSecondsRealtime(0.4f);
+
 		InventoryScreenBindings inventoryBindings = InventoryScreenBindings.Instance;
 		Assert.That(inventoryBindings, Is.Not.Null);
 		inventoryBindings.SetInventoryWindowOpen(true);
@@ -182,8 +186,18 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		Assert.That(screenBindings.IsMissionPrepOpen, Is.False);
 		Assert.That(adapter.IsLegacyWindowOpen, Is.True);
 		Assert.That(selection.InputBlocked, Is.True);
-		Assert.That(cinematicCamera.IsActive, Is.True);
-		Assert.That(adapter.CurrentCameraTarget, Is.SameAs(firstUnit));
+		Assert.That(cinematicCamera.IsActive, Is.False);
+		Assert.That(cinematicCamera.Target, Is.Null);
+		Assert.That(adapter.CurrentCameraTarget, Is.Null);
+		Assert.That(rtsCamera.enabled, Is.True);
+		Assert.That(Vector3.Distance(cinematicCamera.transform.position, initialRtsPosition), Is.GreaterThan(0.5f));
+		Assert.That(Quaternion.Angle(cinematicCamera.transform.rotation, initialRtsRotation), Is.GreaterThan(1f));
+
+		Vector3 poseDuringInventory = cinematicCamera.transform.position;
+		Quaternion rotationDuringInventory = cinematicCamera.transform.rotation;
+		yield return new WaitForSecondsRealtime(0.2f);
+		Assert.That(Vector3.Distance(cinematicCamera.transform.position, poseDuringInventory), Is.LessThan(0.05f));
+		Assert.That(Quaternion.Angle(cinematicCamera.transform.rotation, rotationDuringInventory), Is.LessThan(0.5f));
 
 		inventoryBindings.SetInventoryWindowOpen(false);
 		yield return null;
@@ -192,6 +206,60 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		Assert.That(selection.InputBlocked, Is.False);
 		Assert.That(cinematicCamera.IsActive, Is.False);
 		Assert.That(rtsCamera.enabled, Is.True);
+		Assert.That(Vector3.Distance(cinematicCamera.transform.position, poseDuringInventory), Is.LessThan(0.05f));
+		Assert.That(Quaternion.Angle(cinematicCamera.transform.rotation, rotationDuringInventory), Is.LessThan(0.5f));
+		Assert.That(Vector3.Distance(cinematicCamera.transform.position, initialRtsPosition), Is.GreaterThan(0.5f));
+		Assert.That(Quaternion.Angle(cinematicCamera.transform.rotation, initialRtsRotation), Is.GreaterThan(1f));
+	}
+
+	[UnityTest]
+	public IEnumerator BaseCamp_OpeningInventoryDoesNotMoveCameraAndClosingKeepsPose()
+	{
+		LogAssert.ignoreFailingMessages = true;
+		CampRosterService roster = Object.FindAnyObjectByType<CampRosterService>(FindObjectsInactive.Include);
+		RtsUnitSelectionManager selection = RtsUnitSelectionManager.Instance;
+		InventoryScreenBindings inventoryBindings = InventoryScreenBindings.Instance;
+		CampLegacyUiAdapter adapter = Object.FindAnyObjectByType<CampLegacyUiAdapter>(FindObjectsInactive.Include);
+		CampCinematicCameraController cinematicCamera = Object.FindAnyObjectByType<CampCinematicCameraController>(FindObjectsInactive.Include);
+		RtsSceneFlyCameraController rtsCamera = Object.FindAnyObjectByType<RtsSceneFlyCameraController>(FindObjectsInactive.Include);
+		Assert.That(roster, Is.Not.Null);
+		Assert.That(selection, Is.Not.Null);
+		Assert.That(inventoryBindings, Is.Not.Null);
+		Assert.That(adapter, Is.Not.Null);
+		Assert.That(cinematicCamera, Is.Not.Null);
+		Assert.That(rtsCamera, Is.Not.Null);
+
+		GameObject unit = roster.Units[0];
+		RtsUnitMember member = unit.GetComponentInChildren<RtsUnitMember>(true);
+		Assert.That(member, Is.Not.Null);
+		selection.SetSelection(new List<RtsUnitMember> { member });
+		yield return null;
+		yield return null;
+
+		Vector3 rtsPosition = cinematicCamera.transform.position;
+		Quaternion rtsRotation = cinematicCamera.transform.rotation;
+
+		inventoryBindings.SetInventoryWindowOpen(true);
+		yield return null;
+		yield return null;
+
+		Assert.That(inventoryBindings.IsInventoryOpen, Is.True);
+		Assert.That(adapter.CurrentCameraTarget, Is.Null);
+		Assert.That(cinematicCamera.IsActive, Is.False);
+		Assert.That(cinematicCamera.Target, Is.Null);
+		Assert.That(rtsCamera.enabled, Is.True);
+		Assert.That(Vector3.Distance(cinematicCamera.transform.position, rtsPosition), Is.LessThan(0.05f));
+		Assert.That(Quaternion.Angle(cinematicCamera.transform.rotation, rtsRotation), Is.LessThan(0.5f));
+
+		inventoryBindings.SetInventoryWindowOpen(false);
+		yield return null;
+		yield return null;
+
+		Assert.That(inventoryBindings.IsInventoryOpen, Is.False);
+		Assert.That(cinematicCamera.IsActive, Is.False);
+		Assert.That(rtsCamera.enabled, Is.True);
+		Assert.That(Vector3.Distance(cinematicCamera.transform.position, rtsPosition), Is.LessThan(0.05f));
+		Assert.That(Quaternion.Angle(cinematicCamera.transform.rotation, rtsRotation), Is.LessThan(0.5f));
 	}
 
 	[UnityTest]

@@ -58,8 +58,9 @@ public sealed class CampLegacyUiAdapter : MonoBehaviour
 		bool anyOpen = IsLegacyWindowOpen;
 		ApplyInputBlocked(anyOpen);
 
-		GameObject target = ResolveWindowTarget();
-		if (anyOpen && target != null)
+		bool driveCamera = IsMissionPrepOpen || IsRecoveryOpen;
+		GameObject target = driveCamera ? ResolveWindowTarget() : null;
+		if (driveCamera && target != null)
 		{
 			if (m_CurrentTarget != target)
 			{
@@ -114,7 +115,7 @@ public sealed class CampLegacyUiAdapter : MonoBehaviour
 
 	private GameObject ResolveWindowTarget()
 	{
-		if (!IsLegacyWindowOpen)
+		if (!IsMissionPrepOpen && !IsRecoveryOpen)
 			return null;
 
 		GameObject target = null;
@@ -123,9 +124,6 @@ public sealed class CampLegacyUiAdapter : MonoBehaviour
 
 		if (target == null)
 			target = ResolveRtsSelectionTarget();
-
-		if (target == null && IsInventoryOpen)
-			target = ResolveVehicleInventoryTarget();
 
 		if (target == null && IsRecoveryOpen && m_RtsSelection != null)
 		{
@@ -164,21 +162,6 @@ public sealed class CampLegacyUiAdapter : MonoBehaviour
 		}
 
 		return null;
-	}
-
-	private static GameObject ResolveVehicleInventoryTarget()
-	{
-		VehicleInventory vehicleInventory = InventoryScreenBindings.Instance != null
-			? InventoryScreenBindings.Instance.GetActiveVehicleInventoryForUi()
-			: null;
-		if (vehicleInventory == null)
-			return null;
-
-		VehicleController controller = vehicleInventory.GetComponentInParent<VehicleController>();
-		if (controller != null)
-			return controller.gameObject;
-
-		return vehicleInventory.gameObject;
 	}
 
 	private void ApplyInputBlocked(bool _blocked)
