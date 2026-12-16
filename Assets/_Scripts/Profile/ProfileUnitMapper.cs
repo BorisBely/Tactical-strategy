@@ -274,16 +274,39 @@ public sealed class ProfileUnitMapper
 			}
 		}
 
-		traits.RestoreState(
-			_data.marksmanshipModifier,
-			_data.weaponHandlingModifier,
-			_data.recoilControlModifier,
-			_data.fireAggressionModifier,
-			_data.fireCadenceModifier,
-			preferences,
-			_data.headHairVariant,
-			_data.headHatVariant,
-			_data.headBeardVariant);
+		bool legacyDefaults = preferences.Count == 0
+		                      && _data.headHairVariant == 0
+		                      && _data.headHatVariant == 0
+		                      && _data.headBeardVariant == 0
+		                      && Mathf.Approximately(_data.marksmanshipModifier, 0f)
+		                      && Mathf.Approximately(_data.weaponHandlingModifier, 0f)
+		                      && Mathf.Approximately(_data.recoilControlModifier, 0f)
+		                      && Mathf.Approximately(_data.fireAggressionModifier, 0f)
+		                      && Mathf.Approximately(_data.fireCadenceModifier, 0f);
+
+		if (legacyDefaults)
+		{
+			traits.RollRandomTraits();
+		}
+		else
+		{
+			traits.RestoreState(
+				_data.marksmanshipModifier,
+				_data.weaponHandlingModifier,
+				_data.recoilControlModifier,
+				_data.fireAggressionModifier,
+				_data.fireCadenceModifier,
+				preferences,
+				_data.headHairVariant,
+				_data.headHatVariant,
+				_data.headBeardVariant);
+		}
+
+		UnitCharacterAppearance appearance = _unitRoot.GetComponentInChildren<UnitCharacterAppearance>(true);
+		UnitCharacterHeadAppearance headAppearance = _unitRoot.GetComponentInChildren<UnitCharacterHeadAppearance>(true);
+		headAppearance?.RefreshFromTraits(traits, appearance);
+		UnitCharacterBodyDecorations bodyDecorations = _unitRoot.GetComponentInChildren<UnitCharacterBodyDecorations>(true);
+		bodyDecorations?.RefreshDecorations(traits, appearance);
 	}
 
 	private void RestoreLoadout(GameObject _unitRoot, LoadoutData _data)

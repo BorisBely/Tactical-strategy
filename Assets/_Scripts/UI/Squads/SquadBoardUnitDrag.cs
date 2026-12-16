@@ -24,6 +24,7 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 	private bool m_Dragging;
 	private bool m_DropHandled;
 	private bool m_SuppressClick;
+	private bool m_IsMissionPrepBoardDrag;
 	private ISquadDropTarget m_HighlightedZone;
 	private ScrollRect m_ParentScroll;
 	private bool m_ScrollWasEnabled = true;
@@ -40,12 +41,14 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 	public void Configure(MissionPrepSquadBoardController _board, UnitId _unitId)
 	{
 		Configure(_unitId);
+		m_IsMissionPrepBoardDrag = _board != null;
 	}
 
 	public void Configure(UnitId _unitId)
 	{
 		m_SourceUnitId = _unitId;
 		m_ResolveUnits = null;
+		m_IsMissionPrepBoardDrag = false;
 		m_SourceRect = transform as RectTransform;
 	}
 
@@ -53,6 +56,7 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 	{
 		m_SourceUnitId = _unitId;
 		m_ResolveUnits = _resolveUnits;
+		m_IsMissionPrepBoardDrag = false;
 		m_SourceRect = transform as RectTransform;
 	}
 
@@ -102,9 +106,12 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		DisableParentScroll();
 		CreateDragVisual();
 		DimSource();
+		if (m_IsMissionPrepBoardDrag)
+			SquadBoardDragContext.BeginUnit(m_SourceUnitId);
 		_eventData.pointerDrag = gameObject;
 		UpdateDragVisual(_eventData);
-		UpdateHighlight(_eventData);
+		if (!m_IsMissionPrepBoardDrag)
+			UpdateHighlight(_eventData);
 		EscapeInputRouter.Push(this, HandleEscapeBack);
 	}
 
@@ -136,7 +143,8 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 			return;
 
 		UpdateDragVisual(_eventData);
-		UpdateHighlight(_eventData);
+		if (!m_IsMissionPrepBoardDrag)
+			UpdateHighlight(_eventData);
 	}
 
 	public void OnEndDrag(PointerEventData _eventData)
@@ -153,6 +161,8 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		DestroyDragVisual();
 		RestoreSource();
 		RestoreParentScroll();
+		if (m_IsMissionPrepBoardDrag)
+			SquadBoardDragContext.EndUnit(m_SourceUnitId);
 		m_Dragging = false;
 		m_DropHandled = false;
 		EscapeInputRouter.Remove(this);
@@ -165,6 +175,8 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		DestroyDragVisual();
 		RestoreSource();
 		RestoreParentScroll();
+		if (m_IsMissionPrepBoardDrag)
+			SquadBoardDragContext.EndUnit(m_SourceUnitId);
 		m_Dragging = false;
 		EscapeInputRouter.Remove(this);
 	}
@@ -179,6 +191,8 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		DestroyDragVisual();
 		RestoreSource();
 		RestoreParentScroll();
+		if (m_IsMissionPrepBoardDrag)
+			SquadBoardDragContext.EndUnit(m_SourceUnitId);
 		m_Dragging = false;
 		m_DropHandled = false;
 		EscapeInputRouter.Remove(this);
@@ -393,11 +407,13 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 
 		if (m_HighlightedZone is MissionPrepSquadBoardDropZone boardZone)
 		{
+			SquadDragHintController.Hide();
 			SquadDropPreviewState state = boardZone.PreviewUnitsState(m_Units);
 			boardZone.SetDragHighlightState(true, state);
 			return;
 		}
 
+		SquadDragHintController.Hide();
 		m_HighlightedZone.SetDragHighlight(true, m_HighlightedZone.CanAcceptUnitsPreview(m_Units));
 	}
 
@@ -437,28 +453,38 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 			if (m_SourceRect != null && hit.transform.IsChildOf(m_SourceRect))
 				continue;
 
-			ISquadDropTarget zone = ResolveDropTarget(hit);
-			if (zone != null)
-				return zone;
+			ISquadDropTarget zone = ResolveDropTarget(hit, out bool blocked);
+			if (blocked)
+				return null;
+			if (zone == null)
+				continue;
+			if (SquadBoardDragContext.IsUnitOrVehicleCellDragActive
+			    && (!(zone is UnityEngine.Object targetObject)
+			        || !SquadBoardDragContext.IsTargetAllowed(targetObject)))
+				return null;
+			return zone;
 		}
 
 		return null;
 	}
 
-	private static ISquadDropTarget ResolveDropTarget(GameObject _hit)
+	private static ISquadDropTarget ResolveDropTarget(GameObject _hit, out bool _blocked)
 	{
+		_blocked = false;
 		if (_hit == null)
 			return null;
 
 		MonoBehaviour[] behaviours = _hit.GetComponentsInParent<MonoBehaviour>(true);
 		for (int i = 0; i < behaviours.Length; i++)
 		{
-			if (behaviours[i] is ISquadDropTarget target)
+			if (behaviours[i] is MissionPrepTransportDropZone)
 			{
-				if (target is MissionPrepSquadBoardDropZone boardZone && !boardZone.SupportsUnitDrop)
-					continue;
-				return target;
+				_blocked = true;
+				return null;
 			}
+
+			if (behaviours[i] is ISquadDropTarget target)
+				return target;
 		}
 
 		return null;

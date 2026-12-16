@@ -55,6 +55,7 @@ public sealed class UnitIndividualTraits : MonoBehaviour
 	public int HeadHairVariant => m_HeadHairVariant;
 	public int HeadHatVariant => m_HeadHatVariant;
 	public int HeadBeardVariant => m_HeadBeardVariant;
+	public UnitHeadAppearanceRankTable HeadAppearanceRankTable => m_HeadAppearanceRankTable;
 	public IReadOnlyList<UnitEquipmentVisualPreferenceEntry> EquipmentVisualPreferences => m_EquipmentVisualPreferences;
 	#endregion
 

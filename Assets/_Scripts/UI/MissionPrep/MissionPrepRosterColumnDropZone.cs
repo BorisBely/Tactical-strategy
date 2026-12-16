@@ -88,6 +88,12 @@ public sealed class MissionPrepRosterColumnDropZone : MonoBehaviour,
 	#region Event Handlers
 	public void OnDrop(PointerEventData eventData)
 	{
+		if (SquadBoardDragContext.IsUnitOrVehicleCellDragActive)
+		{
+			ClearHighlight();
+			return;
+		}
+
 		MissionPrepUnitCellView cell = ResolveCell(eventData);
 		if (TryAccept(cell))
 		{
@@ -100,6 +106,12 @@ public sealed class MissionPrepRosterColumnDropZone : MonoBehaviour,
 
 	public void OnPointerEnter(PointerEventData eventData)
 	{
+		if (SquadBoardDragContext.IsUnitOrVehicleCellDragActive)
+		{
+			ClearHighlight();
+			return;
+		}
+
 		if (eventData == null || !eventData.dragging)
 			return;
 

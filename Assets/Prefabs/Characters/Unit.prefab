@@ -10006,15 +10006,15 @@ MonoBehaviour:
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_MaleHair01:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1869002618716614, guid: e797fd4c62e1a054ab62c4fa87de39e6, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_MaleHair09:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1932038262405930, guid: 8a7c24070c1e4cd4aaa8d6738bf3ae81, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_MaleHair11:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1674842517824658, guid: bee47502c4e3a554dafc0a045e1cec1d, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_FemaleHair01:
@@ -10046,11 +10046,11 @@ MonoBehaviour:
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_FemaleHair05:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1534092750004668, guid: 89873386b5222e74893054922efc7c54, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_Hat01:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1563041951394094, guid: 2ff6b0f8a121827489feafad75c91b8d, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_Hat02:
@@ -10074,23 +10074,23 @@ MonoBehaviour:
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_Hat06:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1260386797104906, guid: 4a8085a4d36b412409897ba5eabb4c58, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_Hat07:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1064132046329084, guid: adaa50362f7035440956f38888bb70d4, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_HatCap01:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1360216052035344, guid: 0f4788095f3ecfc409de685da6d0f893, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_HatCap02:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1188363572277096, guid: a28c15085c504634c90d37468ebad54e, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_CowboyHat01:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1727270434915078, guid: 4ffb26343e1bf2840aabdf85af915457, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_Beard01:
@@ -10130,27 +10130,27 @@ MonoBehaviour:
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_Beard02:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1573744218072676, guid: 9a939b64c5133fd44927aad7b5940b3f, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_Beard03:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1043062076463556, guid: c771f44f60ca9554aa94070cbde13345, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_Beard05:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1207187390364140, guid: f28eb72e4dae566449582e8ed35f4c96, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_Beard06:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1510990302567052, guid: 1a6cb5d2891e23c41ac2f8d55007e506, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_Beard07:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1183383464426432, guid: 08808cae34e75464b8535418364f31f5, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
   m_Beard08:
-    m_Prefab: {fileID: 0}
+    m_Prefab: {fileID: 1247730983089550, guid: 21e0cd266c79f1b45b35b430f1ac4bbd, type: 3}
     m_LocalPosition: {x: 0, y: 0, z: 0}
     m_LocalEulerAngles: {x: 0, y: 0, z: 0}
 --- !u!114 &2670223340346491927

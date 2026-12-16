@@ -264,6 +264,12 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour,
 	#region Event Handlers
 	public void OnDrop(PointerEventData eventData)
 	{
+		if (SquadBoardDragContext.IsUnitOrVehicleCellDragActive
+		    && !SquadBoardDragContext.IsTargetAllowed(this))
+		{
+			return;
+		}
+
 		GameObject unitRoot = ResolveUnitRoot(eventData);
 		if (unitRoot == null)
 			return;

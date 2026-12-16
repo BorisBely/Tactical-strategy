@@ -19,9 +19,17 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 	private Func<UnitId, SquadDropPreviewState> m_PreviewUnit;
 	private Func<SubgroupId, SquadDropPreviewState> m_PreviewSubgroup;
 	private Image m_HighlightOverlay;
+	private bool m_UseHighlightOverlay = true;
 
 	public bool SupportsUnitDrop => m_AcceptUnit != null || m_PreviewUnit != null;
 	public bool SupportsSubgroupDrop => m_AcceptSubgroup != null || m_PreviewSubgroup != null;
+	public bool HasHighlightOverlay => m_UseHighlightOverlay;
+	public SquadBoardDropTargetRole TargetRole { get; private set; }
+
+	public void SetTargetRole(SquadBoardDropTargetRole _role)
+	{
+		TargetRole = _role;
+	}
 
 	public void Configure(
 		Func<MissionPrepUnitCellView, bool> _acceptCell,
@@ -30,7 +38,8 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 		Func<MissionPrepUnitCellView, SquadDropPreviewState> _previewCell = null,
 		Func<UnitId, SquadDropPreviewState> _previewUnit = null,
 		Func<SubgroupId, bool> _acceptSubgroup = null,
-		Func<SubgroupId, SquadDropPreviewState> _previewSubgroup = null)
+		Func<SubgroupId, SquadDropPreviewState> _previewSubgroup = null,
+		bool _useHighlightOverlay = true)
 	{
 		m_AcceptCell = _acceptCell;
 		m_AcceptUnit = _acceptUnit;
@@ -39,7 +48,8 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 		m_PreviewCell = _previewCell;
 		m_PreviewUnit = _previewUnit;
 		m_PreviewSubgroup = _previewSubgroup;
-		m_HighlightOverlay = SquadDropHighlightVisual.Ensure(transform);
+		m_UseHighlightOverlay = _useHighlightOverlay;
+		m_HighlightOverlay = _useHighlightOverlay ? SquadDropHighlightVisual.Ensure(transform) : null;
 	}
 
 	public bool TryAccept(MissionPrepUnitCellView _cell)
@@ -129,6 +139,9 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 
 	public void SetDragHighlightState(bool _active, SquadDropPreviewState _state)
 	{
+		if (!m_UseHighlightOverlay)
+			return;
+
 		if (_active && m_HighlightOverlay == null)
 			m_HighlightOverlay = SquadDropHighlightVisual.Ensure(transform);
 
@@ -137,6 +150,12 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 
 	public void OnDrop(PointerEventData _eventData)
 	{
+		if (SquadBoardDragContext.IsUnitOrVehicleCellDragActive
+		    && !SquadBoardDragContext.IsTargetAllowed(this))
+		{
+			return;
+		}
+
 		SquadDragHintController.Hide();
 		SquadDropHighlightVisual.ClearAll();
 
@@ -188,6 +207,61 @@ public sealed class MissionPrepSquadBoardDropZone : MonoBehaviour,
 		if (drag == null)
 			drag = _eventData.pointerDrag.GetComponentInParent<MissionPrepUnitCellDrag>();
 		return drag;
+	}
+}
+
+internal static class SquadCompatibleHighlightVisual
+{
+	private const string c_OverlayName = "SquadCompatibleHighlightOverlay";
+
+	internal static Image Ensure(Transform _host)
+	{
+		if (_host == null)
+			return null;
+
+		Transform existing = _host.Find(c_OverlayName);
+		GameObject overlayGo = existing != null
+			? existing.gameObject
+			: new GameObject(c_OverlayName, typeof(RectTransform), typeof(Image));
+
+		if (existing == null)
+			overlayGo.transform.SetParent(_host, false);
+
+		RectTransform rect = overlayGo.transform as RectTransform;
+		rect.anchorMin = Vector2.zero;
+		rect.anchorMax = Vector2.one;
+		rect.pivot = new Vector2(0.5f, 0.5f);
+		rect.offsetMin = Vector2.zero;
+		rect.offsetMax = Vector2.zero;
+
+		LayoutElement layout = overlayGo.GetComponent<LayoutElement>();
+		if (layout == null)
+			layout = overlayGo.AddComponent<LayoutElement>();
+		layout.ignoreLayout = true;
+
+		Image image = overlayGo.GetComponent<Image>();
+		if (image == null)
+			image = overlayGo.AddComponent<Image>();
+		InventorySlotUiUtility.EnsureImageCanRenderSolidColor(image);
+		image.color = InventoryUiTheme.CompatibleHighlight;
+		image.raycastTarget = false;
+
+		overlayGo.SetActive(false);
+		return image;
+	}
+
+	internal static void Apply(Image _overlay, bool _active)
+	{
+		if (_overlay == null)
+			return;
+
+		if (_overlay.gameObject.activeSelf != _active)
+			_overlay.gameObject.SetActive(_active);
+		if (!_active)
+			return;
+
+		_overlay.color = InventoryUiTheme.CompatibleHighlight;
+		_overlay.transform.SetAsFirstSibling();
 	}
 }
 

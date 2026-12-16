@@ -55,8 +55,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -1153,8 +1153,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -2251,8 +2251,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -3349,8 +3349,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -4447,8 +4447,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -5545,8 +5545,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -6643,8 +6643,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -7741,8 +7741,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -8839,8 +8839,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -9937,8 +9937,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -11035,8 +11035,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -12133,8 +12133,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -13231,8 +13231,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -14227,8 +14227,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -15223,8 +15223,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -16219,8 +16219,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -17215,8 +17215,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -18211,8 +18211,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -19207,8 +19207,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -20067,8 +20067,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -20893,8 +20893,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -21855,8 +21855,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -22817,8 +22817,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:
@@ -23779,8 +23779,8 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: 
-      m_Item: {fileID: 0}
+      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
         m_Weapon:

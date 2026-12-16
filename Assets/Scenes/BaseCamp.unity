@@ -4618,8 +4618,8 @@ MonoBehaviour:
   m_MinDistance: 0.75
   m_HeightOffset: 0.25
   m_ProbeRadius: 0.25
-  m_FirstTransitionDuration: 2
-  m_SwitchTransitionDuration: 1.2
+  m_FirstTransitionDuration: 0.8
+  m_SwitchTransitionDuration: 0.8
   m_OrbitDegrees: 10
   m_OrbitDuration: 30
   m_TransitionArcHeight: 1.5

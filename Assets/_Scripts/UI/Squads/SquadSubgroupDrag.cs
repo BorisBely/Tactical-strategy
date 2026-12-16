@@ -234,11 +234,13 @@ public sealed class SquadSubgroupDrag : MonoBehaviour,
 
 		if (m_HighlightedZone is MissionPrepSquadBoardDropZone boardZone)
 		{
+			SquadDragHintController.Hide();
 			SquadDropPreviewState state = boardZone.PreviewSubgroupState(m_SubgroupId);
 			boardZone.SetDragHighlightState(true, state);
 			return;
 		}
 
+		SquadDragHintController.Hide();
 		m_HighlightedZone.SetDragHighlight(
 			true,
 			m_HighlightedZone.CanAcceptSubgroupPreview(m_SubgroupId));

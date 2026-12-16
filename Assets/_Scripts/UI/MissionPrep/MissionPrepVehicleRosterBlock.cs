@@ -214,6 +214,12 @@ public sealed class MissionPrepVehicleRosterBlock : MonoBehaviour, IDropHandler
 	#region Event Handlers
 	public void OnDrop(PointerEventData eventData)
 	{
+		if (SquadBoardDragContext.IsUnitOrVehicleCellDragActive
+		    && !SquadBoardDragContext.IsTargetAllowed(this))
+		{
+			return;
+		}
+
 		GameObject unitRoot = ResolveUnitRoot(eventData);
 		if (unitRoot == null)
 			return;

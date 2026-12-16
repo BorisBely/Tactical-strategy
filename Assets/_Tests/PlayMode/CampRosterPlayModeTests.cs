@@ -239,8 +239,11 @@ public sealed class CampRosterPlayModeTests
 
 			Assert.That(editTemplate, Is.Not.Null, "No template with a replaceable main-hand weapon was found.");
 			Assert.That(replacementWeapon, Is.Not.Null);
-			ItemDefinition availableHelmet = FindAvailableItem(availableLibrary, EquipmentSlotType.Head, null);
-			Assert.That(availableHelmet, Is.Not.Null, "No helmet is available for template editing.");
+			ItemDefinition currentHelmet = editTemplate.Head != null && !editTemplate.Head.IsEmpty
+				? editTemplate.Head.Item
+				: null;
+			ItemDefinition availableHelmet = FindAvailableItem(availableLibrary, EquipmentSlotType.Head, currentHelmet);
+			Assert.That(availableHelmet, Is.Not.Null, "No alternative helmet is available for template editing.");
 			Assert.That(loadout.ApplyTemplate(selectedUnit, editTemplate), Is.True);
 			Assert.That(loadout.ApplyTemplate(sharedUnit, editTemplate), Is.True);
 			string currentTemplateId = editTemplate.TemplateId;
@@ -597,6 +600,89 @@ public sealed class CampRosterPlayModeTests
 		}
 
 		return false;
+	}
+
+	[Test]
+	public void TemplateLibrary_AllTemplatesHaveKevlarHelmet()
+	{
+		EquipmentTemplateLibrary templates =
+			AssetDatabase.LoadAssetAtPath<EquipmentTemplateLibrary>(c_TemplateLibraryPath);
+		ItemDefinition kevlar = AssetDatabase.LoadAssetAtPath<ItemDefinition>(
+			"Assets/GameData/Inventory/Helmets/Item_Helmet_1_Kevlar.asset");
+		Assert.That(templates, Is.Not.Null);
+		Assert.That(kevlar, Is.Not.Null);
+		Assert.That(templates.Count, Is.GreaterThan(0));
+
+		for (int i = 0; i < templates.Count; i++)
+		{
+			EquipmentTemplateDefinition template = templates.Templates[i];
+			Assert.That(template, Is.Not.Null, $"template {i}");
+			Assert.That(template.Head, Is.Not.Null, $"template {template.TemplateId} head");
+			Assert.That(template.Head.IsEmpty, Is.False, $"template {template.TemplateId} head item");
+			Assert.That(template.Head.Item, Is.EqualTo(kevlar), $"template {template.TemplateId} head item");
+		}
+	}
+
+	[Test]
+	public void NewGameProfile_RollsVisualTraitsAndEquipsKevlar()
+	{
+		GameDataCatalog catalog = AssetDatabase.LoadAssetAtPath<GameDataCatalog>(c_CatalogPath);
+		NewGameDefaults defaults = AssetDatabase.LoadAssetAtPath<NewGameDefaults>(c_DefaultsPath);
+		Assert.That(catalog, Is.Not.Null);
+		Assert.That(defaults, Is.Not.Null);
+
+		NewGameProfileResult result = NewGameProfileFactory.Create(defaults, catalog);
+		Assert.That(result.Success, Is.True);
+		Assert.That(result.Profile, Is.Not.Null);
+		Assert.That(result.Profile.units.Count, Is.GreaterThan(0));
+
+		for (int i = 0; i < result.Profile.units.Count; i++)
+		{
+			UnitProfileData unit = result.Profile.units[i];
+			Assert.That(unit, Is.Not.Null, $"unit {i}");
+			Assert.That(unit.traits, Is.Not.Null, $"unit {i} traits");
+			Assert.That(unit.traits.equipmentVisualPreferences.Count, Is.GreaterThan(0),
+				$"unit {i} visual preferences");
+			Assert.That(unit.loadout, Is.Not.Null, $"unit {i} loadout");
+			Assert.That(string.IsNullOrWhiteSpace(unit.loadout.head.definitionId), Is.False,
+				$"unit {i} helmet");
+		}
+	}
+
+	[Test]
+	public void UnitPrefab_HeadDecorationVariantsAreAssigned()
+	{
+		GameObject unitPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+			"Assets/Prefabs/Characters/Unit.prefab");
+		Assert.That(unitPrefab, Is.Not.Null);
+
+		UnitCharacterHeadAppearance headAppearance =
+			unitPrefab.GetComponent<UnitCharacterHeadAppearance>();
+		Assert.That(headAppearance, Is.Not.Null);
+
+		string[] fields =
+		{
+			"m_MaleHairShort04", "m_MaleHairLongBack02", "m_MaleHairRaised03", "m_MaleHairCurly05",
+			"m_MaleHairMessy06", "m_MaleHairStylish07", "m_MaleHairShavedSides08",
+			"m_MaleHairShavedSidesLong10", "m_MaleHair01", "m_MaleHair09", "m_MaleHair11",
+			"m_FemaleHair01", "m_FemaleHair02", "m_FemaleHair03", "m_FemaleHair04",
+			"m_FemaleHairCap02", "m_FemaleHairCap02Alt", "m_FemaleHairHelmetShort05", "m_FemaleHair05",
+			"m_Hat01", "m_Hat02", "m_Hat03", "m_Hat04", "m_Hat05", "m_Beanie01", "m_Hat06",
+			"m_Hat07", "m_HatCap01", "m_HatCap02", "m_CowboyHat01",
+			"m_Beard01", "m_Beard04Mustache", "m_Beard04", "m_Beard09Mustache", "m_Beard09",
+			"m_Beard10", "m_Beard11", "m_Beard12", "m_Mustache01", "m_Beard02", "m_Beard03",
+			"m_Beard05", "m_Beard06", "m_Beard07", "m_Beard08"
+		};
+
+		SerializedObject serialized = new SerializedObject(headAppearance);
+		for (int i = 0; i < fields.Length; i++)
+		{
+			SerializedProperty property = serialized.FindProperty(fields[i]);
+			Assert.That(property, Is.Not.Null, fields[i]);
+			SerializedProperty prefab = property.FindPropertyRelative("m_Prefab");
+			Assert.That(prefab, Is.Not.Null, fields[i] + ".m_Prefab");
+			Assert.That(prefab.objectReferenceValue, Is.Not.Null, fields[i] + " prefab missing");
+		}
 	}
 
 	private static CampInventoryRowView FindRow(CampInventoryPanelController _panel, CampInventoryDragKind _kind)

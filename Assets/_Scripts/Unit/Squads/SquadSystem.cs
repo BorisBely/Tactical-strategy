@@ -82,44 +82,28 @@ public sealed class SquadSystem : MonoBehaviour
 			Commands.Context = _open ? SquadEditingContext.Editor : SquadEditingContext.Battle;
 
 		MissionRoster.SyncWithRepository(Repository);
+		ApplyEditorPeacefulPoseOverride(_open);
+	}
 
-		if (_open)
-			DisembarkAssignedVehiclesForEditing();
-
-		MissionPrepSquadSpawner spawner =
-			FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
-		if (spawner == null)
-			return;
-
-		IReadOnlyList<MissionPrepUnitCellView> cells = spawner.UnitCells;
-		for (int i = 0; i < cells.Count; i++)
+	private static void ApplyEditorPeacefulPoseOverride(bool _active)
+	{
+		UnitWeaponReadyHandsLayer[] layers =
+			FindObjectsByType<UnitWeaponReadyHandsLayer>(FindObjectsInactive.Include);
+		for (int i = 0; i < layers.Length; i++)
 		{
-			MissionPrepUnitCellView cell = cells[i];
-			if (cell == null || cell.BoundUnitRoot == null)
+			UnitWeaponReadyHandsLayer layer = layers[i];
+			if (layer == null)
 				continue;
 
-			UnitId unitId = UnitPersistentId.EnsureFor(cell.BoundUnitRoot);
-			bool dead = IsDeadUnit(cell.BoundUnitRoot);
-			bool active = !dead && (_open || MissionRoster.ContainsUnit(unitId));
-			if (cell.BoundUnitRoot.activeSelf != active)
-				cell.BoundUnitRoot.SetActive(active);
+			if (_active)
+			{
+				UnitTeam team = layer.GetComponent<UnitTeam>();
+				if (team != null && team.Team != UnitTeamId.Player)
+					continue;
+			}
+
+			layer.SetEditorPeacefulPoseOverride(_active);
 		}
-
-		IReadOnlyList<VehicleController> vehicles = spawner.SpawnedVehicles;
-		for (int i = 0; i < vehicles.Count; i++)
-		{
-			VehicleController vehicle = vehicles[i];
-			if (vehicle == null)
-				continue;
-
-			VehicleId vehicleId = VehiclePersistentId.EnsureFor(vehicle.gameObject);
-			bool active = _open || MissionRoster.ContainsVehicle(vehicleId);
-			if (vehicle.gameObject.activeSelf != active)
-				vehicle.gameObject.SetActive(active);
-		}
-
-		if (!_open)
-			ApplyDeploymentModes(spawner);
 	}
 
 	private void DisembarkAssignedVehiclesForEditing()

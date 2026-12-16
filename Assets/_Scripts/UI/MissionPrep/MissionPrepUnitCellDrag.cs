@@ -145,9 +145,9 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 
 		m_Dragging = true;
 		m_SuppressNextClick = true;
+		SquadBoardDragContext.BeginCell(m_Cell);
 		eventData.pointerDrag = gameObject;
 		UpdateDragVisual(eventData);
-		UpdateDropHighlights(eventData);
 	}
 
 	public void OnDrag(PointerEventData eventData)
@@ -155,7 +155,6 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 		if (!m_Dragging)
 			return;
 		UpdateDragVisual(eventData);
-		UpdateDropHighlights(eventData);
 	}
 
 	public void OnEndDrag(PointerEventData eventData)
@@ -190,6 +189,7 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 		RestoreSourceCellPlaceholder();
 		DestroyDragVisual();
 		RestoreParentScroll();
+		SquadBoardDragContext.EndCell(m_Cell);
 		m_Dragging = false;
 		m_DropHandled = false;
 
@@ -365,6 +365,7 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 
 		if (m_HighlightedColumn is MissionPrepSquadBoardDropZone boardZone)
 		{
+			SquadDragHintController.Hide();
 			SquadDropPreviewState state = boardZone.PreviewCellState(m_Cell);
 			boardZone.SetDragHighlightState(true, state);
 			return;
@@ -451,14 +452,15 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 				return null;
 		}
 
-		bool unitCellDrag = m_Cell.BoundUnitRoot != null && !m_Cell.IsVehicleCell;
 		for (int i = 0; i < s_RaycastBuffer.Count; i++)
 		{
 			GameObject hit = s_RaycastBuffer[i].gameObject;
 			if (!IsValidDragHit(hit))
 				continue;
 
-			MissionPrepSquadBoardDropZone boardZone = ResolveBoardZone(hit, unitCellDrag);
+			MissionPrepSquadBoardDropZone boardZone = ResolveBoardZone(hit, out bool blocked);
+			if (blocked)
+				return null;
 			if (boardZone != null)
 				return boardZone;
 		}
@@ -466,19 +468,30 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 		return null;
 	}
 
-	private MissionPrepSquadBoardDropZone ResolveBoardZone(GameObject _hit, bool _unitCellDrag)
+	private MissionPrepSquadBoardDropZone ResolveBoardZone(GameObject _hit, out bool _blocked)
 	{
+		_blocked = false;
 		if (_hit == null)
 			return null;
 
 		Transform current = _hit.transform;
 		while (current != null)
 		{
-			MissionPrepSquadBoardDropZone boardZone = current.GetComponent<MissionPrepSquadBoardDropZone>();
-			if (boardZone != null
-			    && !boardZone.OwnsCell(m_Cell)
-			    && (!_unitCellDrag || boardZone.SupportsUnitDrop))
+			if (current.GetComponent<MissionPrepTransportDropZone>() != null)
 			{
+				_blocked = true;
+				return null;
+			}
+
+			MissionPrepSquadBoardDropZone boardZone = current.GetComponent<MissionPrepSquadBoardDropZone>();
+			if (boardZone != null)
+			{
+				if (boardZone.OwnsCell(m_Cell))
+				{
+					_blocked = true;
+					return null;
+				}
+
 				return boardZone;
 			}
 
@@ -512,6 +525,7 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 
 		bool isOccupiedSeatCopy = m_Cell.IsInsideSeatSlot;
 		GameObject unitRoot = UnitRoot;
+		bool staticBoardDrag = SquadBoardDragContext.IsUnitOrVehicleCellDragActive;
 
 		for (int i = 0; i < s_RaycastBuffer.Count; i++)
 		{
@@ -522,7 +536,7 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 			if (m_DragVisual != null && hit.transform.IsChildOf(m_DragVisual))
 				continue;
 
-			if (!isOccupiedSeatCopy && unitRoot != null && !m_Cell.IsVehicleCell)
+			if (!staticBoardDrag && !isOccupiedSeatCopy && unitRoot != null && !m_Cell.IsVehicleCell)
 			{
 				MissionPrepVehicleSeatSlotView seat = hit.GetComponentInParent<MissionPrepVehicleSeatSlotView>();
 				if (seat != null && seat.OccupiedCell != m_Cell)
@@ -541,7 +555,7 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 				}
 			}
 
-			if (isOccupiedSeatCopy && unitRoot != null)
+			if (!staticBoardDrag && isOccupiedSeatCopy && unitRoot != null)
 			{
 				MissionPrepVehicleSeatSlotView seat = hit.GetComponentInParent<MissionPrepVehicleSeatSlotView>();
 				if (seat != null && seat.OccupiedCell != m_Cell)
@@ -560,9 +574,13 @@ public sealed class MissionPrepUnitCellDrag : MonoBehaviour,
 				}
 			}
 
-			MissionPrepSquadBoardDropZone boardZone = hit.GetComponentInParent<MissionPrepSquadBoardDropZone>();
-			if (boardZone == null || boardZone.OwnsCell(m_Cell))
+			MissionPrepSquadBoardDropZone boardZone = ResolveBoardZone(hit, out bool blocked);
+			if (blocked)
+				return;
+			if (boardZone == null)
 				continue;
+			if (staticBoardDrag && !SquadBoardDragContext.IsTargetAllowed(boardZone))
+				return;
 
 			if (boardZone.TryAccept(m_Cell))
 				m_DropHandled = true;

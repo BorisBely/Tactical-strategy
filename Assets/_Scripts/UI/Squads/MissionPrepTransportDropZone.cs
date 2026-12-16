@@ -10,14 +10,12 @@ public sealed class MissionPrepTransportDropZone : MonoBehaviour,
 {
 	private Func<SquadId, bool> m_Accept;
 	private Func<SquadId, bool> m_Preview;
-	private MissionPrepSquadBoardDropZone m_Fallback;
 	private Image m_HighlightOverlay;
 
 	public void Configure(Func<SquadId, bool> _accept, Func<SquadId, bool> _preview = null)
 	{
 		m_Accept = _accept;
 		m_Preview = _preview;
-		m_Fallback = GetComponentInParent<MissionPrepSquadBoardDropZone>();
 		m_HighlightOverlay = SquadDropHighlightVisual.Ensure(transform);
 	}
 
@@ -44,15 +42,13 @@ public sealed class MissionPrepTransportDropZone : MonoBehaviour,
 
 	public void OnDrop(PointerEventData _eventData)
 	{
-		SquadCardDrag drag = SquadCardDrag.ResolveDragSource(_eventData);
-		if (drag == null)
-		{
-			m_Fallback?.OnDrop(_eventData);
-			return;
-		}
-
 		SquadDragHintController.Hide();
 		SquadDropHighlightVisual.ClearAll();
+
+		SquadCardDrag drag = SquadCardDrag.ResolveDragSource(_eventData);
+		if (drag == null)
+			return;
+
 		if (TryAcceptSquad(drag.DraggedSquadId))
 			drag.NotifyDropAccepted();
 	}

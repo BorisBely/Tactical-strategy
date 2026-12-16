@@ -74,6 +74,12 @@ public sealed class MissionPrepUnitUnassignDropZone : MonoBehaviour, IDropHandle
 	#region Event Handlers
 	public void OnDrop(PointerEventData eventData)
 	{
+		if (SquadBoardDragContext.IsUnitOrVehicleCellDragActive)
+		{
+			ClearHighlight();
+			return;
+		}
+
 		MissionPrepUnitCellView cell = ResolveCell(eventData);
 		if (TryAcceptFromDrag(cell))
 		{
@@ -86,6 +92,12 @@ public sealed class MissionPrepUnitUnassignDropZone : MonoBehaviour, IDropHandle
 
 	public void OnPointerEnter(PointerEventData eventData)
 	{
+		if (SquadBoardDragContext.IsUnitOrVehicleCellDragActive)
+		{
+			ClearHighlight();
+			return;
+		}
+
 		if (eventData == null || !eventData.dragging)
 			return;
 		if (!TryResolveOccupiedSeatCell(eventData, out _))

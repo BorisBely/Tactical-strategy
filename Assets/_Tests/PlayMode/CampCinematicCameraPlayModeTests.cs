@@ -2,6 +2,7 @@ using System.Collections;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
 
 public sealed class CampCinematicCameraPlayModeTests
@@ -110,6 +111,72 @@ public sealed class CampCinematicCameraPlayModeTests
 		{
 			Object.Destroy(target);
 			Object.Destroy(cameraObject);
+		}
+	}
+
+	[UnityTest]
+	public IEnumerator Camera_TransitionWithinOneSecond_AndQERotatesAroundTarget()
+	{
+		var input = new InputTestFixture();
+		input.Setup();
+		var cameraObject = new GameObject("CampCinematicManualOrbitTestCamera");
+		cameraObject.transform.position = new Vector3(0f, 18f, -28f);
+		cameraObject.transform.LookAt(new Vector3(0f, 1f, 4f));
+		var camera = cameraObject.AddComponent<Camera>();
+		camera.fieldOfView = 60f;
+		cameraObject.AddComponent<RtsSceneFlyCameraController>();
+		var cinematic = cameraObject.AddComponent<CampCinematicCameraController>();
+		var target = new GameObject("CampCinematicManualOrbitTestTarget");
+		target.transform.position = Vector3.zero;
+		target.transform.rotation = Quaternion.identity;
+		Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+
+		try
+		{
+			FieldInfo firstDuration = typeof(CampCinematicCameraController).GetField(
+				"m_FirstTransitionDuration",
+				BindingFlags.Instance | BindingFlags.NonPublic);
+			FieldInfo switchDuration = typeof(CampCinematicCameraController).GetField(
+				"m_SwitchTransitionDuration",
+				BindingFlags.Instance | BindingFlags.NonPublic);
+			Assert.That(firstDuration, Is.Not.Null);
+			Assert.That(switchDuration, Is.Not.Null);
+			Assert.That((float)firstDuration.GetValue(cinematic), Is.LessThanOrEqualTo(1f));
+			Assert.That((float)switchDuration.GetValue(cinematic), Is.LessThanOrEqualTo(1f));
+
+			SetPrivateField(cinematic, "m_OrbitDegrees", 0f);
+			cinematic.SetTarget(target);
+			yield return new WaitForSecondsRealtime(1.05f);
+
+			FieldInfo phaseField = typeof(CampCinematicCameraController).GetField(
+				"m_Phase",
+				BindingFlags.Instance | BindingFlags.NonPublic);
+			Assert.That(phaseField, Is.Not.Null);
+			Assert.That(phaseField.GetValue(cinematic).ToString(), Is.Not.EqualTo("Transition"));
+
+			Vector3 anchor = target.transform.position + Vector3.up * 1.45f;
+			Vector3 before = cameraObject.transform.position;
+			input.Press(keyboard.qKey);
+			yield return new WaitForSecondsRealtime(0.35f);
+			input.Release(keyboard.qKey);
+			yield return null;
+
+			Vector3 after = cameraObject.transform.position;
+			Vector3 beforeDir = before - anchor;
+			Vector3 afterDir = after - anchor;
+			beforeDir.y = 0f;
+			afterDir.y = 0f;
+			Assert.That(Vector3.Angle(beforeDir, afterDir), Is.GreaterThan(3f));
+			Assert.That(
+				Mathf.Abs(Vector3.Distance(before, anchor) - Vector3.Distance(after, anchor)),
+				Is.LessThan(0.25f));
+			cinematic.Deactivate();
+		}
+		finally
+		{
+			Object.Destroy(target);
+			Object.Destroy(cameraObject);
+			input.TearDown();
 		}
 	}
 

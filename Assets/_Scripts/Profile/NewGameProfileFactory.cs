@@ -132,7 +132,7 @@ public static class NewGameProfileFactory
 				skinTone = _entry.SkinTone,
 				gender = _entry.Gender
 			},
-			traits = new UnitTraitsData(),
+			traits = CreateTraits(_defaults, _catalog, rank, _entry.Gender),
 			loadout = CreateLoadout(template, _items),
 			condition = new UnitConditionData
 			{
@@ -149,6 +149,75 @@ public static class NewGameProfileFactory
 		};
 
 		return unit;
+	}
+
+	private static UnitTraitsData CreateTraits(
+		NewGameDefaults _defaults,
+		GameDataCatalog _catalog,
+		UnitCombatRankDefinition _rank,
+		int _gender)
+	{
+		var traits = new UnitTraitsData
+		{
+			marksmanshipModifier = UnityEngine.Random.Range(
+				-UnitIndividualTraits.MaxCombatModifier,
+				UnitIndividualTraits.MaxCombatModifier),
+			weaponHandlingModifier = UnityEngine.Random.Range(
+				-UnitIndividualTraits.MaxCombatModifier,
+				UnitIndividualTraits.MaxCombatModifier),
+			recoilControlModifier = UnityEngine.Random.Range(
+				-UnitIndividualTraits.MaxCombatModifier,
+				UnitIndividualTraits.MaxCombatModifier),
+			fireAggressionModifier = UnityEngine.Random.Range(
+				-UnitIndividualTraits.MaxCombatModifier,
+				UnitIndividualTraits.MaxCombatModifier),
+			fireCadenceModifier = UnityEngine.Random.Range(
+				-UnitIndividualTraits.MaxCombatModifier,
+				UnitIndividualTraits.MaxCombatModifier)
+		};
+
+		CharacterGender gender = _gender == (int)CharacterGender.Female
+			? CharacterGender.Female
+			: CharacterGender.Male;
+		UnitHeadAppearanceRankTable table = ResolveHeadAppearanceTable(_defaults);
+		int hair = table.RollHair(_rank, gender);
+		traits.headHairVariant = hair;
+		traits.headHatVariant = table.RollHat(gender, hair);
+		traits.headBeardVariant = table.RollBeard(_rank, gender);
+
+		if (_catalog != null)
+		{
+			IReadOnlyList<GameDataCatalog.Entry> entries = _catalog.VisualProfileEntries;
+			for (int i = 0; i < entries.Count; i++)
+			{
+				GameDataCatalog.Entry entry = entries[i];
+				if (entry == null || !(entry.Asset is EquipmentVisualProfileDefinition profile) || profile == null)
+					continue;
+
+				UnitEquipmentVisualPreferenceEntry preference = profile.RollRandomPreference();
+				traits.equipmentVisualPreferences.Add(new EquipmentVisualPreferenceData
+				{
+					profileId = preference.ProfileId,
+					primaryVariant = preference.PrimaryVariant,
+					useChinStrap = preference.UseChinStrap
+				});
+			}
+		}
+
+		return traits;
+	}
+
+	private static UnitHeadAppearanceRankTable ResolveHeadAppearanceTable(NewGameDefaults _defaults)
+	{
+		if (_defaults != null && _defaults.UnitPrefab != null)
+		{
+			UnitIndividualTraits prefabTraits =
+				_defaults.UnitPrefab.GetComponentInChildren<UnitIndividualTraits>(true);
+			if (prefabTraits != null && prefabTraits.HeadAppearanceRankTable != null)
+				return prefabTraits.HeadAppearanceRankTable;
+		}
+
+		return UnitHeadAppearanceRankTable.CreateDefaultRuntimeInstance();
 	}
 
 	private static LoadoutData CreateLoadout(
