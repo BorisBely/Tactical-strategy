@@ -138,9 +138,12 @@ public class ItemDefinition : ScriptableObject
 	[FormerlySerializedAs("m_InventoryRemoveSoundVolume")]
 	[SerializeField, Range(0f, 1f)] private float m_EquipmentRemoveSoundVolume = 0.85f;
 
+	[System.NonSerialized] private string m_RuntimeUnresolvedDefinitionId;
 	#endregion
 
 	#region Public Properties
+	public bool IsUnresolvedPlaceholder => !string.IsNullOrWhiteSpace(m_RuntimeUnresolvedDefinitionId);
+	public string UnresolvedDefinitionId => m_RuntimeUnresolvedDefinitionId;
 	public string LocalizationKey => m_LocalizationKey;
 	public string Description => m_Description;
 	public Sprite Icon => m_Icon;
@@ -149,6 +152,8 @@ public class ItemDefinition : ScriptableObject
 	{
 		get
 		{
+			if (IsUnresolvedPlaceholder)
+				return 0f;
 			if (m_WeightKg <= 0f || Mathf.Approximately(m_WeightKg, 0.5f))
 				return ItemWeightDefaults.GetWeight(m_LocalizationKey);
 			return m_WeightKg;
@@ -246,8 +251,16 @@ public class ItemDefinition : ScriptableObject
 	#endregion
 
 	#region Public Methods
+	public void MarkAsUnresolvedPlaceholder(string _definitionId)
+	{
+		m_RuntimeUnresolvedDefinitionId = _definitionId ?? string.Empty;
+		name = "UNRESOLVED_" + (string.IsNullOrWhiteSpace(m_RuntimeUnresolvedDefinitionId) ? "unknown" : m_RuntimeUnresolvedDefinitionId);
+	}
+
 	public string GetLocalizedDisplayName()
 	{
+		if (IsUnresolvedPlaceholder)
+			return $"[Нет в каталоге: {m_RuntimeUnresolvedDefinitionId}]";
 		if (string.IsNullOrWhiteSpace(m_LocalizationKey))
 			return LocalizationManager.Get("item.generic", "Item");
 
@@ -256,6 +269,8 @@ public class ItemDefinition : ScriptableObject
 
 	public string GetLocalizedDescription()
 	{
+		if (IsUnresolvedPlaceholder)
+			return "Предмет отсутствует в каталоге данных. Исходные данные сохранены; сохранение профиля заблокировано до восстановления.";
 		if (!string.IsNullOrWhiteSpace(m_LocalizationKey))
 		{
 			string descriptionKey = $"{m_LocalizationKey}.desc";

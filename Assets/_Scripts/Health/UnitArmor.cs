@@ -109,6 +109,16 @@ public sealed class UnitArmor : MonoBehaviour
 		SetArmor(UnitArmorType.None, true);
 	}
 
+	public void RestoreState(UnitArmorType _type, float _durability, float _maxDurability)
+	{
+		m_ArmorType = _type;
+		m_MaxDurability = Mathf.Max(0f, _maxDurability);
+		m_Durability = _type == UnitArmorType.None
+			? 0f
+			: Mathf.Clamp(_durability, 0f, m_MaxDurability);
+		NotifyChanged();
+	}
+
 	public string GetLocalizedStatusText()
 	{
 		if (!HasArmor)

@@ -34,6 +34,14 @@ public sealed class MedkitRuntimeState
 			: maxPoints;
 	}
 
+	public MedkitRuntimeState Clone()
+	{
+		var clone = new MedkitRuntimeState();
+		clone.m_Definition = m_Definition;
+		clone.m_CurrentResourcePoints = m_CurrentResourcePoints;
+		return clone;
+	}
+
 	public bool CanAfford(int _resourceCost)
 	{
 		return _resourceCost > 0 && m_CurrentResourcePoints >= _resourceCost;

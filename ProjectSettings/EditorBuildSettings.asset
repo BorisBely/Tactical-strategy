@@ -17,5 +17,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Tests/EnemyAITestArena.unity
     guid: 733db3cba5e43d34d952b3afe555f51d
+  - enabled: 1
+    path: Assets/Scenes/BaseCamp.unity
+    guid: ba8ee348f76e6ac479aaa617dd524314
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

@@ -460,6 +460,29 @@ public sealed class UnitHealth : MonoBehaviour
 		NotifyChanged();
 	}
 
+	public void RestoreProfileState(IEnumerable<InjuryUiEntry> _entries, bool _isDead)
+	{
+		CancelPendingBatch();
+		m_Injuries.Clear();
+
+		if (_entries != null)
+		{
+			foreach (InjuryUiEntry entry in _entries)
+			{
+				InjuryUiEntry prepared = entry;
+				PrepareEntry(ref prepared, false);
+				AddInjuryInternal(prepared);
+			}
+		}
+
+		m_IsDead = _isDead;
+		m_OverallStatusDirty = true;
+		RecalculateCaches();
+		m_OverallStatusDirty = true;
+		RecalculateOverallStatus();
+		NotifyChanged();
+	}
+
 	public void RecordDamageContext(in DamageHitInfo _info)
 	{
 		m_LastDamageContext = _info;

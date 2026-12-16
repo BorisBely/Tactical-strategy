@@ -13,6 +13,10 @@ public struct InventorySlotRuntimeData
 	public ItemDefinition Definition;
 	[Tooltip("Постоянное состояние конкретного экземпляра предмета.")]
 	public ItemInstanceState InstanceState;
+	[Tooltip("Стабильный ID экземпляра предмета в профиле игрока.")]
+	public string ItemInstanceId;
+	[Tooltip("ID строки шаблона, из которой получен предмет; пусто для ручного предмета.")]
+	public string OriginTemplateEntryId;
 	[Tooltip("Объект в мире, пока лежит на земле; очищается после переноса в инвентарь персонажа.")]
 	public WorldPickupItem WorldSource;
 

@@ -1,0 +1,3513 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8cee1bca04ff8542b3dfcdbff0647fe, type: 3}
+  m_Name: AvailableEquipmentLibrary
+  m_EditorClassIdentifier: _Scripts::AvailableEquipmentLibrary
+  m_Items:
+  - m_Item: {fileID: 11400000, guid: d5f9a2b34c6e7f809293b4c5d6e7f809, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: c4e8f1a23b5d6e709182a3b4c5d6e7f8, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 2106f4d7c7fa46898bfb37aa471b698e, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: 3eb7a8e185d24b2295cf7360c475ba91, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: bb804a75dd8145b99b7f8975d57fec8b, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: 2ec1c826d538400db8e716ef1b868931, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 2a8d67a7932049d583af7d456a63cbfa, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: fb2021287ba8449e81969a7c4e21fe00, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 8b7c4cc535174966b7dec072e9d2bd21, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: cf1a19c82a8442f4bb1921743bcd30fe, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 281e5fdbbf9249ebadb018d75a7f8533, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: fca43c704498474dbd890a9bbeb11e18, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 80fe59bcbc634710b5f76052c109a778, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: 633ec456ea9947c08284a866573e3c3d, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: b86df04732784a289cf10baeca9dd412, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: 2e87d22f1a4e4876926f1b3319061f26, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: a273772e13ab49a2b0d63be14fe7ffe1, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: a7f6ae83d98640da9da303ff9d5c9122, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: a2d29810a14d409ba268cd3ccfd79931, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: a52f2ab7b40c4dc29f3f3de4ab500ea0, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 90a9c8702fe69c4409e22a39a9bb173a, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: f5b8c44e3f183b14c9d5550a0440a6d4, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 9caa70c7b86a9e441816f7e1e827f2a0, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: cb84465c75661054e8fe816361b69ba7, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: a3a7722bed9645e6ba70a6702cd7c1c2, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: 47826c67f39642fab278e5be557d0f92, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: d5689e04549543b4b00cf6df84ba7d29, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: b0d4e7d9b8904fa990faf29fe8084763, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: a1f9e0a7cdf86754eb30494cd6790418, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: b39ed766f654d4344b4d0032cbc1a461, type: 2}
+        m_SelectedFireMode: 0
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: e7e4933794c57f445ae26201fbcc8ea6, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: a8cf6bde2689308459dd322120c2d56a, type: 2}
+        m_SelectedFireMode: 0
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 836f6b2f285f34a41904827642fb39a9, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: 53e6dc59ec1d1914ca4e37f089eb9a00, type: 2}
+        m_SelectedFireMode: 0
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: b8e447ec559ed4c49b8ebf1de44a1b76, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: 1decb2de6957bdc4982c11c675637ed0, type: 2}
+        m_SelectedFireMode: 0
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 11400000, guid: dbe35897f2ada954c8c4e742c53abc63, type: 2}
+          m_LoadedAmmo: {fileID: 11400000, guid: 7d00972b5e51f9940ae45be9ac57a1c0, type: 2}
+          m_CurrentAmmoCount: 6
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 1
+        m_ChamberedAmmo: {fileID: 11400000, guid: 7d00972b5e51f9940ae45be9ac57a1c0, type: 2}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: dc9e122bac6405948ad66c72675926a7, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: 95ce21645aaa636479224559123b2b68, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 9d5c57fd8dd844c47b8df0e94b35d61f, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: 2def56fb128449c4ea16cc68738671b3, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 9e1d6c07976144b791d00ca4bc3340be, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: f6652d227df448b38586e303e2634894, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 65ec6d5d2dc649c2bb5a07fbde756a32, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: c33ba40db8874795bfb229c12a610378, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 007c8395f59d47139da183e96fafda85, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: ba75962320564c11bc78cb0c4680a6cb, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 9312e5dea2ab4fb9aa24a063eaa02f37, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: 5f552aa59142403ba6988e9ab2064a3f, type: 2}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 6ac9fe324c8b1944290fe4a9cb95d4b7, type: 2}
+    m_State:
+      m_Kind: 5
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 1
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 12244a8ed18372a48885e53cafef780c, type: 2}
+    m_State:
+      m_Kind: 5
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 53b07bb6e138481fac61468ea5d56ae8, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: b559ea2a8dff4303a172d9e361b829be, type: 2}
+        m_SelectedFireMode: 1
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 7d061eeed46c4ccfbe6e33069a7723f2, type: 2}
+    m_State:
+      m_Kind: 1
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 11400000, guid: 8b46937778f841268913af430a539f6e, type: 2}
+        m_SelectedFireMode: 1
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 9ab81eebba0742e448c6f27dcf52423e, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: fa32cd0991005cf458babb43b9709510, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 20453465bf2529848a5dca06a64bd271, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 6497359adcfa8724588705a75a3cee47, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 7c4d781129789ea40bcdea2edb4d14f1, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: b0f23dc74cb0e6745873cf5162df8760, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: f3b85ffd519dff0498334b06a0400af9, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 6fca60aac27e5fa4c940b7d4dfa3c569, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 3fe58158cd1b57142b8554e8e3a8793f, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: def310b12393e0747946f74ce1eaf39e, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: f5adeae84df38d942897ed42a4a4a280, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: b1db530d3f799a64db8b3f448b4f3060, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: ed1c079a34039c849ad02f1101b2f1cd, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: f9527566d6f73de46a5376ec4a9a9e31, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 7f4e354eb310a3240962f405252152a2, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: e1ef0e8cd4dc28445a858d1fe8d1e34d, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: dd7bcc76d94889a459a6ba3c9584ece8, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 330d48cc62ba483489a8db47d48117bb, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 83329dc1f9d0bde4b9177dffb8ff5b25, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 10cdd1aef8cd3ad428a991e5139abd6f, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: ce7e23221d0b06d408dbbd478c2eeaab, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 7f46c9b7ce58db04a9bc7ec6f5a65b78, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: d1cf15f59b583df4ca3223c95f4c08be, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 3619cc113c427a0479570ba9baf35f31, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 839c59c27c214e51be06d22c81cd3342, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: f347eff4bae68474682b56ace62f5b88, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: a8e8145780f54ee0ac96d4bccce17d96, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 871a53a6f85dadc419b204c01160dad8, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 0d326b50f8ac53d4ba258b869bad6e03, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 7c4e8a1f2b3d4e5f9a0b1c2d3e4f5a66, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 7c4e8a1f2b3d4e5f9a0b1c2d3e4f5a62, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 8d5f9b2e3c4a5b6c0d1e2f3a4b5c6d76, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 8d5f9b2e3c4a5b6c0d1e2f3a4b5c6d72, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 2b508bddd3279b74aadedf9c9b518df2, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 15f7f74b191c34c4481f3c428d8864e6, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 963be755b07ee99449d6f12b8be656b0, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 2431860fe326223459d03c03af41d93e, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: e81546dee4e0ed64fb5c6aaf8fe4411f, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 7851aafc9c034d20bfe082ef0d25a8bd, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 6efee77fed4758444a0f68c48d611993, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: 848269df9792d0344ba8af85c46e781e, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: f1a2b3c4d5e6789012345678abcdef01, type: 2}
+        m_CurrentAmmoCount: 30
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: f8072fd977cdda9419909399b390697e, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: 3bd7bd651ffd69d45b32d30a7e9b7832, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: f1a2b3c4d5e6789012345678abcdef01, type: 2}
+        m_CurrentAmmoCount: 45
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 10c73be3a8da3c44fbb5cbef83e2c127, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: 0566e07d946e34b4386a6463aa173fca, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
+        m_CurrentAmmoCount: 30
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 7726fbee2f435fc4784ebe33e3d2268c, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: 0b8de83088f821846b8362dc6bf84997, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
+        m_CurrentAmmoCount: 30
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 01998e9d5a3c56f4699d7d02b7685620, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: 31750b7cf89e1f440ba9938285657041, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
+        m_CurrentAmmoCount: 30
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: a067512bb17c4a841982de081c11aecb, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: 2adc773f4cc4e144db7b84d46ed9ef18, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
+        m_CurrentAmmoCount: 75
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: cb54d4a8c480a0345b18358ad8412cdc, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: e1a991a4af27df847801e40b5220c030, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: a1f2e3d4c5b6a9789090ab1cd2ef3045, type: 2}
+        m_CurrentAmmoCount: 20
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: a41ed279008cc914683e324614a4dd7b, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: ae72b2d4c3fe2f84f9f564f4a4bd7272, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: a1f2e3d4c5b6a9789090ab1cd2ef3045, type: 2}
+        m_CurrentAmmoCount: 30
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: d2cefadd54e238c409cfd4252065c32f, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: 6bef74b1beda0154e9882e7f9bf8899a, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: a1f2e3d4c5b6a9789090ab1cd2ef3045, type: 2}
+        m_CurrentAmmoCount: 40
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 4309b64f503e995468b73c7f3d7cd42f, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: 2a7235a28e7a47a44b93b3f17e231245, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: a1f2e3d4c5b6a9789090ab1cd2ef3045, type: 2}
+        m_CurrentAmmoCount: 100
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 58d6ec59c96b1e442af5f9888939cca2, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: 6716ee36d7dd59f49b98a896218b720f, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: a1f2e3d4c5b6a9789090ab1cd2ef3045, type: 2}
+        m_CurrentAmmoCount: 60
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: d62768ac27c628f4e8ee383888a05074, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: 725ce97d3f5888446bc22ee8175fb282, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: 75af1b46b6c58ad459c8feb4df918d44, type: 2}
+        m_CurrentAmmoCount: 5
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: c2a3a4dc7c54d2742b21fff4f4fc5635, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: f743cea879402644b9bcf88a5e9d3acb, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: 75af1b46b6c58ad459c8feb4df918d44, type: 2}
+        m_CurrentAmmoCount: 10
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 7fa00235001bdf944afaca5d953b43a6, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: 7c8728c67be7a70419e3120dbc5fbda1, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: 4296c5f3353784149b6b54053b55491d, type: 2}
+        m_CurrentAmmoCount: 10
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: c11fb942d0dc0fc4ebc5848e38bb5319, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: 39989b7ef368d8747952f838d89d9d85, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: a1f2e3d4c5b6a9789090ab1cd2ef3045, type: 2}
+        m_CurrentAmmoCount: 200
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: e7261b35fe5bec84b805b37daf26f5c0, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: ba5d2bb9af2d32c47b95454d76bc31f4, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: 75af1b46b6c58ad459c8feb4df918d44, type: 2}
+        m_CurrentAmmoCount: 100
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 619cfa4300764bb6bc2563497f3cd9e1, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: 529b44ce37084ab2bd6ec86a819ed768, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
+        m_CurrentAmmoCount: 100
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 504cf5830cfc4659b736b8f8c0a9a10f, type: 2}
+    m_State:
+      m_Kind: 2
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 11400000, guid: 5f1410e4881e40c18766686142c8a1fb, type: 2}
+        m_LoadedAmmo: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
+        m_CurrentAmmoCount: 48
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 01b86ede3a7574842af0e7b08aeb0b45, type: 2}
+    m_State:
+      m_Kind: 3
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 11400000, guid: 7d00972b5e51f9940ae45be9ac57a1c0, type: 2}
+      m_AmmoCount: 25
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: e2b3c4d5e6789012345678abcdef0123, type: 2}
+    m_State:
+      m_Kind: 3
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 11400000, guid: f1a2b3c4d5e6789012345678abcdef01, type: 2}
+      m_AmmoCount: 120
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: b2e3d4c5b6a9789090ab1cd2ef30456a, type: 2}
+    m_State:
+      m_Kind: 3
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 11400000, guid: a1f2e3d4c5b6a9789090ab1cd2ef3045, type: 2}
+      m_AmmoCount: 120
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: ba77ef26fc251c8448e05790c518a9d6, type: 2}
+    m_State:
+      m_Kind: 3
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
+      m_AmmoCount: 120
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 94deabebd65ebeb4f88026f5806829e8, type: 2}
+    m_State:
+      m_Kind: 3
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 11400000, guid: 4296c5f3353784149b6b54053b55491d, type: 2}
+      m_AmmoCount: 20
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 8a5e9e7e302baa64bab5e643797a1113, type: 2}
+    m_State:
+      m_Kind: 3
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 11400000, guid: 75af1b46b6c58ad459c8feb4df918d44, type: 2}
+      m_AmmoCount: 20
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 5aadf761b62779345bc397c8d4c47a13, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 4a91d4f18799ae341af81ea609cdd5bc, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 3587fa6c294bea74cb580506e0fb6adb, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 156ba2824000a544f8d88c446ee7077c, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 7ff0254a638a0b14ea32b399f13ce67d, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: f9b67afabe457d540955875405e24195, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 5e049c79ccc20b64cb02a8a825175820, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: a7f2e3d4c5b6a9789090ab1cd2ef3041, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 667d4df0d0f23c44ca3566ea9fa65612, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 02e2d3c1d7c0fc74dafbbb62be003508, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: b8f3e4d5c6b7a889a0a1bc2de3f41520, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 51299ded008f2d24ca946bdda05078cf, type: 2}
+    m_State:
+      m_Kind: 4
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 11400000, guid: 60eac925514457c4eba767145f2a384a, type: 2}
+      m_MedkitResource: 300
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 6cbb91e0c53e4a2c9a4e7097980c398c, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}
+  - m_Item: {fileID: 11400000, guid: 7260f6bbba8d476e98407c23fef29001, type: 2}
+    m_State:
+      m_Kind: 0
+      m_Weapon:
+        m_WeaponDefinition: {fileID: 0}
+        m_SelectedFireMode: 3
+        m_PrimaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_PrimaryMagazineItem: {fileID: 0}
+        m_SecondaryMagazine:
+          m_Definition: {fileID: 0}
+          m_LoadedAmmo: {fileID: 0}
+          m_CurrentAmmoCount: 0
+        m_SecondaryMagazineItem: {fileID: 0}
+        m_Wear01: 0
+        m_Fouling01: 0
+        m_EquippedAttachments: []
+        m_EquippedAttachmentItems: []
+        m_IsTerminallyBroken: 0
+        m_HasRoundInChamber: 0
+        m_ChamberedAmmo: {fileID: 0}
+      m_Magazine:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmo: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_AmmoDefinition: {fileID: 0}
+      m_AmmoCount: 0
+      m_MedkitDefinition: {fileID: 0}
+      m_MedkitResource: 0
+      m_RocketLoaded: 0
+      m_LoadedRocket: {fileID: 0}

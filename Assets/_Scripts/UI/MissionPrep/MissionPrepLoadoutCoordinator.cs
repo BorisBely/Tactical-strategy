@@ -1936,6 +1936,9 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 
 		if (m_RuntimePresetRegistry != null)
 		{
+			if (m_RuntimePresetRegistry.HasExternalPresetSource)
+				return;
+
 			int builtInCount = m_PresetCatalog != null && m_PresetCatalog.PresetCount > 0
 				? m_PresetCatalog.PresetCount
 				: 2;
@@ -1970,6 +1973,10 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 
 	private void PropagatePresetToAllUnits(int _presetIndex, bool _refreshBoundUnitRuntime, bool _saveSnapshotFromRuntime = true)
 	{
+		if (CampMissionPrepProfileBridge.Active != null &&
+		    CampMissionPrepProfileBridge.Active.HandleLegacyPresetPropagation(_presetIndex, _refreshBoundUnitRuntime, _saveSnapshotFromRuntime))
+			return;
+
 		EnsureSharedPresetStore();
 		if (m_SharedPresetStore == null)
 			return;

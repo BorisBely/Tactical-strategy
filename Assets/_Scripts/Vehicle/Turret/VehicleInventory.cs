@@ -76,6 +76,53 @@ public sealed class VehicleInventory : MonoBehaviour
 		m_Vehicle = _vehicle;
 	}
 
+	public void RestoreFromLoadout(
+		InventorySlotRuntimeData _turretWeapon,
+		InventorySlotRuntimeData _frontalShield,
+		InventorySlotRuntimeData _surroundShield,
+		IReadOnlyList<InventorySlotRuntimeData> _bagItems)
+	{
+		BeginInventoryChangeBatch();
+		try
+		{
+			m_TurretWeapon = _turretWeapon.IsEmpty ? default : _turretWeapon;
+			m_FrontalShield = _frontalShield.IsEmpty ? default : _frontalShield;
+			m_SurroundShield = _surroundShield.IsEmpty ? default : _surroundShield;
+			m_BagItems.Clear();
+
+			if (_bagItems != null)
+			{
+				for (int i = 0; i < _bagItems.Count; i++)
+				{
+					InventorySlotRuntimeData slot = _bagItems[i];
+					if (!slot.IsEmpty)
+						m_BagItems.Add(slot);
+				}
+			}
+
+			EnsureRuntimeStatesInitialized();
+			NotifyInventoryChanged();
+		}
+		finally
+		{
+			EndInventoryChangeBatch();
+		}
+	}
+
+	public void EnsureItemInstanceIds()
+	{
+		ProfileItemIdentity.EnsureSlot(ref m_TurretWeapon);
+		ProfileItemIdentity.EnsureSlot(ref m_FrontalShield);
+		ProfileItemIdentity.EnsureSlot(ref m_SurroundShield);
+
+		for (int i = 0; i < m_BagItems.Count; i++)
+		{
+			InventorySlotRuntimeData slot = m_BagItems[i];
+			ProfileItemIdentity.EnsureSlot(ref slot);
+			m_BagItems[i] = slot;
+		}
+	}
+
 	public void SetExchangeModificationAllowed(bool _allowed)
 	{
 		m_ExchangeModificationAllowed = _allowed;

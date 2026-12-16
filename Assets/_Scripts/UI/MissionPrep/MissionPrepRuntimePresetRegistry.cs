@@ -10,6 +10,9 @@ public sealed class MissionPrepRuntimePresetRegistry : MonoBehaviour
 {
 	#region Events
 	public event Action RegistryChanged;
+	public event Action<int> UserPresetCreated;
+	public event Action<int, string> UserPresetRenamed;
+	public event Action<int> UserPresetDeleted;
 	#endregion
 
 	#region Serializable Types
@@ -38,6 +41,7 @@ public sealed class MissionPrepRuntimePresetRegistry : MonoBehaviour
 
 	#region Private Fields
 	private int m_BuiltInPresetCount;
+	private bool m_ExternalPresetSource;
 	#endregion
 
 	#region Unity Lifecycle
@@ -65,6 +69,7 @@ public sealed class MissionPrepRuntimePresetRegistry : MonoBehaviour
 	public int BuiltInPresetCount => Mathf.Max(0, m_BuiltInPresetCount);
 	public int UserPresetCount => m_UserPresets != null ? m_UserPresets.Count : 0;
 	public int TotalPresetCount => BuiltInPresetCount + UserPresetCount;
+	public bool HasExternalPresetSource => m_ExternalPresetSource;
 	#endregion
 
 	#region Public Methods
@@ -99,11 +104,65 @@ public sealed class MissionPrepRuntimePresetRegistry : MonoBehaviour
 
 	public void ConfigureBuiltInPresetCount(int _builtInPresetCount)
 	{
+		if (m_ExternalPresetSource)
+			return;
+
 		m_BuiltInPresetCount = Mathf.Max(0, _builtInPresetCount);
+	}
+
+	public void ConfigureExternalPresetSource(IReadOnlyList<string> _displayNames)
+	{
+		m_ExternalPresetSource = true;
+		m_BuiltInPresetCount = 0;
+		if (m_UserPresets == null)
+			m_UserPresets = new List<UserPresetRecord>();
+		m_UserPresets.Clear();
+
+		HashSet<string> used = new HashSet<string>(StringComparer.Ordinal);
+		if (_displayNames != null)
+		{
+			for (int i = 0; i < _displayNames.Count; i++)
+			{
+				string candidate = MissionPrepPresetNameUtility.Sanitize(_displayNames[i]);
+				if (string.IsNullOrWhiteSpace(candidate))
+					candidate = $"Template {i + 1}";
+
+				string unique = candidate;
+				int suffix = 2;
+				while (!used.Add(unique))
+				{
+					unique = $"{candidate} ({suffix})";
+					suffix++;
+				}
+
+				m_UserPresets.Add(new UserPresetRecord { DisplayName = unique });
+			}
+		}
+
+		RegistryChanged?.Invoke();
+	}
+
+	public void SetUserPresetDisplayName(int _presetIndex, string _displayName)
+	{
+		if (!CanRenamePreset(_presetIndex) || m_UserPresets == null)
+			return;
+
+		int userIndex = _presetIndex - BuiltInPresetCount;
+		if (userIndex < 0 || userIndex >= m_UserPresets.Count || m_UserPresets[userIndex] == null)
+			return;
+
+		string sanitized = MissionPrepPresetNameUtility.Sanitize(_displayName);
+		if (string.IsNullOrWhiteSpace(sanitized))
+			return;
+		m_UserPresets[userIndex].DisplayName = sanitized;
+		RegistryChanged?.Invoke();
 	}
 
 	public void ClearAllUserPresets()
 	{
+		if (m_ExternalPresetSource)
+			return;
+
 		if (m_UserPresets == null || m_UserPresets.Count == 0)
 			return;
 
@@ -180,6 +239,7 @@ public sealed class MissionPrepRuntimePresetRegistry : MonoBehaviour
 		m_UserPresets.Add(new UserPresetRecord { DisplayName = _sanitizedName });
 		_newPresetIndex = TotalPresetCount - 1;
 		RegistryChanged?.Invoke();
+		UserPresetCreated?.Invoke(_newPresetIndex);
 		return true;
 	}
 
@@ -205,6 +265,7 @@ public sealed class MissionPrepRuntimePresetRegistry : MonoBehaviour
 
 		m_UserPresets[userIndex].DisplayName = _sanitizedName;
 		RegistryChanged?.Invoke();
+		UserPresetRenamed?.Invoke(_presetIndex, _sanitizedName);
 		return true;
 	}
 
@@ -219,6 +280,7 @@ public sealed class MissionPrepRuntimePresetRegistry : MonoBehaviour
 
 		m_UserPresets.RemoveAt(userIndex);
 		RegistryChanged?.Invoke();
+		UserPresetDeleted?.Invoke(_presetIndex);
 		return true;
 	}
 

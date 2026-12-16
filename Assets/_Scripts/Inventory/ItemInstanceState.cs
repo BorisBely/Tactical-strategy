@@ -101,6 +101,42 @@ public sealed class ItemInstanceState
 		return state;
 	}
 
+	public ItemInstanceState Clone()
+	{
+		var clone = new ItemInstanceState();
+		clone.m_WeaponState = m_WeaponState != null ? m_WeaponState.Clone() : null;
+		clone.m_MagazineState = m_MagazineState != null ? m_MagazineState.Clone() : null;
+		clone.m_AmmoContainerState = m_AmmoContainerState != null ? m_AmmoContainerState.Clone() : null;
+		clone.m_MedkitState = m_MedkitState != null ? m_MedkitState.Clone() : null;
+		clone.m_RocketLauncherState = m_RocketLauncherState != null ? m_RocketLauncherState.Clone() : null;
+		return clone;
+	}
+
+	public void RestoreWeaponState(WeaponRuntimeState _state)
+	{
+		m_WeaponState = _state;
+	}
+
+	public void RestoreMagazineState(MagazineRuntimeState _state)
+	{
+		m_MagazineState = _state;
+	}
+
+	public void RestoreAmmoContainerState(AmmoContainerRuntimeState _state)
+	{
+		m_AmmoContainerState = _state;
+	}
+
+	public void RestoreMedkitState(MedkitRuntimeState _state)
+	{
+		m_MedkitState = _state;
+	}
+
+	public void RestoreRocketLauncherState(RocketLauncherRuntimeState _state)
+	{
+		m_RocketLauncherState = _state;
+	}
+
 	public void EnsureRocketLauncherState(ItemDefinition _definition)
 	{
 		if (m_RocketLauncherState != null)
@@ -150,6 +186,14 @@ public sealed class AmmoContainerRuntimeState
 
 		m_CurrentAmmoCount = Mathf.Max(0, m_CurrentAmmoCount - 1);
 		return true;
+	}
+
+	public AmmoContainerRuntimeState Clone()
+	{
+		var clone = new AmmoContainerRuntimeState();
+		clone.m_AmmoDefinition = m_AmmoDefinition;
+		clone.m_CurrentAmmoCount = m_CurrentAmmoCount;
+		return clone;
 	}
 	#endregion
 }

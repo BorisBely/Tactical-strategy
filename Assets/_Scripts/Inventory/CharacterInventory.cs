@@ -234,7 +234,7 @@ public class CharacterInventory : MonoBehaviour
 	}
 
 	/// <summary>Переместить предмет из сумки в слот спины и обновить модель на юните.</summary>
-	public bool TryMoveBagItemToBack(int _bagIndex, UnitBackEquipment _backEquipment)
+	public bool TryMoveBagItemToBack(int _bagIndex, UnitBackEquipment _backEquipment, bool _dropExcessToGround = true)
 	{
 		if (_backEquipment == null || _bagIndex < 0 || _bagIndex >= m_BagItems.Count)
 			return false;
@@ -251,31 +251,33 @@ public class CharacterInventory : MonoBehaviour
 			m_BagItems.Insert(_bagIndex, previousBack);
 
 		_backEquipment.TryEquip(m_BackEquipment.Definition);
-		DropExcessBagItemsToGround();
+		if (_dropExcessToGround)
+			DropExcessBagItemsToGround();
 		NotifyInventoryChanged();
 		InventoryWindowAudioUtility.TryPlayInventoryAddSoundFromSlot(m_BackEquipment, this);
 		return true;
 	}
 
 	/// <summary>Экипировать рюкзак извне (земля); прежний рюкзак уходит в сумку.</summary>
-	public bool TryEquipExternalItemToBack(InventorySlotRuntimeData _item, UnitBackEquipment _backEquipment)
+	public bool TryEquipExternalItemToBack(InventorySlotRuntimeData _item, UnitBackEquipment _backEquipment, bool _dropExcessToGround = true)
 	{
 		if (_backEquipment == null || !BackpackEquipUtility.CanEquipToBack(_item))
 			return false;
 
-		if (!m_BackEquipment.IsEmpty && !TryUnequipBackToBag())
+		if (!m_BackEquipment.IsEmpty && !TryUnequipBackToBag(_dropExcessToGround))
 			return false;
 
 		m_BackEquipment = _item;
 		_backEquipment.TryEquip(m_BackEquipment.Definition);
-		DropExcessBagItemsToGround();
+		if (_dropExcessToGround)
+			DropExcessBagItemsToGround();
 		NotifyInventoryChanged();
 		InventoryWindowAudioUtility.TryPlayInventoryAddSoundFromSlot(m_BackEquipment, this);
 		return true;
 	}
 
 	/// <summary>Снять рюкзак в сумку. Если после снятия превышен лимит — лишние предметы выбрасываются на землю.</summary>
-	public bool TryUnequipBackToBag()
+	public bool TryUnequipBackToBag(bool _dropExcessToGround = true)
 	{
 		if (m_BackEquipment.IsEmpty)
 			return false;
@@ -284,7 +286,8 @@ public class CharacterInventory : MonoBehaviour
 		m_BackEquipment = default;
 		ClearBackEquipmentVisual();
 		m_BagItems.Add(back);
-		DropExcessBagItemsToGround();
+		if (_dropExcessToGround)
+			DropExcessBagItemsToGround();
 		NotifyInventoryChanged();
 		InventoryWindowAudioUtility.TryPlayInventoryRemoveSoundFromSlot(back, this);
 		return true;
@@ -402,6 +405,79 @@ public class CharacterInventory : MonoBehaviour
 		ClearHeadEquipmentVisual();
 		ClearBackEquipmentVisual();
 		NotifyInventoryChanged();
+	}
+
+	public void RestoreFromLoadout(
+		InventorySlotRuntimeData _mainHand,
+		InventorySlotRuntimeData _head,
+		InventorySlotRuntimeData _back,
+		IReadOnlyList<InventorySlotRuntimeData> _bagItems)
+	{
+		BeginBatchInventoryChanges();
+		try
+		{
+			m_MainHandEquipment = _mainHand.IsEmpty ? default : _mainHand;
+			m_HeadEquipment = _head.IsEmpty ? default : _head;
+			m_BackEquipment = _back.IsEmpty ? default : _back;
+			m_BagItems.Clear();
+
+			if (_bagItems != null)
+			{
+				for (int i = 0; i < _bagItems.Count; i++)
+				{
+					InventorySlotRuntimeData slot = _bagItems[i];
+					if (!slot.IsEmpty)
+						m_BagItems.Add(slot);
+				}
+			}
+
+			ClearUnitEquipmentVisual();
+			ClearHeadEquipmentVisual();
+			ClearBackEquipmentVisual();
+
+			if (!m_MainHandEquipment.IsEmpty && m_MainHandEquipment.Definition != null)
+			{
+				UnitEquipment equipment = GetComponentInChildren<UnitEquipment>(true);
+				if (equipment != null)
+					equipment.TryEquip(m_MainHandEquipment.Definition);
+			}
+
+			if (!m_HeadEquipment.IsEmpty && m_HeadEquipment.Definition != null)
+			{
+				UnitHeadEquipment headEquipment = GetComponentInChildren<UnitHeadEquipment>(true);
+				UnitIndividualTraits traits = GetComponentInChildren<UnitIndividualTraits>(true);
+				UnitCharacterAppearance appearance = GetComponentInChildren<UnitCharacterAppearance>(true);
+				if (headEquipment != null)
+					headEquipment.TryEquip(m_HeadEquipment.Definition, traits, appearance);
+			}
+
+			if (!m_BackEquipment.IsEmpty && m_BackEquipment.Definition != null)
+			{
+				UnitBackEquipment backEquipment = GetComponentInChildren<UnitBackEquipment>(true);
+				if (backEquipment != null)
+					backEquipment.TryEquip(m_BackEquipment.Definition);
+			}
+
+			NotifyInventoryChanged();
+		}
+		finally
+		{
+			EndBatchInventoryChanges();
+		}
+	}
+
+	public void EnsureItemInstanceIds()
+	{
+		ProfileItemIdentity.EnsureSlot(ref m_MainHandEquipment);
+		ProfileItemIdentity.EnsureSlot(ref m_HeadEquipment);
+		ProfileItemIdentity.EnsureSlot(ref m_BackEquipment);
+
+		for (int i = 0; i < m_BagItems.Count; i++)
+		{
+			InventorySlotRuntimeData slot = m_BagItems[i];
+			ProfileItemIdentity.EnsureSlot(ref slot);
+			m_BagItems[i] = slot;
+		}
 	}
 
 	/// <summary>

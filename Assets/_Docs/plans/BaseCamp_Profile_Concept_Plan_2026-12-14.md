@@ -1,9 +1,9 @@
 # Концепция стартовой базы: лагерь, профиль игрока и редактор U
 
-**Статус:** итоговая концепция и план реализации; реализация не начата  
+**Статус:** итоговая концепция и план реализации; WP-01–WP-05 выполнены; WP-06 расширен профильным редактором шаблонов; WP-07 расширен runtime-инвентарём I с drag-and-drop, тултипами, передачей предметов между юнитами, инвентарём техники, автопереносом перегруза и арсеналом `unplacedItems`; добавлены recovery/unresolved-ссылки и индикатор сохранения; WP-08 расширен автocейвом здоровья/травм/сознания/брони/техники; в `BaseCamp` включены NavMesh, навигация и игровые приказы юнитам (групповое выделение, Walk/Run/Sprint, формации, очередь маршрута, тактические приказы игроком) с сохранением U/I без заморозки; WP-09 остаётся в объёме базовой камеры с подтверждённым слежением за движущимся юнитом; общие панели, лагерные активности и полировка — следующие этапы  
 **Проект:** `My project 001`  
 **Дата:** 2026-12-14  
-**Ревизия:** проведён технический аудит по коду; добавлены идентичность предметов, транзакционная синхронизация, безопасная загрузка, политика потерянных ссылок и уточнённый путь UI  
+**Ревизия:** проведён технический аудит по коду; добавлены идентичность предметов, транзакционная синхронизация, безопасная загрузка, политика потерянных ссылок и уточнённый путь UI; реализованы каталог, библиотеки шаблонов, профильный DTO-слой, файловое сохранение, `GameProfileService`, `NewGameDefaults`, сцена `BaseCamp`, спавн ростера, окно U, профильный редактор шаблонов, инвентарь I с drag-and-drop и арсеналом `unplacedItems`, recovery/unresolved, индикатор сохранения, кинематографичная камера, автocейв, а также NavMesh лагеря и игровое управление юнитами (групповое выделение, Walk/Run/Sprint, формации, очередь маршрута, тактические приказы игроком); журнал дополнен процессом, решениями и результатами проверок  
 **Область:** новая сцена BaseCamp, профиль игрока, сохранение между миссиями, шаблоны снаряжения, окна U/I, кинематографичная камера  
 **Принцип:** профиль игрока — единственный источник правды; сцена лагеря — его визуальное представление.
 
@@ -1921,3 +1921,1272 @@ Application.persistentDataPath/Profiles/<profileId>/profile.tmp.json
 - старая фоновая запись заменяет файл с более новой `saveRevision`;
 - старый MissionPrep перестал проходить регрессионные тесты;
 - автосейв вызывает заметный фриз.
+
+---
+
+## 13. Журнал реализации
+
+### 13.1. Обзор этапов WP-01 и WP-02
+
+**Дата:** 2026-12-15  
+**Статус:** завершено; G1 по миграции шаблонов пройден.  
+**Исходные документы:** концепция в этом файле и технический аудит из раздела 0 (`AUD-01`…`AUD-12`).  
+**Что не входило:** профиль, сохранение, новая сцена, U/I, камера, `ResyncWithTemplate`.
+
+Работы шли по принципу «сначала данные и идентичность, потом сцена и UI». `SampleScene` не переделывалась: она остаётся рабочей диагностической сценой со старым MissionPrep. Новые данные вынесены в отдельные ассеты, чтобы лагерь и профиль в дальнейшем не зависели от YAML сцены.
+
+### 13.2. Процесс работы WP-01 и WP-02
+
+1. Проверены новые правки плана: раздел 0 с аудитом, `AUD-01`…`AUD-12`, решение G0 в пользу отдельного camp-координатора и уточнения по камере, здоровью, выпавшим предметам и сохранению.
+2. Проверено текущее состояние кода: у `ItemDefinition` нет стабильных ID, шаблоны MissionPrep лежат в `SampleScene`, `MissionPrepSharedPresetStore` и `MissionPrepRuntimePresetRegistry` живут только в памяти, `UnitPersistentId`/`VehiclePersistentId` не заполнены в ассетах.
+3. Реализован `GameDataCatalog` и редакторский `GameDataCatalogBuilder`.
+4. Сгенерирован каталог контента, проверены состав, уникальность и резолвинг.
+5. Реализованы `EquipmentTemplateLibrary` и `AvailableEquipmentLibrary`.
+6. Реализован мигратор из `SampleScene`: 24 шаблона и доступное снаряжение.
+7. Первый запуск мигратора выявил расхождение parity 24/24.
+8. Проведена диагностика: сравнение шло по runtime-состоянию, а не только по списку предметов. Логи показали у оружия `CurrentSecondaryMagazine != null`, а у рюкзака — непустой `WeaponState` при `WeaponDefinition == null`.
+9. Найдена причина: `MissionPrepInventoryCopyUtility.CloneInstanceState` клонировал `ItemInstanceState` через `JsonUtility`, а Unity при десериализации создаёт пустые объекты для вложенных сериализуемых классов, даже если в JSON они были `null`.
+10. Клонирование переведено на явные `Clone()`-методы, добавлены restore-API для будущего профиля.
+11. Состояние шаблонов и доступного снаряжения переведено на `TemplateItemState` с явным `TemplateItemStateKind`, чтобы пустые вложенные объекты не воспринимались как реальное состояние.
+12. Миграция запущена повторно; parity прошёл по всем 24 шаблонам.
+13. Прогнаны целевые EditMode-тесты, полный EditMode-набор и MissionPrep PlayMode-тесты.
+14. План дополнен журналом с принятыми решениями, ограничениями и результатами.
+
+### 13.3. Принятые решения и причины (WP-01, WP-02)
+
+#### 13.3.1. Стабильные ID через каталог, а не через поля в каждом ассете
+
+**Решение:** `GameDataCatalog` хранит типизированные списки `id → asset`. ID назначаются редакторским builder-ом и сохраняются в каталоге.
+
+**Причины:**
+
+- `JsonUtility` не сохраняет прямые ссылки на ScriptableObject между сессиями;
+- менять десятки существующих ассетов ради нового поля рискованно и долго;
+- каталог даёт единое место валидации, поиска и отчёта об ошибках;
+- существующие ID сохраняются по ссылке на ассет, поэтому переименование или перемещение файла не меняет ID.
+
+**Формат ID:**
+
+- `ItemDefinition` — локализационный ключ, если он есть (`item.weapon.ak47`), иначе `item.<slug>`;
+- `WeaponDefinition` — `weapon.<slug>`;
+- `AmmoDefinition` — `ammo.<slug>`;
+- `MagazineDefinition` — `mag.<slug>`;
+- `WeaponAttachmentDefinition` — `attachment.<slug>`;
+- `MedkitDefinition` — `medkit.<slug>`;
+- `UnitCombatRankDefinition` — локализационный ключ (`combat.rank.soldier`);
+- `EquipmentVisualProfileDefinition` — `visual_profile.<profileId>`.
+
+#### 13.3.2. Одна библиотека-ассет шаблонов вместо 24 отдельных ассетов
+
+**Решение:** `EquipmentTemplateLibrary` содержит список `EquipmentTemplateDefinition`.
+
+**Причины:** проще миграция и проверка; список сразу готов для U и копирования в профиль; меньше файлов; проще версионировать и сравнивать.
+
+**Следствие:** профиль при New Game получает копию шаблонов, а библиотека остаётся неизменяемым встроенным контентом.
+
+#### 13.3.3. Шаблон хранит итоговый состав, а не ссылки на источники
+
+**Решение:** мигратор собирает финальный дефолтный лоадаут через `MissionPrepPresetDefaultLoadoutUtility` с учётом `GrenadeThrowData` и `AlwaysIncludeBagItems` и сохраняет его как самостоятельный состав шаблона.
+
+**Причины:** профиль не зависит от сценовых ссылок; один шаблон — один самодостаточный набор; parity сравнивается предмет-в-предмет; редактирование шаблона не требует пересборки из сцены.
+
+#### 13.3.4. У каждого предмета шаблона есть `templateEntryId`
+
+**Решение:** строка шаблона идентифицируется не индексом bag-списка, а стабильным ID вида `builtin.ak47.main.item.weapon.ak47` или `builtin.ak47.bag.item.mag.ak_762_30.1`.
+
+**Причины:**
+
+- `AUD-01` требует отличать одинаковые магазины с разным зарядом;
+- индекс меняется при вставке/удалении предмета и непригоден для merge;
+- `originTemplateEntryId` в профиле сможет ссылаться на конкретную строку шаблона, а не на позицию.
+
+**Ограничение:** если предмет меняет слот или тип, у него появляется новый `templateEntryId`; это ожидаемое поведение.
+
+#### 13.3.5. Явный `TemplateItemState.Kind` вместо сериализации `ItemInstanceState`
+
+**Решение:** библиотеки хранят предмет и состояние через `ItemDefinition + TemplateItemState`, где `Kind` явно говорит, что это: оружие, магазин, патроны, аптечка, гранатомёт или ничего.
+
+**Причины:**
+
+- Unity сериализует `null`-поля вложенных `[Serializable]`-классов как пустые объекты и при загрузке создаёт их экземпляры;
+- из-за этого у рюкзака появлялся «weapon state», а у оружия — пустая вторичная магазинная позиция;
+- `Kind` позволяет игнорировать пустые объекты и восстанавливать только реальное состояние;
+- структура готова к переносу в профильный DTO.
+
+#### 13.3.6. `AvailableEquipmentLibrary` использует такую же явную модель
+
+**Решение:** доступное снаряжение хранится как `ItemDefinition + TemplateItemState`, а не как `InventorySlotRuntimeData`.
+
+**Причины:** та же проблема с пустыми вложенными состояниями; проще отделить ассет доступного предмета от runtime-экземпляра.
+
+#### 13.3.7. Явные `Clone()` вместо `JsonUtility`
+
+**Решение:** для `ItemInstanceState`, `WeaponRuntimeState`, `MagazineRuntimeState`, `AmmoContainerRuntimeState`, `MedkitRuntimeState` и `RocketLauncherRuntimeState` добавлены явные методы клонирования.
+
+**Причины:** `JsonUtility` не подходит для точного клонирования runtime-состояния с вложенными классами и ссылками на SO; нужна гарантия, что `null` остаётся `null`; это понадобится при восстановлении профиля.
+
+Дополнительно добавлены restore-API: `ItemInstanceState.RestoreWeaponState`, `RestoreMagazineState`, `RestoreAmmoContainerState`, `RestoreMedkitState`, `RestoreRocketLauncherState`; `WeaponRuntimeState.RestoreChamber`.
+
+#### 13.3.8. Миграция только читает `SampleScene`
+
+**Решение:** мигратор открывает `SampleScene` аддитивно, находит сценовые каталоги и закрывает сцену после чтения; сцена не сохраняется.
+
+**Причины:** старый MissionPrep должен продолжать работать для диагностики; миграция не должна менять YAML; новый лагерь будет использовать уже созданные ассеты.
+
+#### 13.3.9. Старые runtime-системы не переключаются на новый формат
+
+**Решение:** текущий MissionPrep в `SampleScene` продолжает использовать старый сценовый каталог и `MissionPrepPresetSnapshot`.
+
+**Причины:** смена формата «на месте» сломала бы старую диагностику; новый формат должен сначала пройти тесты и использоваться в BaseCamp; миграция данных и runtime-кода разделены по этапам.
+
+### 13.4. Реализованные файлы и ассеты WP-01 и WP-02
+
+**Runtime:**
+
+- `Assets/_Scripts/Profile/GameDataCatalog.cs`;
+- `Assets/_Scripts/Profile/ProfileStableIdUtility.cs`;
+- `Assets/_Scripts/Profile/EquipmentTemplateLibrary.cs`;
+- `Assets/_Scripts/Profile/EquipmentTemplateDefinition.cs`;
+- `Assets/_Scripts/Profile/EquipmentTemplateItemEntry.cs`;
+- `Assets/_Scripts/Profile/AvailableEquipmentLibrary.cs`;
+- `Assets/_Scripts/Profile/TemplateItemState.cs`;
+- изменения в `ItemInstanceState.cs`, `WeaponRuntimeState.cs`, `MedkitRuntimeState.cs`, `RocketLauncherRuntimeState.cs`, `MissionPrepInventoryCopyUtility.cs`.
+
+**Editor:**
+
+- `Assets/_Scripts/Editor/GameDataCatalogBuilder.cs`;
+- `Assets/_Scripts/Editor/EquipmentTemplateMigration.cs`.
+
+**Данные:**
+
+- `Assets/GameData/Catalogs/GameDataCatalog.asset` — 213 уникальных ID;
+- `Assets/GameData/Profile/EquipmentTemplateLibrary.asset` — 24 шаблона;
+- `Assets/GameData/Profile/AvailableEquipmentLibrary.asset` — 106 записей.
+
+**Тесты:**
+
+- `Assets/_Tests/EditMode/GameDataCatalogTests.cs`;
+- `Assets/_Tests/EditMode/EquipmentTemplateMigrationTests.cs`.
+
+### 13.5. Проверки WP-01 и WP-02
+
+**Каталог:**
+
+- `GameDataCatalogTests`: 5/5 passed;
+- все нужные типы ассетов находятся в каталоге;
+- ID уникальны, отсутствующие ID отклоняются, `Item_Weapon_AK47` даёт `item.weapon.ak47`.
+
+**Миграция:**
+
+- 24 шаблона и 106 записей доступного снаряжения;
+- `parity passed for 24 templates`;
+- сравнение включало броню, камуфляж, слоты, bag-предметы, магазины, патроны, патронник, износ/загрязнение, модули, аптечки и гранатомёты.
+
+**Тесты шаблонов:**
+
+- `EquipmentTemplateMigrationTests`: 6/6 passed;
+- проверены 24 шаблона, уникальные `templateId`/`templateEntryId`, основное оружие, восстановление snapshot, доступное снаряжение и отсутствие пустых записей.
+
+**Полный EditMode на момент этапа:**
+
+- 753/754 passed;
+- единственный сбой: `DetectionProcessorChangeSemanticsTests.SoundConfidenceDecay_DoesNotRaiseContactsChanged_UntilEvidenceExpires`;
+- сбой воспроизводится отдельно и относится к DetectionProcessor, а не к инвентарю/шаблонам.
+
+**MissionPrep PlayMode:**
+
+- 41/41 passed без `-nographics`;
+- с `-nographics` два теста падают из-за `RenderTexture.Create failed`; это ограничение режима запуска, не логическая регрессия.
+
+**Важно:** `SampleScene` не изменялась; старые MissionPrep-тесты проходят.
+
+### 13.6. Найденные проблемы и исправления
+
+**Проблема 1. Parity падал 24/24.**
+
+Диагностика показала: у оружия после клонирования `CurrentSecondaryMagazine != null`, хотя у источника `null`; у рюкзака появлялся `WeaponState` с `WeaponDefinition == null`; списки предметов при этом выглядели одинаково.
+
+**Причина:** `JsonUtility`-клонирование `ItemInstanceState` не сохраняло `null` для вложенных сериализуемых классов. Unity создавала пустые managed-объекты, и parity/восстановление видели несуществующее состояние.
+
+**Исправление:** `CloneInstanceState` переведён на `ItemInstanceState.Clone()`; добавлены явные `Clone()`-методы; для шаблонов и доступного снаряжения введён `TemplateItemState.Kind`. После исправления parity прошёл 24/24.
+
+**Проблема 2. Доступное снаряжение имело тот же риск.** `AvailableEquipmentLibrary` переведён на явные `Entry` с `ItemDefinition + TemplateItemState`.
+
+**Проблема 3. PlayMode с `-nographics`.** UI/камера падают на `RenderTexture.Create failed`; PlayMode запускается без `-nographics`, где 41/41 проходят.
+
+**Проблема 4. Старый известный сбой DetectionProcessor.** Не связан с этапом; зафиксирован для контекста.
+
+### 13.7. Ограничения после WP-01 и WP-02
+
+- Профиль и DTO ещё не реализованы.
+- `itemInstanceId`/`originTemplateEntryId` ещё не добавлены в профиль.
+- Транзакционный `ResyncWithTemplate` ещё не реализован.
+- `BaseCamp`, U/I и камера ещё не реализованы.
+- Пользовательские шаблоны, существующие только в runtime, в профиль пока не переносятся.
+- У шаблонов с двумя одновременно активными магазинными позициями восстанавливается только основная; проверить отдельно на M249.
+- Текущий MissionPrep в `SampleScene` продолжает использовать старый сценовый каталог.
+- Мигратор перезаписывает библиотечные ассеты при повторном запуске; это нормально для встроенного контента, но не для пользовательских шаблонов профиля.
+
+### 13.8. Итог WP-01 и WP-02
+
+WP-01 и WP-02 закрыты, G1 по миграции шаблонов фактически пройден. Данные для будущего профиля и лагеря подготовлены, старый MissionPrep не сломан, найден и исправлен серьёзный дефект клонирования состояния предметов.
+
+### 13.9. 2026-12-15. WP-03: профиль, `itemInstanceId` и roundtrip
+
+**Статус:** выполнено.
+
+**Что сделано:**
+
+- Добавлены `itemInstanceId` и `originTemplateEntryId` в `InventorySlotRuntimeData`.
+- Добавлены ID вставленных магазинов в `WeaponRuntimeState`:
+  - `CurrentMagazineItemInstanceId`;
+  - `CurrentSecondaryMagazineItemInstanceId`;
+  - восстановление обоих магазинов через `RestoreInsertedMagazines`.
+- Добавлен `ProfileItemIdentity`, который лениво выдаёт уникальные `itemInstanceId`, сохраняет уже существующие ID и обеспечивает ID вставленных магазинов.
+- Определён профильный DTO-слой `ProfileSaveData`:
+  - юниты, техника, шаблоны, доступное снаряжение, `unplacedItems`, зарезервированная прогрессия;
+  - `UnitProfileData`, `VehicleProfileData`, `LoadoutData`, `ItemInstanceData`;
+  - явный `ItemStateData.kind` и отдельные DTO для оружия, магазина, патронов, аптечки и гранатомёта;
+  - `UnitConditionData` с травмами, сознанием, флагами боевого состояния и бронёй;
+  - `UnitTraitsData` с индивидуальными модификаторами и визуальными предпочтениями;
+  - `ProfileTemplateData` для хранения шаблонов в профиле.
+- Добавлены компоненты профильной идентичности:
+  - `CampUnitIdentity`;
+  - `CampVehicleIdentity`;
+  - `CampUnitTemplateState`.
+- Реализован `ProfileItemStateSerializer`:
+  - превращает runtime-состояние предмета в DTO через стабильные ID каталога;
+  - восстанавливает оружие, магазины, патроны, аптечки, РПГ и вставленные магазины;
+  - сохраняет патронник, износ, загрязнение, модули и `itemInstanceId` магазинов;
+  - при отсутствии ID пишет предупреждение, а не падает.
+- Реализованы мапперы:
+  - `ProfileUnitMapper` — юнит, внешность, черты, лоадаут, здоровье, броня, сознание и флаги;
+  - `ProfileVehicleMapper` — техника, инвентарь и состояние;
+  - `ProfileTemplateMapper` — шаблоны библиотеки в профильный DTO и обратно.
+- Добавлены restore-API, не использующие игровые действия:
+  - `CharacterInventory.RestoreFromLoadout` — прямое восстановление слотов без проверки веса и без выбрасывания;
+  - `VehicleInventory.RestoreFromLoadout` — то же для техники;
+  - `UnitArmor.RestoreState`;
+  - `VehicleHealth.RestoreState`;
+  - `UnitHealth.RestoreProfileState` — травмы и смерть без `CombatEventHub.Death`;
+  - `UnitConsciousness.RestoreProfileState` — сознание/боевая недееспособность без ragdoll-событий;
+  - `UnitIndividualTraits.RestoreState` — все модификаторы, предпочтения и варианты головы.
+- `MissionPrepInventoryCopyUtility.CloneSlot` теперь сохраняет `ItemInstanceId` и `OriginTemplateEntryId`.
+- `EquipmentTemplateItemEntry.CreateSlot` проставляет `OriginTemplateEntryId` из `templateEntryId`.
+
+**Принятые решения и причины:**
+
+- **ID экземпляра выдаётся при профильном capture, а не при каждом создании предмета.**  
+  Причина: runtime-инвентарь не знает, попадёт ли предмет в профиль; ленивое назначение не раздувает код всех операций и сохраняет уже выданные ID.
+
+- **ID вставленного магазина хранится в `WeaponRuntimeState`.**  
+  Причина: магазин внутри оружия не является отдельным bag-слотом, но по требованиям аудита должен иметь собственный `itemInstanceId` и участвовать в проверке уникальности.
+
+- **`originTemplateEntryId` проставляется при создании слота из шаблона.**  
+  Причина: будущий merge шаблона должен сопоставлять предметы один-к-одному, а не по типу и позиции.
+
+- **DTO использует явный `kind`, как и `TemplateItemState`.**  
+  Причина: Unity создаёт пустые объекты для вложенных `[Serializable]`-классов после JSON-десериализации; `kind` позволяет не считать их реальным состоянием.
+
+- **Профильные restore-методы обходят обычные операции инвентаря.**  
+  Причина: загрузка не должна зависеть от текущего веса, экипировки, наличия экипажа или права менять содержимое; иначе часть сохранённых предметов потеряется.
+
+- **Смерть и сознание восстанавливаются без боевых событий.**  
+  Причина: загрузка профиля не является игровым убийством/нокдауном; нельзя повторно публиковать `Death`, запускать ragdoll-события и портить статистику.
+
+- **Шаблоны в профиле хранятся как копии с ID предметов, а не как ссылки на библиотеку.**  
+  Причина: игрок сможет менять шаблоны, а библиотечный ассет останется неизменным эталоном.
+
+**Файлы этапа:**
+
+- `Assets/_Scripts/Profile/ProfileSaveData.cs`;
+- `Assets/_Scripts/Profile/ProfileItemIdentity.cs`;
+- `Assets/_Scripts/Profile/ProfileItemStateSerializer.cs`;
+- `Assets/_Scripts/Profile/ProfileUnitMapper.cs`;
+- `Assets/_Scripts/Profile/ProfileVehicleMapper.cs`;
+- `Assets/_Scripts/Profile/ProfileTemplateMapper.cs`;
+- `Assets/_Scripts/Profile/CampUnitIdentity.cs`;
+- `Assets/_Scripts/Profile/CampVehicleIdentity.cs`;
+- `Assets/_Scripts/Profile/CampUnitTemplateState.cs`;
+- изменения в `InventorySlotRuntimeData`, `WeaponRuntimeState`, `CharacterInventory`, `VehicleInventory`, `UnitArmor`, `VehicleHealth`, `UnitHealth`, `UnitConsciousness`, `UnitIndividualTraits`, `MissionPrepInventoryCopyUtility`;
+- тесты `Assets/_Tests/EditMode/ProfileSerializationTests.cs`.
+
+**Проверки:**
+
+- `ProfileSerializationTests`: 4/4 passed;
+- проверен JSON-roundtrip: unit → JSON → unit, vehicle → JSON → vehicle, templates → JSON → templates;
+- проверено сохранение `itemInstanceId`, `originTemplateEntryId`, заряженного магазина и вставленного магазина;
+- проверено восстановление внешности, черт, ранга, шаблона, брони, травм и флагов боевого состояния;
+- проверено, что одинаковые предметы получают разные `itemInstanceId`, а повторный capture не меняет существующий ID;
+- все EditMode-тесты: 757/758 passed; единственный сбой — тот же известный `DetectionProcessorChangeSemanticsTests.SoundConfidenceDecay...`, не связанный с этапом;
+- `MissionPrepSquadBoardPlayModeTests`: 41/41 passed после изменений runtime-инвентаря и оружия;
+- `SampleScene` не изменялась.
+
+**Ограничения после этапа:**
+
+- Файловое сохранение, `GameProfileService`, `NewGameDefaults` и выбор профиля ещё не реализованы (WP-04).
+- `unplacedItems` описаны в DTO, но поток выброса/подбора ещё не подключён.
+- При восстановлении уничтоженной техники выставляются флаг и здоровье, но контроллер/дым/визуал уничтожения отдельно не синхронизируются; это нужно учесть в camp-сцене.
+- Отсутствующие ID пока дают предупреждения, а не блокируют автосейв и не включают recovery-режим.
+- У модулей оружия пока нет собственных `itemInstanceId`; это предусмотрено архитектурой, но не включено.
+- `CampUnitIdentity`/`CampVehicleIdentity`/`CampUnitTemplateState` ещё не используются сценой BaseCamp, потому что сцены пока нет.
+- Пользовательские шаблоны из старого runtime MissionPrep не мигрированы; профиль умеет хранить шаблоны, но источник пользовательских шаблонов появится позже.
+
+**Следующий шаг:** WP-04 — файловое хранилище профиля, `schemaVersion`, атомарная запись и backup, `GameProfileService`, `NewGameDefaults` и создание профиля. После этого — WP-05 (BaseCamp, спавн и ростер).
+
+### 13.10. 2026-12-15. WP-04: файловое сохранение, `GameProfileService`, `NewGameDefaults`
+
+**Статус:** выполнено.
+
+**Что сделано:**
+
+- Добавлен `ProfileFileStorage`:
+  - хранение профиля в `Application.persistentDataPath/Profiles/<profileId>/profile.json`;
+  - активный профиль в `active_profile.txt`;
+  - атомарная замена файла через временный файл и `File.Replace`;
+  - `profile.backup.json` с предыдущей валидной версией;
+  - fallback на backup при повреждённом основном файле;
+  - проверка `schemaVersion`, версия выше текущей отклоняется.
+- Добавлен `GameProfileService`:
+  - singleton с `DontDestroyOnLoad`;
+  - `CreateNewGame`, `TryLoadActiveProfile`, `LoadProfile`, `SaveNow`, `SaveProfile`, `MarkDirty`, `SaveIfDirty`;
+  - события `ProfileLoaded`, `ProfileSaved`, `ProfileSaveFailed`;
+  - один активный профиль, структура пути готова к нескольким слотам.
+- Добавлен `NewGameDefaults`:
+  - описание стартового профиля, unit/vehicle prefab, библиотек, ранга, состава юнитов и техники;
+  - стартовые записи юнитов и машин.
+- Добавлен редакторский `NewGameDefaultsBuilder` с меню `Polygone/Profile/Rebuild New Game Defaults`.
+- Создан `Assets/GameData/Profile/NewGameDefaults.asset`:
+  - 24 юнита — по одному на текущий шаблон;
+  - 3 машины Light Armored Car;
+  - стартовый ранг Soldier;
+  - ссылки на библиотеки шаблонов и доступного снаряжения.
+- Добавлен `NewGameProfileFactory`:
+  - создаёт `ProfileSaveData` из `NewGameDefaults`;
+  - копирует шаблоны в профиль;
+  - переносит доступное снаряжение по ID;
+  - создаёт 24 юнита с лоадаутами из шаблонов и 3 машины;
+  - выдаёт `itemInstanceId` каждому предмету и `originTemplateEntryId` для предметов из шаблонов;
+  - ставит полную броню/здоровье/сознание по умолчанию.
+- Добавлены тесты `ProfileStorageTests`.
+
+**Принятые решения и причины:**
+
+- **Один writer и явная `saveRevision` пока не вводятся.**  
+  Причина: на этом этапе запись вызывается вручную/из сервиса и не конкурирует с фоновыми сохранениями; `saveRevision` нужен на этапе автocейва в лагере.
+
+- **Основной файл — авторитетный, backup — восстановимый.**  
+  Причина: при повреждении main можно загрузить предыдущую версию, но нельзя автоматически затирать исходные unresolved-данные.
+
+- **Профиль создаётся из `NewGameDefaults`, а не из сцены.**  
+  Причина: стартовый состав должен быть данными, а не скрытым состоянием YAML.
+
+- **Стартовые юниты получают полное здоровье, полную броню и сознание.**  
+  Причина: это чистая новая игра; травмы и износ появляются только после миссий/действий.
+
+- **Стартовые черты пока нулевые.**  
+  Причина: генератор случайных черт живёт на runtime-юните, а не в `NewGameDefaults`; детерминированный профиль важнее случайности на этом этапе. Позже можно добавить seed или явные черты.
+
+- **Стартовая техника создаётся с пустым инвентарём и полным здоровьем.**  
+  Причина: дефолтный лоадаут техники пока не описан в `NewGameDefaults`; это следующий шаг после базового лагеря.
+
+- **Пока один профиль и один активный ID.**  
+  Причина: не раздувать первый этап; папки и API уже поддерживают несколько профилей.
+
+**Файлы этапа:**
+
+- `Assets/_Scripts/Profile/ProfileFileStorage.cs`;
+- `Assets/_Scripts/Profile/GameProfileService.cs`;
+- `Assets/_Scripts/Profile/NewGameDefaults.cs`;
+- `Assets/_Scripts/Profile/NewGameProfileFactory.cs`;
+- `Assets/_Scripts/Editor/NewGameDefaultsBuilder.cs`;
+- `Assets/GameData/Profile/NewGameDefaults.asset`;
+- тесты `Assets/_Tests/EditMode/ProfileStorageTests.cs`.
+
+**Проверки:**
+
+- `ProfileStorageTests`: 5/5 passed;
+- проверено создание новой игры: 24 юнита, 3 машины, 24 шаблона, доступное снаряжение;
+- проверен save → load профиля через файл;
+- проверен backup: после повреждения основного файла загружается предыдущая версия;
+- проверена ошибка на неподдерживаемую `schemaVersion`;
+- проверено, что `GameProfileService` создаёт новую игру и затем загружает её через active profile ID;
+- все EditMode-тесты: 762/763 passed; единственный сбой — тот же известный `DetectionProcessorChangeSemanticsTests.SoundConfidenceDecay...`;
+- `SampleScene` не изменялась.
+
+**Ограничения после этапа:**
+
+- Нет UI «New Game / Continue»; сервис нужно подключить в сцене или bootstrap-компоненте.
+- Нет автоматического сохранения по событиям лагеря; есть только `MarkDirty`/`SaveNow`.
+- Нет recovery-режима для unresolved-ссылок и блокировки автосейва.
+- Нет BaseCamp и применения профиля к реальным юнитам/технике.
+- Стартовые черты юнитов нулевые, техника без стартового инвентаря.
+- `NewGameDefaultsBuilder` перезаписывает ассет при повторном запуске; пользовательские правки нужно вносить после финального билда стартовых данных.
+- Старый runtime MissionPrep не использует `NewGameDefaults` и не переключён на новый профиль.
+
+**Следующий шаг:** WP-05 — сцена BaseCamp, bootstrap профиля, спавн 24 юнитов и 3 машин из профиля, `CampRosterService` и проверка отсутствия дублей/старых спавнеров.
+
+### 13.11. 2026-12-15. WP-05: сцена BaseCamp, bootstrap и спавн ростера
+
+**Статус:** выполнено.
+
+**Что сделано:**
+
+- Добавлены runtime-компоненты лагеря:
+  - `CampRosterService` — реестр фактических юнитов и техники сцены;
+  - `CampRosterSpawner` — спавн ростера из профиля по маркерам;
+  - `CampProfileBootstrapper` — загрузка/создание профиля и запуск спавна;
+  - `CampUnitSpawnMarker` / `CampVehicleSpawnMarker` — точки расстановки;
+  - `CampSceneValidator` — защита от старых спавнеров и MissionPrep-компонентов.
+- Создана сцена `Assets/Scenes/BaseCamp.unity`:
+  - простая земля, несколько лагерных пропов, направленный свет;
+  - камера с `RtsSceneFlyCameraController`;
+  - 24 маркера юнитов и 3 маркера машин;
+  - `GameProfileService`, `CampProfileBootstrapper`, `CampRosterService`, `CampRosterSpawner`.
+- Сцена добавлена в Build Settings.
+- `CampProfileBootstrapper`:
+  - находит или создаёт `GameProfileService`;
+  - загружает активный профиль;
+  - если профиля нет — создаёт новую игру из `NewGameDefaults`;
+  - запускает спавн 24 юнитов и 3 машин.
+- `CampRosterSpawner`:
+  - поднимает юнитов и технику из `Unit.prefab` / `Light_Armored_Car.prefab`;
+  - применяет профильные данные через `ProfileUnitMapper` / `ProfileVehicleMapper`;
+  - сохраняет `CampUnitIdentity`/`CampVehicleIdentity`;
+  - регистрирует объекты в `CampRosterService`;
+  - отключает `NavMeshAgent`, `UnitAIController`, стартовый лоадаут и debug-лоадаут техники в лагере;
+  - не создаёт дублей при повторном вызове.
+- Добавлен редакторский `BaseCampSceneBuilder` с меню `Polygone/Profile/Build BaseCamp Scene`.
+- Добавлены материалы `CampGround.mat` и `CampProp.mat`.
+
+**Принятые решения и причины:**
+
+- **Сцена спавнит ростер из профиля, а не из сцены.**  
+  Причина: это продолжение выбранной архитектуры «профиль — источник правды».
+
+- **При отсутствии активного профиля автоматически создаётся новая игра.**  
+  Причина: пока нет меню New Game/Continue; для разработки нужен прямой вход в лагерь. Позже это заменит нормальный стартовый экран.
+
+- **Маркеры отвечают только за точки появления, а не за сохранение позиций.**  
+  Причина: позиции и задачи по-прежнему не входят в профиль.
+
+- **В лагере отключаются AI, NavMeshAgent и стартовые/debug-лоадауты.**  
+  Причина: юниты должны стоять и быть доступны для взаимодействия, а не пытаться воевать или перезаписывать профиль.
+
+- **`GameProfileService` остаётся отдельным объектом, а bootstrapper — отдельным.**  
+  Причина: сервис становится `DontDestroyOnLoad`, а bootstrapper должен оставаться сценовым и не размножаться.
+
+- **Ассеты каталога и `NewGameDefaults` загружаются после создания новой сцены.**  
+  Причина: при `EditorSceneManager.NewScene` Unity выгружает неиспользуемые ассеты, и ссылки, загруженные до этого, становились null. Это было найдено при проверке сериализации сцены.
+
+**Файлы этапа:**
+
+- `Assets/_Scripts/Camp/CampRosterService.cs`;
+- `Assets/_Scripts/Camp/CampRosterSpawner.cs`;
+- `Assets/_Scripts/Camp/CampProfileBootstrapper.cs`;
+- `Assets/_Scripts/Camp/CampUnitSpawnMarker.cs`;
+- `Assets/_Scripts/Camp/CampVehicleSpawnMarker.cs`;
+- `Assets/_Scripts/Camp/CampSceneValidator.cs`;
+- `Assets/_Scripts/Editor/BaseCampSceneBuilder.cs`;
+- `Assets/Scenes/BaseCamp.unity`;
+- `Assets/GameData/Profile/CampGround.mat`, `CampProp.mat`;
+- тесты `Assets/_Tests/EditMode/BaseCampSceneTests.cs`;
+- тест `Assets/_Tests/PlayMode/CampRosterPlayModeTests.cs`.
+
+**Проверки:**
+
+- `BaseCampSceneTests`: 1/1 passed;
+  - проверены ссылки на каталог, `NewGameDefaults`, `GameProfileService`, spawner и roster;
+  - проверено 24 маркера юнитов и 3 маркера машин;
+  - проверено отсутствие старых спавнеров и MissionPrep-компонентов;
+  - проверено наличие сцены в Build Settings.
+- `CampRosterPlayModeTests`: 1/1 passed;
+  - создан профиль через `NewGameProfileFactory`;
+  - выполнен `CampProfileBootstrapper.Bootstrap`;
+  - подтверждено 24 юнита и 3 машины в `CampRosterService`;
+  - подтверждено, что `CampUnitIdentity` первого юнита совпадает с профилем;
+  - профиль сохранён во временную папку и прочитан обратно.
+- Все EditMode-тесты: 763/764 passed; единственный сбой — тот же известный `DetectionProcessorChangeSemanticsTests.SoundConfidenceDecay...`;
+- `MissionPrepSquadBoardPlayModeTests` остаются 41/41 после изменений runtime-инвентаря; новых изменений в старом MissionPrep не было;
+- `SampleScene` не изменялась.
+
+**Ограничения после этапа:**
+
+- В BaseCamp пока нет U/I, выбора юнитов и кинематографичной камеры.
+- Нет нормального экрана New Game/Continue; профиль создаётся автоматически при входе в лагерь без активного профиля.
+- Нет сохранения по игровым событиям: сервис умеет `SaveNow`, но лагерь пока не вызывает его после изменений.
+- Лагерь использует простую серую сцену без полноценного наполнения.
+- `CampSceneValidator` проверяет только запрещённые компоненты и дубли, но не глубину сцены.
+- Спавн идёт сразу при старте; если позже появится загрузочный экран, порядок нужно будет изменить.
+- Если профиль повреждён и backup тоже, bootstrapper создаст новую игру вместо recovery-режима; это будет улучшено позже.
+
+**Следующий шаг:** WP-06 — U-редактор лагеря: список юнитов со сцены, шаблоны, доступное снаряжение, выбор юнита и связь с камерой/I. Камера и кинематографичные переходы — WP-09.
+
+### 13.12. 2026-12-15. WP-06 (базовый U-экран): список юнитов, шаблоны, применение шаблона
+
+**Статус:** выполнено в объёме базового U-окна; полноценный редактор шаблонов (drag-and-drop, изменение состава, сохранение per-unit состояния) — следующий шаг.
+
+**Что сделано:**
+
+- Добавлен `CampWindowCoordinator`:
+  - `U` открывает/закрывает окно лагеря;
+  - `Escape` закрывает окно через `EscapeInputRouter`.
+- Добавлен `CampSelectionService`:
+  - хранит выбранного юнита;
+  - сообщает об изменении выбора;
+  - будет использоваться I и камерой в следующих этапах.
+- Добавлен `CampUnitLoadoutService`:
+  - применяет выбранный шаблон к конкретному юниту;
+  - заменяет состав лоадаута, обновляет броню/камуфляж и `CampUnitTemplateState`;
+  - обновляет визуал оружия/holster.
+- Добавлен `CampPresetScreenController`:
+  - строит runtime-UI (Canvas + три колонки) без ручной сборки UI в сцене;
+  - левая колонка — 24 юнита из `CampRosterService`;
+  - средняя — 24 шаблона из `EquipmentTemplateLibrary`;
+  - правая — детали выбранного юнита: имя, шаблон, оружие, число предметов в сумке;
+  - при открытии автоматически выбирает первого юнита, если выбора нет;
+  - клик по шаблону применяет его к выбранному юниту (если шаблон уже назначен и нет ручных изменений — не перезаписывает);
+  - использует `InputSystemUIInputModule` и создаёт `EventSystem`, если его нет.
+- В `BaseCampSceneBuilder` добавлены объекты `CampUI`, `CampSelectionService`, `CampUnitLoadoutService`, `CampPresetScreenController`, `CampWindowCoordinator` и ссылки между ними.
+- `CampRosterSpawner.PrepareCampInstance` дополнительно отключает `UnitNavLocomotionDriver`, чтобы лагерь не писал ошибку об отсутствии NavMesh.
+- Сцена `BaseCamp.unity` пересобрана с UI-компонентами.
+
+**Принятые решения и причины:**
+
+- **U-окно строится в runtime, а не копированием старых MissionPrep-панелей.**  
+  Причина: старые панели завязаны на `MissionPrepScreenController`, `MissionPrepSquadSpawner`, индексы пресетов и глобальные синглтоны. Для BaseCamp нужен отдельный camp-путь; runtime-UI позволяет быстро получить рабочий MVP без риска сломать `SampleScene`.
+
+- **Пока это не полноценный редактор шаблонов.**  
+  Причина: в рамках шага нужно было получить рабочую связь «сцена → список → выбор → шаблон → юнит». Drag-and-drop, доступное снаряжение, модификации оружия и точный merge состояния требуют отдельного этапа и тесной работы с `InventoryPanelView`.
+
+- **Применение шаблона к юниту пока пересобирает лоадаут.**  
+  Причина: для MVP достаточно получить корректный состав и визуал. Сохранение патронов/износа неизменённых предметов при смене шаблона — это `ResyncWithTemplate`, который ещё предстоит реализовать по правилам `AUD-01`/`AUD-06`.
+
+- **Выбор юнита не применяет шаблон.**  
+  Причина: это важное правило из аудита; выбор только обновляет детали и `CampSelectionService`. Шаблон меняется только по явному клику по шаблону.
+
+- **UI-компоненты не являются `DontDestroyOnLoad`.**  
+  Причина: окно принадлежит сцене лагеря; при переходе в другую сцену оно должно исчезнуть.
+
+**Файлы этапа:**
+
+- `Assets/_Scripts/Camp/CampSelectionService.cs`;
+- `Assets/_Scripts/Camp/CampUnitLoadoutService.cs`;
+- `Assets/_Scripts/Camp/CampPresetScreenController.cs`;
+- `Assets/_Scripts/Camp/CampWindowCoordinator.cs`;
+- изменения в `CampRosterSpawner.cs`, `BaseCampSceneBuilder.cs`, `BaseCamp.unity`;
+- изменения в `BaseCampSceneTests.cs`, `CampRosterPlayModeTests.cs`.
+
+**Проверки:**
+
+- `BaseCampSceneTests`: 1/1 passed;
+  - добавлены проверки наличия и ссылок UI-компонентов;
+- `CampRosterPlayModeTests`: 2/2 passed;
+  - UI строится, `UnitRowCount = 24`, `TemplateRowCount = 24`;
+  - при открытии выбирается первый юнит;
+  - применение другого шаблона меняет `CampUnitTemplateState.TemplateId` и основное оружие в инвентаре;
+  - окно закрывается через `Hide()`;
+- все EditMode-тесты: 763/764 passed; единственный сбой — известный `DetectionProcessorChangeSemanticsTests.SoundConfidenceDecay...`;
+- `MissionPrepSquadBoardPlayModeTests` не менялись и остаются 41/41;
+- `SampleScene` не изменялась.
+
+**Ограничения после этапа:**
+
+- Нет drag-and-drop и редактирования состава шаблона через UI.
+- Нет панели доступного снаряжения в BaseCamp.
+- Нет модификаций оружия в BaseCamp.
+- Применение шаблона пока сбрасывает состояние оружия/патронов и не делает транзакционный merge.
+- Нет I, связи выбранного юнита с инвентарём и камерой.
+- Нет кинематографичной камеры и переходов.
+- Runtime-UI минимально оформлен и не использует общую тему инвентаря.
+- Нет сохранения изменений после применения шаблона: `GameProfileService.SaveNow` пока не вызывается из UI.
+
+**Следующий шаг:** либо полноценный редактор шаблонов на общих панелях, либо WP-07 (I и выбор юнита) и WP-09 (камера). По плану следующим логичным шагом является WP-07, затем WP-09; полноценный редактор шаблонов можно вести параллельно после стабилизации выбора/камеры.
+
+### 13.13. 2026-12-15. WP-07 (базовый I): инвентарь выбранного юнита
+
+**Статус:** выполнено в объёме базового I-окна и базовых операций экипировки; полноценный инвентарь на существующих `InventoryPanelView`/drag-and-drop — следующий шаг.
+
+**Что сделано:**
+
+- Добавлен `CampInventoryPanelController`:
+  - показывает выбранного юнита и его `CharacterInventory`;
+  - три слота экипировки: основное оружие, голова, спина;
+  - список сумки с состоянием предметов (патроны в магазине/патроннике, количество патронов, ресурс аптечки, заряд РПГ);
+  - кнопки «в сумку» для занятых слотов;
+  - кнопки «экипировать» для предметов сумки, которые можно надеть в основной слот, голову или спину;
+  - вес груза и лимит;
+  - обновляется по событию `CharacterInventory.InventoryChanged`.
+- `CampWindowCoordinator` расширен:
+  - `U` открывает/закрывает окно шаблонов;
+  - `I` открывает инвентарь выбранного юнита;
+  - при открытии I окно U скрывается, при закрытии I окно U возвращается;
+  - `U` при открытом I закрывает I и открывает U;
+  - `Escape` через `EscapeInputRouter` закрывает I и возвращает U, если I был открыт из U;
+  - если юнит не выбран, `I` ничего не делает.
+- `CampInventoryPanelController` добавлен в `BaseCampSceneBuilder` и связан с `CampWindowCoordinator`.
+- `BaseCampSceneTests` дополнен проверками наличия и ссылок I-панели.
+
+**Принятые решения и причины:**
+
+- **I-окно сделано отдельным runtime-UI, а не копией `InventoryRoot` из `SampleScene`.**  
+  Причина: старый `InventoryScreenBindings` жёстко завязан на `RtsUnitSelectionManager`, `InventoryRoot`, ground/exchange-панели, health-панель и глобальные синглтоны. Для лагеря нужен отдельный контур; копирование всей UI-сцены дало бы много скрытых зависимостей.
+
+- **В MVP поддержаны только базовые операции экипировки.**  
+  Причина: цель этапа — рабочая связка «выбор юнита → I → инвентарь → возврат в U». Drag-and-drop, тултипы, модификации, перезарядка и выбрасывание предметов требуют отдельного этапа и общей панели.
+
+- **`I` не открывается без выбранного юнита.**  
+  Причина: инвентарь относится к конкретному юниту; открывать «пустой» инвентарь или инвентарь последнего выбранного без явного контекста пока не нужно.
+
+- **Возврат в U запоминается на время сессии I.**  
+  Причина: если игрок открыл I из U, после закрытия I он должен вернуться в U; если I открыт без U — остаться в лагере без принудительного открытия U.
+
+**Файлы этапа:**
+
+- `Assets/_Scripts/Camp/CampInventoryPanelController.cs`;
+- изменения в `CampWindowCoordinator.cs`, `BaseCampSceneBuilder.cs`, `BaseCamp.unity`;
+- изменения в `BaseCampSceneTests.cs`, `CampRosterPlayModeTests.cs`.
+
+**Проверки:**
+
+- `BaseCampSceneTests`: 1/1 passed;
+  - проверены ссылки `m_InventoryPanel` и наличие I-панели в сцене;
+- `CampRosterPlayModeTests`: 2/2 passed;
+  - проверено: `OpenInventory()` открывает I для выбранного юнита, скрывает U;
+  - проверено: `BagRowCount > 0` для стартового лоадаута;
+  - проверено: `CloseInventory()` закрывает I и возвращает U;
+- все EditMode-тесты: 763/764 passed; единственный сбой — известный `DetectionProcessorChangeSemanticsTests.SoundConfidenceDecay...`;
+- `MissionPrepSquadBoardPlayModeTests` не менялись (41/41 ранее);
+- `SampleScene` не изменялась.
+
+**Ограничения после этапа:**
+
+- I-окно — упрощённый runtime-UI, а не полноценный `InventoryRoot` с темой, тултипами, drag-and-drop и модификациями.
+- Нет перезарядки, использования аптечек, выбрасывания предметов и работы с землёй.
+- Экипировка рюкзака из сумки использует существующий `TryMoveBagItemToBack`, который при перегрузе может выбросить лишние предметы в мир; это нужно заменить на транзакционный merge/`unplacedItems`.
+- Нет сохранения после изменений инвентаря: `GameProfileService.SaveNow` пока не вызывается из I.
+- Нет камеры, которая следовала бы за выбранным юнитом при открытии U/I.
+- Нет связи I с `InventoryScreenBindings` и старым UI инвентаря из `SampleScene`.
+
+**Следующий шаг:** WP-09 — кинематографичная камера при выборе юнита в U (и, при необходимости, при открытом I); затем можно возвращаться к полноценному редактору шаблонов и инвентарю на общих панелях.
+
+### 13.14. 2026-12-15. WP-09 (базовая кинематографичная камера)
+
+**Статус:** выполнено в объёме рабочей кинематографичной камеры для U/I; дополнительные тонкости (соседние юниты, активности, непрерывный sweep пути) — в ограничениях ниже.
+
+**Что сделано:**
+
+- Добавлен `CampCinematicCameraController`:
+  - плавный перелёт от текущей позы камеры к выбранному юниту;
+  - выбор фронтального ракурса с перебором смещений `0, ±15, ±30, ±45, ±60°`;
+  - проверка препятствий через `Physics.SphereCast` по слоям мира с исключением `Unit`, `UI`, `Loot`;
+  - при препятствии — сокращение дистанции или выбор ближайшего свободного бокового ракурса;
+  - медленный орбит на `10°` за `4.5` секунды с плавным `SmoothStep` и остановкой;
+  - быстрое сглаженное переключение между юнитами (`0.65` с) от текущей позы камеры;
+  - композиция кадра: якорь юнита ставится в свободную правую область экрана (`viewport ≈ 0.86, 0.52`);
+  - отключение `RtsSceneFlyCameraController` и `VehicleTempSideCameraFollow` на время кадра;
+  - сохранение и восстановление RTS-позы и включения контроллеров после закрытия U/I;
+  - presentation-override через `UnitPresentationHub`: `ForcePresentation`, `LodOverride(Near)`, `IkActive` с восстановлением предыдущих значений.
+- В `UnitPresentationHub` добавлены read-only свойства для сохранения/восстановления presentation-состояния.
+- `CampPresetScreenController`: панель U сужена до левых ~70% экрана, чтобы справа оставалась зона для кадра.
+- `CampWindowCoordinator`:
+  - синхронизирует камеру с выбранным юнитом, пока открыт U или I;
+  - при закрытии обоих окон деактивирует камеру и возвращает RTS-камеру;
+  - при смене выбранного юнита плавно переводит камеру на новую цель.
+- В `BaseCampSceneBuilder` на `Main Camera` добавлен `CampCinematicCameraController`, ссылка передана в `CampWindowCoordinator`.
+- Сцена `BaseCamp.unity` пересобрана.
+
+**Принятые решения и причины:**
+
+- **Камера живёт на `Main Camera`, а не на отдельной камере.**  
+  Причина: `Camera.main` используют LOD, nameplates, selection и другие системы; вторая активная камера сломала бы их.
+
+- **Камера включается только при открытом U или I.**  
+  Причина: вне окон игрок должен управлять обычной RTS-камерой; кинематографичный режим — часть сценария выбора юнита.
+
+- **Сначала перебирается фронт, затем боковые ракурсы.**  
+  Причина: требование «показывать с лицевой стороны, если это не мешает увидеть юнита полностью».
+
+- **Композиция кадра вынесена в правую свободную полосу.**  
+  Причина: U/I занимают левую часть экрана; камера должна показывать юнита в свободном пространстве, а не за панелью.
+
+- **Перелёт идёт по плавной дуге, а не по прямой.**  
+  Причина: RTS-камера стартует высоко; дуга даёт киношный подлёт и снижает шанс прохода через низкие препятствия. Полноценный пофреймовый sweep пути — отдельное улучшение.
+
+- **Presentation-override сохраняет предыдущие значения, а не включает всё безусловно.**  
+  Причина: после кадра юнит должен вернуться к тому LOD/IK/force, которые были до выбора.
+
+**Файлы этапа:**
+
+- `Assets/_Scripts/Camp/CampCinematicCameraController.cs`;
+- изменения в `CampWindowCoordinator.cs`, `CampPresetScreenController.cs`, `UnitPresentationHub.cs`, `BaseCampSceneBuilder.cs`, `BaseCamp.unity`;
+- тест `Assets/_Tests/PlayMode/CampCinematicCameraPlayModeTests.cs`;
+- изменения в `CampRosterPlayModeTests.cs`, `BaseCampSceneTests.cs`.
+
+**Проверки:**
+
+- `CampCinematicCameraPlayModeTests`: 1/1 passed;
+  - камера активируется на цели, отключает RTS-контроллер;
+  - после перелёта якорь юнита проецируется в правую свободную область (`x` и `y` в допустимом диапазоне);
+  - камера находится перед юнитом (по оси +Z), а не за ним;
+  - после `Deactivate` возвращается сохранённая RTS-поза и RTS-контроллер снова включён;
+- `CampRosterPlayModeTests`: 2/2 passed;
+  - при открытии U выбирается первый юнит, камера активна и нацелена на него;
+  - при открытии I камера остаётся на том же юните;
+  - после возврата в U и смены выбора камера переключается на нового юнита;
+  - после закрытия U камера деактивируется, RTS включается;
+- `BaseCampSceneTests`: 1/1 passed;
+  - проверены наличие `CampCinematicCameraController`, ссылка `m_Camera` и ссылка `m_CinematicCamera` у координатора;
+- все EditMode-тесты: 763/764 passed; единственный сбой — известный `DetectionProcessorChangeSemanticsTests.SoundConfidenceDecay...`;
+- `SampleScene` и старый MissionPrep не изменялись.
+
+**Ограничения после этапа:**
+
+- Нет пофреймового sweep-пути при перелёте: используется дуга и проверка конечной позы; на сложной геометрии возможен кратковременный проход через препятствие.
+- Нет отдельного учёта соседних юнитов как препятствий (слой `Unit` исключён); в плотном строю сосед может перекрыть кадр.
+- Нет камеры для техники; фокус только на юнитах.
+- Нет привязки к якорям активностей (костёр, верстак, машина) — кадр строится по корню юнита и высоте груди.
+- `CameraStageRect` не динамический: используется фиксированная свободная полоса справа, рассчитанная на текущую ширину панелей U/I.
+- Нет ручного управления камерой/зума во время кинематографичного кадра.
+- Нет теста на препятствие/стену в PlayMode (проверялись свободный фронт, композиция и восстановление).
+- Нет fade/перехода, если корректный ракурс не найден.
+- Нет сохранения выбранного юнита/камеры в профиль — это сессионное состояние.
+
+**Следующий шаг:** полноценный редактор шаблонов и инвентаря на общих панелях, автocейв после изменений, лагерные активности и полировка камеры (соседи, sweep пути, якоря активностей).
+
+### 13.15. 2026-12-15. Автocейв изменений лагеря (WP-08/10, часть)
+
+**Статус:** выполнено для изменений инвентаря/шаблонов, применяемых через U/I; расширение на здоровье, броню, технику и остальные события — следующий шаг.
+
+**Что сделано:**
+
+- Добавлен `CampProfileCaptureService`:
+  - находит `GameProfileService`, `CampRosterService` и `GameDataCatalog`;
+  - подписывается на `CampRosterService.UnitRegistered` и `CharacterInventory.InventoryChanged` у всех юнитов;
+  - при изменении инвентаря помечает профиль dirty и планирует автосохранение с дебаунсом `0.75` с;
+  - перед сохранением выполняет полный capture всех юнитов и техники через `ProfileUnitMapper`/`ProfileVehicleMapper`, заменяя записи профиля по стабильным ID;
+  - вызывает `GameProfileService.SaveNow()`;
+  - сохраняет при `OnApplicationQuit`, если остались несохранённые изменения;
+  - при ошибке сохранения оставляет dirty и планирует повтор.
+- `CampProfileCaptureService` добавлен в `BaseCampSceneBuilder` отдельным объектом `CampProfileCapture` и связан с сервисом профиля, ростером и каталогом.
+- Исправлен `CharacterInventory.RestoreFromLoadout`: теперь в конце восстановления вызывается `NotifyInventoryChanged()`.  
+  Без этого `InventoryChanged` не срабатывал после применения шаблона, и автocейв/подписчики UI не узнавали об изменении.
+- `BaseCampSceneTests` дополнен проверками наличия и ссылок `CampProfileCaptureService`.
+- `CampRosterPlayModeTests` дополнен проверками:
+  - ручной `SaveNow()` записывает в файл применённый шаблон и основное оружие;
+  - автоматический автocейв после повторного применения шаблона (без ручного вызова) записывает новое состояние в файл.
+
+**Принятые решения и причины:**
+
+- **Capture выполняется по всему ростеру перед сохранением.**  
+  Причина: это защищает от пропущенных событий и гарантирует, что профиль соответствует фактическому состоянию сцены; частичные dirty-флаги используются только для запуска сохранения.
+
+- **Подписка идёт на `CharacterInventory.InventoryChanged`, а не на каждый UI-клик.**  
+  Причина: изменения могут происходить разными путями (U, I, будущие действия), а инвентарь — общая точка изменения состава.
+
+- **Дебаунс `0.75` с.**  
+  Причина: серия операций (например, восстановление лоадаута) не должна писать файл на каждое промежуточное событие.
+
+- **Сохранение при выходе из приложения.**  
+  Причина: изменения в лагере должны переживать закрытие игры, даже если таймер дебаунса не успел сработать.
+
+- **Пока не подписаны здоровье, броня и техника.**  
+  Причина: текущие UI-действия меняют в первую очередь инвентарь; подписки на `UnitHealth`, `UnitArmor`, `VehicleHealth` и `VehicleInventory` нужно добавить вместе с лагерным взаимодействием/уроном, чтобы не сохранять профиль на каждый тик.
+
+**Файлы этапа:**
+
+- `Assets/_Scripts/Camp/CampProfileCaptureService.cs`;
+- изменения в `CharacterInventory.cs`, `BaseCampSceneBuilder.cs`, `BaseCamp.unity`;
+- изменения в `BaseCampSceneTests.cs`, `CampRosterPlayModeTests.cs`.
+
+**Проверки:**
+
+- `CampRosterPlayModeTests`: 2/2 passed;
+  - ручной `SaveNow()` и автоматический автocейв после повторного применения шаблона читаются из файла и содержат ожидаемый `templateId` и основное оружие;
+- `BaseCampSceneTests`: 1/1 passed;
+- `CampCinematicCameraPlayModeTests`: 1/1 passed (изменения камеры не затронуты);
+- все EditMode-тесты: 763/764 passed; единственный сбой — известный `DetectionProcessorChangeSemanticsTests.SoundConfidenceDecay...`;
+- `SampleScene` не изменялась.
+
+**Ограничения после этапа:**
+
+- Автocейв реагирует на изменения инвентаря; здоровье, броня, травмы и повреждения техники пока не являются триггерами сохранения.
+- Нет UI-индикатора «сохранение…/сохранено».
+- Нет блокировки сохранения при unresolved-ссылка́х и recovery-режима.
+- Изменение шаблона в профиле (как отдельной сущности) пока не реализовано; автocейв сохраняет применённый к юниту лоадаут и его `templateId`, но не редактирует сам шаблон.
+- Нет сохранения при смене сцены (пока нет перехода в миссию); при выходе из приложения используется `OnApplicationQuit`.
+- `RestoreFromLoadout` теперь уведомляет `InventoryChanged`; это может вызывать дополнительный refresh UI, но тесты проходят.
+
+**Следующий шаг:** полноценный редактор шаблонов в U (изменение состава и сохранение в профиль), затем расширение автocейва на здоровье/броню/технику и полировка лагеря.
+
+### 13.16. 2026-12-15. Профильный редактор шаблонов в U (WP-06)
+
+**Статус:** выполнено для runtime-редактора шаблонов в U: броня, камуфляж, основное оружие, добавление предмета из доступного снаряжения, удаление последнего предмета сумки и очистка сумки. Шаблон хранится в профиле, изменения сразу применяются ко всем юнитам лагеря с этим `templateId`; ручные изменения юнита перезаписываются при следующей правке шаблона. WP-07 (полноценный инвентарь I) и WP-09 (полировка камеры) остаются в объёме MVP.
+
+**Что сделано:**
+
+- Добавлен `CampTemplateStore`:
+  - загружает копии шаблонов из `profile.templates` через `ProfileTemplateMapper`;
+  - при пустом списке шаблонов профиля использует `EquipmentTemplateLibrary` как fallback и сохраняет их в профиль;
+  - `ReplaceTemplate` обновляет шаблон в памяти и сразу вызывает `SaveToProfile`;
+  - `SaveToProfile` пересобирает `profile.templates` и помечает `CampProfileCaptureService` dirty для автocейва.
+- Добавлен `CampTemplateEditService`:
+  - `CycleArmor`, `CycleCamouflage`;
+  - `ApplyAvailableItem` с маршрутизацией по `EquipmentSlot`: `MainHand` → `SetMainHand`, `Head` → `SetHead`, `Back` → `SetBack`, остальное → `AddBagItem`;
+  - `SetMainHand`, `SetHead`, `SetBack`, `AddBagItem`, `RemoveLastBagItem`, `ClearBag`;
+  - после изменения шаблона вызывает `ReplaceTemplate` и `ResyncWithTemplate` для всех юнитов ростера с тем же `templateId`.
+- Переписан `CampUnitLoadoutService`:
+  - `ApplyTemplate` теперь делегирует в `ResyncWithTemplate`;
+  - старые слоты сопоставляются с новыми по `OriginTemplateEntryId` и `Definition`;
+  - для совпавших слотов сохраняются `InstanceState` (клон) и `ItemInstanceId`;
+  - новые слоты получают новые `ItemInstanceId`;
+  - несопоставленные старые предметы добавляются в `profile.unplacedItems` с дедупликацией по `ItemInstanceId`; вложенное состояние сериализуется через `ProfileItemStateSerializer`.
+- Расширен `CampPresetScreenController` (окно U):
+  - четыре колонки: юниты лагеря, шаблоны снаряжения, доступное снаряжение, выбранный юнит;
+  - шаблоны читаются из `CampTemplateStore` (fallback на `EquipmentTemplateLibrary`, если store не назначен);
+  - доступное снаряжение строится из `profile.availableEquipmentDefinitionIds` через `GameDataCatalog` (fallback на `AvailableEquipmentLibrary`, если профиль пуст);
+  - клик по доступному предмету применяет его к шаблону выбранного юнита через `CampTemplateEditService.ApplyAvailableItem`;
+  - добавлены кнопки «Броня», «Камуфляж», «Убрать последний предмет», «Очистить сумку»;
+  - показывается количество доступных строк (`AvailableRowCount`), детали и статус операции; после правки шаблона UI обновляется.
+- Обновлён `BaseCampSceneBuilder`:
+  - загружается `AvailableEquipmentLibrary`;
+  - `CampProfileCaptureService` создаётся до `CampUI` и передаётся в `CampTemplateStore`;
+  - на `CampUI` добавляются `CampTemplateStore` и `CampTemplateEditService`, все ссылки (`m_ProfileService`, `m_Catalog`, `m_FallbackLibrary`, `m_CaptureService`, `m_Store`, `m_Roster`, `m_LoadoutService`, `m_TemplateStore`, `m_TemplateEditService`, `m_AvailableEquipmentLibrary`) назначаются в сцене;
+  - сцена `BaseCamp.unity` пересобрана.
+- Обновлены тесты:
+  - `BaseCampSceneTests` проверяет наличие и ссылки `CampTemplateStore`, `CampTemplateEditService`, `AvailableEquipmentLibrary`, `CampProfileCaptureService`, обновлённые ссылки `CampPresetScreenController` и `CampUnitLoadoutService`;
+  - `CampRosterPlayModeTests` настраивает store/editor/available library, проверяет `AvailableRowCount == profile.availableEquipmentDefinitionIds.Count` (106), изменение брони и основного оружия, синхронизацию второго юнита с тем же шаблоном, сохранение `ItemInstanceId` неизменённых слотов и износа оружия после правки брони, перенос двух старых основных оружий в `unplacedItems`, сохранение нового шаблона в файл (основное оружие и индекс брони) и обновление UI.
+
+**Принятые решения и причины:**
+
+- **Копии шаблонов живут в профиле, а не в сценовом ассете.**  
+  Причина: `EquipmentTemplateLibrary` остаётся исходным контентом/fallback, а профиль — единственным источником правды для изменённых игроком шаблонов.
+
+- **Сопоставление слотов идёт по `OriginTemplateEntryId` + `Definition`.**  
+  Причина: это позволяет отличить «тот же предмет шаблона» от нового и сохранить состояние/ID экземпляра при изменении других слотов; одинаковые магазины и строки не перепутываются.
+
+- **Несопоставленные предметы не удаляются, а попадают в `unplacedItems`.**  
+  Причина: замена основного оружия или очистка сумки не должна молча уничтожать предметы игрока; позже их можно вернуть через полноценный инвентарь.
+
+- **Изменение шаблона сразу синхронизирует всех юнитов с этим `templateId`.**  
+  Причина: требование пользователя — пока юнит в лагере, он отражает свой шаблон; ручные изменения через I перезаписываются следующей правкой шаблона.
+
+- **Редактор U остаётся runtime-UI в левой части экрана.**  
+  Причина: нужно сохранить свободную правую полосу для кинематографичной камеры и не ломать существующие панели MissionPrep; полноценный drag-and-drop инвентарь — следующий этап.
+
+- **Доступное снаряжение (106 записей) уже содержит 4 шлема и 2 рюкзака; шаблоны при этом имеют пустой слот головы.**  
+  Причина: библиотека перенесена из старого каталога MissionPrep; клик по шлему/рюкзаку в U применяет `SetHead`/`SetBack` к шаблону выбранного юнита, а шаблоны без шлема просто не имеют старого предмета для переноса в `unplacedItems`.
+
+**Файлы этапа:**
+
+- `Assets/_Scripts/Camp/CampTemplateStore.cs`;
+- `Assets/_Scripts/Camp/CampTemplateEditService.cs`;
+- изменения в `CampUnitLoadoutService.cs`, `CampPresetScreenController.cs`;
+- изменения в `BaseCampSceneBuilder.cs`, `BaseCamp.unity`;
+- изменения в `BaseCampSceneTests.cs`, `CampRosterPlayModeTests.cs`.
+
+**Проверки:**
+
+- компиляция проекта: без ошибок;
+- `BaseCampSceneTests`: 1/1 passed;
+- `CampRosterPlayModeTests`: 2/2 passed;
+  - редактор шаблонов в U показывает 106 доступных записей;
+  - `CycleArmor` меняет индекс брони и шаблон в store, сохраняет `ItemInstanceId` и износ основного оружия;
+  - `SetMainHand` обновляет выбранного и второго юнита с тем же шаблоном, сохраняет ID остальных слотов, переносит два старых основных оружия в `unplacedItems`, пишет новый `mainHand.definitionId` и `armorVisualIndex` в файл профиля;
+  - ручной `SaveNow()` и автocейв после применения шаблона по-прежнему проходят;
+- `CampCinematicCameraPlayModeTests`: 1/1 passed;
+- полный EditMode: 763/764 passed; единственный сбой — известный `DetectionProcessorChangeSemanticsTests.SoundConfidenceDecay...`;
+- `SampleScene` и старый MissionPrep не изменялись.
+
+**Ограничения после этапа:**
+
+- U-редактор — runtime-UI без drag-and-drop; доступное снаряжение содержит 106 записей старого каталога, включая 4 шлема и 2 рюкзака.
+- При добавлении из доступного списка не-основное оружие/модуль попадает в сумку без проверки вместимости; отдельной кнопки выбора слота нет — слот определяется по `EquipmentSlot` предмета.
+- Нет UI для просмотра и возврата `unplacedItems`; список только пополняется при замене/очистке слотов.
+- Нет подтверждения/отмены правок шаблона и сброса шаблона к исходному ассету.
+- `CampTemplateStore` использует fallback только если список шаблонов профиля пуст целиком; отсутствие отдельного шаблона не восстанавливается поштучно.
+- Здоровье, броня юнита, травмы и повреждения техники всё ещё не являются триггерами автocейва; автocейв шаблонов запускается явным `MarkDirty` из store.
+- Ограничения камеры из 13.14 (нет sweep-пути, соседей, техники, якорей активностей) не менялись.
+
+**Следующий шаг:** полноценный инвентарь I на общих панелях с drag-and-drop и возвратом `unplacedItems`, наполнение доступного снаряжения шлемами/рюкзаками и выбор слота для установки, затем расширение автocейва на здоровье/броню/технику и полировка лагеря.
+
+### 13.17. 2026-12-15. Инвентарь I с drag-and-drop, арсенал `unplacedItems` и расширенный автocейв (WP-07/WP-08)
+
+**Статус:** выполнено для runtime-инвентаря I выбранного юнита: экипировка/снятие снаряжения, drag-and-drop между сумкой, слотами экипировки и арсеналом, возврат и изъятие `unplacedItems`, защита от выбрасывания предметов в мир при смене рюкзака. Доступное снаряжение U уже содержит 4 шлема и 2 рюкзака; клик по ним применяет `SetHead`/`SetBack` к шаблону. Автocейв расширен на здоровье/травмы, сознание, броню, инвентарь и повреждения техники. WP-09 (полировка камеры) и recovery/unresolved-ссылки остаются следующими этапами.
+
+**Что сделано:**
+
+- Добавлен `CampInventoryEditService`:
+  - `TryEquipBagItem` / `TryEquipBagItemToSlot` — экипировка предмета из сумки в основной слот, голову или спину с проверкой `EquipmentSlot`;
+  - `TryUnequipSlotToBag` — снятие слота в сумку без выбрасывания предметов в мир;
+  - `TryMoveBagItemToUnplaced` / `TryMoveEquipmentToUnplaced` — перенос предмета из сумки или слота в `profile.unplacedItems` с сохранением `itemInstanceId`, `originTemplateEntryId` и состояния через `ProfileItemStateSerializer`;
+  - `TryReturnUnplacedToBag` — возврат предмета из арсенала в сумку с проверкой лимита веса; при неудаче запись остаётся в `unplacedItems`;
+  - `TryReturnUnplacedToSlot` — возврат предмета из арсенала сразу в подходящий слот экипировки;
+  - при смене/снятии рюкзака лишние предметы сверх нового лимита веса переносятся из сумки в `unplacedItems`, а не спавнятся на земле;
+  - после успешных операций вызывается `CampProfileCaptureService.MarkDirty`; все операции работают с активным профилем и не меняют шаблон.
+- В `CharacterInventory` добавлен необязательный параметр `_dropExcessToGround = true` у `TryMoveBagItemToBack`, `TryEquipExternalItemToBack`, `TryUnequipBackToBag`; старое поведение MissionPrep сохранено по умолчанию, лагерь передаёт `false` и сам обрабатывает перегруз через `unplacedItems`.
+- Переписан `CampInventoryPanelController`:
+  - панель занимает левую часть экрана (`0.02–0.72`), оставляя правую полосу для камеры;
+  - левая колонка: 3 слота экипировки и прокручиваемая сумка; правая колонка: «Арсенал (не размещено)» со списком `unplacedItems`; внизу вес, признак перегруза и сообщение последнего действия;
+  - строки создаются с `CampInventoryRowView`: клик по слоту — снять в сумку, клик по предмету сумки — экипировать в подходящий слот, клик по арсеналу — вернуть в сумку;
+  - drag-and-drop: сумка/арсенал → слот экипировки; слот/арсенал → сумка; сумка/слот → арсенал; во время перетаскивания показывается ghost-подпись; клик после drag подавляется;
+  - drop-зоны (`CampInventoryDropZone`) размещены на слотах экипировки, области сумки и области арсенала; состояние перетаскивания хранится в панели до drop или следующего кадра, поэтому порядок `OnDrop`/`OnEndDrag` в Unity EventSystem не ломает операцию;
+  - публичные методы действий (`EquipBagItem`, `EquipBagItemToSlot`, `UnequipSlotToBag`, `MoveBagItemToUnplaced`, `MoveEquipmentToUnplaced`, `ReturnUnplacedItemToBag`, `ReturnUnplacedItemToSlot`) используются UI и тестами;
+  - панель подписана на `CharacterInventory.InventoryChanged`, обновляет `BagRowCount` и `UnplacedRowCount`, показывает `UnplacedItems` из активного профиля.
+- Доступное снаряжение и U:
+  - проверено, что `AvailableEquipmentLibrary` (106 записей) уже содержит 4 шлема и 2 рюкзака; предыдущая ошибка теста была из-за пустого слота головы у шаблонов, а не из-за отсутствия ассетов;
+  - в `EquipmentTemplateMigration` добавлены `EnsureAvailableExtras`/`AppendExtraAvailableItems`, которые гарантируют наличие 4 шлемов и 2 рюкзаков в библиотеке при миграции/повторной сборке;
+  - `CampPresetScreenController.CollectAvailableItems` теперь объединяет `profile.availableEquipmentDefinitionIds` с записями `AvailableEquipmentLibrary` (с дедупликацией), поэтому новые позиции библиотеки видны и в существующих профилях;
+  - клик по шлему/рюкзаку в U уже маршрутизируется в `SetHead`/`SetBack` и синхронизирует всех юнитов с тем же шаблоном.
+- Расширен `CampProfileCaptureService`:
+  - подписки на `UnitHealth.Changed`, `UnitArmor.Changed`, `UnitConsciousness.ConsciousnessChanged`, `UnitConsciousness.CombatIncapacitationChanged`;
+  - подписки на `VehicleRegistered`, `VehicleInventory.InventoryChanged`, `VehicleHealth.Damaged`, `VehicleHealth.Destroyed`;
+  - `BindExistingVehicles` и подписка на уже существующие машины при старте/`Configure`;
+  - корректная отписка от всех компонентов и событий ростера при `OnDisable`/`Configure`;
+  - добавлен `m_MaxAutoSaveWait = 5` с: при непрерывных событиях trailing-дебаунс `0.75` с не откладывает сохранение бесконечно; после ошибки окно ожидания сбрасывается;
+  - `CaptureAll` по-прежнему сохраняет юнитов и машины целиком, а `unplacedItems` и шаблоны сохраняются из активного профиля.
+- Обновлён `BaseCampSceneBuilder` и пересобрана сцена `BaseCamp.unity`:
+  - на `CampUI` добавлен `CampInventoryEditService`, связанный с `GameProfileService`, `GameDataCatalog` и `CampProfileCaptureService`;
+  - `CampInventoryPanelController` получил ссылки `m_ProfileService`, `m_Catalog`, `m_EditService`.
+
+**Принятые решения и причины:**
+
+- **В лагере предметы не выбрасываются на землю при переполнении рюкзака.**  
+  Причина: мир лагеря не сохраняется; единственный безопасный приёмник — `unplacedItems`, откуда предмет можно вернуть в сумку или слот.
+
+- **Drag-and-drop построен на собственных runtime-компонентах строк и drop-зон.**  
+  Причина: старый `InventoryRoot`/`InventoryScreenBindings` из `SampleScene` завязан на глобальные синглтоны и MissionPrep; собственные `CampInventoryRowView`/`CampInventoryDropZone` проще тестировать и развивать в лагере.
+
+- **Клик и drag разделены через подавление клика после перетаскивания.**  
+  Причина: Unity может присылать `OnPointerClick` в кадре завершения drag; без подавления перетаскивание предмета из сумки в слот могло бы сразу выполнить кликовое действие.
+
+- **Арсенал общий для профиля, но возврат кладёт предмет в инвентарь выбранного юнита.**  
+  Причина: `unplacedItems` не привязаны к конкретному юниту; в I-окне выбран один юнит, поэтому возврат в сумку/слот идёт именно ему, а при неудаче запись остаётся в арсенале.
+
+- **Автocейв реагирует на события состояния, а не на опрос каждый кадр.**  
+  Причина: события `Changed`/`Damaged` уже возникают в точках изменения здоровья, брони, сознания, инвентаря и техники; дебаунс и максимальное окно ограничивают частоту записи.
+
+- **Доступное снаряжение объединяет профиль и библиотеку.**  
+  Причина: обновление библиотеки должно добавлять новые позиции без принудительного создания нового профиля.
+
+**Файлы этапа:**
+
+- `Assets/_Scripts/Camp/CampInventoryEditService.cs`;
+- `Assets/_Scripts/Camp/CampInventoryRowView.cs`;
+- `Assets/_Scripts/Camp/CampInventoryDropZone.cs`;
+- изменения в `CampInventoryPanelController.cs`, `CampProfileCaptureService.cs`, `CampPresetScreenController.cs`, `CharacterInventory.cs`;
+- изменения в `EquipmentTemplateMigration.cs`, `BaseCampSceneBuilder.cs`, `BaseCamp.unity`;
+- изменения в `BaseCampSceneTests.cs`, `CampRosterPlayModeTests.cs`.
+
+**Проверки:**
+
+- компиляция проекта: без ошибок;
+- `BaseCampSceneTests`: 1/1 passed; проверены `CampInventoryEditService`, его ссылки и ссылки `CampInventoryPanelController`;
+- `CampRosterPlayModeTests`: 2/2 passed;
+  - клик по доступному шлему через `ApplyAvailableItem` добавляет шлем в шаблон и синхронизирует выбранного и второго юнита с тем же шаблоном; сохранённый шаблон содержит `head.definitionId`;
+  - предмет из сумки переносится в `unplacedItems`, отображается в арсенале I (`UnplacedRowCount`), возвращается в сумку через панель с сохранением `ItemInstanceId`;
+  - основное оружие переносится в арсенал и возвращается в слот через панель с сохранением `ItemInstanceId`;
+  - оставленный в арсенале предмет попадает в сохранённый профиль;
+  - изменение прочности брони, добавление травмы и повреждение машины выставляют dirty и после автocейва читаются из файла (`condition.armorDurability`, `condition.injuries`, `vehicle.condition.currentHealth`, `unplacedItems`);
+  - прежние проверки шаблонов, ручного `SaveNow()` и автocейва после применения шаблона проходят;
+- `CampCinematicCameraPlayModeTests`: 1/1 passed;
+- полный EditMode: 763/764 passed; единственный сбой — известный `DetectionProcessorChangeSemanticsTests.SoundConfidenceDecay...`;
+- `SampleScene` и старый MissionPrep не изменялись.
+
+**Ограничения после этапа:**
+
+- Drag-and-drop реализован только для указателя мыши/UI; нет переноса с клавиатуры/геймпада, сортировки сумки и перемещения предметов между разными юнитами.
+- Нет тултипов, контекстного меню и подтверждения опасных действий; клик по предмету сумки экипирует его только если `EquipmentSlot` равен `MainHand`/`Head`/`Back`.
+- Возврат из арсенала всегда идёт в инвентарь выбранного юнита; инвентарь техники в I пока не открывается.
+- При экипировке из сумки в основной слот/голову сумка может остаться с перегрузом (отображается «перегруз», новые предметы не добавляются); автоматический перенос излишка в арсенал выполняется только при операциях с рюкзаком.
+- Нет выбрасывания предметов в мир и подбора `WorldPickupItem` в лагере — только арсенал.
+- Unresolved-записи в `unplacedItems` показываются как «не найден в каталоге» и не возвращаются; recovery-режим и блокировка автосейва при unresolved-ссылках ещё не реализованы.
+- Нет UI-индикатора «сохранено/сохранение…»; автocейв пишет лог и сохраняет при `OnApplicationQuit`.
+- `UnitCombatCondition` (`armsWounded`/`legsWounded`/`heavyPain`) сохраняется захватом, но отдельной подписки на его изменения нет; изменения обычно приходят вместе с травмами/сознанием.
+
+**Следующий шаг:** recovery/unresolved-ссылки и индикатор автосейва, затем лагерные активности/полигон, полировка камеры (sweep пути, соседи, техника, якоря активностей) и перенос инвентаря на общие панели при необходимости.
+
+### 13.18. 2026-12-15. Recovery/unresolved-ссылки, индикатор сохранения и долги I-инвентаря
+
+**Статус:** выполнены recovery/unresolved-ссылки (placeholder, блокировка автосейва, backup, панель восстановления), индикатор «Сохранение…/Сохранено», а также долги I-инвентаря: тултипы, передача предметов между юнитами, инвентарь техники и автоперенос перегруза. Общие панели вместо runtime-UI остаются отдельным крупным этапом: существующий `InventoryRoot`/`InventoryScreenBindings` из `SampleScene` завязан на глобальные синглтоны и MissionPrep, поэтому текущий camp-UI расширен функционально, а не заменён.
+
+**Что сделано — recovery/unresolved:**
+
+- Добавлен `ProfileRecoveryState`:
+  - при загрузке/создании профиля сканирует `templates`, `units`, `vehicles` и `unplacedItems` по каталогу;
+  - хранит список `UnresolvedProfileReference` (`ownerType`, `ownerId`, `field`, `definitionId`), флаги `UsedBackup`, `LoadError`, событие `Changed`;
+  - `IsSaveBlocked` = есть unresolved-ссылки или профиль загружен автоматическим fallback из backup;
+  - формирует текстовую сводку для UI (`BuildSummary`).
+- Добавлен `ProfilePlaceholderUtility` и runtime-placeholder в `ItemDefinition`:
+  - для отсутствующего `definitionId` создаётся `ScriptableObject`-placeholder с `HideFlags.DontSave` и меткой `UNRESOLVED_<id>`;
+  - `GetLocalizedDisplayName()` показывает `[Нет в каталоге: <id>]`, вес placeholder равен 0, экипировка визуала отклоняется как не-Equipment;
+  - `ProfileItemStateSerializer.TryRestoreSlot` получил `_createPlaceholderIfMissing`; мапперы юнитов, техники и шаблонов передают `true`, поэтому слот не исчезает, а исходный DTO в профиле остаётся неизменным;
+  - `ProfilePlaceholderUtility.Clear()` очищает кэш при сбросе/загрузке нового профиля.
+- Блокировка сохранения:
+  - `GameProfileService.SaveNow()` и `SaveProfile()` не пишут файл при `IsSaveBlocked`, вызывают `ProfileSaveFailed` с причиной;
+  - `MarkDirty()` и `OnApplicationQuit` не запускают сохранение в заблокированном состоянии;
+  - `CampProfileCaptureService.SaveNow()` проверяет блокировку **до** `CaptureAll()`, чтобы не перезаписать исходные unresolved-DTO в памяти; добавлено событие `SaveCompleted`.
+- Backup:
+  - `ProfileFileStorage` получил `HasBackup`, `LoadBackup` (читает только backup) и `RestoreBackupAsMain` (атомарно копирует backup в main, не затирая сам backup);
+  - автоматический fallback `main → backup` в `Load` сохраняет `UsedBackup = true` и блокирует автосейв, чтобы не перезаписать хороший backup;
+  - `GameProfileService.LoadBackup(profileId)` загружает backup, восстанавливает main из backup, снимает блокировку backup (если нет unresolved) и публикует `ProfileLoaded`; при наличии unresolved в самом backup блокировка сохраняется.
+- UI:
+  - `CampSaveIndicatorController` — верхний правый индикатор: «Сохранение…», «Сохранено» (3 с), «Ошибка сохранения», «Сохранение заблокировано: не найдено ссылок — N», «Загружен backup · сохранение заблокировано»;
+  - `CampRecoveryPanelController` — оверлей восстановления со сводкой unresolved-ссылок, кнопкой «Загрузить backup» (недоступна, если backup уже загружен или отсутствует), кнопкой «Скрыть» и опциональной перезагрузкой активной сцены после восстановления backup;
+  - оба компонента добавлены в `BaseCampSceneBuilder` и связаны с `GameProfileService`/`CampProfileCaptureService`; сцена пересобрана.
+
+**Что сделано — долги I-инвентаря:**
+
+- Тултипы:
+  - `CampInventoryRowView` реализует `IPointerEnterHandler`/`IPointerExitHandler` и передаёт панели заранее собранный текст;
+  - `CampInventoryPanelController` показывает плавающий tooltip у курсора: имя, описание, тип/слот, вес, текущее состояние (патроны/ресурс/заряд), `originTemplateEntryId` и подсказку по действию;
+  - tooltip скрывается при уходе курсора, drag, `Hide` и перестроении списка.
+- Передача между юнитами:
+  - `CampInventoryEditService` получил `TryTransferBagItemToUnit` и `TryTransferEquipmentToUnit`: проверка веса цели, batch-операции source/target, откат при неудаче, сохранение `itemInstanceId`/состояния, автоперенос перегруза отправителя в `unplacedItems`;
+  - в I-панели добавлена область «Передача юниту» (drop-зона `TransferTarget`), цель выбирается из ростера (исключая текущего юнита), кнопка «Сменить юнита»/`CycleTransferTarget`, публичные `TransferBagItemToTarget`/`TransferEquipmentToTarget`.
+- Инвентарь техники:
+  - `CampInventoryEditService` получил методы для `VehicleInventory`: установка предмета из багажа на слот (орудие/лобовой щит/круговой щит), снятие в багаж, перенос в/из `unplacedItems`, возврат из арсенала в багаж/слот, автоперенос перегруза в арсенал;
+  - `CampInventoryPanelController` поддерживает режимы «юнит»/«техника»: кнопки «Инвентарь техники»/«К инвентарю юнита», «Следующая машина»/`NextVehicleMode`, `ShowVehicle`, подписка на `VehicleInventory.InventoryChanged`, подписи слотов техники, отображение веса техники;
+  - в `BaseCampSceneBuilder` и `BaseCampSceneTests` добавлена ссылка `m_Roster` у I-панели.
+- Автоперенос перегруза:
+  - все операции экипировки/снятия/возврата из арсенала у юнита выполняются в batch и после изменения вызывают `MoveExcessBagToUnplaced`, а не только операции с рюкзаком;
+  - для техники аналогично работает `MoveExcessVehicleBagToUnplaced`;
+  - перегруженные предметы уходят в `unplacedItems`, а не на землю.
+
+**Принятые решения и причины:**
+
+- **Placeholder не заменяет DTO и не сериализуется как реальный предмет.**  
+  Причина: исходные ID и состояние должны сохраниться до исправления каталога; автосейв заблокирован, чтобы runtime-placeholder не затёр основной файл и backup.
+
+- **Автоматический fallback из backup блокирует сохранение, а явный `LoadBackup` восстанавливает main.**  
+  Причина: при повреждённом main нельзя дать автосейву перезаписать хороший backup; явное действие игрока чинит основной файл без потери резервной копии.
+
+- **Передача между юнитами выполняется транзакционно с проверкой веса цели.**  
+  Причина: предмет не должен потеряться при отказе; batch-события не дают UI увидеть промежуточное состояние.
+
+- **Инвентарь техники открывается из I-панели, а не через отдельный список машин в U.**  
+  Причина: это даёт рабочий доступ к технике без переработки выбора юнита, камеры и четырёх колонок U; полноценный список техники в U можно добавить позже.
+
+- **Перегруз переносится в арсенал при любых операциях экипировки, а не только при смене рюкзака.**  
+  Причина: в лагере нет смысла выбрасывать вещи в мир; инвариант «сумка не перегружена» поддерживается автоматически.
+
+**Файлы этапа:**
+
+- `Assets/_Scripts/Profile/ProfileRecoveryState.cs`;
+- `Assets/_Scripts/Profile/ProfilePlaceholderUtility.cs`;
+- `Assets/_Scripts/Camp/CampSaveIndicatorController.cs`;
+- `Assets/_Scripts/Camp/CampRecoveryPanelController.cs`;
+- изменения в `ItemDefinition.cs`, `ProfileItemStateSerializer.cs`, `ProfileUnitMapper.cs`, `ProfileVehicleMapper.cs`, `ProfileTemplateMapper.cs`, `ProfileFileStorage.cs`, `GameProfileService.cs`;
+- изменения в `CampProfileCaptureService.cs`, `CampInventoryEditService.cs`, `CampInventoryPanelController.cs`, `CampInventoryRowView.cs`, `CampInventoryDropZone.cs`, `CharacterInventory.cs`;
+- изменения в `BaseCampSceneBuilder.cs`, `BaseCamp.unity`;
+- новый `Assets/_Tests/EditMode/ProfileRecoveryTests.cs`, изменения в `BaseCampSceneTests.cs`, `CampRosterPlayModeTests.cs`.
+
+**Проверки:**
+
+- компиляция: без ошибок;
+- полный EditMode: 766 тестов, 765 passed; единственный сбой — известный `DetectionProcessorChangeSemanticsTests.SoundConfidenceDecay...`;
+  - `ProfileRecoveryTests`: 2/2 passed:
+    - unresolved `bagItems[0].definitionId` обнаруживается при загрузке, `IsSaveBlocked` true, `SaveNow()` false, файл на диске не перезаписывается;
+    - `TryRestoreSlot(..., true)` создаёт placeholder, сохраняет `itemInstanceId` и оригинальный DTO; без флага возвращает false;
+    - `CreateNewGame` снимает recovery-блокировку;
+    - повреждённый main загружает backup, `UsedBackup` true, сохранение заблокировано;
+    - явный `LoadBackup` восстанавливает main из backup, `SaveNow()` снова проходит;
+  - `BaseCampSceneTests`: 1/1 passed; проверены `CampSaveIndicatorController`, `CampRecoveryPanelController`, `CampInventoryEditService`, ссылки I-панели (`m_ProfileService`, `m_Catalog`, `m_EditService`, `m_Roster`);
+- `CampRosterPlayModeTests`: 2/2 passed; добавлены проверки:
+  - tooltip строки сумки показывается/скрывается и содержит текст строки;
+  - передача предмета из сумки целевому юниту сохраняет `itemInstanceId`, уменьшает сумку отправителя и увеличивает сумку цели;
+  - при переполненной сумке снятие основного оружия автоматически переносит излишек в `unplacedItems`, после чего `IsBagOverweight` false;
+  - предмет техники через `ShowVehicle` переносится в `unplacedItems` и возвращается в багаж техники с сохранением `itemInstanceId`; `NextVehicleMode` переключает машину, `ToggleVehicleMode` возвращает к юниту и обратно;
+  - ранее добавленные проверки шаблонов, арсенала, автocейва и травм/брони/техники проходят;
+- `CampCinematicCameraPlayModeTests`: 1/1 passed;
+- `SampleScene` и старый MissionPrep не изменялись.
+
+**Ограничения после этапа:**
+
+- Общие панели (`InventoryRoot`/`InventoryPanelView` и общая тема) не внедрены: I-инвентарь остаётся runtime-UI; для перехода нужен отдельный этап извлечения/создания prefab-панелей и переноса drag-and-drop на `InventorySlotView`.
+- Recovery-панель показывает сводку и загрузку backup, но не содержит кнопок «Повторить проверку каталога» и «Подтвердить восстановление с потерями»; unresolved-записи в `unplacedItems` нельзя вернуть до исправления каталога.
+- Placeholder в слотах экипировки не отображается визуально на юните (визуал отклоняется), но остаётся в runtime-слоте и в исходном DTO; сохранение заблокировано.
+- Передача между юнитами поддерживает только «сумка/слот → сумка другого юнита»; передачи технике, из техники и обратно в мир нет.
+- Инвентарь техники доступен через режим I-панели; в U списка техники пока нет, камера по-прежнему фокусируется только на юнитах.
+- Автоперенос перегруза удаляет предметы из начала сумки, пока вес не станет допустимым; отдельного выбора, что именно перенести, нет.
+- Tooltip не сравнивает характеристики с текущим предметом и не поддерживает клавиатуру/тач.
+- `UnitCombatCondition` по-прежнему сохраняется захватом без отдельной подписки на события.
+
+**Следующий шаг:** перенос I-инвентаря на общие prefab-панели (или создание общей темы/компонентов для BaseCamp), подтверждение recovery с отчётом о потерях, лагерные активности/полигон, полировка камеры (sweep пути, соседи, техника, якоря активностей).
+
+### 13.19. 2026-12-15. NavMesh лагеря, движение и игровые приказы юнитам
+
+**Статус:** выполнено: в `BaseCamp` включены `NavMeshAgent`, `UnitNavLocomotionDriver`, `RtsUnitMember`, `UnitClickToMove` и `UnitAIController` в режиме `Player`; добавлены запечённый NavMesh, групповое выделение и приказы движения по существующей игровой схеме, тактические приказы игроком через `UnitAIController`. Новые команды «Патруль» и «Стоп» не добавлялись. U/I не замораживают время и юнитов; мировые приказы не принимаются, пока открыты окна, а камера следует за движущимся выбранным юнитом.
+
+**Что сделано:**
+
+- Навигация:
+  - `BaseCampSceneBuilder` создаёт `NavMeshSurface` (`CampNavMesh`) с `CollectObjects.All`, `RenderMeshes`, слоем `Ground` (layer 6) и печёт `Assets/Scenes/NavMesh-BaseCamp.asset`;
+  - земля и палатки/ящики переведены на слой `Ground`, юниты остаются на слое `Unit`;
+  - проверено, что ассет NavMesh создаётся при сборке сцены.
+- Активация юнитов:
+  - `CampRosterSpawner` больше не выключает навсегда навигацию и AI у юнитов; при спавне компоненты временно выключаются на время восстановления профиля;
+  - после восстановления вызывается `ActivateCampUnitControl`: `UnitTeam = Player`, `UnitAIController` переводится в `Player`/`Idle`, включаются `RtsUnitMember`, `UnitClickToMove` (прямой input выключен через `ApplyDirectInputState(false)`), `UnitNavLocomotionDriver`, добавляется `UnitNavMoveCommand`, включается `NavMeshAgent` с `NavMesh.SamplePosition`/`Warp`;
+  - `EnemyPatrolAI` и вражеские сценарии остаются выключенными; машины остаются статичными;
+  - если NavMesh в сцене отсутствует (программные тесты без сцены), активация безопасно пропускается.
+- Выделение и приказы:
+  - в `CampUI` добавлен существующий `RtsUnitSelectionManager`, настроенный на камеру, маску юнитов `Unit` (layer 7) и маску земли `Ground` (layer 6); `m_SelectFirstPlayerUnitOnStart = false`;
+  - используется существующая игровая схема без новых биндов: ЛКМ/рамка/Ctrl-выделение, один RMB — `Walk`, двойной RMB — `Run`, тройной RMB — `Sprint`, `X + RMB` — `Sprint`, Shift/Alt — очередь/план маршрута, формации и предпросмотр — логика `RtsUnitSelectionManager`, `MoveClickTierPolicy`, `FormationLayoutUtility`;
+  - `RtsUnitSelectionManager` получил `ConfigureCamp(...)`, `SetInputBlocked(bool)` и свойство `InputBlocked`; при блокировке ввод отменяется, но групповые сессии продолжают обновляться;
+  - добавлен `CampUnitSelectionBridge`: синхронизирует выбранного юнита между `CampSelectionService` (primary для U/I/камеры) и `RtsUnitSelectionManager` (групповое выделение в мире), а также блокирует ввод RTS-выделения и тактической панели при открытых U/I;
+  - `CampWindowCoordinator.IsAnyWindowOpen` используется мостом для input gate.
+- Тактические приказы:
+  - `UnitAIController` в лагере работает в `Player`-режиме и не принимает автономных вражеских решений;
+  - существующий `GameCommandInput` и `GameCommandService`/`TacticalCommand` (`Attack`, `Defense`, `Search`, `Retreat`, `Flee`, `Cancel`) работают с лагерным выделением, поскольку `RtsUnitSelectionManager.Instance` теперь существует; добавлен `GameCommandInput.SetInputBlocked`, чтобы панель не перехватывала ввод при открытых U/I.
+- U/I и камера:
+  - открытие U/I не меняет `Time.timeScale` и не выключает навигацию/AI — юниты продолжают движение;
+  - на время открытых U/I блокируется только новый мировой ввод через `RtsUnitSelectionManager`/`GameCommandInput`;
+  - `CampCinematicCameraController` в `LateUpdate` вычисляет позу по живой позиции/направлению цели, поэтому следует за движущимся юнитом; проверено тестом, что при открытых U и I цель остаётся в кадре и продолжает идти.
+- Профиль:
+  - позиции, маршруты, выделение и тактические состояния не сохраняются; движение не помечает профиль dirty.
+
+**Принятые решения и причины:**
+
+- **Переиспользован существующий `RtsUnitSelectionManager`, а не написан новый camp-контроллер.**  
+  Причина: это гарантирует полное совпадение управления с игрой (выделение, клики Walk/Run/Sprint, `X`, Shift/Alt, формации, маршруты, тактические приказы) и проверено существующими PlayMode-тестами.
+
+- **`CampSelectionService` остаётся primary-выбором для U/I/камеры, а мост синхронизирует его с групповым выделением.**  
+  Причина: U и I работают с одним выбранным юнитом, а камера должна фокусироваться на нём; групповое выделение при этом живёт в `RtsUnitSelectionManager`.
+
+- **U/I блокируют только новый ввод, но не останавливают время и юнитов.**  
+  Причина: требование «время и юнитов не замораживать»; существующие приказы продолжают выполняться, а UI-клики не должны случайно отдавать приказы в мир.
+
+- **Активация навигации пропускается, если NavMesh не найден.**  
+  Причина: старые программные PlayMode-тесты создают ростер без NavMesh; это сохраняет их поведение и не спамит ошибками `UnitNavLocomotionDriver`.
+
+- **Камера уже пересчитывает позу по живому transform цели.**  
+  Причина: `TryEvaluatePose` читает текущую позицию/направление цели каждый кадр, поэтому для следования за движущимся юнитом достаточно проверить это тестом; отдельная система слежения не понадобилась.
+
+**Файлы этапа:**
+
+- новый `Assets/_Scripts/Camp/CampUnitSelectionBridge.cs`;
+- изменения в `RtsUnitSelectionManager.cs`, `GameCommandInput.cs`, `CampRosterSpawner.cs`, `CampWindowCoordinator.cs`;
+- изменения в `BaseCampSceneBuilder.cs`, `BaseCamp.unity`;
+- новый ассет `Assets/Scenes/NavMesh-BaseCamp.asset`;
+- изменения в `BaseCampSceneTests.cs`, новый `Assets/_Tests/PlayMode/CampMovementPlayModeTests.cs`;
+- в PlayMode test asmdef добавлена ссылка на `Unity.AI.Navigation` для runtime-печи NavMesh в тесте.
+
+**Проверки:**
+
+- компиляция проекта: без ошибок;
+- `BaseCampSceneTests`: 1/1 passed; проверены `NavMeshSurface` с назначенным `m_NavMeshData`, `RtsUnitSelectionManager`, `CampUnitSelectionBridge` и их ссылки;
+- `CampMovementPlayModeTests`: 1/1 passed:
+  - 4 юнита спавнятся на runtime NavMesh с включёнными `NavMeshAgent`, `UnitNavLocomotionDriver`, `RtsUnitMember`, `UnitClickToMove` (без direct input), `UnitAIController` в `Player`/`Idle`, `UnitNavMoveCommand`; вражеский патруль выключен;
+  - мост синхронизирует одиночное и групповое выделение;
+  - `IssueGroupMove` переключает группу `Walk → Run → Sprint`, все юниты остаются на NavMesh; движение не помечает профиль dirty;
+  - `GameCommandService.Issue` с `TacticalCommand.Defense` и `Cancel` принимается `UnitAIController` и переводит состояние `Idle → Defense → Idle`;
+  - при открытом U и затем I ввод заблокирован, юниты продолжают двигаться, камера активна, цель остаётся выбранной и её проекция удерживается в рабочей области кадра; после закрытия ввод разблокируется;
+- `CampRosterPlayModeTests`: 2/2 passed;
+- `CampCinematicCameraPlayModeTests`: 1/1 passed;
+- полный EditMode: 765/766 passed; единственный сбой — известный `DetectionProcessorChangeSemanticsTests.SoundConfidenceDecay...`;
+- `SampleScene` и старый MissionPrep не изменялись.
+
+**Ограничения после этапа:**
+
+- Команды «Патруль» и «Стоп» намеренно отсутствуют.
+- Машины по-прежнему статичны и не участвуют в выделении/приказах.
+- Вместе с `RtsUnitSelectionManager` в лагере доступны и другие игровые хоткеи/режимы (готовность, стойки, маршруты, тактическая отладочная панель с вкладкой Enemy Debug); под лагерь они отдельно не переоформлены и требуют проверки на 24 юнитах.
+- Пока открыты U/I, новые мировые приказы не принимаются; уже выданные приказы продолжают выполняться.
+- Автотест движения выполнен на 4 юнитах; реальную производительность 24 юнитов с включёнными AI/навигацией стоит проверить отдельным прогоном сцены.
+- Нет отдельного визуального HUD приказов лагеря: используется существующая игровая IMGUI-панель `GameCommandInput` и маркеры/линии `RtsUnitSelectionManager`.
+
+**Следующий шаг:** проверка и полировка поведения 24 юнитов в реальной сцене `BaseCamp`, при необходимости — компактная лагерная панель тактических приказов вместо IMGUI, затем общие prefab-панели, recovery-подтверждение и лагерные активности.
+
+### 13.20. 2026-12-16. Пересборка `BaseCamp` на старых системах + профиль/камера/синхронизация
+
+**Задача:** убрать упрощённые кастомные U/I и `CampRosterSpawner` из лагеря, пересобрать `BaseCamp` на рабочих системах `SampleScene` (MissionPrep U, Inventory I/exchange, health UI) и добавить текущие механики: профиль, сохранение, recovery, камеру, синхронизацию и input gate. Полигон (стрельбище, мишени, враги, тестовый спавнер) в лагерь не входит — делается отдельно. `SampleScene` не изменялась.
+
+**Что сделано:**
+
+- `CampMissionPrepProfileBridge` (`Assets/_Scripts/Camp/CampMissionPrepProfileBridge.cs`):
+  - грузит/создаёт профиль до спавна ростера;
+  - 24 профильных юнита и 3 машины восстанавливаются на старом `MissionPrepSquadSpawner` (старые `Unit.prefab`, `MissionPrepUnitPresetState`, `MissionPrepUnitListView`/seat UI);
+  - профильные шаблоны становятся runtime-пресетами старого редактора (`MissionPrepRuntimePresetRegistry`/`MissionPrepSharedPresetStore` получили external-режим);
+  - старый MissionPrep-редактор создаёт/переименовывает/удаляет пресеты, меняет броню/камуфляж/экипировку/модификации и доступное снаряжение; изменения синхронизируются в `ProfileSaveData.templates`;
+  - `SetActivePresetArmor` и другие изменения шаблона проходят через `CampUnitLoadoutService.ResyncWithTemplate`: все юниты с тем же `templateId` пересинхронизируются, совпавшие instance-данные сохраняются, несовпавшие уходят в `unplacedItems`;
+  - смена пресета юниту обновляет `CampUnitTemplateState.TemplateId` и профиль;
+  - `CampProfileCaptureService.CaptureAll()` перед юнитами/машинами сохраняет актуальные legacy-снапшоты в `profile.templates`.
+- `CampLegacyUiAdapter` (`Assets/_Scripts/Camp/CampLegacyUiAdapter.cs`):
+  - читает `MissionPrepScreenBindings.IsMissionPrepOpen`, `InventoryScreenBindings.IsInventoryOpen`, `CampRecoveryPanelController.IsPanelVisible`;
+  - блокирует `RtsUnitSelectionManager` и `GameCommandInput` только при открытых окнах, без паузы;
+  - при U выбирает целью кинокамеры редактируемый юнит, при I/recovery — выбранного RTS-юнита/машину;
+  - после закрытия возвращает RTS-камеру и снимает input gate.
+- `MissionPrepSquadSpawner`/`MissionPrepLoadoutCoordinator`/`MissionPrepSharedPresetStore`/`MissionPrepRuntimePresetRegistry`:
+  - добавлен external-режим пресетов, чтобы профиль был источником истины и старый U показывал 24 профильных шаблона;
+  - `PropagatePresetToAllUnits` делегирует пересинхронизацию мосту при активном профиле;
+  - без external-режима поведение `SampleScene` сохранено.
+- `BaseCampSceneBuilder` теперь собирает `BaseCamp` из копии `SampleScene` и:
+  - удаляет стрельбище/мишени/врага/`UnitSceneSpawner`/тестовые vehicle-платформы;
+  - убирает старые упрощённые компоненты из сцены (классы остались в репозитории, но в `BaseCamp` не входят);
+  - добавляет `GameProfileService`, `CampSystems` (`CampRosterService`, `CampUnitLoadoutService`, `CampProfileCaptureService`, `CampMissionPrepProfileBridge`, `CampLegacyUiAdapter`), `CampSaveUI` (save indicator + recovery), `CampCinematicCameraController` на `Main Camera`, `CampSceneValidator`;
+  - перепекает NavMesh в `Assets/Scenes/NavMesh-BaseCamp.asset`.
+- `CampSceneValidator` переписан под новый состав сцены: обязательные старые + новые компоненты, запрет упрощённых U/I/спавнера/полигона, проверка единственности ключевых систем.
+- Новые/обновлённые тесты:
+  - `BaseCampSceneTests` проверяет состав, проводку и отсутствие упрощённых/полигонных компонентов;
+  - `BaseCampLegacyIntegrationPlayModeTests` (6 сценариев): загрузка профиля 24/3/24, старые U/I/U-камера/input gate, сохранение/перезагрузка профиля, legacy MissionPrep-редактирование шаблона с resync + `unplacedItems` + create/rename/delete пресета, legacy inventory/vehicle autosave, движение при открытом U, unresolved-placeholder + recovery-панель + восстановление backup с перезагрузкой сцены.
+
+**Проверки:**
+
+- `BaseCampSceneTests`: 1/1 passed.
+- `BaseCampLegacyIntegrationPlayModeTests`: 6/6 passed.
+- Широкий прогон PlayMode (`Squad|MissionPrep|Inventory|Health|SampleScene|Camp`): 102/106 passed; 4 сбоя вне лагерной интеграции (`SampleSceneSmokeTest` — 2 crossfade-теста, `SquadCombatTests` — 2 про aim-layer) воспроизводятся и отдельно, файлы этих систем не менялись.
+- `EditMode` полный: 765/766 passed; единственный известный сбой — `DetectionProcessorChangeSemanticsTests.SoundConfidenceDecay...`.
+- Старые `CampRosterPlayModeTests`/`CampMovementPlayModeTests`/`CampCinematicCameraPlayModeTests`: 4/4 passed.
+- Старый `MissionPrepSquadBoardPlayModeTests` на `SampleScene`: 41/41 passed (без `-nographics`; в headless возможны ошибки иконок `RenderTexture.Create failed`).
+- `BaseCamp.unity` пересобран, `SampleScene.unity` не изменялась.
+
+**Ограничения/заметки:**
+
+- Полигон/стрельбище/враги/мишени в `BaseCamp` отсутствуют намеренно; боевые компоненты юнитов сохранены, но проверять стрельбу по противнику нужно в отдельной сцене полигона.
+- `UnitSceneSpawner` и тестовые `Tune-*` юниты в лагерь не входят.
+- Упрощённые `CampPresetScreenController`/`CampInventoryPanelController`/`CampRosterSpawner`/`CampWindowCoordinator` остаются в коде, но не используются сценой `BaseCamp` и запрещены валидатором.
+- `unplacedItems` хранятся в профиле и участвуют в resync/overflow; отдельный упрощённый экран для них не возвращён.
+- Recovery/backup проверены существующими EditMode-тестами и сценовым PlayMode-сценарием unresolved → recovery-панель → backup → reload.
+
+### 13.21. 2026-12-16. Сохранение лагеря только по кнопке
+
+**Задача:** по требованию пользователя отключить автосохранение каждого действия/при выходе и сохранять профиль только вручную.
+
+**Что изменено:**
+
+- `CampProfileCaptureService`: удалены автосейв по `Update()` и сохранение в `OnApplicationQuit()`; изменения по-прежнему помечают профиль как `IsDirty`, но на диск попадают только через явный `SaveNow()`.
+- `GameProfileService`: удалено автосохранение в `OnApplicationQuit()`.
+- `CampSaveIndicatorController`: добавлена кнопка `Сохранить` в runtime-Canvas (`SaveButton`, `SaveButtonLabel`, `SaveNow()`); статус при несохранённых изменениях — «Есть несохранённые изменения», после успешной записи — «Сохранено».
+- `BaseCampSceneBuilder`: сцена не требует пересборки по сериализованным полям; кнопка строится в рантайме.
+- Тесты:
+  - `BaseCampLegacyIntegrationPlayModeTests` обновлён: проверяет, что ожидание 0.9 с не запускает автосейв, нажатие `SaveButton.onClick` сохраняет изменения и снимает dirty;
+  - старые `CampRosterPlayModeTests` обновлены на явный `SaveNow()` вместо ожидания автосейва.
+
+**Проверки:**
+
+- `BaseCampLegacyIntegrationPlayModeTests`: 6/6 passed (в изолированной копии проекта, пока GUI-редактор пользователя держит основной проект открытым).
+- `CampRosterPlayModeTests`/`CampMovementPlayModeTests`: 3/3 passed.
+- Автосохранение по таймеру и при выходе отсутствует; новый профиль по-прежнему создаётся и один раз пишется при bootstrap.
+
+### 13.22. 2026-12-16. Замедление кинокамеры при показе юнита
+
+- `CampCinematicCameraController`: `m_OrbitDuration` 4.5 → 30 с, `m_FirstTransitionDuration` 1.1 → 2.0 с, `m_SwitchTransitionDuration` 0.65 → 1.2 с; `m_OrbitDegrees` оставлен 10°. Орбита стала ~0.33°/с в среднем (пик ~0.5°/с), после прохождения угла камера переходит в `Settled` и удерживает позу.
+- Значения обновлены в дефолтах компонента, в `BaseCampSceneBuilder` и в сериализованном `CampCinematicCameraController` в `BaseCamp.unity`.
+- `CampCinematicCameraPlayModeTests`: обновлено ожидание перехода; добавлен тест `Camera_OrbitIsSlow_AndStopsAtConfiguredAngle` (проверка медленных дефолтов и остановки после угла).
+- Проверка: `CampCinematicCameraPlayModeTests` + `BaseCampLegacyIntegrationPlayModeTests` — 8/8 passed.
+
+### 13.23. 2026-12-16. Новый набросок лагеря и точки спавна
+
+- `BaseCampSceneBuilder` теперь удаляет всю старую геометрию `SampleScene` (`Plane`, `NavTestPolygon`, `UnitSpawner`, старые spawn-points и контейнеры `GameObject*`), сохраняя только UI/системы/камеру/свет.
+- Добавлен блок-аут `CampEnvironment`:
+  - новая земля `CampGround` 100×100 (layer 6) и перепечённый `NavMesh-BaseCamp.asset`;
+  - центральная площадь `PlazaPad`, дороги `RoadNorth/RoadSouth/RoadEast/RoadWest/RoadCrossNorth`, площадка техники `VehiclePad`;
+  - палатки `Tent_W1..W3`, `Tent_E1..E3`, командный пункт с антенной и флагом, центральный флагшток, склад ящиков, периметровые барьеры с проёмами (ворота север/юг/восток/запад);
+  - новые материалы `CampGround/CampPath/CampTent/CampTentRoof/CampStructure/CampBarrier/CampCrate/CampVehiclePad/CampAccent.mat`.
+- Точки спавна:
+  - 24 `CampUnitSpawnMarker` в `CampSpawnMarkers/UnitSpawnMarkers/UnitSpawn_01..24` — сетка 6×4 на площади (`x = -10..10`, `z = -13..-1`), лицом на север;
+  - 3 `CampVehicleSpawnMarker` в `CampSpawnMarkers/VehicleSpawnMarkers/VehicleSpawn_01..03` — на `VehiclePad` (`x=24`, `z=-26/-18/-10`), лицом на запад.
+- `MissionPrepSquadSpawner` получил поля `m_UnitSpawnMarkerRoot`/`m_VehicleSpawnMarkerRoot` и использует маркеры для позиции/поворота юнитов и машин (старый fallback сохранён); `BaseCampSceneBuilder` назначает их и новый `m_SpawnedUnitsParent = CampSpawnedUnits`.
+- Маркеры рисуют gizmos в Scene view (голубые — юниты, оранжевые — машины); `CampSceneValidator` проверяет наличие 24+3 маркеров.
+- Камера в новой сцене поставлена на обзор лагеря `(0, 26, -36) → (0, 1, 2)`, bounds RTS-камеры обновлены под 110×110.
+- Проверки: `BaseCampSceneTests` 1/1; `BaseCampLegacyIntegrationPlayModeTests` + `CampCinematicCameraPlayModeTests` + `CampMovementPlayModeTests` + `CampRosterPlayModeTests` — 11/11 passed.

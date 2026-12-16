@@ -47,6 +47,15 @@ public sealed class MagazineRuntimeState
 		m_CurrentAmmoCount = Mathf.Clamp(_ammoCount, 0, m_Definition.Capacity);
 	}
 
+	public MagazineRuntimeState Clone()
+	{
+		var clone = new MagazineRuntimeState();
+		clone.m_Definition = m_Definition;
+		clone.m_LoadedAmmoDefinition = m_LoadedAmmoDefinition;
+		clone.m_CurrentAmmoCount = m_CurrentAmmoCount;
+		return clone;
+	}
+
 	public bool CanLoadAmmo(AmmoDefinition _ammoDefinition)
 	{
 		if (m_Definition == null || _ammoDefinition == null)
@@ -101,11 +110,13 @@ public sealed class WeaponRuntimeState
 	[SerializeField] private ItemDefinition m_CurrentMagazineDefinition;
 	[SerializeField] private string m_CurrentMagazineDisplayName;
 	[SerializeField] private string m_CurrentMagazineLocalizationKey;
+	[SerializeField] private string m_CurrentMagazineItemInstanceId;
 	[SerializeField] private MagazineRuntimeState m_CurrentMagazineRuntimeState;
 	[Tooltip("Второй магазин для оружий с двойным слотом питания (напр. M249 с боковым слотом под AR-магазины).")]
 	[SerializeField] private ItemDefinition m_CurrentSecondaryMagazineDefinition;
 	[SerializeField] private string m_CurrentSecondaryMagazineDisplayName;
 	[SerializeField] private string m_CurrentSecondaryMagazineLocalizationKey;
+	[SerializeField] private string m_CurrentSecondaryMagazineItemInstanceId;
 	[SerializeField] private MagazineRuntimeState m_CurrentSecondaryMagazineRuntimeState;
 	[SerializeField, Range(0f, 1f)] private float m_Wear01;
 	[SerializeField, Range(0f, 1f)] private float m_Fouling01;
@@ -151,6 +162,8 @@ public sealed class WeaponRuntimeState
 	public bool IsTerminallyBroken => m_IsTerminallyBroken;
 	public bool HasWeapon => m_WeaponDefinition != null;
 	public ItemDefinition InsertedMagazineDefinition => m_CurrentMagazineDefinition;
+	public string CurrentMagazineItemInstanceId => m_CurrentMagazineItemInstanceId;
+	public string CurrentSecondaryMagazineItemInstanceId => m_CurrentSecondaryMagazineItemInstanceId;
 	#endregion
 
 	#region Public Methods
@@ -170,6 +183,39 @@ public sealed class WeaponRuntimeState
 		m_EquippedAttachmentItems = null;
 		m_IsTerminallyBroken = false;
 		ClearChamber();
+	}
+
+	public WeaponRuntimeState Clone()
+	{
+		var clone = new WeaponRuntimeState();
+		clone.m_WeaponDefinition = m_WeaponDefinition;
+		clone.m_SelectedFireMode = m_SelectedFireMode;
+		clone.m_CurrentMagazineDefinition = m_CurrentMagazineDefinition;
+		clone.m_CurrentMagazineDisplayName = m_CurrentMagazineDisplayName;
+		clone.m_CurrentMagazineLocalizationKey = m_CurrentMagazineLocalizationKey;
+		clone.m_CurrentMagazineItemInstanceId = m_CurrentMagazineItemInstanceId;
+		clone.m_CurrentMagazineRuntimeState = m_CurrentMagazineRuntimeState != null
+			? m_CurrentMagazineRuntimeState.Clone()
+			: null;
+		clone.m_CurrentSecondaryMagazineDefinition = m_CurrentSecondaryMagazineDefinition;
+		clone.m_CurrentSecondaryMagazineDisplayName = m_CurrentSecondaryMagazineDisplayName;
+		clone.m_CurrentSecondaryMagazineLocalizationKey = m_CurrentSecondaryMagazineLocalizationKey;
+		clone.m_CurrentSecondaryMagazineItemInstanceId = m_CurrentSecondaryMagazineItemInstanceId;
+		clone.m_CurrentSecondaryMagazineRuntimeState = m_CurrentSecondaryMagazineRuntimeState != null
+			? m_CurrentSecondaryMagazineRuntimeState.Clone()
+			: null;
+		clone.m_Wear01 = m_Wear01;
+		clone.m_Fouling01 = m_Fouling01;
+		clone.m_EquippedAttachments = m_EquippedAttachments != null
+			? (WeaponAttachmentDefinition[])m_EquippedAttachments.Clone()
+			: null;
+		clone.m_EquippedAttachmentItems = m_EquippedAttachmentItems != null
+			? (ItemDefinition[])m_EquippedAttachmentItems.Clone()
+			: null;
+		clone.m_IsTerminallyBroken = m_IsTerminallyBroken;
+		clone.m_HasRoundInChamber = m_HasRoundInChamber;
+		clone.m_ChamberedAmmoDefinition = m_ChamberedAmmoDefinition;
+		return clone;
 	}
 
 	public void SetWeaponDefinition(WeaponDefinition _weaponDefinition)
@@ -431,6 +477,7 @@ public sealed class WeaponRuntimeState
 			m_CurrentSecondaryMagazineDefinition = _magazineItem.Definition;
 			m_CurrentSecondaryMagazineDisplayName = _magazineItem.DisplayName;
 			m_CurrentSecondaryMagazineLocalizationKey = _magazineItem.LocalizationKey;
+			m_CurrentSecondaryMagazineItemInstanceId = _magazineItem.ItemInstanceId;
 			m_CurrentSecondaryMagazineRuntimeState = _magazineItem.InstanceState != null ? _magazineItem.InstanceState.MagazineState : null;
 			m_CachedSecondaryMagazineSlotOwner = null;
 		}
@@ -439,6 +486,7 @@ public sealed class WeaponRuntimeState
 			m_CurrentMagazineDefinition = _magazineItem.Definition;
 			m_CurrentMagazineDisplayName = _magazineItem.DisplayName;
 			m_CurrentMagazineLocalizationKey = _magazineItem.LocalizationKey;
+			m_CurrentMagazineItemInstanceId = _magazineItem.ItemInstanceId;
 			m_CurrentMagazineRuntimeState = _magazineItem.InstanceState != null ? _magazineItem.InstanceState.MagazineState : null;
 			m_CachedMagazineSlotOwner = null;
 		}
@@ -456,9 +504,51 @@ public sealed class WeaponRuntimeState
 		m_CurrentMagazineDefinition = null;
 		m_CurrentMagazineDisplayName = null;
 		m_CurrentMagazineLocalizationKey = null;
+		m_CurrentMagazineItemInstanceId = null;
 		m_CurrentMagazineRuntimeState = magazineState;
 		m_CachedMagazineSlotOwner = null;
 		return true;
+	}
+
+	public void RestoreInsertedMagazines(
+		ItemDefinition _primaryItem,
+		string _primaryItemInstanceId,
+		MagazineRuntimeState _primaryState,
+		ItemDefinition _secondaryItem,
+		string _secondaryItemInstanceId,
+		MagazineRuntimeState _secondaryState)
+	{
+		ClearInsertedMagazineFields();
+
+		if (_primaryState != null && _primaryState.HasMagazine)
+		{
+			m_CurrentMagazineDefinition = _primaryItem;
+			m_CurrentMagazineDisplayName = _primaryItem != null ? _primaryItem.GetLocalizedDisplayName() : null;
+			m_CurrentMagazineLocalizationKey = _primaryItem != null ? _primaryItem.LocalizationKey : null;
+			m_CurrentMagazineItemInstanceId = _primaryItemInstanceId;
+			m_CurrentMagazineRuntimeState = _primaryState;
+		}
+
+		if (_secondaryState != null && _secondaryState.HasMagazine)
+		{
+			m_CurrentSecondaryMagazineDefinition = _secondaryItem;
+			m_CurrentSecondaryMagazineDisplayName = _secondaryItem != null ? _secondaryItem.GetLocalizedDisplayName() : null;
+			m_CurrentSecondaryMagazineLocalizationKey = _secondaryItem != null ? _secondaryItem.LocalizationKey : null;
+			m_CurrentSecondaryMagazineItemInstanceId = _secondaryItemInstanceId;
+			m_CurrentSecondaryMagazineRuntimeState = _secondaryState;
+		}
+	}
+
+	public void EnsureItemInstanceIds(Func<string> _idFactory)
+	{
+		if (_idFactory == null)
+			return;
+
+		if (m_CurrentMagazineDefinition != null && string.IsNullOrWhiteSpace(m_CurrentMagazineItemInstanceId))
+			m_CurrentMagazineItemInstanceId = _idFactory();
+
+		if (m_CurrentSecondaryMagazineDefinition != null && string.IsNullOrWhiteSpace(m_CurrentSecondaryMagazineItemInstanceId))
+			m_CurrentSecondaryMagazineItemInstanceId = _idFactory();
 	}
 
 	public bool TryEjectMagazine(out InventorySlotRuntimeData _magazineItem)
@@ -584,6 +674,12 @@ public sealed class WeaponRuntimeState
 		m_ChamberedAmmoDefinition = null;
 	}
 
+	public void RestoreChamber(AmmoDefinition _ammoDefinition)
+	{
+		m_HasRoundInChamber = _ammoDefinition != null;
+		m_ChamberedAmmoDefinition = _ammoDefinition;
+	}
+
 	public void SetWear(float _value)
 	{
 		m_Wear01 = Mathf.Clamp01(_value);
@@ -627,6 +723,7 @@ public sealed class WeaponRuntimeState
 		m_CurrentMagazineDefinition = null;
 		m_CurrentMagazineDisplayName = null;
 		m_CurrentMagazineLocalizationKey = null;
+		m_CurrentMagazineItemInstanceId = null;
 		m_CurrentMagazineRuntimeState = null;
 		m_CachedMagazineSlotOwner = null;
 	}
@@ -636,6 +733,7 @@ public sealed class WeaponRuntimeState
 		m_CurrentSecondaryMagazineDefinition = null;
 		m_CurrentSecondaryMagazineDisplayName = null;
 		m_CurrentSecondaryMagazineLocalizationKey = null;
+		m_CurrentSecondaryMagazineItemInstanceId = null;
 		m_CurrentSecondaryMagazineRuntimeState = null;
 		m_CachedSecondaryMagazineSlotOwner = null;
 	}
@@ -685,6 +783,7 @@ public sealed class WeaponRuntimeState
 			LocalizationKey = m_CurrentMagazineLocalizationKey,
 			Definition = m_CurrentMagazineDefinition,
 			InstanceState = m_CachedMagazineSlotOwner,
+			ItemInstanceId = m_CurrentMagazineItemInstanceId,
 			WorldSource = null
 		};
 	}
@@ -703,6 +802,7 @@ public sealed class WeaponRuntimeState
 			LocalizationKey = m_CurrentSecondaryMagazineLocalizationKey,
 			Definition = m_CurrentSecondaryMagazineDefinition,
 			InstanceState = m_CachedSecondaryMagazineSlotOwner,
+			ItemInstanceId = m_CurrentSecondaryMagazineItemInstanceId,
 			WorldSource = null
 		};
 	}

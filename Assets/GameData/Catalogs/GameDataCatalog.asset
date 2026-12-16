@@ -1,0 +1,448 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2539b6684bdac746a44605874c87f2d, type: 3}
+  m_Name: GameDataCatalog
+  m_EditorClassIdentifier: _Scripts::GameDataCatalog
+  m_ItemEntries:
+  - m_Id: item.ammo.rpg_rocket
+    m_Asset: {fileID: 11400000, guid: 5aadf761b62779345bc397c8d4c47a13, type: 2}
+  - m_Id: item.attachment.ak_muzzle_brake
+    m_Asset: {fileID: 11400000, guid: 3619cc113c427a0479570ba9baf35f31, type: 2}
+  - m_Id: item.attachment.ak_muzzle_brake_545
+    m_Asset: {fileID: 11400000, guid: 839c59c27c214e51be06d22c81cd3342, type: 2}
+  - m_Id: item.attachment.ak_reddot4_rail
+    m_Asset: {fileID: 11400000, guid: 9ab81eebba0742e448c6f27dcf52423e, type: 2}
+  - m_Id: item.attachment.ak_scope11
+    m_Asset: {fileID: 11400000, guid: fa32cd0991005cf458babb43b9709510, type: 2}
+  - m_Id: item.attachment.ak_silencer
+    m_Asset: {fileID: 11400000, guid: f347eff4bae68474682b56ace62f5b88, type: 2}
+  - m_Id: item.attachment.ak_silencer_545
+    m_Asset: {fileID: 11400000, guid: a8e8145780f54ee0ac96d4bccce17d96, type: 2}
+  - m_Id: item.attachment.m4_acog
+    m_Asset: {fileID: 11400000, guid: 20453465bf2529848a5dca06a64bd271, type: 2}
+  - m_Id: item.attachment.m4_acog_rmr
+    m_Asset: {fileID: 11400000, guid: 6497359adcfa8724588705a75a3cee47, type: 2}
+  - m_Id: item.attachment.m4_aimpoint
+    m_Asset: {fileID: 11400000, guid: 7c4d781129789ea40bcdea2edb4d14f1, type: 2}
+  - m_Id: item.attachment.m4_elcan_specterdr
+    m_Asset: {fileID: 11400000, guid: b0f23dc74cb0e6745873cf5162df8760, type: 2}
+  - m_Id: item.attachment.m4_eotech_g33
+    m_Asset: {fileID: 11400000, guid: f3b85ffd519dff0498334b06a0400af9, type: 2}
+  - m_Id: item.attachment.m4_flashlight1
+    m_Asset: {fileID: 11400000, guid: 2b508bddd3279b74aadedf9c9b518df2, type: 2}
+  - m_Id: item.attachment.m4_foregrip1
+    m_Asset: {fileID: 11400000, guid: 83329dc1f9d0bde4b9177dffb8ff5b25, type: 2}
+  - m_Id: item.attachment.m4_foregrip2
+    m_Asset: {fileID: 11400000, guid: 10cdd1aef8cd3ad428a991e5139abd6f, type: 2}
+  - m_Id: item.attachment.m4_foregrip3
+    m_Asset: {fileID: 11400000, guid: ce7e23221d0b06d408dbbd478c2eeaab, type: 2}
+  - m_Id: item.attachment.m4_foregrip4
+    m_Asset: {fileID: 11400000, guid: 7f46c9b7ce58db04a9bc7ec6f5a65b78, type: 2}
+  - m_Id: item.attachment.m4_foregrip5
+    m_Asset: {fileID: 11400000, guid: d1cf15f59b583df4ca3223c95f4c08be, type: 2}
+  - m_Id: item.attachment.m4_laser1
+    m_Asset: {fileID: 11400000, guid: 15f7f74b191c34c4481f3c428d8864e6, type: 2}
+  - m_Id: item.attachment.m4_laser2
+    m_Asset: {fileID: 11400000, guid: 963be755b07ee99449d6f12b8be656b0, type: 2}
+  - m_Id: item.attachment.m4_muzzle_brake
+    m_Asset: {fileID: 11400000, guid: 871a53a6f85dadc419b204c01160dad8, type: 2}
+  - m_Id: item.attachment.m4_rail_cover1
+    m_Asset: {fileID: 11400000, guid: 2431860fe326223459d03c03af41d93e, type: 2}
+  - m_Id: item.attachment.m4_rdc
+    m_Asset: {fileID: 11400000, guid: 6fca60aac27e5fa4c940b7d4dfa3c569, type: 2}
+  - m_Id: item.attachment.m4_reddot1
+    m_Asset: {fileID: 11400000, guid: 3fe58158cd1b57142b8554e8e3a8793f, type: 2}
+  - m_Id: item.attachment.m4_reddot2
+    m_Asset: {fileID: 11400000, guid: def310b12393e0747946f74ce1eaf39e, type: 2}
+  - m_Id: item.attachment.m4_reddot3
+    m_Asset: {fileID: 11400000, guid: f5adeae84df38d942897ed42a4a4a280, type: 2}
+  - m_Id: item.attachment.m4_scope1_3x
+    m_Asset: {fileID: 11400000, guid: ed1c079a34039c849ad02f1101b2f1cd, type: 2}
+  - m_Id: item.attachment.m4_scope4
+    m_Asset: {fileID: 11400000, guid: f9527566d6f73de46a5376ec4a9a9e31, type: 2}
+  - m_Id: item.attachment.m4_scope5
+    m_Asset: {fileID: 11400000, guid: 7f4e354eb310a3240962f405252152a2, type: 2}
+  - m_Id: item.attachment.m4_scope9
+    m_Asset: {fileID: 11400000, guid: e1ef0e8cd4dc28445a858d1fe8d1e34d, type: 2}
+  - m_Id: item.attachment.m4_silencer_556
+    m_Asset: {fileID: 11400000, guid: 0d326b50f8ac53d4ba258b869bad6e03, type: 2}
+  - m_Id: item.attachment.m4_stock1
+    m_Asset: {fileID: 11400000, guid: e81546dee4e0ed64fb5c6aaf8fe4411f, type: 2}
+  - m_Id: item.attachment.m4_stock2
+    m_Asset: {fileID: 11400000, guid: 7851aafc9c034d20bfe082ef0d25a8bd, type: 2}
+  - m_Id: item.attachment.m4_susat
+    m_Asset: {fileID: 11400000, guid: b1db530d3f799a64db8b3f448b4f3060, type: 2}
+  - m_Id: item.attachment.m4_vortex_razor
+    m_Asset: {fileID: 11400000, guid: dd7bcc76d94889a459a6ba3c9584ece8, type: 2}
+  - m_Id: item.attachment.mosin_scope8
+    m_Asset: {fileID: 11400000, guid: 330d48cc62ba483489a8db47d48117bb, type: 2}
+  - m_Id: item.attachment.sniper762x51_muzzle_brake
+    m_Asset: {fileID: 11400000, guid: 8d5f9b2e3c4a5b6c0d1e2f3a4b5c6d76, type: 2}
+  - m_Id: item.attachment.sniper762x51_silencer
+    m_Asset: {fileID: 11400000, guid: 8d5f9b2e3c4a5b6c0d1e2f3a4b5c6d72, type: 2}
+  - m_Id: item.attachment.svd_muzzle_brake
+    m_Asset: {fileID: 11400000, guid: 7c4e8a1f2b3d4e5f9a0b1c2d3e4f5a66, type: 2}
+  - m_Id: item.attachment.svd_silencer
+    m_Asset: {fileID: 11400000, guid: 7c4e8a1f2b3d4e5f9a0b1c2d3e4f5a62, type: 2}
+  - m_Id: item.backpack.1
+    m_Asset: {fileID: 11400000, guid: 7ff0254a638a0b14ea32b399f13ce67d, type: 2}
+  - m_Id: item.backpack.2
+    m_Asset: {fileID: 11400000, guid: f9b67afabe457d540955875405e24195, type: 2}
+  - m_Id: item.grenade.f1
+    m_Asset: {fileID: 11400000, guid: 5e049c79ccc20b64cb02a8a825175820, type: 2}
+  - m_Id: item.grenade.flash_01
+    m_Asset: {fileID: 11400000, guid: a7f2e3d4c5b6a9789090ab1cd2ef3041, type: 2}
+  - m_Id: item.grenade.frag_01
+    m_Asset: {fileID: 11400000, guid: 667d4df0d0f23c44ca3566ea9fa65612, type: 2}
+  - m_Id: item.grenade.rgd5
+    m_Asset: {fileID: 11400000, guid: 02e2d3c1d7c0fc74dafbbb62be003508, type: 2}
+  - m_Id: item.grenade.smoke_01
+    m_Asset: {fileID: 11400000, guid: b8f3e4d5c6b7a889a0a1bc2de3f41520, type: 2}
+  - m_Id: item.helmet.crew
+    m_Asset: {fileID: 11400000, guid: 156ba2824000a544f8d88c446ee7077c, type: 2}
+  - m_Id: item.helmet.kevlar_1
+    m_Asset: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
+  - m_Id: item.helmet.kevlar_2
+    m_Asset: {fileID: 11400000, guid: 4a91d4f18799ae341af81ea609cdd5bc, type: 2}
+  - m_Id: item.helmet.tactical
+    m_Asset: {fileID: 11400000, guid: 3587fa6c294bea74cb580506e0fb6adb, type: 2}
+  - m_Id: item.loot.ammo_box.12g
+    m_Asset: {fileID: 11400000, guid: 01b86ede3a7574842af0e7b08aeb0b45, type: 2}
+  - m_Id: item.loot.ammo_box.545
+    m_Asset: {fileID: 11400000, guid: e2b3c4d5e6789012345678abcdef0123, type: 2}
+  - m_Id: item.loot.ammo_box.556
+    m_Asset: {fileID: 11400000, guid: b2e3d4c5b6a9789090ab1cd2ef30456a, type: 2}
+  - m_Id: item.loot.ammo_box.762
+    m_Asset: {fileID: 11400000, guid: ba77ef26fc251c8448e05790c518a9d6, type: 2}
+  - m_Id: item.loot.ammo_box.762x51
+    m_Asset: {fileID: 11400000, guid: 94deabebd65ebeb4f88026f5806829e8, type: 2}
+  - m_Id: item.loot.ammo_box.762x54r
+    m_Asset: {fileID: 11400000, guid: 8a5e9e7e302baa64bab5e643797a1113, type: 2}
+  - m_Id: item.mag.ak_545_30
+    m_Asset: {fileID: 11400000, guid: 6efee77fed4758444a0f68c48d611993, type: 2}
+  - m_Id: item.mag.ak_545_45
+    m_Asset: {fileID: 11400000, guid: f8072fd977cdda9419909399b390697e, type: 2}
+  - m_Id: item.mag.ak_762_30
+    m_Asset: {fileID: 11400000, guid: 10c73be3a8da3c44fbb5cbef83e2c127, type: 2}
+  - m_Id: item.mag.ak_762_30b
+    m_Asset: {fileID: 11400000, guid: 7726fbee2f435fc4784ebe33e3d2268c, type: 2}
+  - m_Id: item.mag.ak_762_30c
+    m_Asset: {fileID: 11400000, guid: 01998e9d5a3c56f4699d7d02b7685620, type: 2}
+  - m_Id: item.mag.ak_762_75
+    m_Asset: {fileID: 11400000, guid: a067512bb17c4a841982de081c11aecb, type: 2}
+  - m_Id: item.mag.m249_556_200
+    m_Asset: {fileID: 11400000, guid: c11fb942d0dc0fc4ebc5848e38bb5319, type: 2}
+  - m_Id: item.mag.m4_556_20
+    m_Asset: {fileID: 11400000, guid: cb54d4a8c480a0345b18358ad8412cdc, type: 2}
+  - m_Id: item.mag.m4_556_30
+    m_Asset: {fileID: 11400000, guid: a41ed279008cc914683e324614a4dd7b, type: 2}
+  - m_Id: item.mag.m4_556_40
+    m_Asset: {fileID: 11400000, guid: d2cefadd54e238c409cfd4252065c32f, type: 2}
+  - m_Id: item.mag.m4_556_drum_100
+    m_Asset: {fileID: 11400000, guid: 4309b64f503e995468b73c7f3d7cd42f, type: 2}
+  - m_Id: item.mag.m4_556_drum_60
+    m_Asset: {fileID: 11400000, guid: 58d6ec59c96b1e442af5f9888939cca2, type: 2}
+  - m_Id: item.mag.mosin_762_54r_5
+    m_Asset: {fileID: 11400000, guid: d62768ac27c628f4e8ee383888a05074, type: 2}
+  - m_Id: item.mag.pkm_762_54r_100
+    m_Asset: {fileID: 11400000, guid: e7261b35fe5bec84b805b37daf26f5c0, type: 2}
+  - m_Id: item.mag.sniper_762x51_10
+    m_Asset: {fileID: 11400000, guid: 7fa00235001bdf944afaca5d953b43a6, type: 2}
+  - m_Id: item.mag.svd_762_54r_10
+    m_Asset: {fileID: 11400000, guid: c2a3a4dc7c54d2742b21fff4f4fc5635, type: 2}
+  - m_Id: item.magazine.m2box
+    m_Asset: {fileID: 11400000, guid: 619cfa4300764bb6bc2563497f3cd9e1, type: 2}
+  - m_Id: item.magazine.mk19box
+    m_Asset: {fileID: 11400000, guid: 504cf5830cfc4659b736b8f8c0a9a10f, type: 2}
+  - m_Id: item.medkit.ifak
+    m_Asset: {fileID: 11400000, guid: 51299ded008f2d24ca946bdda05078cf, type: 2}
+  - m_Id: item.shield.turret.frontal
+    m_Asset: {fileID: 11400000, guid: 6cbb91e0c53e4a2c9a4e7097980c398c, type: 2}
+  - m_Id: item.shield.turret.surround
+    m_Asset: {fileID: 11400000, guid: 7260f6bbba8d476e98407c23fef29001, type: 2}
+  - m_Id: item.weapon.ak47
+    m_Asset: {fileID: 11400000, guid: d5f9a2b34c6e7f809293b4c5d6e7f809, type: 2}
+  - m_Id: item.weapon.ak47_1
+    m_Asset: {fileID: 11400000, guid: 2a8d67a7932049d583af7d456a63cbfa, type: 2}
+  - m_Id: item.weapon.ak47mod1
+    m_Asset: {fileID: 11400000, guid: 2106f4d7c7fa46898bfb37aa471b698e, type: 2}
+  - m_Id: item.weapon.ak47s
+    m_Asset: {fileID: 11400000, guid: bb804a75dd8145b99b7f8975d57fec8b, type: 2}
+  - m_Id: item.weapon.ak74
+    m_Asset: {fileID: 11400000, guid: 8b7c4cc535174966b7dec072e9d2bd21, type: 2}
+  - m_Id: item.weapon.ak74mod1
+    m_Asset: {fileID: 11400000, guid: 281e5fdbbf9249ebadb018d75a7f8533, type: 2}
+  - m_Id: item.weapon.ak74u
+    m_Asset: {fileID: 11400000, guid: 80fe59bcbc634710b5f76052c109a778, type: 2}
+  - m_Id: item.weapon.ak74umod1
+    m_Asset: {fileID: 11400000, guid: b86df04732784a289cf10baeca9dd412, type: 2}
+  - m_Id: item.weapon.benelli_m4
+    m_Asset: {fileID: 11400000, guid: b8e447ec559ed4c49b8ebf1de44a1b76, type: 2}
+  - m_Id: item.weapon.disposable_rocket_launcher
+    m_Asset: {fileID: 11400000, guid: 6ac9fe324c8b1944290fe4a9cb95d4b7, type: 2}
+  - m_Id: item.weapon.m16a4_moda_2
+    m_Asset: {fileID: 11400000, guid: a273772e13ab49a2b0d63be14fe7ffe1, type: 2}
+  - m_Id: item.weapon.m16a_moda_1
+    m_Asset: {fileID: 11400000, guid: a2d29810a14d409ba268cd3ccfd79931, type: 2}
+  - m_Id: item.weapon.m249
+    m_Asset: {fileID: 11400000, guid: dc9e122bac6405948ad66c72675926a7, type: 2}
+  - m_Id: item.weapon.m2browning
+    m_Asset: {fileID: 11400000, guid: 53b07bb6e138481fac61468ea5d56ae8, type: 2}
+  - m_Id: item.weapon.m4_moda_1
+    m_Asset: {fileID: 11400000, guid: 90a9c8702fe69c4409e22a39a9bb173a, type: 2}
+  - m_Id: item.weapon.m4_moda_2
+    m_Asset: {fileID: 11400000, guid: 9caa70c7b86a9e441816f7e1e827f2a0, type: 2}
+  - m_Id: item.weapon.mk12
+    m_Asset: {fileID: 11400000, guid: d5689e04549543b4b00cf6df84ba7d29, type: 2}
+  - m_Id: item.weapon.mk18
+    m_Asset: {fileID: 11400000, guid: a3a7722bed9645e6ba70a6702cd7c1c2, type: 2}
+  - m_Id: item.weapon.mk19
+    m_Asset: {fileID: 11400000, guid: 7d061eeed46c4ccfbe6e33069a7723f2, type: 2}
+  - m_Id: item.weapon.mosin
+    m_Asset: {fileID: 11400000, guid: a1f9e0a7cdf86754eb30494cd6790418, type: 2}
+  - m_Id: item.weapon.pkm
+    m_Asset: {fileID: 11400000, guid: 9d5c57fd8dd844c47b8df0e94b35d61f, type: 2}
+  - m_Id: item.weapon.rpg7
+    m_Asset: {fileID: 11400000, guid: 12244a8ed18372a48885e53cafef780c, type: 2}
+  - m_Id: item.weapon.rpk47
+    m_Asset: {fileID: 11400000, guid: 9e1d6c07976144b791d00ca4bc3340be, type: 2}
+  - m_Id: item.weapon.rpk47mod1
+    m_Asset: {fileID: 11400000, guid: 65ec6d5d2dc649c2bb5a07fbde756a32, type: 2}
+  - m_Id: item.weapon.rpk74
+    m_Asset: {fileID: 11400000, guid: 007c8395f59d47139da183e96fafda85, type: 2}
+  - m_Id: item.weapon.rpk74mod1
+    m_Asset: {fileID: 11400000, guid: 9312e5dea2ab4fb9aa24a063eaa02f37, type: 2}
+  - m_Id: item.weapon.sniper_762x51
+    m_Asset: {fileID: 11400000, guid: 836f6b2f285f34a41904827642fb39a9, type: 2}
+  - m_Id: item.weapon.svd
+    m_Asset: {fileID: 11400000, guid: e7e4933794c57f445ae26201fbcc8ea6, type: 2}
+  m_WeaponEntries:
+  - m_Id: weapon.ak47
+    m_Asset: {fileID: 11400000, guid: c4e8f1a23b5d6e709182a3b4c5d6e7f8, type: 2}
+  - m_Id: weapon.ak47_1
+    m_Asset: {fileID: 11400000, guid: fb2021287ba8449e81969a7c4e21fe00, type: 2}
+  - m_Id: weapon.ak47mod1
+    m_Asset: {fileID: 11400000, guid: 3eb7a8e185d24b2295cf7360c475ba91, type: 2}
+  - m_Id: weapon.ak47s
+    m_Asset: {fileID: 11400000, guid: 2ec1c826d538400db8e716ef1b868931, type: 2}
+  - m_Id: weapon.ak74
+    m_Asset: {fileID: 11400000, guid: cf1a19c82a8442f4bb1921743bcd30fe, type: 2}
+  - m_Id: weapon.ak74mod1
+    m_Asset: {fileID: 11400000, guid: fca43c704498474dbd890a9bbeb11e18, type: 2}
+  - m_Id: weapon.ak74u
+    m_Asset: {fileID: 11400000, guid: 633ec456ea9947c08284a866573e3c3d, type: 2}
+  - m_Id: weapon.ak74umod1
+    m_Asset: {fileID: 11400000, guid: 2e87d22f1a4e4876926f1b3319061f26, type: 2}
+  - m_Id: weapon.benellim4
+    m_Asset: {fileID: 11400000, guid: 1decb2de6957bdc4982c11c675637ed0, type: 2}
+  - m_Id: weapon.m16a4_moda_2
+    m_Asset: {fileID: 11400000, guid: a7f6ae83d98640da9da303ff9d5c9122, type: 2}
+  - m_Id: weapon.m16a_moda_1
+    m_Asset: {fileID: 11400000, guid: a52f2ab7b40c4dc29f3f3de4ab500ea0, type: 2}
+  - m_Id: weapon.m249
+    m_Asset: {fileID: 11400000, guid: 95ce21645aaa636479224559123b2b68, type: 2}
+  - m_Id: weapon.m2browning_127
+    m_Asset: {fileID: 11400000, guid: b559ea2a8dff4303a172d9e361b829be, type: 2}
+  - m_Id: weapon.m4_moda_1
+    m_Asset: {fileID: 11400000, guid: f5b8c44e3f183b14c9d5550a0440a6d4, type: 2}
+  - m_Id: weapon.m4_moda_2
+    m_Asset: {fileID: 11400000, guid: cb84465c75661054e8fe816361b69ba7, type: 2}
+  - m_Id: weapon.mk12
+    m_Asset: {fileID: 11400000, guid: b0d4e7d9b8904fa990faf29fe8084763, type: 2}
+  - m_Id: weapon.mk18
+    m_Asset: {fileID: 11400000, guid: 47826c67f39642fab278e5be557d0f92, type: 2}
+  - m_Id: weapon.mk19
+    m_Asset: {fileID: 11400000, guid: 8b46937778f841268913af430a539f6e, type: 2}
+  - m_Id: weapon.mosin
+    m_Asset: {fileID: 11400000, guid: b39ed766f654d4344b4d0032cbc1a461, type: 2}
+  - m_Id: weapon.pkm
+    m_Asset: {fileID: 11400000, guid: 2def56fb128449c4ea16cc68738671b3, type: 2}
+  - m_Id: weapon.rpk47
+    m_Asset: {fileID: 11400000, guid: f6652d227df448b38586e303e2634894, type: 2}
+  - m_Id: weapon.rpk47mod1
+    m_Asset: {fileID: 11400000, guid: c33ba40db8874795bfb229c12a610378, type: 2}
+  - m_Id: weapon.rpk74
+    m_Asset: {fileID: 11400000, guid: ba75962320564c11bc78cb0c4680a6cb, type: 2}
+  - m_Id: weapon.rpk74mod1
+    m_Asset: {fileID: 11400000, guid: 5f552aa59142403ba6988e9ab2064a3f, type: 2}
+  - m_Id: weapon.sniper762x51
+    m_Asset: {fileID: 11400000, guid: 53e6dc59ec1d1914ca4e37f089eb9a00, type: 2}
+  - m_Id: weapon.svd
+    m_Asset: {fileID: 11400000, guid: a8cf6bde2689308459dd322120c2d56a, type: 2}
+  m_AmmoEntries:
+  - m_Id: ammo.127x99
+    m_Asset: {fileID: 11400000, guid: 83950ad7914b46fa9b8400cb8c18332a, type: 2}
+  - m_Id: ammo.12gauge
+    m_Asset: {fileID: 11400000, guid: 7d00972b5e51f9940ae45be9ac57a1c0, type: 2}
+  - m_Id: ammo.40x53
+    m_Asset: {fileID: 11400000, guid: 980a4e11b974485a9b06db4a27f2de5b, type: 2}
+  - m_Id: ammo.545x39mm
+    m_Asset: {fileID: 11400000, guid: f1a2b3c4d5e6789012345678abcdef01, type: 2}
+  - m_Id: ammo.556x45mmnato
+    m_Asset: {fileID: 11400000, guid: a1f2e3d4c5b6a9789090ab1cd2ef3045, type: 2}
+  - m_Id: ammo.762x39mm
+    m_Asset: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
+  - m_Id: ammo.762x51mmnato
+    m_Asset: {fileID: 11400000, guid: 4296c5f3353784149b6b54053b55491d, type: 2}
+  - m_Id: ammo.762x54mmr
+    m_Asset: {fileID: 11400000, guid: 75af1b46b6c58ad459c8feb4df918d44, type: 2}
+  m_MagazineEntries:
+  - m_Id: mag.556_m4_20
+    m_Asset: {fileID: 11400000, guid: e1a991a4af27df847801e40b5220c030, type: 2}
+  - m_Id: mag.556_m4_30
+    m_Asset: {fileID: 11400000, guid: ae72b2d4c3fe2f84f9f564f4a4bd7272, type: 2}
+  - m_Id: mag.556_m4_40
+    m_Asset: {fileID: 11400000, guid: 6bef74b1beda0154e9882e7f9bf8899a, type: 2}
+  - m_Id: mag.556_m4_drum_100
+    m_Asset: {fileID: 11400000, guid: 2a7235a28e7a47a44b93b3f17e231245, type: 2}
+  - m_Id: mag.556_m4_drum_60
+    m_Asset: {fileID: 11400000, guid: 6716ee36d7dd59f49b98a896218b720f, type: 2}
+  - m_Id: mag.ak_545_30
+    m_Asset: {fileID: 11400000, guid: 848269df9792d0344ba8af85c46e781e, type: 2}
+  - m_Id: mag.ak_545_45
+    m_Asset: {fileID: 11400000, guid: 3bd7bd651ffd69d45b32d30a7e9b7832, type: 2}
+  - m_Id: mag.ak_762_30
+    m_Asset: {fileID: 11400000, guid: 0566e07d946e34b4386a6463aa173fca, type: 2}
+  - m_Id: mag.ak_762_30b
+    m_Asset: {fileID: 11400000, guid: 0b8de83088f821846b8362dc6bf84997, type: 2}
+  - m_Id: mag.ak_762_30c
+    m_Asset: {fileID: 11400000, guid: 31750b7cf89e1f440ba9938285657041, type: 2}
+  - m_Id: mag.ak_762_75
+    m_Asset: {fileID: 11400000, guid: 2adc773f4cc4e144db7b84d46ed9ef18, type: 2}
+  - m_Id: mag.benelli_12g_7
+    m_Asset: {fileID: 11400000, guid: dbe35897f2ada954c8c4e742c53abc63, type: 2}
+  - m_Id: mag.m249_556_200
+    m_Asset: {fileID: 11400000, guid: 39989b7ef368d8747952f838d89d9d85, type: 2}
+  - m_Id: mag.m2box
+    m_Asset: {fileID: 11400000, guid: 529b44ce37084ab2bd6ec86a819ed768, type: 2}
+  - m_Id: mag.mk19box
+    m_Asset: {fileID: 11400000, guid: 5f1410e4881e40c18766686142c8a1fb, type: 2}
+  - m_Id: mag.mosin_762_54r_5
+    m_Asset: {fileID: 11400000, guid: 725ce97d3f5888446bc22ee8175fb282, type: 2}
+  - m_Id: mag.pkm_762_54r_100
+    m_Asset: {fileID: 11400000, guid: ba5d2bb9af2d32c47b95454d76bc31f4, type: 2}
+  - m_Id: mag.sniper_762x51_10
+    m_Asset: {fileID: 11400000, guid: 7c8728c67be7a70419e3120dbc5fbda1, type: 2}
+  - m_Id: mag.svd_762_54r_10
+    m_Asset: {fileID: 11400000, guid: f743cea879402644b9bcf88a5e9d3acb, type: 2}
+  m_AttachmentEntries:
+  - m_Id: attachment.ak_muzzlebrakeak
+    m_Asset: {fileID: 11400000, guid: 4bbb9252d945ae24ea4ff18810e1805d, type: 2}
+  - m_Id: attachment.ak_muzzlebrakeak_545
+    m_Asset: {fileID: 11400000, guid: 79c7f5a97a6641fa80256ba33f57cd2d, type: 2}
+  - m_Id: attachment.ak_reddot4_rail
+    m_Asset: {fileID: 11400000, guid: 36f05432b4647ba48815b66451e4533f, type: 2}
+  - m_Id: attachment.ak_scope11
+    m_Asset: {fileID: 11400000, guid: b21db24f2f70ad34ea06b31a29d9ac00, type: 2}
+  - m_Id: attachment.ak_silencerak
+    m_Asset: {fileID: 11400000, guid: e79b10f9d6f66564e87b9872d9ad9004, type: 2}
+  - m_Id: attachment.ak_silencerak_545
+    m_Asset: {fileID: 11400000, guid: 0f79b0524e60478494e61137b4b5690d, type: 2}
+  - m_Id: attachment.m4_acog
+    m_Asset: {fileID: 11400000, guid: 67af3b8147ad0cc4481a82bc4cadab0d, type: 2}
+  - m_Id: attachment.m4_acog_rmr
+    m_Asset: {fileID: 11400000, guid: 3864410e13f956d46b7dc77e1e3bfc82, type: 2}
+  - m_Id: attachment.m4_aimpoint
+    m_Asset: {fileID: 11400000, guid: e5c566e97824f714dacd24f74aff2995, type: 2}
+  - m_Id: attachment.m4_elcan_specterdr
+    m_Asset: {fileID: 11400000, guid: 96b2b0e9feca3f845a7a2a32e2d42d0c, type: 2}
+  - m_Id: attachment.m4_eotech_g33
+    m_Asset: {fileID: 11400000, guid: 452db922389c1e04eb73c06e4b1c35c8, type: 2}
+  - m_Id: attachment.m4_flashlight1
+    m_Asset: {fileID: 11400000, guid: f0e4511d1d6e84942ad36eef0ec694c8, type: 2}
+  - m_Id: attachment.m4_foregrip1
+    m_Asset: {fileID: 11400000, guid: 2a70b4da7b6f5644e8e784ff82cca8ed, type: 2}
+  - m_Id: attachment.m4_foregrip2
+    m_Asset: {fileID: 11400000, guid: 6b0666bc59d5783428c59ea1d6e99d24, type: 2}
+  - m_Id: attachment.m4_foregrip3
+    m_Asset: {fileID: 11400000, guid: a1f170c78bfc35945bd546ff27023f4a, type: 2}
+  - m_Id: attachment.m4_foregrip4
+    m_Asset: {fileID: 11400000, guid: 2befe30494f10994aa26721748b24bc7, type: 2}
+  - m_Id: attachment.m4_foregrip5
+    m_Asset: {fileID: 11400000, guid: ba9b8484409f90f4fad127577896ec53, type: 2}
+  - m_Id: attachment.m4_laser1
+    m_Asset: {fileID: 11400000, guid: 8bf7432ef7a586f45b89520268f28e77, type: 2}
+  - m_Id: attachment.m4_laser2
+    m_Asset: {fileID: 11400000, guid: 0762ccc5c99fa3543b8a6fbe5e8e3cc5, type: 2}
+  - m_Id: attachment.m4_muzzlebrakem4
+    m_Asset: {fileID: 11400000, guid: 743da05771eb7fe4dbe4bc8a9cf60b66, type: 2}
+  - m_Id: attachment.m4_railcover1
+    m_Asset: {fileID: 11400000, guid: e2933e9adc9bbc1429ff1b654d619bf5, type: 2}
+  - m_Id: attachment.m4_rdc
+    m_Asset: {fileID: 11400000, guid: 0bd4ceb79352d9744908d520ef81f1ad, type: 2}
+  - m_Id: attachment.m4_reddot1
+    m_Asset: {fileID: 11400000, guid: e678ef09a3da136428860b4a70be02f7, type: 2}
+  - m_Id: attachment.m4_reddot2
+    m_Asset: {fileID: 11400000, guid: db0c5d2ce336eb7458a7316270d067ab, type: 2}
+  - m_Id: attachment.m4_reddot3
+    m_Asset: {fileID: 11400000, guid: 77a520bbe678f54478824a5d0beeaf6b, type: 2}
+  - m_Id: attachment.m4_scope1_3x
+    m_Asset: {fileID: 11400000, guid: 89335ce9a0e7a5940b1e8dddda9e4325, type: 2}
+  - m_Id: attachment.m4_scope4
+    m_Asset: {fileID: 11400000, guid: b900acec7bde90f48b052b19252e5565, type: 2}
+  - m_Id: attachment.m4_scope5
+    m_Asset: {fileID: 11400000, guid: e17d8460bf4459c4a9095fb61caa56f8, type: 2}
+  - m_Id: attachment.m4_scope9
+    m_Asset: {fileID: 11400000, guid: 2691da02b3ead7c4b8a4b15f29aae8e2, type: 2}
+  - m_Id: attachment.m4_silencer_556
+    m_Asset: {fileID: 11400000, guid: 0203a9038232fd740bcf897c4c6651b5, type: 2}
+  - m_Id: attachment.m4_stock1
+    m_Asset: {fileID: 11400000, guid: 6be7b26718a7e2a40adb98afdf8bcd99, type: 2}
+  - m_Id: attachment.m4_stock2
+    m_Asset: {fileID: 11400000, guid: 9d3d3b7c504342859955533cebf85eb0, type: 2}
+  - m_Id: attachment.m4_susat
+    m_Asset: {fileID: 11400000, guid: bb59c85169c29af4f84e1052e979ed32, type: 2}
+  - m_Id: attachment.m4_vortex_razor
+    m_Asset: {fileID: 11400000, guid: bea838880e88fec46984dc7af68768b8, type: 2}
+  - m_Id: attachment.mosin_scope8
+    m_Asset: {fileID: 11400000, guid: 3a9f780f5e9768044b5986e9274ac92b, type: 2}
+  - m_Id: attachment.sniper762x51_muzzlebrake
+    m_Asset: {fileID: 11400000, guid: 8d5f9b2e3c4a5b6c0d1e2f3a4b5c6d75, type: 2}
+  - m_Id: attachment.sniper762x51_silencer
+    m_Asset: {fileID: 11400000, guid: 8d5f9b2e3c4a5b6c0d1e2f3a4b5c6d71, type: 2}
+  - m_Id: attachment.svd_muzzlebrake
+    m_Asset: {fileID: 11400000, guid: 7c4e8a1f2b3d4e5f9a0b1c2d3e4f5a65, type: 2}
+  - m_Id: attachment.svd_silencer
+    m_Asset: {fileID: 11400000, guid: 7c4e8a1f2b3d4e5f9a0b1c2d3e4f5a61, type: 2}
+  - m_Id: attachment.testscope_300
+    m_Asset: {fileID: 11400000, guid: a9b8c7d6e5f40321a0b1c2d3e4f50617, type: 2}
+  m_MedkitEntries:
+  - m_Id: medkit.ifak
+    m_Asset: {fileID: 11400000, guid: 60eac925514457c4eba767145f2a384a, type: 2}
+  m_RankEntries:
+  - m_Id: combat.rank.elite
+    m_Asset: {fileID: 11400000, guid: f4d5e60718293a4b5c6d7e8f90112233, type: 2}
+  - m_Id: combat.rank.recruit
+    m_Asset: {fileID: 11400000, guid: c1a2b3d4e5f60718293a4b5c6d7e8f90, type: 2}
+  - m_Id: combat.rank.soldier
+    m_Asset: {fileID: 11400000, guid: d2b3c4e5f60718293a4b5c6d7e8f9011, type: 2}
+  - m_Id: combat.rank.specialist
+    m_Asset: {fileID: 11400000, guid: 05e60718293a4b5c6d7e8f9011223344, type: 2}
+  - m_Id: combat.rank.veteran
+    m_Asset: {fileID: 11400000, guid: e3c4d5f60718293a4b5c6d7e8f901122, type: 2}
+  m_VisualProfileEntries:
+  - m_Id: visual_profile.body_glasses
+    m_Asset: {fileID: 11400000, guid: b1c2c3d4e5f6789012345678abcdef02, type: 2}
+  - m_Id: visual_profile.body_pouch_chest
+    m_Asset: {fileID: 11400000, guid: 74440c509a962074e88c3c83748d508d, type: 2}
+  - m_Id: visual_profile.body_pouch_side_left
+    m_Asset: {fileID: 11400000, guid: 7313218d71c683443bc95e3d3f0cc2cf, type: 2}
+  - m_Id: visual_profile.body_pouch_side_right
+    m_Asset: {fileID: 11400000, guid: b57701d77ca7e854d9cc00b7f285fdea, type: 2}
+  - m_Id: visual_profile.body_radio
+    m_Asset: {fileID: 11400000, guid: a1b2c3d4e5f6789012345678abcdef01, type: 2}
+  - m_Id: visual_profile.helmet_crew
+    m_Asset: {fileID: 11400000, guid: 2d568d271d628da4fb6d01f02241edd7, type: 2}
+  - m_Id: visual_profile.helmet_kevlar
+    m_Asset: {fileID: 11400000, guid: 9432a12bb8a8e384a9b01f7c223d95cb, type: 2}
+  - m_Id: visual_profile.helmet_tactical
+    m_Asset: {fileID: 11400000, guid: 0910a5567e41a1b4bb1910561a3a9c2e, type: 2}

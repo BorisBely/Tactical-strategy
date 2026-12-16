@@ -18,6 +18,10 @@ public sealed class MissionPrepSharedPresetStore : MonoBehaviour
 	[SerializeField] private List<MissionPrepPresetSnapshot> m_PresetSnapshots = new List<MissionPrepPresetSnapshot>();
 	#endregion
 
+	#region Private Fields
+	private bool m_ExternalPresetMode;
+	#endregion
+
 	#region Unity Lifecycle
 	private void Awake()
 	{
@@ -41,6 +45,8 @@ public sealed class MissionPrepSharedPresetStore : MonoBehaviour
 
 	#region Public Properties
 	public int SnapshotCount => m_PresetSnapshots.Count;
+	public bool ExternalPresetMode => m_ExternalPresetMode;
+	public IReadOnlyList<MissionPrepPresetSnapshot> Snapshots => m_PresetSnapshots;
 	#endregion
 
 	#region Public Methods
@@ -117,6 +123,32 @@ public sealed class MissionPrepSharedPresetStore : MonoBehaviour
 			m_PresetSnapshots.RemoveAt(i);
 	}
 
+	public void SetExternalPresetMode(bool _enabled)
+	{
+		m_ExternalPresetMode = _enabled;
+	}
+
+	public void SetExternalSnapshots(IReadOnlyList<MissionPrepPresetSnapshot> _snapshots)
+	{
+		m_ExternalPresetMode = true;
+		m_PresetSnapshots.Clear();
+		if (_snapshots == null)
+			return;
+
+		for (int i = 0; i < _snapshots.Count; i++)
+			m_PresetSnapshots.Add(_snapshots[i] ?? new MissionPrepPresetSnapshot());
+	}
+
+	public void SetSnapshot(int _presetIndex, MissionPrepPresetSnapshot _snapshot)
+	{
+		if (_presetIndex < 0)
+			return;
+
+		while (m_PresetSnapshots.Count <= _presetIndex)
+			m_PresetSnapshots.Add(new MissionPrepPresetSnapshot());
+		m_PresetSnapshots[_presetIndex] = _snapshot ?? new MissionPrepPresetSnapshot();
+	}
+
 	public void AddEmptySnapshot()
 	{
 		m_PresetSnapshots.Add(new MissionPrepPresetSnapshot());
@@ -147,7 +179,7 @@ public sealed class MissionPrepSharedPresetStore : MonoBehaviour
 
 	public void EnsureDefaultsFromCatalog(MissionPrepEquipmentPresetCatalog _catalog)
 	{
-		if (_catalog == null)
+		if (_catalog == null || m_ExternalPresetMode)
 			return;
 
 		int builtInCount = _catalog.PresetCount > 0 ? _catalog.PresetCount : 2;
@@ -159,7 +191,7 @@ public sealed class MissionPrepSharedPresetStore : MonoBehaviour
 
 	public void EnsureSnapshotDefaultsFromCatalog(int _presetIndex, MissionPrepEquipmentPresetCatalog _catalog)
 	{
-		if (_catalog == null)
+		if (_catalog == null || m_ExternalPresetMode)
 			return;
 
 		EnsureSnapshotExists(_presetIndex);
@@ -190,7 +222,7 @@ public sealed class MissionPrepSharedPresetStore : MonoBehaviour
 
 	public void InitializeDefaultsFromCatalog(MissionPrepEquipmentPresetCatalog _catalog, bool _overwriteExistingInventory = false)
 	{
-		if (_catalog == null)
+		if (_catalog == null || m_ExternalPresetMode)
 			return;
 
 		EnsureDefaultsFromCatalog(_catalog);

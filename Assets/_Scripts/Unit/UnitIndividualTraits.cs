@@ -91,6 +91,41 @@ public sealed class UnitIndividualTraits : MonoBehaviour
 		m_IsInitialized = true;
 	}
 
+	public void RestoreState(
+		float _marksmanshipModifier,
+		float _weaponHandlingModifier,
+		float _recoilControlModifier,
+		float _fireAggressionModifier,
+		float _fireCadenceModifier,
+		IReadOnlyList<UnitEquipmentVisualPreferenceEntry> _visualPreferences,
+		int _headHairVariant,
+		int _headHatVariant,
+		int _headBeardVariant)
+	{
+		m_RollOnAwake = false;
+		m_MarksmanshipModifier = ClampCombatModifier(_marksmanshipModifier);
+		m_WeaponHandlingModifier = ClampCombatModifier(_weaponHandlingModifier);
+		m_RecoilControlModifier = ClampCombatModifier(_recoilControlModifier);
+		m_FireAggressionModifier = ClampCombatModifier(_fireAggressionModifier);
+		m_FireCadenceModifier = ClampCombatModifier(_fireCadenceModifier);
+
+		if (_visualPreferences != null && _visualPreferences.Count > 0)
+		{
+			m_EquipmentVisualPreferences = new UnitEquipmentVisualPreferenceEntry[_visualPreferences.Count];
+			for (int i = 0; i < _visualPreferences.Count; i++)
+				m_EquipmentVisualPreferences[i] = _visualPreferences[i];
+		}
+		else
+		{
+			m_EquipmentVisualPreferences = Array.Empty<UnitEquipmentVisualPreferenceEntry>();
+		}
+
+		m_HeadHairVariant = Mathf.Max(0, _headHairVariant);
+		m_HeadHatVariant = Mathf.Max(0, _headHatVariant);
+		m_HeadBeardVariant = Mathf.Max(0, _headBeardVariant);
+		m_IsInitialized = true;
+	}
+
 	public float GetDispersionMultiplier()
 	{
 		return Mathf.Max(0.01f, 1f - m_MarksmanshipModifier);

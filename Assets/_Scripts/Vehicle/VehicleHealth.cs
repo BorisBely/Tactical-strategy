@@ -97,6 +97,13 @@ public sealed class VehicleHealth : MonoBehaviour, IExplosionDamageReceiver
 			m_SpawnedSmoke = null;
 		}
 	}
+
+	public void RestoreState(float _currentHealth, float _maxHealth, bool _isDestroyed)
+	{
+		m_MaxHealth = Mathf.Max(1f, _maxHealth);
+		m_CurrentHealth = Mathf.Clamp(_currentHealth, 0f, m_MaxHealth);
+		m_IsDestroyed = _isDestroyed || m_CurrentHealth <= 0f;
+	}
 	#endregion
 
 	#region Private Methods

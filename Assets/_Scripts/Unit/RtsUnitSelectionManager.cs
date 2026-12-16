@@ -131,6 +131,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	private Vector2 m_LeftMouseDownScreen;
 	private bool m_IsDraggingSelection;
 	private bool m_LeftMouseStartedOverUi;
+	private bool m_InputBlocked;
 	private float m_LastRightClickTime = -1f;
 	private Coroutine m_ExchangeApproachCoroutine;
 	private bool m_IsPreviewingMove;
@@ -315,6 +316,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	public InventoryPanelView GroundPanel => m_GroundPanel;
 	public InventoryPanelView CharacterInventoryPanel => m_CharacterInventoryPanel;
 	public bool IsExchangeActive => InventoryExchangeController.Instance.IsActive;
+	public bool InputBlocked => m_InputBlocked;
 	public bool HasPendingExchangeApproach =>
 		m_PendingExchangePlayerUnit != null && m_PendingExchangePartnerUnit != null;
 
@@ -438,6 +440,13 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		if (PauseMenuController.IsPaused)
 			return;
 
+		if (m_InputBlocked)
+		{
+			UpdateGroupMoveSessions();
+			UpdatePriorityTargetMarkerIfNeeded();
+			return;
+		}
+
 		m_FKeyConsumedThisFrame = false;
 
 		bool tacticalPick = TacticalDebugOrderSession.IsPicking ||
@@ -502,6 +511,36 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	#endregion
 
 	#region Public Methods
+	public void SetInputBlocked(bool _blocked)
+	{
+		m_InputBlocked = _blocked;
+		if (!_blocked)
+			return;
+
+		m_IsDraggingSelection = false;
+		m_LeftMouseStartedOverUi = false;
+		m_IsAwaitingDoubleClick = false;
+		m_PreviewPending = false;
+		if (m_IsPreviewingMove)
+			CancelMovePreview();
+		CancelDrawRoute();
+		if (m_IsRouteEditMode)
+			ClearRouteEditMode();
+		if (m_IsEditingWaypointFacing)
+			CancelWaypointFacingEdit();
+		if (m_IsRouteMenuPending)
+			ClearPendingRouteMenu();
+	}
+
+	public void ConfigureCamp(Camera _selectionCamera, int _selectionMask, int _commandGroundMask)
+	{
+		m_SelectionCamera = _selectionCamera;
+		m_SelectionRaycastMask = _selectionMask;
+		m_CommandGroundMask = _commandGroundMask;
+		m_BlockPointerOverUi = true;
+		m_SelectFirstPlayerUnitOnStart = false;
+	}
+
 	public void ClearSelection()
 	{
 		ClearAllPathInteractions();

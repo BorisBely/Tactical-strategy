@@ -37,6 +37,10 @@ public sealed class UnitPresentationHub : MonoBehaviour
 	public bool AllowAimThisFrame => m_AllowAimThisFrame;
 	public PresentationDirtyKind ConsumedDirty => m_ConsumedDirty;
 	public bool IsRegistered { get; private set; }
+	public bool ForcePresentation => m_ForcePresentation;
+	public bool HasLodOverride => m_HasLodOverride;
+	public PresentationLodBand OverrideLodBand => m_OverrideLodBand;
+	public bool IkActive => m_IkActive;
 	#endregion
 
 	#region Public Methods

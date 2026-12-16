@@ -29,6 +29,16 @@ public sealed class RocketLauncherRuntimeState
 			SetLoadedRocket(InventorySlotRuntimeData.FromDefinition(_defaultRocketItem));
 	}
 
+	public RocketLauncherRuntimeState Clone()
+	{
+		var clone = new RocketLauncherRuntimeState();
+		clone.m_IsLoaded = m_IsLoaded;
+		clone.m_LoadedRocketDefinition = m_LoadedRocketDefinition;
+		clone.m_LoadedRocketDisplayName = m_LoadedRocketDisplayName;
+		clone.m_LoadedRocketLocalizationKey = m_LoadedRocketLocalizationKey;
+		return clone;
+	}
+
 	public void SetLoaded(bool _loaded)
 	{
 		if (_loaded)

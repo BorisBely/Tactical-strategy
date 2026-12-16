@@ -65,6 +65,12 @@ public sealed class UnitConsciousness : MonoBehaviour
 		SetConscious(true, Vector3.zero);
 	}
 
+	public void RestoreProfileState(bool _isConscious, bool _isCombatIncapacitated)
+	{
+		m_IsConscious = _isConscious;
+		m_IsCombatIncapacitated = _isCombatIncapacitated;
+	}
+
 	public void EnterCombatIncapacitated()
 	{
 		EnterCombatIncapacitated(Vector3.zero);

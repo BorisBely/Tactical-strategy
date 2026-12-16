@@ -31,6 +31,9 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 	[SerializeField] private Transform m_SpawnAnchor;
 	[SerializeField] private Vector3 m_AutoSpawnPositionStep = new Vector3(2f, 0f, 0f);
 	[SerializeField] private Transform[] m_SpawnPoints = Array.Empty<Transform>();
+	[Header("Camp Spawn Markers")]
+	[SerializeField] private Transform m_UnitSpawnMarkerRoot;
+	[SerializeField] private Transform m_VehicleSpawnMarkerRoot;
 	[Tooltip("Вторая колонка (на задание).")]
 	[SerializeField] private MissionPrepUnitListView m_UnitList;
 	[Tooltip("Первая колонка (на базе). Сюда попадают и юниты, и техника.")]
@@ -76,6 +79,7 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 	public IReadOnlyList<MissionPrepUnitCellView> UnitCells => m_UnitOnlyCells;
 	public IReadOnlyList<MissionPrepUnitCellView> VehicleCells => m_VehicleCells;
 	public IReadOnlyList<VehicleController> SpawnedVehicles => m_SpawnedVehicles;
+	public IReadOnlyList<GameObject> SpawnedUnits => m_SpawnedInstances;
 
 	/// <summary>
 	/// Живой отряд заспавнен, runtime-ячейки построены и привязаны к юнитам.
@@ -323,11 +327,12 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 
 		int slots = Mathf.Min(m_SquadSize, m_UnitOnlyCells.Count);
 		Transform parent = ResolveActiveSpawnParent();
+		List<CampUnitSpawnMarker> unitMarkers = CollectUnitSpawnMarkers(m_UnitSpawnMarkerRoot);
 
 		for (int i = 0; i < slots; i++)
 		{
-			Vector3 position = GetSpawnPosition(i);
-			Quaternion rotation = GetSpawnRotation(i);
+			Vector3 position = GetSpawnPosition(i, unitMarkers);
+			Quaternion rotation = GetSpawnRotation(i, unitMarkers);
 
 			GameObject instance = Instantiate(m_UnitPrefab, position, rotation, parent);
 			m_SpawnedInstances.Add(instance);
@@ -365,6 +370,13 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 
 	private void PrepareBuiltInPresets(MissionPrepSharedPresetStore _sharedStore, MissionPrepRuntimePresetRegistry _registry)
 	{
+		if (_sharedStore != null && _sharedStore.ExternalPresetMode)
+		{
+			_sharedStore.EnsurePresetSnapshots(Mathf.Max(1, _registry != null ? _registry.TotalPresetCount : 1));
+			m_PresetsPrepared = true;
+			return;
+		}
+
 		_registry.ClearAllUserPresets();
 
 		int builtInCount = ResolveBuiltInPresetCount();
@@ -387,6 +399,24 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 		}
 	}
 
+	private bool UsesExternalPresetSource()
+	{
+		MissionPrepSharedPresetStore store = MissionPrepSharedPresetStore.Instance;
+		return store != null && store.ExternalPresetMode;
+	}
+
+	private int ResolvePresetSlotCount()
+	{
+		if (UsesExternalPresetSource())
+		{
+			MissionPrepRuntimePresetRegistry registry = MissionPrepRuntimePresetRegistry.Instance;
+			if (registry != null && registry.TotalPresetCount > 0)
+				return registry.TotalPresetCount;
+		}
+
+		return ResolveBuiltInPresetCount();
+	}
+
 	private int ResolveBuiltInPresetCount()
 	{
 		if (m_PresetCatalog != null && m_PresetCatalog.PresetCount > 0)
@@ -400,7 +430,7 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 		if (!m_AssignPresetByUnitIndex)
 			return c_StandardPresetIndex;
 
-		int presetCount = ResolveBuiltInPresetCount();
+		int presetCount = ResolvePresetSlotCount();
 		if (presetCount <= 0)
 			return c_StandardPresetIndex;
 
@@ -424,7 +454,7 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 		if (_instance == null)
 			return;
 
-		int presetCount = ResolveBuiltInPresetCount();
+		int presetCount = ResolvePresetSlotCount();
 		int clampedPresetIndex = Mathf.Clamp(_presetIndex, 0, Mathf.Max(presetCount - 1, 0));
 
 		MissionPrepUnitPresetState presetState = MissionPrepUnitPresetState.GetOrCreate(_instance, clampedPresetIndex);
@@ -452,7 +482,7 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 
 	private bool TryApplyCatalogPresetDirectly(CharacterInventory _inventory, int _presetIndex)
 	{
-		if (!m_AssignPresetByUnitIndex || m_PresetCatalog == null || _inventory == null)
+		if (!m_AssignPresetByUnitIndex || m_PresetCatalog == null || _inventory == null || UsesExternalPresetSource())
 			return false;
 
 		MissionPrepEquipmentPresetCatalog.PresetEntry entry = m_PresetCatalog.GetPresetEntry(_presetIndex);
@@ -526,14 +556,17 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 
 		Transform parent = ResolveActiveSpawnParent();
 		Vector3 origin = (m_SpawnAnchor != null ? m_SpawnAnchor.position : transform.position) + m_VehicleSpawnOriginOffset;
-		Quaternion rotation = m_SpawnAnchor != null ? m_SpawnAnchor.rotation : Quaternion.identity;
+		Quaternion baseRotation = m_SpawnAnchor != null ? m_SpawnAnchor.rotation : Quaternion.identity;
+		List<CampVehicleSpawnMarker> vehicleMarkers = CollectVehicleSpawnMarkers(m_VehicleSpawnMarkerRoot);
 
 		s_SpawningPresentationVehicles = true;
 		try
 		{
 			for (int i = m_SpawnedVehicles.Count; i < m_VehicleCount; i++)
 			{
-				Vector3 position = origin + m_VehicleSpawnPositionStep * i;
+				CampVehicleSpawnMarker marker = ResolveVehicleSpawnMarker(vehicleMarkers, i);
+				Vector3 position = marker != null ? marker.transform.position : origin + m_VehicleSpawnPositionStep * i;
+				Quaternion rotation = marker != null ? marker.transform.rotation : baseRotation;
 				GameObject instance = Instantiate(m_VehiclePrefab, position, rotation, parent);
 				instance.name = $"{m_VehiclePrefab.name}_{i + 1}";
 				// Префаб мог быть сохранён с выключенным корнем — иначе «спавн» невидимый.
@@ -1106,8 +1139,12 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 		}
 	}
 
-	private Vector3 GetSpawnPosition(int _index)
+	private Vector3 GetSpawnPosition(int _index, IReadOnlyList<CampUnitSpawnMarker> _unitMarkers)
 	{
+		CampUnitSpawnMarker marker = ResolveUnitSpawnMarker(_unitMarkers, _index);
+		if (marker != null)
+			return marker.transform.position;
+
 		if (m_SpawnPoints != null && _index < m_SpawnPoints.Length && m_SpawnPoints[_index] != null)
 			return m_SpawnPoints[_index].position;
 
@@ -1115,12 +1152,68 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 		return origin + m_AutoSpawnPositionStep * _index;
 	}
 
-	private Quaternion GetSpawnRotation(int _index)
+	private Quaternion GetSpawnRotation(int _index, IReadOnlyList<CampUnitSpawnMarker> _unitMarkers)
 	{
+		CampUnitSpawnMarker marker = ResolveUnitSpawnMarker(_unitMarkers, _index);
+		if (marker != null)
+			return marker.transform.rotation;
+
 		if (m_SpawnPoints != null && _index < m_SpawnPoints.Length && m_SpawnPoints[_index] != null)
 			return m_SpawnPoints[_index].rotation;
 
 		return m_SpawnAnchor != null ? m_SpawnAnchor.rotation : Quaternion.identity;
+	}
+
+	private static List<CampUnitSpawnMarker> CollectUnitSpawnMarkers(Transform _root)
+	{
+		var markers = new List<CampUnitSpawnMarker>();
+		if (_root == null)
+			return markers;
+
+		markers.AddRange(_root.GetComponentsInChildren<CampUnitSpawnMarker>(true));
+		markers.Sort((a, b) => a != null && b != null ? a.Index.CompareTo(b.Index) : 0);
+		return markers;
+	}
+
+	private static List<CampVehicleSpawnMarker> CollectVehicleSpawnMarkers(Transform _root)
+	{
+		var markers = new List<CampVehicleSpawnMarker>();
+		if (_root == null)
+			return markers;
+
+		markers.AddRange(_root.GetComponentsInChildren<CampVehicleSpawnMarker>(true));
+		markers.Sort((a, b) => a != null && b != null ? a.Index.CompareTo(b.Index) : 0);
+		return markers;
+	}
+
+	private static CampUnitSpawnMarker ResolveUnitSpawnMarker(IReadOnlyList<CampUnitSpawnMarker> _markers, int _index)
+	{
+		if (_markers == null || _markers.Count == 0)
+			return null;
+
+		for (int i = 0; i < _markers.Count; i++)
+		{
+			CampUnitSpawnMarker marker = _markers[i];
+			if (marker != null && marker.Index == _index)
+				return marker;
+		}
+
+		return null;
+	}
+
+	private static CampVehicleSpawnMarker ResolveVehicleSpawnMarker(IReadOnlyList<CampVehicleSpawnMarker> _markers, int _index)
+	{
+		if (_markers == null || _markers.Count == 0)
+			return null;
+
+		for (int i = 0; i < _markers.Count; i++)
+		{
+			CampVehicleSpawnMarker marker = _markers[i];
+			if (marker != null && marker.Index == _index)
+				return marker;
+		}
+
+		return _markers.Count > _index ? _markers[_index] : null;
 	}
 
 	private void DestroySpawnedInstances()

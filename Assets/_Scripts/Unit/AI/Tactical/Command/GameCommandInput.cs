@@ -34,6 +34,7 @@ public sealed class GameCommandInput : MonoBehaviour
 	private Vector3 m_LastPoint;
 	private float m_LastPointUntil;
 	private bool m_HasLastPoint;
+	private bool m_InputBlocked;
 	#endregion
 
 	#region Public Properties
@@ -43,6 +44,7 @@ public sealed class GameCommandInput : MonoBehaviour
 	public GameCommandAudience Audience => m_Audience;
 	public int LastAcceptedCount { get; private set; }
 	public string LastSkipReason { get; private set; } = string.Empty;
+	public bool InputBlocked => m_InputBlocked;
 	#endregion
 
 	#region Unity Lifecycle
@@ -73,7 +75,7 @@ public sealed class GameCommandInput : MonoBehaviour
 	{
 		if (Application.isBatchMode)
 			return;
-		if (PauseMenuController.IsPaused)
+		if (PauseMenuController.IsPaused || m_InputBlocked)
 			return;
 		if (m_Mode == GameCommandInputMode.Normal)
 			return;
@@ -123,7 +125,7 @@ public sealed class GameCommandInput : MonoBehaviour
 		PerfDiagWork.OnGuiCalls++;
 		if (Application.isBatchMode)
 			return;
-		if (PauseMenuController.IsPaused)
+		if (PauseMenuController.IsPaused || m_InputBlocked)
 			return;
 
 		float width = Mathf.Max(420f, Screen.width - c_OverlayReserve - 24f);
@@ -174,6 +176,13 @@ public sealed class GameCommandInput : MonoBehaviour
 	#endregion
 
 	#region Public Methods
+	public void SetInputBlocked(bool _blocked)
+	{
+		m_InputBlocked = _blocked;
+		if (_blocked)
+			CancelPending();
+	}
+
 	public void BeginPending(GameCommandInputMode _mode, GameCommandAudience _audience)
 	{
 		if (_mode == GameCommandInputMode.Normal)
