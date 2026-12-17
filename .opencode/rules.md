@@ -127,4 +127,4 @@ Refer to Unity documentation and C# programming guides for best practices in scr
 
 ## Git Workflow
 - `git add`, `git commit`, `git pull --ff-only`, and `git push` are pre-approved; do not ask the owner for permission for routine git workflow. Commit completed work and push to `origin/main` when appropriate.
-- Destructive git commands (`git reset`, `git checkout --`, `git restore`, `git clean`, `git stash`, `git rebase`, force-push) still require explicit owner approval.
+- `opencode.json → permission.bash` allows `git *` broadly; destructive git commands (`git reset`, `git checkout --`, `git restore`, `git clean`, `git stash`, `git rebase`, force-push) remain narrow `ask` rules after it and still require explicit owner approval.
