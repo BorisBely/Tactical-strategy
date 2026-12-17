@@ -45,7 +45,7 @@ public sealed class RocketLauncherAlignmentPlayModeTests
 				new[] { launcher, rocket },
 				System.Array.Empty<ItemDefinition>(),
 				null);
-			configurator.Configure(UnitFactionConfigurator.CreatePlayerConfig(loadout, false, unit.name));
+			configurator.Configure(UnitFactionConfigurator.CreatePlayerConfig(loadout, true, unit.name));
 			configurator.ApplyConfiguration();
 			configurator.ActivateSpawnedControl();
 			yield return null;
@@ -146,7 +146,7 @@ public sealed class RocketLauncherAlignmentPlayModeTests
 				new[] { launcher },
 				System.Array.Empty<ItemDefinition>(),
 				null);
-			configurator.Configure(UnitFactionConfigurator.CreatePlayerConfig(loadout, false, unit.name));
+			configurator.Configure(UnitFactionConfigurator.CreatePlayerConfig(loadout, true, unit.name));
 			configurator.ApplyConfiguration();
 			configurator.ActivateSpawnedControl();
 			yield return null;

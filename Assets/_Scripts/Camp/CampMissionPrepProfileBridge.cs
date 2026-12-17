@@ -484,7 +484,6 @@ public sealed class CampMissionPrepProfileBridge : MonoBehaviour
 				continue;
 
 			m_UnitMapper.TryRestore(data, unit);
-			UnitWeaponReadyHandsLayer.ApplyPeacefulNotReadyToHierarchy(unit);
 
 			string templateId = data.templateId;
 			int templateIndex = FindTemplateIndex(templateId);

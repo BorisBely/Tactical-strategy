@@ -197,19 +197,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	/// Fire/aim-progress ready: CanFireFromPose (HipFire/Aiming) or turret/rocket.
 	/// Body/spine facing uses <see cref="WantsCombatTargetFacing"/> — HighReady must still turn onto a target.
 	/// </summary>
-	public static void ApplyPeacefulNotReadyToHierarchy(GameObject _root)
-	{
-		if (_root == null)
-			return;
-
-		UnitWeaponReadyHandsLayer[] layers = _root.GetComponentsInChildren<UnitWeaponReadyHandsLayer>(true);
-		for (int i = 0; i < layers.Length; i++)
-		{
-			if (layers[i] != null)
-				layers[i].SetPeacefulCarryPose(WeaponPoseState.NotReady);
-		}
-	}
-
 	public bool IsWeaponEquippedAndReady()
 	{
 		if (m_RocketLauncherFireReadyOverride && GetEffectiveIsReady())
@@ -291,12 +278,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	/// </summary>
 	public void ApplyDefaultEquippedPose()
 	{
-		if (m_DefaultPoseInitialized && m_IsPeacefulNotReady)
-		{
-			ApplyPeacefulCarry(WeaponPoseState.NotReady);
-			return;
-		}
-
 		m_DefaultPoseInitialized = true;
 		if (IsWeaponEquipped())
 		{
@@ -305,6 +286,23 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		}
 
 		ApplyPeacefulCarry(WeaponPoseState.NotReady);
+	}
+
+	/// <summary>
+	/// Unit-owned spawn pose: armed + StartReady rest at HipFire, otherwise peaceful NotReady.
+	/// The pose branch is resolved from the equipped item, stance and seat state in <see cref="UnitPoseResolver"/>.
+	/// </summary>
+	public void ApplySpawnPose(bool _startReady)
+	{
+		m_DefaultPoseInitialized = true;
+		WeaponPoseState spawnPose = UnitPoseResolver.ResolveSpawnPose(_startReady, IsWeaponEquipped());
+		if (spawnPose == WeaponPoseState.NotReady)
+			ApplyPeacefulCarry(spawnPose);
+		else
+			SetPoseModeWanted(WeaponPoseMode.HipFire, false);
+
+		m_EquippedWeaponPose?.ApplyImmediateFromEquipment();
+		PushAnimatorPoseParameters();
 	}
 
 	/// <summary>Ctrl+E / non-combat menu: toggle peaceful NotReady. Exiting returns to HipFire.</summary>
@@ -738,7 +736,10 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		if (m_DetectionProcessor != null)
 			m_DetectionProcessor.CombatAlertHeard += HandleCombatAlertHeard;
 		RebuildPoseCapabilityCache();
-		ApplyDefaultEquippedPose();
+		if (m_DefaultPoseInitialized && m_IsPeacefulNotReady)
+			ApplyPeacefulCarry(WeaponPoseState.NotReady);
+		else
+			ApplyDefaultEquippedPose();
 		if (m_HasStarted)
 			ArmReadyTransitionAudioBaseline();
 	}
@@ -789,7 +790,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 					ClearFastMoveWithoutRestore(FastMoveExitReason.WeaponChanged);
 				}
 
-				ApplyDefaultEquippedPose();
+				ApplyEquipmentChangedPose();
 			}
 
 			RebuildPoseCapabilityCache();
@@ -1244,6 +1245,23 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		}
 
 		return false;
+	}
+
+	private void ApplyEquipmentChangedPose()
+	{
+		if (!IsWeaponEquipped())
+		{
+			ApplyPeacefulCarry(WeaponPoseState.NotReady);
+			return;
+		}
+
+		if (m_IsPeacefulNotReady)
+		{
+			ApplyPeacefulCarry(WeaponPoseState.NotReady);
+			return;
+		}
+
+		RefreshEffectivePose(true);
 	}
 
 	private bool GetEffectiveIsReady()
@@ -1722,9 +1740,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	}
 
 	private static int ResolveWeaponStandIdleStyle(WeaponPoseState _pose) =>
-		_pose.UsesRelaxedStandIdle()
-			? (int)UnitAnimatorWeaponMode.WeaponStandIdleStyle.RelaxedIdle
-			: (int)UnitAnimatorWeaponMode.WeaponStandIdleStyle.AimIdle;
+		UnitPoseResolver.ResolveWeaponStandIdleStyle(_pose);
 
 	private void PushWeaponReadyParameter() => PushAnimatorPoseParameters();
 

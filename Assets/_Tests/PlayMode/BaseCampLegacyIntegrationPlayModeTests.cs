@@ -985,4 +985,91 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		screenBindings.SetMissionPrepWindowOpen(false);
 		yield return null;
 	}
+
+	[UnityTest]
+	public IEnumerator CampSpawnedArmedUnit_UsesArmedRelaxedIdle_AndReSnapsDuringTransition()
+	{
+		LogAssert.ignoreFailingMessages = true;
+		CampRosterService roster = Object.FindAnyObjectByType<CampRosterService>(FindObjectsInactive.Include);
+		Assert.That(roster, Is.Not.Null);
+		yield return new WaitForSecondsRealtime(0.3f);
+
+		GameObject unit = null;
+		for (int i = 0; i < roster.Units.Count; i++)
+		{
+			GameObject candidate = roster.Units[i];
+			if (candidate == null)
+				continue;
+			UnitEquipment equipment = candidate.GetComponentInChildren<UnitEquipment>(true);
+			if (equipment != null && equipment.EquippedDefinition != null &&
+			    equipment.EquippedDefinition.IsEquipment &&
+			    equipment.EquippedDefinition.EquipmentKind == EquipmentKind.Weapon)
+			{
+				unit = candidate;
+				break;
+			}
+		}
+
+		Assert.That(unit, Is.Not.Null, "Camp roster has no armed unit.");
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		Animator animator = unit.GetComponentInChildren<Animator>(true);
+		Assert.That(hands, Is.Not.Null, "Camp unit has no UnitWeaponReadyHandsLayer.");
+		Assert.That(animator, Is.Not.Null, "Camp unit has no Animator.");
+
+		Assert.That(hands.IsPeacefulNotReady, Is.True);
+		Assert.That(hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady));
+
+		int weaponMode = animator.GetInteger(UnitAnimatorWeaponMode.ParamWeaponMode);
+		Assert.That(weaponMode, Is.Not.EqualTo((int)LocomotionWeaponMode.Unarmed));
+		Assert.That(animator.GetInteger(UnitAnimatorWeaponMode.ParamWeaponStandIdle),
+			Is.EqualTo((int)UnitAnimatorWeaponMode.WeaponStandIdleStyle.RelaxedIdle));
+		Assert.That(animator.GetBool(UnitAnimatorWeaponMode.ParamWeaponReady), Is.False);
+		Assert.That(animator.GetInteger(UnitAnimatorWeaponMode.ParamStance),
+			Is.EqualTo((int)LocomotionStance.Standing));
+
+		int relaxedStateHash = Animator.StringToHash(
+			"Base Layer.Rifle_Standing." + UnitPoseResolver.StateStandRelaxedIdle);
+		yield return WaitForAnimatorState(animator, relaxedStateHash, 3f);
+		Assert.That(AnimatorShowsState(animator, relaxedStateHash), Is.True,
+			$"Armed camp unit stayed in wrong base branch: current={animator.GetCurrentAnimatorStateInfo(0).fullPathHash}, " +
+			$"next={animator.GetNextAnimatorStateInfo(0).fullPathHash}, expected={relaxedStateHash}.");
+
+		hands.SetPoseModeWanted(WeaponPoseMode.HipFire, false);
+		yield return null;
+		hands.ApplySpawnPose(false);
+		yield return null;
+
+		int aimStateHash = Animator.StringToHash(
+			"Base Layer.Rifle_Standing." + UnitPoseResolver.StateStandAimIdle);
+		yield return WaitForAnimatorState(animator, relaxedStateHash, 3f);
+		Assert.That(AnimatorShowsState(animator, aimStateHash), Is.False,
+			"Armed camp unit did not return to armed relaxed idle after an interrupted transition.");
+		Assert.That(AnimatorShowsState(animator, relaxedStateHash), Is.True);
+		Assert.That(hands.IsPeacefulNotReady, Is.True);
+		Assert.That(hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady));
+	}
+
+	private static IEnumerator WaitForAnimatorState(Animator _animator, int _stateHash, float _timeoutSeconds)
+	{
+		float deadline = Time.realtimeSinceStartup + _timeoutSeconds;
+		while (Time.realtimeSinceStartup < deadline)
+		{
+			if (_animator != null && !_animator.IsInTransition(0) &&
+			    _animator.GetCurrentAnimatorStateInfo(0).fullPathHash == _stateHash)
+				yield break;
+			yield return new WaitForSecondsRealtime(0.05f);
+		}
+	}
+
+	private static bool AnimatorShowsState(Animator _animator, int _stateHash)
+	{
+		if (_animator == null)
+			return false;
+
+		if (_animator.GetCurrentAnimatorStateInfo(0).fullPathHash == _stateHash)
+			return true;
+		if (!_animator.IsInTransition(0))
+			return false;
+		return _animator.GetNextAnimatorStateInfo(0).fullPathHash == _stateHash;
+	}
 }

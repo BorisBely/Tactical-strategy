@@ -573,7 +573,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	{
 		if (m_HoldSuppressReasons != WeaponHoldSuppressReason.None)
 			return false;
-		if (_pose == WeaponPoseState.NotReady)
+		if (!UnitPoseResolver.ShowsWeaponHold(_pose, UnitPoseResolver.IsSeatedAnimatorState(m_Animator)))
 			return false;
 		if (m_RocketLauncherOrder != null && m_RocketLauncherOrder.ShouldDriveWeaponPose)
 			return false;

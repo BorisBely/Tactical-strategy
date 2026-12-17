@@ -80,7 +80,7 @@ public sealed class UnitFactionConfigurator : MonoBehaviour
 		GetComponentInChildren<UnitNavLocomotionDriver>(true)?.RefreshUnitCompositionReferences(transform);
 
 		if (m_ReadyHands != null)
-			m_ReadyHands.ApplyDefaultEquippedPose();
+			m_ReadyHands.ApplySpawnPose(m_RuntimeConfig.StartReady);
 
 		if (!string.IsNullOrWhiteSpace(m_RuntimeConfig.DisplayName))
 			UnitRosterDisplayState.GetOrCreate(gameObject)?.SetCallsign(m_RuntimeConfig.DisplayName);

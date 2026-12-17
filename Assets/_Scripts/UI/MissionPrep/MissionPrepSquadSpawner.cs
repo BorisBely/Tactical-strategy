@@ -498,7 +498,6 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 
 		ApplyPresetVisualsToUnit(_instance, presetState);
 		UnitIndividualTraits.GetOrCreate(_instance);
-		UnitWeaponReadyHandsLayer.ApplyPeacefulNotReadyToHierarchy(_instance);
 	}
 
 	private bool TryApplyCatalogPresetDirectly(CharacterInventory _inventory, int _presetIndex)

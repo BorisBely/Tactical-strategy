@@ -1,12 +1,14 @@
 using UnityEngine;
 
 /// <summary>
-/// Синхронизирует int <c>WeaponMode</c> на <see cref="Animator"/> с фактически экипированным предметом.
+/// Синхронизирует int <c>WeaponMode</c> на <see cref="Animator"/> с фактически экипированным предметом
+/// и доводит base layer до ветки/стейта, вычисленных <see cref="UnitPoseResolver"/>.
 /// Weapon readiness is controlled by a separate bool parameter <c>WeaponReady</c> in <see cref="UnitWeaponReadyHandsLayer"/>.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 {
+	#region Constants
 	public const string ParamWeaponMode = "WeaponMode";
 	public const string ParamStance = "Stance";
 	public const string ParamWeaponReady = "WeaponReady";
@@ -30,17 +32,22 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 	public const string SubStateMachineUnarmed = "Locomotion_Unarmed";
 	public const string SubStateMachineRifleStanding = "Rifle_Standing";
 	public const string SubStateMachineRifleCrouch = "Rifle_Crouch";
+	#endregion
 
+	#region Static Fields
 	private static readonly int s_WeaponMode = Animator.StringToHash(ParamWeaponMode);
 	private static readonly int s_Stance = Animator.StringToHash(ParamStance);
 	private static readonly int s_NavSpeed = Animator.StringToHash(UnitClickToMove.ParamNavSpeed);
 	private static readonly int s_LocomotionTier = Animator.StringToHash(UnitClickToMove.ParamLocomotionTier);
 	private static readonly int s_WeaponReady = Animator.StringToHash(ParamWeaponReady);
 	private static readonly int s_WeaponStandIdle = Animator.StringToHash(ParamWeaponStandIdle);
+	private static readonly int s_CrouchWalkFLoop = Animator.StringToHash(UnitPoseResolver.StateCrouchWalkFLoop);
+	private static readonly int s_RifleCrouchMove = Animator.StringToHash(UnitPoseResolver.StateRifleCrouchMove);
+	private static readonly int s_RifleCrouchIdle = Animator.StringToHash(UnitPoseResolver.StateRifleCrouchIdle);
+	private static readonly int s_RifleCrouchIdleReady = Animator.StringToHash(UnitPoseResolver.StateRifleCrouchIdleReady);
+	#endregion
 
-	/// <summary>Согласовано с порогами переходов в контроллере (idle NavSpeed &lt; 0.05, движение &gt; 0.055).</summary>
-	private const float c_MoveNavSpeedAnimatorThreshold = 0.055f;
-
+	#region Serialized Fields
 	[SerializeField] private Animator m_Animator;
 	[SerializeField] private UnitEquipment m_Equipment;
 	[SerializeField] private UnitAnimatorStance m_StanceSource;
@@ -50,14 +57,20 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 
 	[Header("Debug")]
 	[SerializeField] private bool m_LogCrouchTransitions = false;
+	#endregion
 
-	private static readonly int s_CrouchWalkFLoop = Animator.StringToHash("CrouchWalk_F_Loop");
-	private static readonly int s_RifleCrouchMove = Animator.StringToHash("RifleCrouch_Move");
-	private static readonly int s_RifleCrouchIdle = Animator.StringToHash("RifleCrouch_Idle");
-	private static readonly int s_RifleCrouchIdleReady = Animator.StringToHash("RifleCrouch_Idle_Ready");
+	#region Private Fields
+	/// <summary>Согласовано с порогами переходов в контроллере (idle NavSpeed &lt; 0.05, движение &gt; 0.055).</summary>
+	private const float c_MoveNavSpeedAnimatorThreshold = 0.055f;
 
-	private int m_LastWeaponModeValue = -1;
-	private int m_LastSnappedStance = int.MinValue;
+	private int m_LastWeaponModeValue = int.MinValue;
+	private bool m_HasResolvedBaseKey;
+	private long m_LastResolvedBaseKey;
+	private string m_TargetQualifiedPath;
+	private int m_TargetQualifiedHash;
+	private int m_TargetLeafHash;
+	private bool m_TargetUseLocomotion;
+	private int m_MissingStateHash;
 	private RtsUnitMember m_LogMember;
 	private bool m_WasInTransition;
 	private int m_LoggedCurrentHash;
@@ -65,7 +78,20 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 	private string m_PendingXfadeReason;
 	private string m_PendingXfadeTarget;
 	private int m_PendingXfadeFrame = -1;
+	#endregion
 
+	#region Public Methods
+	/// <summary>
+	/// Rebuild the base layer for the current pose inputs. Safe to call while a previous crossfade is active:
+	/// a different desired state interrupts it instead of being skipped forever.
+	/// </summary>
+	public void ReplayLocomotionIdleCrossfade()
+	{
+		ApplyResolvedBaseLayer("replay");
+	}
+	#endregion
+
+	#region Unity Lifecycle
 	private void Awake()
 	{
 		if (m_Animator == null)
@@ -79,150 +105,162 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 
 	private void OnEnable()
 	{
-		m_LastWeaponModeValue = -1;
-		m_LastSnappedStance = int.MinValue;
+		m_LastWeaponModeValue = int.MinValue;
+		m_HasResolvedBaseKey = false;
+		m_LastResolvedBaseKey = 0;
+		m_TargetQualifiedPath = null;
+		m_TargetQualifiedHash = 0;
+		m_TargetLeafHash = 0;
+		m_TargetUseLocomotion = false;
+		m_MissingStateHash = 0;
 		m_WasInTransition = false;
 		m_LoggedCurrentHash = 0;
 		m_LoggedNextHash = 0;
 		m_PendingXfadeReason = null;
-		PushWeaponModeIfChanged();
-	}
-
-	private void Update()
-	{
-		PushWeaponModeIfChanged();
-		TickStanceLocomotionSnap();
+		m_PendingXfadeTarget = null;
+		m_PendingXfadeFrame = -1;
+		PushWeaponModeParameter();
 	}
 
 	private void LateUpdate()
 	{
+		ApplyResolvedBaseLayer(null);
 		TickCrouchTransitionLog();
 	}
+	#endregion
 
-	/// <summary>
-	/// Rebuild the base layer for the current <c>WeaponMode</c> (and in high ready — without requiring idle).
-	/// При активном движении по <c>NavSpeed</c> сразу переходит в locomotion-стейт нужной ветки.
-	/// </summary>
-	public void ReplayLocomotionIdleCrossfade()
-	{
-		SnapBaseLayerToWeaponBranch("replay");
-	}
-
-	private void PushWeaponModeIfChanged()
+	#region Private Methods
+	private void PushWeaponModeParameter()
 	{
 		if (m_Animator == null)
 			return;
 
 		ItemDefinition current = m_Equipment != null ? m_Equipment.EquippedDefinition : null;
-		int value = ComputeEffectiveWeaponMode(current);
+		int value = UnitPoseResolver.ResolveWeaponModeValue(current);
+		if (value == m_LastWeaponModeValue)
+			return;
 
-		if (value != m_LastWeaponModeValue)
+		m_LastWeaponModeValue = value;
+		m_Animator.SetInteger(s_WeaponMode, value);
+	}
+
+	private void ApplyResolvedBaseLayer(string _reason)
+	{
+		if (m_Animator == null || !m_Animator.isActiveAndEnabled)
+			return;
+
+		ItemDefinition current = m_Equipment != null ? m_Equipment.EquippedDefinition : null;
+		int weaponModeValue = UnitPoseResolver.ResolveWeaponModeValue(current);
+		if (weaponModeValue != m_LastWeaponModeValue)
 		{
-			m_LastWeaponModeValue = value;
-			m_Animator.SetInteger(s_WeaponMode, value);
-			SnapBaseLayerToWeaponBranch("weapon-mode");
+			m_LastWeaponModeValue = weaponModeValue;
+			m_Animator.SetInteger(s_WeaponMode, weaponModeValue);
+			_reason = "weapon-mode";
 		}
-	}
 
-	private int ComputeEffectiveWeaponMode(ItemDefinition current)
-	{
-		if (current == null || !current.IsEquipment)
-			return (int)LocomotionWeaponMode.Unarmed;
+		LocomotionStance stance = ResolveLocomotionStanceType();
+		if (!LocomotionProneFeature.Enabled && stance == LocomotionStance.Prone)
+			stance = LocomotionStance.Standing;
 
-		if (current.EquipmentKind != EquipmentKind.Weapon)
-			return (int)LocomotionWeaponMode.Unarmed;
-
-		return current.WeaponType == WeaponType.Secondary
-			? (int)LocomotionWeaponMode.Pistol
-			: (int)LocomotionWeaponMode.Rifle;
-	}
-
-	private void SnapBaseLayerToWeaponBranch(string _reason)
-	{
-		if (m_Animator == null || !m_Animator.isActiveAndEnabled)
-			return;
-
-		int stance = ResolveLocomotionStance();
-		if (!LocomotionProneFeature.Enabled && stance == (int)LocomotionStance.Prone)
-			stance = (int)LocomotionStance.Standing;
-		m_LastSnappedStance = stance;
-
-		float navSpeed = m_Animator.GetFloat(s_NavSpeed);
-		bool weaponReady = m_Animator.GetBool(s_WeaponReady);
-		bool useAimStandIdle = m_Animator.GetInteger(s_WeaponStandIdle) == (int)WeaponStandIdleStyle.AimIdle;
-		bool useLocomotion = navSpeed >= c_MoveNavSpeedAnimatorThreshold;
-		string qualifiedState = useLocomotion
-			? ResolveBaseLayerLocomotionQualified(m_LastWeaponModeValue, stance, useAimStandIdle)
-			: ResolveBaseLayerIdleQualified(m_LastWeaponModeValue, stance, weaponReady, useAimStandIdle);
-
-		TryCrossFadeLayer0(qualifiedState, m_WeaponModeCrossFadeSeconds, _reason);
-	}
-
-	private void TickStanceLocomotionSnap()
-	{
-		if (m_Animator == null || !m_Animator.isActiveAndEnabled)
-			return;
-
-		int stance = ResolveLocomotionStance();
-		if (!LocomotionProneFeature.Enabled && stance == (int)LocomotionStance.Prone)
-			stance = (int)LocomotionStance.Standing;
-		if (stance == m_LastSnappedStance)
-			return;
-
-		m_LastSnappedStance = stance;
-		SnapBaseLayerToWeaponBranch("stance-change");
-	}
-
-	private int ResolveLocomotionStance()
-	{
-		if (m_StanceSource != null)
-			return (int)m_StanceSource.CurrentStance;
-		return m_Animator.GetInteger(s_Stance);
-	}
-
-	private void TryCrossFadeLayer0(string _qualifiedStateFullPath, float _duration, string _reason)
-	{
-		int hash = Animator.StringToHash(_qualifiedStateFullPath);
-		if (!m_Animator.HasState(0, hash))
+		var input = new UnitBasePoseInput
 		{
+			WeaponMode = (LocomotionWeaponMode)weaponModeValue,
+			Stance = stance,
+			Seated = UnitPoseResolver.IsSeatedAnimatorState(m_Animator),
+			UseAimStandIdle = m_Animator.GetInteger(s_WeaponStandIdle) == (int)WeaponStandIdleStyle.AimIdle,
+			WeaponReady = m_Animator.GetBool(s_WeaponReady),
+			Moving = m_Animator.GetFloat(s_NavSpeed) >= c_MoveNavSpeedAnimatorThreshold,
+			LocomotionTier = m_Animator.GetInteger(s_LocomotionTier)
+		};
+
+		long key = UnitPoseResolver.ComputeBasePoseKey(in input);
+		if (!m_HasResolvedBaseKey || key != m_LastResolvedBaseKey)
+		{
+			m_HasResolvedBaseKey = true;
+			m_LastResolvedBaseKey = key;
+
+			UnitBasePoseDecision decision = UnitPoseResolver.ResolveBasePose(in input);
+			if (!decision.BaseLayerActive)
+			{
+				m_TargetQualifiedPath = null;
+				m_TargetQualifiedHash = 0;
+				m_TargetLeafHash = 0;
+				m_TargetUseLocomotion = false;
+				return;
+			}
+
+			m_TargetQualifiedPath = decision.QualifiedPath;
+			m_TargetQualifiedHash = Animator.StringToHash(decision.QualifiedPath);
+			m_TargetLeafHash = Animator.StringToHash(decision.Leaf);
+			m_TargetUseLocomotion = decision.UseLocomotion;
+			if (string.IsNullOrEmpty(_reason))
+				_reason = "pose";
+		}
+
+		if (string.IsNullOrEmpty(m_TargetQualifiedPath))
+			return;
+		if (IsAnimatorAtOrTransitioningToTarget(m_TargetQualifiedHash))
+			return;
+		if (!m_Animator.HasState(0, m_TargetQualifiedHash))
+		{
+			if (m_MissingStateHash != m_TargetQualifiedHash)
+			{
+				m_MissingStateHash = m_TargetQualifiedHash;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-			Debug.LogWarning(
-				$"{nameof(UnitAnimatorWeaponMode)}: нет стейта «{_qualifiedStateFullPath}» в контроллере «{(m_Animator.runtimeAnimatorController != null ? m_Animator.runtimeAnimatorController.name : "NULL")}» на «{gameObject.name}». Проверьте имена в Animator и параметр Weapon/Stance.",
-				this);
+				Debug.LogWarning(
+					$"{nameof(UnitAnimatorWeaponMode)}: нет стейта «{m_TargetQualifiedPath}» в контроллере " +
+					$"«{(m_Animator.runtimeAnimatorController != null ? m_Animator.runtimeAnimatorController.name : "NULL")}» " +
+					$"на «{gameObject.name}». Проверьте имена в Animator и параметр Weapon/Stance.",
+					this);
 #endif
+			}
 			return;
 		}
 
-		int leafHash = Animator.StringToHash(LeafName(_qualifiedStateFullPath));
-		if (ShouldSkipLayerCrossFade(0, hash, leafHash))
-			return;
-
-		AnimatorStateInfo current = m_Animator.GetCurrentAnimatorStateInfo(0);
+		m_MissingStateHash = 0;
+		AnimatorStateInfo currentState = m_Animator.GetCurrentAnimatorStateInfo(0);
 		float normalizedTime = 0f;
-		if (m_Animator.GetFloat(s_NavSpeed) >= c_MoveNavSpeedAnimatorThreshold
-		    && current.shortNameHash == leafHash)
-			normalizedTime = current.normalizedTime;
-		m_PendingXfadeReason = _reason;
-		m_PendingXfadeTarget = LeafName(_qualifiedStateFullPath);
+		if (m_TargetUseLocomotion && currentState.fullPathHash == m_TargetQualifiedHash)
+			normalizedTime = currentState.normalizedTime;
+
+		string reason = _reason ?? "resolve";
+		m_PendingXfadeReason = reason;
+		m_PendingXfadeTarget = LeafName(m_TargetQualifiedPath);
 		m_PendingXfadeFrame = Time.frameCount;
-		if (IsCrouchWatchLeaf(current.shortNameHash) || IsCrouchWatchLeaf(leafHash))
+		if (IsCrouchWatchLeaf(currentState.shortNameHash) || IsCrouchWatchLeaf(m_TargetLeafHash))
 		{
 			LogCrouchXfade(
 				"code",
-				$"reason={_reason} {LeafLabel(current.shortNameHash)} → {m_PendingXfadeTarget} dur={Mathf.Max(0.02f, _duration):F2} nrm={normalizedTime:F2}");
+				$"reason={reason} {LeafLabel(currentState.shortNameHash)} → {m_PendingXfadeTarget} " +
+				$"dur={Mathf.Max(0.02f, m_WeaponModeCrossFadeSeconds):F2} nrm={normalizedTime:F2}");
 		}
-		m_Animator.CrossFadeInFixedTime(_qualifiedStateFullPath, Mathf.Max(0.02f, _duration), 0, normalizedTime);
+
+		m_Animator.CrossFadeInFixedTime(m_TargetQualifiedPath, Mathf.Max(0.02f, m_WeaponModeCrossFadeSeconds), 0, normalizedTime);
 	}
 
-	private bool ShouldSkipLayerCrossFade(int _layer, int _qualifiedHash, int _leafHash)
+	private bool IsAnimatorAtOrTransitioningToTarget(int _targetQualifiedHash)
 	{
-		AnimatorStateInfo current = m_Animator.GetCurrentAnimatorStateInfo(_layer);
-		if (IsLayerState(current, _qualifiedHash, _leafHash))
+		AnimatorStateInfo current = m_Animator.GetCurrentAnimatorStateInfo(0);
+		if (current.fullPathHash == _targetQualifiedHash)
 			return true;
-		if (!m_Animator.IsInTransition(_layer))
+		if (!m_Animator.IsInTransition(0))
 			return false;
-		return true;
+
+		AnimatorStateInfo next = m_Animator.GetNextAnimatorStateInfo(0);
+		return next.fullPathHash == _targetQualifiedHash;
 	}
+
+	private LocomotionStance ResolveLocomotionStanceType()
+	{
+		if (m_StanceSource != null)
+			return m_StanceSource.CurrentStance;
+
+		return m_Animator != null
+			? (LocomotionStance)m_Animator.GetInteger(s_Stance)
+			: LocomotionStance.Standing;
+	}
+
+	private int ResolveLocomotionStance() => (int)ResolveLocomotionStanceType();
 
 	private void TickCrouchTransitionLog()
 	{
@@ -299,13 +337,13 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 	private static string LeafLabel(int _shortNameHash)
 	{
 		if (_shortNameHash == s_CrouchWalkFLoop)
-			return "CrouchWalk_F_Loop";
+			return UnitPoseResolver.StateCrouchWalkFLoop;
 		if (_shortNameHash == s_RifleCrouchMove)
-			return "RifleCrouch_Move";
+			return UnitPoseResolver.StateRifleCrouchMove;
 		if (_shortNameHash == s_RifleCrouchIdle)
-			return "RifleCrouch_Idle";
+			return UnitPoseResolver.StateRifleCrouchIdle;
 		if (_shortNameHash == s_RifleCrouchIdleReady)
-			return "RifleCrouch_Idle_Ready";
+			return UnitPoseResolver.StateRifleCrouchIdleReady;
 		return $"hash:{_shortNameHash}";
 	}
 
@@ -314,106 +352,5 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 		int dot = _qualified.LastIndexOf('.');
 		return dot >= 0 ? _qualified.Substring(dot + 1) : _qualified;
 	}
-
-	private static bool IsLayerState(AnimatorStateInfo _info, int _qualifiedHash, int _leafHash)
-	{
-		return _info.fullPathHash == _qualifiedHash
-		       || _info.shortNameHash == _leafHash
-		       || _info.fullPathHash == _leafHash;
-	}
-
-	private static string QualifyBaseLayerPath(string _subMachine, string _leaf) =>
-		$"{BaseLayerAnimatorName}.{_subMachine}.{_leaf}";
-
-	private static string ResolveBaseLayerIdleQualified(int _weaponMode, int _stance, bool _weaponReady, bool _useAimStandIdle)
-	{
-		string targetLeaf;
-
-		if (_weaponMode == (int)LocomotionWeaponMode.Rifle ||
-		    _weaponMode == (int)LocomotionWeaponMode.Pistol)
-		{
-			targetLeaf = _stance switch
-			{
-				// Same split as standing: HighReady stays on the Aim/Ready clip even though WeaponReady is false.
-				(int)LocomotionStance.Crouch => _useAimStandIdle ? "RifleCrouch_Idle_Ready" : "RifleCrouch_Idle",
-				(int)LocomotionStance.Prone => _useAimStandIdle ? "Stand_Aim_Idle" : "Stand_Relaxed_Idle",
-				_ => _useAimStandIdle ? "Stand_Aim_Idle" : "Stand_Relaxed_Idle"
-			};
-		}
-		else
-		{
-			targetLeaf = _stance switch
-			{
-				(int)LocomotionStance.Crouch => "Crouch_Idle",
-				_ => "Stand_Relaxed_Idle"
-			};
-		}
-
-		string subMachine = ResolveBaseLayerSubStateMachine(_weaponMode, targetLeaf);
-		return QualifyBaseLayerPath(subMachine, targetLeaf);
-	}
-
-	private string ResolveBaseLayerLocomotionQualified(int _weaponMode, int _stance, bool _useAimStandIdle)
-	{
-		if (_weaponMode == (int)LocomotionWeaponMode.Rifle ||
-		    _weaponMode == (int)LocomotionWeaponMode.Pistol)
-		{
-			bool fireReady = m_Animator.GetBool(s_WeaponReady);
-			bool aimHold = _useAimStandIdle || fireReady;
-			if (_stance == (int)LocomotionStance.Crouch)
-			{
-				string crouchLeaf = aimHold
-					? "RifleCrouch_Move"
-					: "CrouchWalk_F_Loop";
-				return QualifyBaseLayerPath(SubStateMachineRifleCrouch, crouchLeaf);
-			}
-
-			if (_stance == (int)LocomotionStance.Prone)
-				return QualifyBaseLayerPath(SubStateMachineRifleCrouch, "RifleCrouch_Move");
-
-			int tier = m_Animator.GetInteger(s_LocomotionTier);
-			string leaf;
-			if (tier == (int)UnitClickToMove.MoveTier.Sprint && !fireReady)
-				leaf = "Sprint_F_Loop";
-			else if (aimHold)
-			{
-				if (tier == (int)UnitClickToMove.MoveTier.Run)
-					leaf = "Jog_Aim_F_Loop";
-				else
-					leaf = "Walk_Aim_F_Loop";
-			}
-			else
-			{
-				leaf = tier switch
-				{
-					(int)UnitClickToMove.MoveTier.Run => "Run_F_Loop",
-					(int)UnitClickToMove.MoveTier.Sprint => "Sprint_F_Loop",
-					_ => "Walk_F_Loop"
-				};
-			}
-			return QualifyBaseLayerPath(SubStateMachineRifleStanding, leaf);
-		}
-
-		switch ((LocomotionStance)_stance)
-		{
-			case LocomotionStance.Crouch:
-				return QualifyBaseLayerPath(SubStateMachineUnarmed, "Crouch_Locomotion");
-			case LocomotionStance.Prone:
-				return QualifyBaseLayerPath(SubStateMachineUnarmed, "Stand_Locomotion");
-			default:
-				return QualifyBaseLayerPath(SubStateMachineUnarmed, "Stand_Locomotion");
-		}
-	}
-
-	private static string ResolveBaseLayerSubStateMachine(int _weaponMode, string _idleLeafName)
-	{
-		bool rifleBranch = _weaponMode == (int)LocomotionWeaponMode.Rifle ||
-		                   _weaponMode == (int)LocomotionWeaponMode.Pistol;
-		if (!rifleBranch)
-			return SubStateMachineUnarmed;
-
-		return _idleLeafName.StartsWith("RifleCrouch_", System.StringComparison.Ordinal)
-			? SubStateMachineRifleCrouch
-			: SubStateMachineRifleStanding;
-	}
+	#endregion
 }

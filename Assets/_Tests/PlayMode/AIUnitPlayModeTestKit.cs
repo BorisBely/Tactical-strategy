@@ -107,7 +107,7 @@ public static class AIUnitPlayModeTestKit
 	{
 		UnitFactionConfigurator configurator = _root.GetComponentInChildren<UnitFactionConfigurator>();
 		Assert.That(configurator, Is.Not.Null, "no UnitFactionConfigurator on unit");
-		configurator.Configure(new UnitSpawnConfig(_team, _loadout, false));
+		configurator.Configure(new UnitSpawnConfig(_team, _loadout, true));
 		configurator.ApplyConfiguration();
 	}
 
