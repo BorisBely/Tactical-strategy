@@ -21,7 +21,7 @@
 
 ## Следующие 3 шага
 1. Пакет review-fix закоммичен (`df9ae11e`) и запушен; при необходимости — переход к `D-02`.
-2. Отдельным пакетом закрыть `D-02`: семантика `PerceptionRevision`/коалесинга звука (`SoundConfidenceDecay...` — тест ждёт немедленного revision-бампа после `ApplySyntheticSound`, а `OnSoundEventsApplied` намеренно коалесит `ContactsChanged` до 4 Гц тика; нужно решение владельца, если это смена контракта), дубль `head.item.helmet.kevlar_1` в `EquipmentTemplateLibrary.asset` (24 одинаковых head-entry id вместо `<templateId>.head.<itemId>`), флейк `ManualBoltCycle_Crouch_UsesPresentationCrossFades` (не ослаблять тест).
+2. Отдельным пакетом закрыть `D-02`: дубль `head.item.helmet.kevlar_1` в `EquipmentTemplateLibrary.asset` (24 одинаковых head-entry id вместо `<templateId>.head.<itemId>`), флейк `ManualBoltCycle_Crouch_UsesPresentationCrossFades` (не ослаблять тест) и `SoundConfidenceDecay...` — по нему открыт `Q-02` (выбор контракта `PerceptionRevision` vs коалесинг 4 Гц; нужен ответ владельца до правки теста/кода).
 3. После `D-02` — следующий блок `Roadmap_2026-12-12.md` (блок 3 «Юниты в узких местах» или приоритет владельца).
 
 ## Известные ловушки
