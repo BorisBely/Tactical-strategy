@@ -342,8 +342,10 @@ public static class BaseCampSceneBuilder
 		if (cinematicCamera == null)
 			cinematicCamera = cameraObject.AddComponent<CampCinematicCameraController>();
 		SetObjectReference(cinematicCamera, "m_Camera", camera);
-		SetFloat(cinematicCamera, "m_FirstTransitionDuration", 2f);
-		SetFloat(cinematicCamera, "m_SwitchTransitionDuration", 1.2f);
+		SetFloat(cinematicCamera, "m_MinDistance", 2.5f);
+		SetInt(cinematicCamera, "m_ObstacleMask", ~((1 << 5) | (1 << 10)));
+		SetFloat(cinematicCamera, "m_FirstTransitionDuration", 0.8f);
+		SetFloat(cinematicCamera, "m_SwitchTransitionDuration", 0.8f);
 		SetFloat(cinematicCamera, "m_OrbitDegrees", 10f);
 		SetFloat(cinematicCamera, "m_OrbitDuration", 30f);
 		EditorUtility.SetDirty(cinematicCamera);
@@ -722,6 +724,21 @@ public static class BaseCampSceneBuilder
 		}
 
 		property.floatValue = _value;
+		serialized.ApplyModifiedPropertiesWithoutUndo();
+	}
+
+	private static void SetInt(UnityEngine.Object _target, string _propertyName, int _value)
+	{
+		var serialized = new SerializedObject(_target);
+		serialized.Update();
+		SerializedProperty property = serialized.FindProperty(_propertyName);
+		if (property == null)
+		{
+			Debug.LogError($"BaseCampSceneBuilder: property '{_propertyName}' not found on {_target.name}.");
+			return;
+		}
+
+		property.intValue = _value;
 		serialized.ApplyModifiedPropertiesWithoutUndo();
 	}
 

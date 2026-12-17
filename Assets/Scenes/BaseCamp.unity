@@ -4615,7 +4615,7 @@ MonoBehaviour:
   m_Camera: {fileID: 330585545}
   m_AnchorHeight: 1.45
   m_Distance: 4.2
-  m_MinDistance: 0.75
+  m_MinDistance: 2.5
   m_HeightOffset: 0.25
   m_ProbeRadius: 0.25
   m_FirstTransitionDuration: 0.8
@@ -4624,7 +4624,7 @@ MonoBehaviour:
   m_OrbitDuration: 30
   m_TransitionArcHeight: 1.5
   m_TargetViewport: {x: 0.86, y: 0.52}
-  m_ObstacleMask: -1185
+  m_ObstacleMask: -1057
 --- !u!1 &332745177
 GameObject:
   m_ObjectHideFlags: 0

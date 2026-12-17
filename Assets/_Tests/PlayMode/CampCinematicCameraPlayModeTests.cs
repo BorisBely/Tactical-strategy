@@ -180,6 +180,122 @@ public sealed class CampCinematicCameraPlayModeTests
 		}
 	}
 
+	[UnityTest]
+	public IEnumerator Camera_AvoidsNeighborUnit_AndKeepsFrontFraming()
+	{
+		var cameraObject = new GameObject("CampCinematicNeighborTestCamera");
+		cameraObject.transform.position = new Vector3(0f, 18f, -28f);
+		cameraObject.transform.LookAt(new Vector3(0f, 1f, 4f));
+		var camera = cameraObject.AddComponent<Camera>();
+		camera.fieldOfView = 60f;
+		cameraObject.AddComponent<RtsSceneFlyCameraController>();
+		var cinematic = cameraObject.AddComponent<CampCinematicCameraController>();
+
+		var target = new GameObject("CampCinematicNeighborTestTarget");
+		target.transform.position = Vector3.zero;
+		target.transform.rotation = Quaternion.identity;
+
+		GameObject neighbor = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+		neighbor.name = "CampCinematicNeighborUnit";
+		neighbor.layer = 7;
+		neighbor.transform.position = new Vector3(0f, 0.9f, 3.6f);
+		neighbor.transform.localScale = new Vector3(0.7f, 0.9f, 0.7f);
+		Collider neighborCollider = neighbor.GetComponent<Collider>();
+
+		try
+		{
+			cinematic.SetTarget(target);
+			yield return new WaitForSecondsRealtime(1.2f);
+
+			Vector3 anchor = target.transform.position + Vector3.up * 1.45f;
+			Vector3 cameraPosition = cameraObject.transform.position;
+			Assert.That(Vector3.Distance(cameraPosition, anchor), Is.GreaterThanOrEqualTo(2.5f - 0.01f));
+			Assert.That(
+				Vector3.Dot(cameraPosition - target.transform.position, target.transform.forward),
+				Is.GreaterThan(0f),
+				"Camera must stay on the front side of the target.");
+			Assert.That(
+				Vector3.Distance(cameraPosition, neighborCollider.ClosestPoint(cameraPosition)),
+				Is.GreaterThan(0.2f),
+				"Camera must not sit inside or against a neighboring unit.");
+			Assert.That(
+				Physics.CheckSphere(cameraPosition, 0.2f, 1 << 7, QueryTriggerInteraction.Ignore),
+				Is.False);
+
+			Vector3 viewport = camera.WorldToViewportPoint(anchor);
+			Assert.That(viewport.x, Is.InRange(0.78f, 0.94f));
+			Assert.That(viewport.y, Is.InRange(0.42f, 0.62f));
+
+			cinematic.Deactivate();
+		}
+		finally
+		{
+			Object.Destroy(neighbor);
+			Object.Destroy(target);
+			Object.Destroy(cameraObject);
+		}
+	}
+
+	[UnityTest]
+	public IEnumerator Camera_KeepsMinimumDistance_AndHidesBlockerInFront()
+	{
+		var cameraObject = new GameObject("CampCinematicBlockerTestCamera");
+		cameraObject.transform.position = new Vector3(0f, 18f, -28f);
+		cameraObject.transform.LookAt(new Vector3(0f, 1f, 4f));
+		var camera = cameraObject.AddComponent<Camera>();
+		camera.fieldOfView = 60f;
+		cameraObject.AddComponent<RtsSceneFlyCameraController>();
+		var cinematic = cameraObject.AddComponent<CampCinematicCameraController>();
+
+		var target = new GameObject("CampCinematicBlockerTestTarget");
+		target.transform.position = Vector3.zero;
+		target.transform.rotation = Quaternion.identity;
+
+		GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+		wall.name = "CampCinematicBlockerWall";
+		wall.transform.position = new Vector3(0f, 4f, 0.9f);
+		wall.transform.localScale = new Vector3(20f, 10f, 0.2f);
+		Renderer wallRenderer = wall.GetComponent<Renderer>();
+
+		try
+		{
+			cinematic.SetTarget(target);
+			yield return new WaitForSecondsRealtime(1.2f);
+
+			Vector3 anchor = target.transform.position + Vector3.up * 1.45f;
+			Vector3 cameraPosition = cameraObject.transform.position;
+			Assert.That(
+				Vector3.Distance(cameraPosition, anchor),
+				Is.GreaterThanOrEqualTo(2.5f - 0.01f),
+				"Camera must never collapse closer than the framing minimum distance.");
+			Assert.That(
+				cameraPosition.z,
+				Is.GreaterThan(3.5f),
+				"When no clear angle exists, the camera must keep the central front angle.");
+			Assert.That(Mathf.Abs(cameraPosition.x), Is.LessThan(0.5f));
+			Assert.That(
+				wallRenderer.forceRenderingOff,
+				Is.True,
+				"The mesh blocking the line between the camera and the target must be hidden.");
+
+			Vector3 viewport = camera.WorldToViewportPoint(anchor);
+			Assert.That(viewport.x, Is.InRange(0.78f, 0.94f));
+			Assert.That(viewport.y, Is.InRange(0.42f, 0.62f));
+
+			cinematic.Deactivate();
+			Assert.That(
+				wallRenderer.forceRenderingOff,
+				Is.False,
+				"Hidden occluders must be restored when the cinematic camera is deactivated.");
+		}
+		finally
+		{
+			Object.Destroy(wall);
+			Object.Destroy(target);
+			Object.Destroy(cameraObject);
+		}
+	}
+
 	private static void SetPrivateField<T>(object _target, string _fieldName, T _value)
 	{
 		FieldInfo field = _target.GetType().GetField(_fieldName, BindingFlags.Instance | BindingFlags.NonPublic);

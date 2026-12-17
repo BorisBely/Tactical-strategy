@@ -129,6 +129,13 @@ public sealed class BaseCampSceneTests
 			AssertReference(saveIndicator, "m_ProfileService", profileService);
 			AssertReference(recoveryPanel, "m_ProfileService", profileService);
 			AssertReference(cinematicCamera, "m_Camera");
+			var cinematicSerialized = new SerializedObject(cinematicCamera);
+			SerializedProperty obstacleMask = cinematicSerialized.FindProperty("m_ObstacleMask");
+			SerializedProperty minDistance = cinematicSerialized.FindProperty("m_MinDistance");
+			Assert.That(obstacleMask, Is.Not.Null);
+			Assert.That(minDistance, Is.Not.Null);
+			Assert.That(obstacleMask.intValue & (1 << 7), Is.Not.Zero, "Camp cinematic camera must treat Unit layer as an obstacle.");
+			Assert.That(minDistance.floatValue, Is.GreaterThanOrEqualTo(2.5f));
 			AssertReference(profileService, "m_Catalog", catalog);
 			AssertReference(profileService, "m_NewGameDefaults", defaults);
 
