@@ -124,3 +124,7 @@ public class ExampleClass : MonoBehaviour
 ```
 
 Refer to Unity documentation and C# programming guides for best practices in scripting, game architecture, and performance optimization. When providing solutions, always consider the specific context, target platforms, and performance requirements. Offer multiple approaches when applicable, explaining the pros and cons of each.
+
+## Git Workflow
+- `git add`, `git commit`, `git pull --ff-only`, and `git push` are pre-approved; do not ask the owner for permission for routine git workflow. Commit completed work and push to `origin/main` when appropriate.
+- Destructive git commands (`git reset`, `git checkout --`, `git restore`, `git clean`, `git stash`, `git rebase`, force-push) still require explicit owner approval.

@@ -6,17 +6,24 @@
   ],
   "permission": {
     "bash": {
-      "git push *": "ask",
+      "git push": "allow",
+      "git push *": "allow",
+      "git pull": "allow",
+      "git pull *": "allow",
+      "git commit": "allow",
+      "git commit *": "allow",
+      "git add": "allow",
+      "git add *": "allow",
+      "git rm": "allow",
+      "git rm *": "allow",
+      "git mv": "allow",
+      "git mv *": "allow",
       "git reset *": "ask",
       "git clean *": "ask",
       "git restore *": "ask",
       "git checkout -- *": "ask",
       "git stash *": "ask",
-      "git rebase *": "ask",
-      "git commit *": "ask",
-      "git add *": "ask",
-      "git rm *": "ask",
-      "git mv *": "ask"
+      "git rebase *": "ask"
     }
   },
   "mcp": {
