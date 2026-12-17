@@ -87,6 +87,7 @@ public sealed class CampRosterSpawner : MonoBehaviour
 			}
 
 			ActivateCampUnitControl(unit);
+			UnitWeaponReadyHandsLayer.ApplyPeacefulNotReadyToHierarchy(unit);
 			unit.name = BuildUnitName(unitData, i);
 			m_Roster.RegisterUnit(unit);
 			spawnedUnits++;

@@ -60,6 +60,8 @@ public sealed class CampCinematicCameraController : MonoBehaviour
 	private float m_TransitionDuration;
 	private Vector3 m_TransitionStartPosition;
 	private Quaternion m_TransitionStartRotation;
+	private bool m_RunOrbitAfterTransition;
+	private GameObject m_LastTarget;
 	private float m_OrbitStartTime;
 	private float m_AutoYawOffset;
 	private float m_ManualYawOffset;
@@ -108,10 +110,11 @@ public sealed class CampCinematicCameraController : MonoBehaviour
 
 		ReleasePresentation();
 		m_Target = _unit;
+		m_LastTarget = _unit;
 		AcquirePresentation(_unit);
 		ResetManualOrbit();
 		ChooseBaseYawOffset(_unit);
-		StartTransition(m_SwitchTransitionDuration);
+		StartTransition(m_SwitchTransitionDuration, allowOrbit: true);
 	}
 
 	public void Deactivate()
@@ -226,24 +229,43 @@ public sealed class CampCinematicCameraController : MonoBehaviour
 		if (m_RtsController != null)
 			m_RtsController.enabled = false;
 
+		bool resumeSameTarget = m_LastTarget == _unit;
 		m_Active = true;
 		m_Target = _unit;
+		m_LastTarget = _unit;
 		AcquirePresentation(_unit);
-		ResetManualOrbit();
-		ChooseBaseYawOffset(_unit);
-		StartTransition(m_FirstTransitionDuration);
+		if (!resumeSameTarget)
+		{
+			ResetManualOrbit();
+			ChooseBaseYawOffset(_unit);
+		}
+		StartTransition(m_FirstTransitionDuration, allowOrbit: !resumeSameTarget);
 	}
 
-	private void StartTransition(float _duration)
+	private void StartTransition(float _duration, bool allowOrbit)
 	{
 		if (m_Camera == null || m_Target == null)
 			return;
 
-		m_Phase = ShotPhase.Transition;
 		m_TransitionDuration = Mathf.Clamp(_duration, 0.05f, c_MaxTransitionSeconds);
 		m_TransitionStartTime = Time.unscaledTime;
 		m_TransitionStartPosition = m_Camera.transform.position;
 		m_TransitionStartRotation = m_Camera.transform.rotation;
+		m_RunOrbitAfterTransition = allowOrbit;
+
+		if (TryEvaluatePose(
+			    m_BaseYawOffset + m_AutoYawOffset + m_ManualYawOffset,
+			    m_ManualPitchOffset,
+			    out Pose goal)
+		    && Vector3.Distance(m_TransitionStartPosition, goal.position) < 0.03f
+		    && Quaternion.Angle(m_TransitionStartRotation, goal.rotation) < 0.5f)
+		{
+			ApplyPose(goal.position, goal.rotation);
+			m_Phase = ShotPhase.Settled;
+			return;
+		}
+
+		m_Phase = ShotPhase.Transition;
 	}
 
 	private void UpdateTransition()
@@ -253,7 +275,7 @@ public sealed class CampCinematicCameraController : MonoBehaviour
 		float eased = Mathf.SmoothStep(0f, 1f, t);
 
 		if (!TryEvaluatePose(
-			    m_BaseYawOffset + m_ManualYawOffset,
+			    m_BaseYawOffset + m_AutoYawOffset + m_ManualYawOffset,
 			    m_ManualPitchOffset,
 			    out Pose goal))
 		{
@@ -261,8 +283,12 @@ public sealed class CampCinematicCameraController : MonoBehaviour
 			return;
 		}
 
+		float travel = Vector3.Distance(m_TransitionStartPosition, goal.position);
+		float arcHeight = travel > 0.25f
+			? m_TransitionArcHeight * Mathf.Clamp01(travel / Mathf.Max(0.1f, m_Distance))
+			: 0f;
 		Vector3 midpoint = (m_TransitionStartPosition + goal.position) * 0.5f
-		                   + Vector3.up * m_TransitionArcHeight;
+		                   + Vector3.up * arcHeight;
 		float inverse = 1f - eased;
 		Vector3 position = inverse * inverse * m_TransitionStartPosition
 		                   + 2f * inverse * eased * midpoint
@@ -272,9 +298,16 @@ public sealed class CampCinematicCameraController : MonoBehaviour
 
 		if (t >= 1f)
 		{
-			m_AutoYawOffset = 0f;
-			m_Phase = ShotPhase.Orbit;
-			m_OrbitStartTime = Time.unscaledTime;
+			if (m_RunOrbitAfterTransition)
+			{
+				m_AutoYawOffset = 0f;
+				m_Phase = ShotPhase.Orbit;
+				m_OrbitStartTime = Time.unscaledTime;
+			}
+			else
+			{
+				m_Phase = ShotPhase.Settled;
+			}
 		}
 	}
 

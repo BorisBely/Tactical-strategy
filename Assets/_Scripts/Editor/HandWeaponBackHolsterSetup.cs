@@ -79,11 +79,27 @@ public static class HandWeaponBackHolsterSetup
 		"m_UnderBarrelSocket",
 	};
 
+	private static readonly string[] c_OriginBodyMeshNames =
+	{
+		"SM_Wep_Mod_A_Body_01",
+		"SM_Wep_Mod_B_Body_01",
+		"SM_Wep_MachineGun_USA_01",
+		"SM_Wep_MachineGun_Bandit_01",
+		"SM_Wep_Rifle_01",
+		"SM_Wep_Preset_B_Sniper_01",
+		"SM_Wep_Sniper_01",
+		"SM_Wep_Shotgun_01",
+		"SM_Wep_RPG_01",
+		"SM_Wep_RocketLauncher_01",
+	};
+
 	private const float c_IdentityPositionEpsilon = 1e-4f;
 	private const float c_IdentityRotationEpsilonDegrees = 0.02f;
 	private const float c_IdentityScaleEpsilon = 1e-3f;
 	private const float c_MinBarrelAxisLength = 0.2f;
 	private const float c_MaxBackAxisAngleDegrees = 12f;
+	private const float c_MaxBackOriginOffsetMeters = 0.03f;
+	private const string c_ModelOriginNodeName = "Model";
 	#endregion
 
 	#region Menu
@@ -240,7 +256,7 @@ public static class HandWeaponBackHolsterSetup
 				_errors.Add($"{name}: attachment point '{t.name}' is outside Visual (parent={t.parent?.name ?? "null"}).");
 		}
 
-		ValidateBackResetAxis(name, visual, _entry.IsRocketLauncher, _errors);
+		ValidateBackResetLayout(name, visual, _entry.IsRocketLauncher, _errors);
 	}
 
 	private static void ValidateComponentReferences(
@@ -345,8 +361,25 @@ public static class HandWeaponBackHolsterSetup
 		}
 	}
 
-	private static void ValidateBackResetAxis(string _name, Transform _visual, bool _isRocketLauncher, List<string> _errors)
+	private static void ValidateBackResetLayout(string _name, Transform _visual, bool _isRocketLauncher, List<string> _errors)
 	{
+		Transform body = FindOriginBody(_visual);
+		if (body == null)
+		{
+			_errors.Add($"{_name}: cannot resolve origin body mesh under Visual.");
+		}
+		else
+		{
+			Vector3 bodyInBackSpace = _visual.InverseTransformPoint(body.position);
+			if (bodyInBackSpace.magnitude > c_MaxBackOriginOffsetMeters)
+			{
+				_errors.Add(
+					$"{_name}: reset Visual pose shifts body origin by {bodyInBackSpace.magnitude:F3} m " +
+					$"({bodyInBackSpace.x:F3}, {bodyInBackSpace.y:F3}, {bodyInBackSpace.z:F3}); " +
+					$"max {c_MaxBackOriginOffsetMeters:F2} m.");
+			}
+		}
+
 		Transform muzzle = _isRocketLauncher
 			? FindDescendant(_visual, "Muzzle")
 			: FindDescendant(_visual, "MuzzleModuleVisualSocket");
@@ -378,6 +411,18 @@ public static class HandWeaponBackHolsterSetup
 				$"{_name}: reset Visual pose barrel axis z={axis.z:F3} angle={angle:F1}° " +
 				$"(expected +Z, max {c_MaxBackAxisAngleDegrees:F0}°).");
 		}
+	}
+
+	private static Transform FindOriginBody(Transform _visual)
+	{
+		for (int i = 0; i < c_OriginBodyMeshNames.Length; i++)
+		{
+			Transform body = FindDescendant(_visual, c_OriginBodyMeshNames[i]);
+			if (body != null)
+				return body;
+		}
+
+		return null;
 	}
 	#endregion
 
@@ -474,12 +519,51 @@ public static class HandWeaponBackHolsterSetup
 			changed = true;
 		}
 
+		if (NormalizeBackOrigin(visual))
+			changed = true;
+
 		if (RewireComponentReferences(_root, visual))
 			changed = true;
 
 		if (changed)
 			EditorUtility.SetDirty(_root);
 		return changed;
+	}
+
+	private static bool NormalizeBackOrigin(Transform _visual)
+	{
+		Transform body = FindOriginBody(_visual);
+		if (body == null)
+			return false;
+
+		Vector3 bodyInVisual = _visual.InverseTransformPoint(body.position);
+		if (bodyInVisual.magnitude <= c_MaxBackOriginOffsetMeters)
+			return false;
+
+		// Shift the whole raw model under a dedicated origin node and compensate the
+		// hand-fit Visual pivot so the in-hand world pose stays identical.
+		Vector3 correction = -bodyInVisual;
+		Transform model = _visual.Find(c_ModelOriginNodeName);
+		if (model == null)
+		{
+			GameObject modelObject = new GameObject(c_ModelOriginNodeName);
+			model = modelObject.transform;
+			model.SetParent(_visual, false);
+			model.localPosition = Vector3.zero;
+			model.localRotation = Quaternion.identity;
+			model.localScale = Vector3.one;
+
+			for (int i = _visual.childCount - 1; i >= 0; i--)
+			{
+				Transform child = _visual.GetChild(i);
+				if (child != model)
+					child.SetParent(model, false);
+			}
+		}
+
+		model.localPosition += correction;
+		_visual.localPosition -= _visual.localRotation * correction;
+		return true;
 	}
 
 	private static bool MoveRootMeshUnderVisual(GameObject _root, Transform _visual)

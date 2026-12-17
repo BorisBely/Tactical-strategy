@@ -3009,7 +3009,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator EditorOpen_ForcesPeacefulNotReadyPose_AndKeepsItOnEquipmentRefresh()
+	public IEnumerator EditorToggle_KeepsRuntimeCellsUnitsPoseAndCameraStable()
 	{
 		MissionPrepSquadBoardController board =
 			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
@@ -3023,27 +3023,48 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
 		Assert.That(spawner, Is.Not.Null);
 
-		for (int i = 0; i < 120 && spawner.UnitCells.Count < 1; i++)
+		for (int i = 0; i < 120 && spawner.UnitCells.Count < 2; i++)
 			yield return null;
 
 		MissionPrepUnitCellView cell = spawner.UnitCells[0];
 		Assert.That(cell, Is.Not.Null);
 		Assert.That(cell.BoundUnitRoot, Is.Not.Null);
+		EntityId cellEntityId = cell.GetEntityId();
+		GameObject boundRoot = cell.BoundUnitRoot;
+		Vector3 unitPosition = boundRoot.transform.position;
+		Quaternion unitRotation = boundRoot.transform.rotation;
 
 		UnitWeaponReadyHandsLayer hands =
-			cell.BoundUnitRoot.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+			boundRoot.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
 		Assert.That(hands, Is.Not.Null);
-		Assert.That(hands.IsEditorPeacefulPoseOverride, Is.True);
+		Assert.That(hands.IsPeacefulNotReady, Is.True);
 		Assert.That(hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady));
-		Assert.That(hands.IsWeaponInCombatPose, Is.False);
-
-		hands.ApplyDefaultEquippedPose();
-		Assert.That(hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady));
-		Assert.That(hands.IsWeaponInCombatPose, Is.False);
 
 		MissionPrepScreenBindings.Instance.SetMissionPrepWindowOpen(false);
+		yield return new WaitForSecondsRealtime(0.16f);
 		yield return null;
-		Assert.That(hands.IsEditorPeacefulPoseOverride, Is.False);
+
+		Assert.That(MissionPrepScreenBindings.Instance.IsMissionPrepOpen, Is.False);
+		Assert.That(spawner.UnitCells.Count, Is.GreaterThanOrEqualTo(2));
+		Assert.That(spawner.UnitCells[0], Is.Not.Null);
+		Assert.That(spawner.UnitCells[0].GetEntityId(), Is.EqualTo(cellEntityId));
+		Assert.That(spawner.UnitCells[0].BoundUnitRoot, Is.SameAs(boundRoot));
+		Assert.That(boundRoot.activeInHierarchy, Is.True);
+		Assert.That(boundRoot.transform.position, Is.EqualTo(unitPosition));
+		Assert.That(Quaternion.Angle(boundRoot.transform.rotation, unitRotation), Is.LessThan(0.1f));
+		Assert.That(hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady));
+		Assert.That(hands.IsPeacefulNotReady, Is.True);
+
+		MissionPrepScreenBindings.Instance.SetMissionPrepWindowOpen(true);
+		yield return null;
+		yield return null;
+
+		Assert.That(MissionPrepScreenBindings.Instance.IsMissionPrepOpen, Is.True);
+		Assert.That(spawner.UnitCells[0], Is.Not.Null);
+		Assert.That(spawner.UnitCells[0].GetEntityId(), Is.EqualTo(cellEntityId));
+		Assert.That(spawner.UnitCells[0].BoundUnitRoot, Is.SameAs(boundRoot));
+		Assert.That(hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady));
+		Assert.That(hands.IsPeacefulNotReady, Is.True);
 	}
 
 	private static PointerEventData BeginCellDrag(MissionPrepUnitCellView _cell)

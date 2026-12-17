@@ -94,10 +94,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	private WeaponEngagementPoseState m_EngagementState;
 	private WeaponEngagementPoseOutput m_EngagementOutput;
 	private bool m_ObservationRequested;
-	private bool m_EditorPeacefulPoseOverride;
-	private WeaponPoseMode m_EditorSavedWantedMode;
-	private bool m_EditorSavedPeaceful;
-	private WeaponPoseState m_EditorSavedPeacefulCarryPose;
+	private bool m_DefaultPoseInitialized;
 	private const float c_CombatAlertHoldSeconds = 4f;
 	private const float c_BarrelPitchLevelDeadzoneDeg = 2f;
 	private const float c_AlertFacingDurationSeconds = 2f;
@@ -200,39 +197,17 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	/// Fire/aim-progress ready: CanFireFromPose (HipFire/Aiming) or turret/rocket.
 	/// Body/spine facing uses <see cref="WantsCombatTargetFacing"/> — HighReady must still turn onto a target.
 	/// </summary>
-	public bool IsEditorPeacefulPoseOverride => m_EditorPeacefulPoseOverride;
-
-	public void SetEditorPeacefulPoseOverride(bool _active)
+	public static void ApplyPeacefulNotReadyToHierarchy(GameObject _root)
 	{
-		if (m_EditorPeacefulPoseOverride == _active)
-		{
-			if (_active)
-				ApplyPeacefulCarry(WeaponPoseState.NotReady);
+		if (_root == null)
 			return;
-		}
 
-		if (_active)
+		UnitWeaponReadyHandsLayer[] layers = _root.GetComponentsInChildren<UnitWeaponReadyHandsLayer>(true);
+		for (int i = 0; i < layers.Length; i++)
 		{
-			m_EditorSavedWantedMode = m_WantedMode;
-			m_EditorSavedPeaceful = m_IsPeacefulNotReady;
-			m_EditorSavedPeacefulCarryPose = m_PeacefulCarryPose;
-			m_EditorPeacefulPoseOverride = true;
-			CancelDeferredReadyRestores();
-			m_PendingLowReady = false;
-			ApplyPeacefulCarry(WeaponPoseState.NotReady);
-			return;
+			if (layers[i] != null)
+				layers[i].SetPeacefulCarryPose(WeaponPoseState.NotReady);
 		}
-
-		m_EditorPeacefulPoseOverride = false;
-		if (m_EditorSavedPeaceful)
-		{
-			ApplyPeacefulCarry(WeaponPoseState.NotReady);
-			m_WantedMode = m_EditorSavedWantedMode;
-			m_PeacefulCarryPose = m_EditorSavedPeacefulCarryPose;
-			return;
-		}
-
-		ApplyPoseModeWanted(m_EditorSavedWantedMode, false, true);
 	}
 
 	public bool IsWeaponEquippedAndReady()
@@ -304,9 +279,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	public void SetPoseModeWanted(WeaponPoseMode _mode, bool _forceWalkIfNeeded = true)
 	{
-		if (m_EditorPeacefulPoseOverride)
-			return;
-
 		m_IsPeacefulNotReady = false;
 		m_PeacefulCarryPose = WeaponPoseState.NotReady;
 		WeaponPoseMode clamped = ClampModeToCapabilities(_mode);
@@ -319,12 +291,13 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	/// </summary>
 	public void ApplyDefaultEquippedPose()
 	{
-		if (m_EditorPeacefulPoseOverride)
+		if (m_DefaultPoseInitialized && m_IsPeacefulNotReady)
 		{
 			ApplyPeacefulCarry(WeaponPoseState.NotReady);
 			return;
 		}
 
+		m_DefaultPoseInitialized = true;
 		if (IsWeaponEquipped())
 		{
 			SetPoseModeWanted(WeaponPoseMode.HipFire, false);
@@ -337,9 +310,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	/// <summary>Ctrl+E / non-combat menu: toggle peaceful NotReady. Exiting returns to HipFire.</summary>
 	public void TogglePeacefulNotReady()
 	{
-		if (m_EditorPeacefulPoseOverride)
-			return;
-
 		if (m_IsPeacefulNotReady)
 		{
 			ExitPeacefulNotReady();
@@ -394,8 +364,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	/// <summary>Peaceful NotReady → combat hold on a fire command or an accepted gunshot/explosion.</summary>
 	public bool TrySwitchNotReadyTo(WeaponPoseState _target)
 	{
-		if (m_EditorPeacefulPoseOverride)
-			return false;
 		if (_target != WeaponPoseState.HighReady && _target != WeaponPoseState.HipFire)
 			return false;
 		if (m_FastMovePolicy.IsActive || IsFastMoveModeNow())
@@ -833,9 +801,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		RefreshEffectivePose(false);
 
 		TryApplyPendingLowReady();
-
-		if (m_EditorPeacefulPoseOverride)
-			return;
 
 		if (IsWeaponPoseChangeBlockedByBusyAction())
 			return;
@@ -1294,9 +1259,6 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private WeaponPoseState ResolveEffectivePose()
 	{
-		if (m_EditorPeacefulPoseOverride)
-			return WeaponPoseState.NotReady;
-
 		bool prone = m_Animator != null && m_Animator.GetInteger(s_Stance) == (int)LocomotionStance.Prone;
 		return FastMovePoseOverlay.Resolve(
 			m_FastMovePolicy.IsActive,
@@ -1312,23 +1274,13 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		WeaponPoseState previous = m_EffectivePose;
 		WeaponEngagementPoseOutput output = EvaluateEngagementPolicy();
 
-		if (m_EditorPeacefulPoseOverride)
+		if (output.ExitPeaceful && m_IsPeacefulNotReady)
 		{
-			m_IsPeacefulNotReady = true;
+			m_IsPeacefulNotReady = false;
 			m_PeacefulCarryPose = WeaponPoseState.NotReady;
-			m_ObservationRequested = false;
-			m_EffectivePose = WeaponPoseState.NotReady;
 		}
-		else
-		{
-			if (output.ExitPeaceful && m_IsPeacefulNotReady)
-			{
-				m_IsPeacefulNotReady = false;
-				m_PeacefulCarryPose = WeaponPoseState.NotReady;
-			}
 
-			m_EffectivePose = ResolvePolicyPose(in output);
-		}
+		m_EffectivePose = ResolvePolicyPose(in output);
 		if (_forceNotify || previous != m_EffectivePose)
 		{
 			PlayPoseEnterSoundIfNeeded(previous, m_EffectivePose);

@@ -153,7 +153,7 @@ public sealed class RtsSceneFlyCameraController : MonoBehaviour
 		if (m_Camera == null)
 			return;
 
-		m_Rig.ResetFromTransform(m_Camera.transform.position, m_Camera.transform.rotation);
+		m_Rig.ResetFromTransform(m_Camera.transform.position, m_Camera.transform.rotation, _clampPosition: false);
 		m_WasRotateHeld = false;
 	}
 

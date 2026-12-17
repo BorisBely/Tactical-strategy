@@ -89,7 +89,7 @@ public sealed class RtsCameraRig
 			: MoveSmoothTime;
 	}
 
-	public void ResetFromView(Vector3 _position, float _yawDegrees, float _pitchDegrees)
+	public void ResetFromView(Vector3 _position, float _yawDegrees, float _pitchDegrees, bool _clampPosition = true)
 	{
 		if (!IsFinite(_position))
 			return;
@@ -98,7 +98,7 @@ public sealed class RtsCameraRig
 		float pitchDegrees = IsFinite(_pitchDegrees)
 			? Mathf.Clamp(_pitchDegrees, -c_FlightPitchLimit, c_FlightPitchLimit)
 			: 0f;
-		Vector3 position = ClampPosition(_position);
+		Vector3 position = _clampPosition ? ClampPosition(_position) : _position;
 
 		Position = position;
 		TargetPosition = position;
@@ -114,7 +114,7 @@ public sealed class RtsCameraRig
 		m_FocusTransitionActive = false;
 	}
 
-	public void ResetFromTransform(Vector3 _position, Quaternion _rotation)
+	public void ResetFromTransform(Vector3 _position, Quaternion _rotation, bool _clampPosition = true)
 	{
 		if (!IsFinite(_position) || !IsFinite(_rotation))
 			return;
@@ -125,7 +125,7 @@ public sealed class RtsCameraRig
 
 		float yawDegrees = Mathf.Atan2(-forward.x, forward.z) * Mathf.Rad2Deg;
 		float pitchDegrees = -Mathf.Asin(Mathf.Clamp(forward.y, -1f, 1f)) * Mathf.Rad2Deg;
-		ResetFromView(_position, yawDegrees, pitchDegrees);
+		ResetFromView(_position, yawDegrees, pitchDegrees, _clampPosition);
 	}
 
 	public void FocusOn(Vector3 _worldPoint)
@@ -314,7 +314,11 @@ public sealed class RtsCameraRig
 			}
 
 			Vector3 nextStep = nextPosition + m_CurrentVelocity * _deltaSeconds;
-			if (IsFinite(nextStep))
+			if (!hasManualMove && scroll == 0f && m_CurrentVelocity.sqrMagnitude <= 0.000001f)
+			{
+				Position = nextPosition;
+			}
+			else if (IsFinite(nextStep))
 			{
 				Vector3 clampedPosition = ClampPosition(nextStep);
 

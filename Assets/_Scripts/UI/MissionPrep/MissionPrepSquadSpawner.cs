@@ -70,6 +70,7 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 	private static bool s_SceneLoadSpawnHandled;
 	private static bool s_SpawningPresentationVehicles;
 	private bool m_PresetsPrepared;
+	private bool m_VehicleAssignmentsSubscribed;
 	private Coroutine m_DeferredSeatRefresh;
 	#endregion
 
@@ -123,9 +124,14 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 			SpawnAndBind();
 	}
 
+	private void OnEnable()
+	{
+		SubscribeVehicleAssignments();
+	}
+
 	private void OnDisable()
 	{
-		m_VehicleAssignments.Changed -= HandleVehicleAssignmentsChanged;
+		UnsubscribeVehicleAssignments();
 
 		if (m_DestroySpawnedWhenDisabled)
 		{
@@ -137,9 +143,24 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 			DestroySpawnedInstances();
 			DestroySpawnedVehicles();
 		}
+	}
 
-		if (m_DestroyRuntimeUiCellsWhenDisabled)
-			ClearRuntimeUiCells();
+	private void SubscribeVehicleAssignments()
+	{
+		if (m_VehicleAssignmentsSubscribed)
+			return;
+
+		m_VehicleAssignments.Changed += HandleVehicleAssignmentsChanged;
+		m_VehicleAssignmentsSubscribed = true;
+	}
+
+	private void UnsubscribeVehicleAssignments()
+	{
+		if (!m_VehicleAssignmentsSubscribed)
+			return;
+
+		m_VehicleAssignments.Changed -= HandleVehicleAssignmentsChanged;
+		m_VehicleAssignmentsSubscribed = false;
 	}
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -267,8 +288,7 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 			return;
 		}
 
-		m_VehicleAssignments.Changed -= HandleVehicleAssignmentsChanged;
-		m_VehicleAssignments.Changed += HandleVehicleAssignmentsChanged;
+		SubscribeVehicleAssignments();
 
 		if (!TryEnsureUnitCellsReady())
 			return;
@@ -478,6 +498,7 @@ public sealed class MissionPrepSquadSpawner : MonoBehaviour
 
 		ApplyPresetVisualsToUnit(_instance, presetState);
 		UnitIndividualTraits.GetOrCreate(_instance);
+		UnitWeaponReadyHandsLayer.ApplyPeacefulNotReadyToHierarchy(_instance);
 	}
 
 	private bool TryApplyCatalogPresetDirectly(CharacterInventory _inventory, int _presetIndex)

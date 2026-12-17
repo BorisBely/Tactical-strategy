@@ -96,8 +96,6 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 			m_EquipmentPanel.PresetListChanged -= HandlePresetListChanged;
 		}
 
-		if (m_LoadoutCoordinator != null)
-			m_LoadoutCoordinator.ClearUnitBinding(_repaint: false);
 	}
 
 #if UNITY_EDITOR
@@ -176,6 +174,8 @@ public sealed class MissionPrepScreenController : MonoBehaviour
 	/// </summary>
 	public void PrepareWindowForOpen()
 	{
+		m_LoadoutCoordinator?.RefreshBoundUnitInventoryFromRuntime();
+
 		bool needsRepaint = !m_WindowOpenedOnce;
 		m_WindowOpenedOnce = true;
 

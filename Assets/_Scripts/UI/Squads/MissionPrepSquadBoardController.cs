@@ -564,11 +564,6 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		}
 
 		m_System.MissionRoster.SyncWithRepository(m_System.Repository);
-		if (MissionPrepScreenBindings.Instance != null
-		    && MissionPrepScreenBindings.Instance.IsMissionPrepOpen)
-		{
-			m_System.SetMissionEditorOpen(true);
-		}
 
 		m_MissionScroll = FindDeepComponent<ScrollRect>(transform, "PrepUnitListScroll");
 		m_MissionContent = m_MissionScroll != null ? m_MissionScroll.content as RectTransform : null;

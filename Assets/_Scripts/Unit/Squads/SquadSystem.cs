@@ -82,28 +82,6 @@ public sealed class SquadSystem : MonoBehaviour
 			Commands.Context = _open ? SquadEditingContext.Editor : SquadEditingContext.Battle;
 
 		MissionRoster.SyncWithRepository(Repository);
-		ApplyEditorPeacefulPoseOverride(_open);
-	}
-
-	private static void ApplyEditorPeacefulPoseOverride(bool _active)
-	{
-		UnitWeaponReadyHandsLayer[] layers =
-			FindObjectsByType<UnitWeaponReadyHandsLayer>(FindObjectsInactive.Include);
-		for (int i = 0; i < layers.Length; i++)
-		{
-			UnitWeaponReadyHandsLayer layer = layers[i];
-			if (layer == null)
-				continue;
-
-			if (_active)
-			{
-				UnitTeam team = layer.GetComponent<UnitTeam>();
-				if (team != null && team.Team != UnitTeamId.Player)
-					continue;
-			}
-
-			layer.SetEditorPeacefulPoseOverride(_active);
-		}
 	}
 
 	private void DisembarkAssignedVehiclesForEditing()

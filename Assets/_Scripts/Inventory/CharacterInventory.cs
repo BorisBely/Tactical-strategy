@@ -466,6 +466,108 @@ public class CharacterInventory : MonoBehaviour
 		}
 	}
 
+	public void ApplySlotStatesInPlace(
+		InventorySlotRuntimeData _mainHand,
+		InventorySlotRuntimeData _head,
+		InventorySlotRuntimeData _back,
+		IReadOnlyList<InventorySlotRuntimeData> _bagItems)
+	{
+		BeginBatchInventoryChanges();
+		try
+		{
+			bool mainHandWasEmpty = m_MainHandEquipment.IsEmpty;
+			ItemDefinition previousMainHand = m_MainHandEquipment.Definition;
+			if (_mainHand.IsEmpty)
+			{
+				if (!mainHandWasEmpty)
+				{
+					m_MainHandEquipment = default;
+					ClearUnitEquipmentVisual();
+				}
+			}
+			else
+			{
+				InventorySlotRuntimeData mainHandCopy = MissionPrepInventoryCopyUtility.CloneSlot(_mainHand);
+				EnsureSlotHasInstanceState(ref mainHandCopy);
+				m_MainHandEquipment = mainHandCopy;
+				if (mainHandWasEmpty || previousMainHand != mainHandCopy.Definition)
+				{
+					UnitEquipment equipment = GetComponentInChildren<UnitEquipment>(true);
+					if (equipment != null && mainHandCopy.Definition != null)
+						equipment.TryEquip(mainHandCopy.Definition);
+				}
+			}
+
+			bool headWasEmpty = m_HeadEquipment.IsEmpty;
+			ItemDefinition previousHead = m_HeadEquipment.Definition;
+			if (_head.IsEmpty)
+			{
+				if (!headWasEmpty)
+				{
+					m_HeadEquipment = default;
+					ClearHeadEquipmentVisual();
+				}
+			}
+			else
+			{
+				InventorySlotRuntimeData headCopy = MissionPrepInventoryCopyUtility.CloneSlot(_head);
+				EnsureSlotHasInstanceState(ref headCopy);
+				m_HeadEquipment = headCopy;
+				if (headWasEmpty || previousHead != headCopy.Definition)
+				{
+					UnitHeadEquipment headEquipment = GetComponentInChildren<UnitHeadEquipment>(true);
+					UnitIndividualTraits traits = GetComponentInChildren<UnitIndividualTraits>(true);
+					UnitCharacterAppearance appearance = GetComponentInChildren<UnitCharacterAppearance>(true);
+					if (headEquipment != null && headCopy.Definition != null)
+						headEquipment.TryEquip(headCopy.Definition, traits, appearance);
+				}
+			}
+
+			bool backWasEmpty = m_BackEquipment.IsEmpty;
+			ItemDefinition previousBack = m_BackEquipment.Definition;
+			if (_back.IsEmpty)
+			{
+				if (!backWasEmpty)
+				{
+					m_BackEquipment = default;
+					ClearBackEquipmentVisual();
+				}
+			}
+			else
+			{
+				InventorySlotRuntimeData backCopy = MissionPrepInventoryCopyUtility.CloneSlot(_back);
+				EnsureSlotHasInstanceState(ref backCopy);
+				m_BackEquipment = backCopy;
+				if (backWasEmpty || previousBack != backCopy.Definition)
+				{
+					UnitBackEquipment backEquipment = GetComponentInChildren<UnitBackEquipment>(true);
+					if (backEquipment != null && backCopy.Definition != null)
+						backEquipment.TryEquip(backCopy.Definition);
+				}
+			}
+
+			m_BagItems.Clear();
+			if (_bagItems != null)
+			{
+				for (int i = 0; i < _bagItems.Count; i++)
+				{
+					InventorySlotRuntimeData bagCopy = MissionPrepInventoryCopyUtility.CloneSlot(_bagItems[i]);
+					if (bagCopy.IsEmpty)
+						continue;
+
+					EnsureSlotHasInstanceState(ref bagCopy);
+					m_BagItems.Add(bagCopy);
+				}
+			}
+
+			NotifyInventoryChanged();
+		}
+		finally
+		{
+			EndBatchInventoryChanges();
+		}
+	}
+
 	public void EnsureItemInstanceIds()
 	{
 		ProfileItemIdentity.EnsureSlot(ref m_MainHandEquipment);

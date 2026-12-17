@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -329,22 +330,39 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		Assert.That(savedTemplate.armorVisualIndex, Is.EqualTo(nextArmor));
 
 		CharacterInventory firstInventory = firstUnit.GetComponentInChildren<CharacterInventory>(true);
+		CharacterInventory secondInventory = secondUnit.GetComponentInChildren<CharacterInventory>(true);
 		Assert.That(firstInventory, Is.Not.Null);
+		Assert.That(secondInventory, Is.Not.Null);
 		firstInventory.EnsureItemInstanceIds();
+		secondInventory.EnsureItemInstanceIds();
 		string removedMainHandId = firstInventory.MainHandEquipment.ItemInstanceId;
+		string secondMainHandId = secondInventory.MainHandEquipment.ItemInstanceId;
 		Assert.That(string.IsNullOrWhiteSpace(removedMainHandId), Is.False);
 		Assert.That(coordinator.TryUnequipPresetMainHandToBag(), Is.True);
 		yield return null;
 		Assert.That(firstInventory.MainHandEquipment.IsEmpty, Is.True);
-		Assert.That(secondUnit.GetComponentInChildren<CharacterInventory>(true).MainHandEquipment.IsEmpty, Is.True);
+		Assert.That(firstInventory.BagItems.Any(_slot =>
+			!_slot.IsEmpty && _slot.ItemInstanceId == removedMainHandId), Is.True);
+		Assert.That(secondInventory.MainHandEquipment.IsEmpty, Is.False,
+			"Per-unit inventory edit must not change another unit with the same preset.");
+		Assert.That(secondInventory.MainHandEquipment.ItemInstanceId, Is.EqualTo(secondMainHandId));
 		Assert.That(service.ActiveProfile.unplacedItems.Exists(_item =>
-			_item != null && _item.itemInstanceId == removedMainHandId), Is.True);
+			_item != null && _item.itemInstanceId == removedMainHandId), Is.False);
 
 		Assert.That(capture.SaveNow(), Is.True);
 		ProfileLoadResult afterUnplacedSave = service.Storage.Load(service.ActiveProfile.profileId);
 		Assert.That(afterUnplacedSave.Success, Is.True, afterUnplacedSave.Error);
-		Assert.That(afterUnplacedSave.Profile.unplacedItems.Exists(_item =>
+		UnitProfileData savedFirst = afterUnplacedSave.Profile.units.Find(_data =>
+			_data != null && _data.unitId == firstUnit.GetComponent<CampUnitIdentity>().UnitId);
+		UnitProfileData savedSecond = afterUnplacedSave.Profile.units.Find(_data =>
+			_data != null && _data.unitId == secondUnit.GetComponent<CampUnitIdentity>().UnitId);
+		Assert.That(savedFirst, Is.Not.Null);
+		Assert.That(savedSecond, Is.Not.Null);
+		Assert.That(string.IsNullOrWhiteSpace(savedFirst.loadout.mainHand.definitionId), Is.True);
+		Assert.That(savedFirst.loadout.bagItems.Exists(_item =>
 			_item != null && _item.itemInstanceId == removedMainHandId), Is.True);
+		Assert.That(string.IsNullOrWhiteSpace(savedSecond.loadout.mainHand.definitionId), Is.False);
+		Assert.That(savedSecond.loadout.mainHand.itemInstanceId, Is.EqualTo(secondMainHandId));
 
 		Assert.That(coordinator.TryCreateUserPreset("Integration Preset", out int newPresetIndex), Is.True);
 		yield return null;
@@ -700,5 +718,271 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		Assert.That(selection.InputBlocked, Is.False);
 		Assert.That(cinematicCamera.IsActive, Is.False);
 	}
-}
 
+	[UnityTest]
+	public IEnumerator InventoryEdits_ArePerUnit_UpdateWeaponModules_AndResetOnPresetChange()
+	{
+		LogAssert.ignoreFailingMessages = true;
+		GameProfileService service = GameProfileService.Instance;
+		CampRosterService roster = Object.FindAnyObjectByType<CampRosterService>(FindObjectsInactive.Include);
+		CampProfileCaptureService capture = Object.FindAnyObjectByType<CampProfileCaptureService>(FindObjectsInactive.Include);
+		MissionPrepScreenBindings screenBindings = MissionPrepScreenBindings.Instance;
+		Assert.That(service, Is.Not.Null);
+		Assert.That(roster, Is.Not.Null);
+		Assert.That(capture, Is.Not.Null);
+		Assert.That(screenBindings, Is.Not.Null);
+
+		screenBindings.SetMissionPrepWindowOpen(true);
+		yield return null;
+		yield return null;
+
+		MissionPrepScreenController screen = Object.FindAnyObjectByType<MissionPrepScreenController>(FindObjectsInactive.Include);
+		MissionPrepLoadoutCoordinator coordinator = Object.FindAnyObjectByType<MissionPrepLoadoutCoordinator>(FindObjectsInactive.Include);
+		Assert.That(screen, Is.Not.Null);
+		Assert.That(coordinator, Is.Not.Null);
+
+		GameObject firstUnit = roster.Units[0];
+		GameObject secondUnit = roster.Units[1];
+		CharacterInventory firstInventory = firstUnit.GetComponentInChildren<CharacterInventory>(true);
+		CharacterInventory secondInventory = secondUnit.GetComponentInChildren<CharacterInventory>(true);
+		Assert.That(firstInventory, Is.Not.Null);
+		Assert.That(secondInventory, Is.Not.Null);
+		string secondMainHandId = secondInventory.MainHandEquipment.ItemInstanceId;
+
+		screen.SelectUnitForEditing(firstUnit);
+		yield return null;
+		Assert.That(coordinator.BoundPresetState, Is.Not.Null);
+		int originalPresetIndex = coordinator.BoundPresetState.PresetCatalogIndex;
+		InventorySlotRuntimeData weaponSlot = firstInventory.MainHandEquipment;
+		Assert.That(weaponSlot.IsEmpty, Is.False);
+
+		ItemDefinition attachmentDefinition = null;
+		ItemModificationSlotDescriptor targetDescriptor = default;
+		InventorySlotRuntimeData candidateSlot = default;
+		var descriptors = new List<ItemModificationSlotDescriptor>(8);
+		IReadOnlyList<GameDataCatalog.Entry> itemEntries = m_Catalog.ItemEntries;
+		for (int i = 0; i < itemEntries.Count && attachmentDefinition == null; i++)
+		{
+			GameDataCatalog.Entry entry = itemEntries[i];
+			if (entry == null || !(entry.Asset is ItemDefinition definition) || definition == null)
+				continue;
+
+			InventorySlotRuntimeData candidate = InventorySlotRuntimeData.FromDefinition(definition);
+			if (!ItemModificationUtility.IsAttachmentItem(candidate))
+				continue;
+
+			descriptors.Clear();
+			ItemModificationUtility.BuildSlotDescriptors(weaponSlot.Definition, descriptors);
+			for (int d = 0; d < descriptors.Count; d++)
+			{
+				ItemModificationSlotDescriptor descriptor = descriptors[d];
+				if (ItemModificationUtility.TryGetInstalledItem(descriptor, weaponSlot, out _))
+					continue;
+				if (!ItemModificationUtility.CanAcceptItem(descriptor, weaponSlot, candidate))
+					continue;
+
+				attachmentDefinition = definition;
+				targetDescriptor = descriptor;
+				candidateSlot = candidate;
+				break;
+			}
+		}
+
+		Assert.That(attachmentDefinition, Is.Not.Null, "No compatible attachment found for the unit weapon.");
+		ProfileItemIdentity.EnsureSlot(ref candidateSlot);
+
+		MissionPrepModificationDragContext.BeginAvailable(candidateSlot);
+		bool installedResult = coordinator.TryInstallModificationFromDrag(targetDescriptor, true, -1);
+		MissionPrepModificationDragContext.ResetAfterDrag();
+		Assert.That(installedResult, Is.True);
+		yield return null;
+
+		Assert.That(ItemModificationUtility.TryGetInstalledItem(
+			targetDescriptor,
+			firstInventory.MainHandEquipment,
+			out InventorySlotRuntimeData runtimeInstalled), Is.True);
+		Assert.That(runtimeInstalled.Definition, Is.SameAs(attachmentDefinition));
+
+		UnitWeaponRuntime weaponRuntime = firstInventory.GetComponentInChildren<UnitWeaponRuntime>(true);
+		Assert.That(weaponRuntime, Is.Not.Null);
+		Assert.That(weaponRuntime.RuntimeState, Is.SameAs(firstInventory.MainHandEquipment.InstanceState.WeaponState));
+
+		MissionPrepPresetSnapshot editingSnapshot = coordinator.GetEditingPresetSnapshot();
+		Assert.That(editingSnapshot, Is.Not.Null);
+		Assert.That(ItemModificationUtility.TryGetInstalledItem(
+			targetDescriptor,
+			editingSnapshot.MainHandEquipment,
+			out InventorySlotRuntimeData snapshotInstalled), Is.True);
+		Assert.That(snapshotInstalled.Definition, Is.SameAs(attachmentDefinition));
+
+		bool panelShowsModule = false;
+		InventoryPanelView presetPanel = coordinator.PresetInventoryPanel;
+		Assert.That(presetPanel, Is.Not.Null);
+		for (int i = 0; i < presetPanel.Slots.Count; i++)
+		{
+			InventorySlotView slotView = presetPanel.Slots[i];
+			if (slotView == null || !slotView.HasItem)
+				continue;
+			if (ItemModificationUtility.TryGetInstalledItem(
+				    targetDescriptor,
+				    slotView.Data,
+				    out InventorySlotRuntimeData viewInstalled)
+			    && viewInstalled.Definition == attachmentDefinition)
+			{
+				panelShowsModule = true;
+				break;
+			}
+		}
+
+		Assert.That(panelShowsModule, Is.True, "Inventory panel must repaint installed weapon module.");
+
+		ItemDefinition replacementDefinition = null;
+		InventorySlotRuntimeData replacementSlot = default;
+		for (int i = 0; i < itemEntries.Count && replacementDefinition == null; i++)
+		{
+			GameDataCatalog.Entry entry = itemEntries[i];
+			if (entry == null || !(entry.Asset is ItemDefinition definition) || definition == null || definition == attachmentDefinition)
+				continue;
+
+			InventorySlotRuntimeData candidate = InventorySlotRuntimeData.FromDefinition(definition);
+			if (!ItemModificationUtility.IsAttachmentItem(candidate))
+				continue;
+			if (!ItemModificationUtility.CanAcceptItem(targetDescriptor, weaponSlot, candidate))
+				continue;
+
+			replacementDefinition = definition;
+			replacementSlot = candidate;
+		}
+
+		if (replacementDefinition != null)
+		{
+			ProfileItemIdentity.EnsureSlot(ref replacementSlot);
+			MissionPrepModificationDragContext.BeginAvailable(replacementSlot);
+			bool replacedResult = coordinator.TryInstallModificationFromDrag(targetDescriptor, true, -1);
+			MissionPrepModificationDragContext.ResetAfterDrag();
+			Assert.That(replacedResult, Is.True, "Replacing an installed module must succeed.");
+			yield return null;
+
+			Assert.That(ItemModificationUtility.TryGetInstalledItem(
+				targetDescriptor,
+				firstInventory.MainHandEquipment,
+				out InventorySlotRuntimeData replacedInstalled), Is.True);
+			Assert.That(replacedInstalled.Definition, Is.SameAs(replacementDefinition));
+			Assert.That(replacedInstalled.Definition, Is.Not.SameAs(attachmentDefinition));
+			Assert.That(weaponRuntime.RuntimeState, Is.SameAs(firstInventory.MainHandEquipment.InstanceState.WeaponState));
+			attachmentDefinition = replacementDefinition;
+		}
+
+		EquipmentTemplateDefinition originalTemplate = m_Bridge.Templates[originalPresetIndex];
+		InventorySlotRuntimeData templateWeapon = originalTemplate.MainHand.CreateSlot();
+		Assert.That(ItemModificationUtility.TryGetInstalledItem(targetDescriptor, templateWeapon, out _), Is.False,
+			"Per-unit inventory edits must not rewrite the shared preset template.");
+		Assert.That(secondInventory.MainHandEquipment.ItemInstanceId, Is.EqualTo(secondMainHandId));
+
+		Assert.That(capture.SaveNow(), Is.True);
+		ProfileLoadResult savedResult = service.Storage.Load(service.ActiveProfile.profileId);
+		Assert.That(savedResult.Success, Is.True, savedResult.Error);
+		string firstUnitId = firstUnit.GetComponent<CampUnitIdentity>().UnitId;
+		UnitProfileData savedFirst = savedResult.Profile.units.Find(_data => _data != null && _data.unitId == firstUnitId);
+		Assert.That(savedFirst, Is.Not.Null);
+		var serializer = new ProfileItemStateSerializer(m_Catalog);
+		Assert.That(serializer.TryRestoreSlot(savedFirst.loadout.mainHand, out InventorySlotRuntimeData savedWeapon, true), Is.True);
+		Assert.That(ItemModificationUtility.TryGetInstalledItem(
+			targetDescriptor,
+			savedWeapon,
+			out InventorySlotRuntimeData savedInstalled), Is.True);
+		Assert.That(savedInstalled.Definition, Is.SameAs(attachmentDefinition));
+
+		int targetPresetIndex = (originalPresetIndex + 1) % m_Bridge.Templates.Count;
+		Assert.That(targetPresetIndex, Is.Not.EqualTo(originalPresetIndex));
+		MissionPrepPresetSnapshot targetPresetSnapshot = m_Bridge.SharedPresetStore.GetSnapshot(targetPresetIndex);
+		Assert.That(targetPresetSnapshot, Is.Not.Null);
+		coordinator.SwitchToPreset(targetPresetIndex);
+		yield return null;
+
+		Assert.That(coordinator.BoundPresetState.PresetCatalogIndex, Is.EqualTo(targetPresetIndex));
+		Assert.That(firstInventory.MainHandEquipment.Definition, Is.SameAs(targetPresetSnapshot.MainHandEquipment.Definition));
+		bool targetHadModule = ItemModificationUtility.TryGetInstalledItem(
+			targetDescriptor,
+			targetPresetSnapshot.MainHandEquipment,
+			out InventorySlotRuntimeData targetInstalled);
+		bool resetHasModule = ItemModificationUtility.TryGetInstalledItem(
+			targetDescriptor,
+			firstInventory.MainHandEquipment,
+			out InventorySlotRuntimeData resetInstalled);
+		Assert.That(resetHasModule, Is.EqualTo(targetHadModule));
+		if (targetHadModule)
+			Assert.That(resetInstalled.Definition, Is.SameAs(targetInstalled.Definition));
+		Assert.That(secondInventory.MainHandEquipment.ItemInstanceId, Is.EqualTo(secondMainHandId));
+		screenBindings.SetMissionPrepWindowOpen(false);
+		yield return null;
+	}
+
+	[UnityTest]
+	public IEnumerator EditorToggle_InBaseCamp_KeepsCellsPoseAndCameraStable()
+	{
+		LogAssert.ignoreFailingMessages = true;
+		CampRosterService roster = Object.FindAnyObjectByType<CampRosterService>(FindObjectsInactive.Include);
+		MissionPrepScreenBindings screenBindings = MissionPrepScreenBindings.Instance;
+		MissionPrepSquadSpawner spawner = Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		CampCinematicCameraController camera = Object.FindAnyObjectByType<CampCinematicCameraController>(FindObjectsInactive.Include);
+		Assert.That(roster, Is.Not.Null);
+		Assert.That(screenBindings, Is.Not.Null);
+		Assert.That(spawner, Is.Not.Null);
+		Assert.That(camera, Is.Not.Null);
+
+		GameObject unit = roster.Units[0];
+		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		Assert.That(hands, Is.Not.Null);
+		Assert.That(hands.IsPeacefulNotReady, Is.True);
+
+		screenBindings.SetMissionPrepWindowOpen(true);
+		yield return null;
+		yield return null;
+
+		MissionPrepScreenController screen = Object.FindAnyObjectByType<MissionPrepScreenController>(FindObjectsInactive.Include);
+		Assert.That(screen, Is.Not.Null);
+		screen.SelectUnitForEditing(unit);
+		yield return null;
+		yield return new WaitForSecondsRealtime(1.0f);
+		Assert.That(camera.IsActive, Is.True);
+		Assert.That(camera.Target, Is.SameAs(unit));
+		Assert.That(spawner.UnitCells.Count, Is.GreaterThan(0));
+		EntityId cellEntityId = spawner.UnitCells[0].GetEntityId();
+		Vector3 cellUnitPosition = unit.transform.position;
+
+		Vector3 cameraPosition = camera.transform.position;
+		Quaternion cameraRotation = camera.transform.rotation;
+		WeaponPoseState poseBefore = hands.EffectivePoseState;
+
+		screenBindings.SetMissionPrepWindowOpen(false);
+		yield return new WaitForSecondsRealtime(0.16f);
+		yield return null;
+
+		Assert.That(screenBindings.IsMissionPrepOpen, Is.False);
+		Assert.That(camera.IsActive, Is.False);
+		Assert.That(Vector3.Distance(camera.transform.position, cameraPosition), Is.LessThan(0.05f));
+		Assert.That(Quaternion.Angle(camera.transform.rotation, cameraRotation), Is.LessThan(0.5f));
+		Assert.That(hands.EffectivePoseState, Is.EqualTo(poseBefore));
+		Assert.That(hands.IsPeacefulNotReady, Is.True);
+		Assert.That(spawner.UnitCells.Count, Is.GreaterThan(0));
+		Assert.That(spawner.UnitCells[0].GetEntityId(), Is.EqualTo(cellEntityId));
+
+		screenBindings.SetMissionPrepWindowOpen(true);
+		yield return null;
+		yield return null;
+
+		Assert.That(screenBindings.IsMissionPrepOpen, Is.True);
+		Assert.That(camera.IsActive, Is.True);
+		Assert.That(camera.Target, Is.SameAs(unit));
+		Assert.That(Vector3.Distance(camera.transform.position, cameraPosition), Is.LessThan(0.1f));
+		Assert.That(Quaternion.Angle(camera.transform.rotation, cameraRotation), Is.LessThan(1f));
+		Assert.That(hands.EffectivePoseState, Is.EqualTo(poseBefore));
+		Assert.That(hands.IsPeacefulNotReady, Is.True);
+		Assert.That(spawner.UnitCells.Count, Is.GreaterThan(0));
+		Assert.That(spawner.UnitCells[0].GetEntityId(), Is.EqualTo(cellEntityId));
+		Assert.That(unit.transform.position, Is.EqualTo(cellUnitPosition));
+		screenBindings.SetMissionPrepWindowOpen(false);
+		yield return null;
+	}
+}

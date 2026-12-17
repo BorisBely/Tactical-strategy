@@ -36,6 +36,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 	private MissionPrepUnitPresetState m_BoundPresetState;
 	private CharacterInventory m_BoundInventory;
 	private VehicleController m_BoundVehicle;
+	private MissionPrepPresetSnapshot m_PerUnitEditingSnapshot;
 	private int m_UnitLeadingEquipmentSlotCount = -1;
 	private int m_EditingPresetCatalogIndex;
 	private MissionPrepRuntimePresetRegistry m_RuntimePresetRegistry;
@@ -209,10 +210,129 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 
 	public MissionPrepPresetSnapshot GetEditingPresetSnapshot()
 	{
-		if (m_SharedPresetStore == null)
-			return null;
+		return GetEditingSnapshot();
+	}
 
-		return m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+	private MissionPrepPresetSnapshot GetEditingSnapshot()
+	{
+		if (m_BoundPresetState != null && m_BoundInventory != null)
+		{
+			EnsurePerUnitEditingSnapshot();
+			return m_PerUnitEditingSnapshot;
+		}
+
+		EnsureSharedPresetStore();
+		return m_SharedPresetStore != null
+			? m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex)
+			: null;
+	}
+
+	private void EnsurePerUnitEditingSnapshot()
+	{
+		if (m_BoundPresetState == null || m_BoundInventory == null)
+		{
+			m_PerUnitEditingSnapshot = null;
+			return;
+		}
+
+		if (m_PerUnitEditingSnapshot == null)
+			LoadPerUnitEditingSnapshotFromRuntime();
+	}
+
+	private void LoadPerUnitEditingSnapshotFromRuntime()
+	{
+		if (m_BoundInventory == null)
+		{
+			m_PerUnitEditingSnapshot = null;
+			return;
+		}
+
+		int armorIndex = m_SharedPresetStore != null
+			? m_SharedPresetStore.GetArmorForPreset(m_EditingPresetCatalogIndex)
+			: m_BoundPresetState != null
+				? m_BoundPresetState.ActivePresetArmorIndex
+				: MissionPrepUnitArmorVisualController.LightArmorIndex;
+		int camouflageIndex = m_SharedPresetStore != null
+			? m_SharedPresetStore.GetCamouflageForPreset(m_EditingPresetCatalogIndex)
+			: 0;
+
+		var snapshot = new MissionPrepPresetSnapshot();
+		snapshot.SetFromInventory(m_BoundInventory, armorIndex);
+		snapshot.SetCamouflageIndex(camouflageIndex);
+		m_PerUnitEditingSnapshot = snapshot;
+	}
+
+	private void ApplyEditingSnapshotToBoundRuntime(bool _refreshVisuals = true)
+	{
+		if (m_BoundInventory == null || m_PerUnitEditingSnapshot == null)
+			return;
+
+		m_BoundInventory.ApplySlotStatesInPlace(
+			m_PerUnitEditingSnapshot.MainHandEquipment,
+			m_PerUnitEditingSnapshot.HeadEquipment,
+			m_PerUnitEditingSnapshot.BackEquipment,
+			m_PerUnitEditingSnapshot.BagItems);
+		if (_refreshVisuals)
+			RefreshBoundUnitRuntimeVisuals();
+	}
+
+	private void RefreshBoundUnitRuntimeVisuals()
+	{
+		if (m_BoundInventory == null)
+			return;
+
+		UnitWeaponRuntime weaponRuntime = m_BoundInventory.GetComponentInChildren<UnitWeaponRuntime>(true);
+		if (weaponRuntime != null)
+			weaponRuntime.RefreshFromEquipment();
+		RefreshInventoryBodyDecorations(m_BoundInventory);
+	}
+
+	public void RefreshBoundUnitInventoryFromRuntime()
+	{
+		if (m_BoundPresetState == null || m_BoundInventory == null)
+			return;
+
+		LoadPerUnitEditingSnapshotFromRuntime();
+		RepaintInventoryPanel();
+		RefreshModificationCompatibilityHighlights();
+	}
+
+	private static void MarkProfileDirty()
+	{
+		CampProfileCaptureService capture = FindAnyObjectByType<CampProfileCaptureService>(FindObjectsInactive.Include);
+		if (capture != null)
+			capture.MarkDirty();
+	}
+
+	private MissionPrepPresetSnapshot CloneSnapshot(MissionPrepPresetSnapshot _source)
+	{
+		if (_source == null)
+			return new MissionPrepPresetSnapshot();
+
+		var clone = new MissionPrepPresetSnapshot();
+		clone.SetArmorVisualIndex(_source.ArmorVisualIndex);
+		clone.SetCamouflageIndex(_source.CamouflageIndex);
+		clone.ReplaceInventory(
+			MissionPrepInventoryCopyUtility.CloneSlot(_source.MainHandEquipment),
+			MissionPrepInventoryCopyUtility.CloneSlot(_source.HeadEquipment),
+			MissionPrepInventoryCopyUtility.CloneSlot(_source.BackEquipment),
+			CloneBagSlots(_source.BagItems));
+		return clone;
+	}
+
+	private static List<InventorySlotRuntimeData> CloneBagSlots(IReadOnlyList<InventorySlotRuntimeData> _bag)
+	{
+		var list = new List<InventorySlotRuntimeData>(_bag != null ? _bag.Count : 0);
+		if (_bag == null)
+			return list;
+
+		for (int i = 0; i < _bag.Count; i++)
+		{
+			if (!_bag[i].IsEmpty)
+				list.Add(MissionPrepInventoryCopyUtility.CloneSlot(_bag[i]));
+		}
+
+		return list;
 	}
 
 	public bool IsBoundToVehicle => m_BoundVehicle != null;
@@ -241,23 +361,16 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		EnsureSharedPresetStoreInitialized();
 		RestoreUnitLeadingEquipmentSlotCount();
 
+		m_PerUnitEditingSnapshot = null;
+
 		if (m_BoundPresetState != null)
 		{
 			m_EditingPresetCatalogIndex = ClampPresetCatalogIndex(m_BoundPresetState.PresetCatalogIndex);
-
 			m_BoundPresetState.EnsureSnapshotDefaultsFromCatalog(m_EditingPresetCatalogIndex, m_PresetCatalog);
-			ApplyUnitAssignedPresetToRuntime();
-			SyncBoundUnitInventoryToSnapshotIfEditingSamePreset();
+			LoadPerUnitEditingSnapshotFromRuntime();
 
-			bool needsRepaint = wasVehicleBound
-			                    || previousState == null
-			                    || previousPresetIndex != m_EditingPresetCatalogIndex;
-			if (needsRepaint)
-			{
-				RepaintInventoryPanel();
-				RefreshModificationCompatibilityHighlights();
-			}
-
+			RepaintInventoryPanel();
+			RefreshModificationCompatibilityHighlights();
 			MissionPrepScreenBindings.Instance?.RefreshEquipmentTitle();
 			return;
 		}
@@ -271,6 +384,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		TryUnsubscribeBoundUnitReloadCompletionHandler();
 		m_BoundPresetState = null;
 		m_BoundInventory = null;
+		m_PerUnitEditingSnapshot = null;
 		m_BoundVehicle = _vehicle;
 
 		RememberUnitLeadingEquipmentSlotCount();
@@ -291,6 +405,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		TryUnsubscribeBoundUnitReloadCompletionHandler();
 		m_BoundPresetState = null;
 		m_BoundInventory = null;
+		m_PerUnitEditingSnapshot = null;
 		ClearVehicleBindingInternal();
 		RestoreUnitLeadingEquipmentSlotCount();
 
@@ -346,6 +461,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 	{
 		int clamped = ClampPresetCatalogIndex(_newPresetIndex);
 
+		EnsureSharedPresetStoreInitialized();
 		m_EditingPresetCatalogIndex = clamped;
 		m_SharedPresetStore?.EnsureSnapshotDefaultsFromCatalog(clamped, m_PresetCatalog);
 		ClearModificationUiSelection();
@@ -353,15 +469,12 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (m_BoundPresetState != null)
 		{
 			int presetCount = GetPresetSlotCount();
-			if (m_BoundInventory != null)
-				m_BoundPresetState.ChangeActivePresetIndex(clamped, m_BoundInventory, presetCount);
-			else
-				m_BoundPresetState.SetActivePresetIndex(clamped, presetCount);
-
-			ApplyUnitAssignedPresetToRuntime();
+			m_BoundPresetState.SetActivePresetIndex(clamped, presetCount);
+			ApplyPresetTemplateToBoundUnit(clamped);
 		}
 
 		RepaintInventoryPanel();
+		RefreshModificationCompatibilityHighlights();
 	}
 
 	public void SetActivePresetArmor(int _armorIndex)
@@ -375,7 +488,8 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			: Mathf.Clamp(_armorIndex, 0, MissionPrepUnitArmorVisualController.ArmorVariantCount - 1);
 
 		m_SharedPresetStore.SetArmorForPreset(m_EditingPresetCatalogIndex, clamped);
-		PropagatePresetToAllUnits(m_EditingPresetCatalogIndex, _refreshBoundUnitRuntime: true);
+		UpdateEditingSnapshotVisuals(clamped, null);
+		PropagatePresetVisualsOnly(m_EditingPresetCatalogIndex, clamped, null);
 	}
 
 	public void SetActivePresetCamouflage(int _camouflageIndex)
@@ -389,19 +503,93 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			: UnitCamouflagePatternUtility.ClampIndex(_camouflageIndex);
 
 		m_SharedPresetStore.SetCamouflageForPreset(m_EditingPresetCatalogIndex, clamped);
-		PropagatePresetToAllUnits(m_EditingPresetCatalogIndex, _refreshBoundUnitRuntime: true);
+		UpdateEditingSnapshotVisuals(null, clamped);
+		PropagatePresetVisualsOnly(m_EditingPresetCatalogIndex, null, clamped);
 	}
 
 	public void NotifyInventoryMutated(bool _saveSnapshotFromRuntime = true)
 	{
 		m_HoveredModificationPreviewCandidate = default;
 		m_HoveredWeaponGraphCandidate = default;
+
+		if (m_BoundPresetState != null && m_BoundInventory != null)
+		{
+			EnsurePerUnitEditingSnapshot();
+			ApplyEditingSnapshotToBoundRuntime();
+			CampUnitTemplateState templateState = CampUnitTemplateState.GetOrCreate(m_BoundPresetState.gameObject);
+			if (templateState != null)
+				templateState.SetHasManualOverrides(true);
+			MarkProfileDirty();
+			RepaintInventoryPanel();
+			return;
+		}
+
 		PropagatePresetToAllUnits(
 			m_EditingPresetCatalogIndex,
 			_refreshBoundUnitRuntime: true,
 			_saveSnapshotFromRuntime);
 
 		RepaintInventoryPanel();
+	}
+
+	private void UpdateEditingSnapshotVisuals(int? _armorIndex, int? _camouflageIndex)
+	{
+		if (m_PerUnitEditingSnapshot == null)
+			return;
+
+		if (_armorIndex.HasValue)
+			m_PerUnitEditingSnapshot.SetArmorVisualIndex(_armorIndex.Value);
+		if (_camouflageIndex.HasValue)
+			m_PerUnitEditingSnapshot.SetCamouflageIndex(_camouflageIndex.Value);
+	}
+
+	private void PropagatePresetVisualsOnly(int _presetIndex, int? _armorIndex, int? _camouflageIndex)
+	{
+		EnsureSharedPresetStore();
+		if (m_SharedPresetStore == null)
+			return;
+
+		int armorIndex = _armorIndex ?? m_SharedPresetStore.GetArmorForPreset(_presetIndex);
+		int camouflageIndex = _camouflageIndex ?? m_SharedPresetStore.GetCamouflageForPreset(_presetIndex);
+
+		CampMissionPrepProfileBridge.Active?.UpdatePresetVisualsOnly(_presetIndex, armorIndex, camouflageIndex);
+
+		if (m_BoundPresetState != null
+		    && m_BoundPresetState.PresetCatalogIndex == _presetIndex)
+		{
+			ApplyArmorAndCamouflageToUnit(m_BoundPresetState.gameObject, armorIndex, camouflageIndex);
+		}
+
+		MissionPrepUnitPresetState[] units = FindObjectsByType<MissionPrepUnitPresetState>(FindObjectsInactive.Exclude);
+		for (int i = 0; i < units.Length; i++)
+		{
+			MissionPrepUnitPresetState unit = units[i];
+			if (unit == null || unit.PresetCatalogIndex != _presetIndex)
+				continue;
+			if (m_BoundPresetState != null && unit == m_BoundPresetState)
+				continue;
+
+			ApplyArmorAndCamouflageToUnit(unit.gameObject, armorIndex, camouflageIndex);
+		}
+
+		MarkProfileDirty();
+		RepaintInventoryPanel();
+	}
+
+	private static void ApplyArmorAndCamouflageToUnit(GameObject _unitRoot, int _armorIndex, int _camouflageIndex)
+	{
+		if (_unitRoot == null)
+			return;
+
+		MissionPrepUnitArmorVisualController visual =
+			MissionPrepUnitArmorVisualController.GetOrCreate(_unitRoot, _armorIndex);
+		visual.ApplyArmorVisual(_armorIndex);
+		UnitArmor armor = _unitRoot.GetComponent<UnitArmor>() ?? _unitRoot.AddComponent<UnitArmor>();
+		armor.SetArmorFromPresetIndex(_armorIndex);
+
+		UnitCharacterMaterialAppearance materialAppearance = UnitCharacterMaterialAppearance.GetOrCreate(_unitRoot);
+		if (materialAppearance != null)
+			materialAppearance.SetCamouflageIndex(_camouflageIndex);
 	}
 
 	public void PropagatePresetToAllUnitsWithCatalogIndex(int _presetIndex)
@@ -549,7 +737,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (!IsAvailableEquipmentSlot(_slot))
 			return false;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		InventorySlotRuntimeData clone = MissionPrepInventoryCopyUtility.CloneSlot(_slot.Data);
 		if (clone.IsEmpty || !snapshot.TryAddToBag(clone))
 			return false;
@@ -584,7 +772,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			return false;
 
 		SyncBoundUnitInventoryToSnapshotIfEditingSamePreset();
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		InventorySlotRuntimeData removedMainHand = snapshot.MainHandEquipment;
 		ItemDefinition weaponDefinition = removedMainHand.Definition;
 		ItemInstanceState weaponInstance = removedMainHand.InstanceState;
@@ -611,7 +799,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			return false;
 
 		SyncBoundUnitInventoryToSnapshotIfEditingSamePreset();
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		InventorySlotRuntimeData removedHead = snapshot.HeadEquipment;
 		if (!snapshot.TryUnequipHeadToBag())
 			return false;
@@ -631,7 +819,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			return false;
 
 		SyncBoundUnitInventoryToSnapshotIfEditingSamePreset();
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		InventorySlotRuntimeData removedBack = snapshot.BackEquipment;
 		if (!snapshot.TryUnequipBackToBag())
 			return false;
@@ -651,7 +839,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			return false;
 
 		SyncBoundUnitInventoryToSnapshotIfEditingSamePreset();
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		ItemDefinition weaponDefinition = null;
 		ItemInstanceState weaponInstance = null;
 		if (_bagIndex >= 0 && _bagIndex < snapshot.BagCount &&
@@ -683,7 +871,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			return false;
 
 		SyncBoundUnitInventoryToSnapshotIfEditingSamePreset();
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		if (!snapshot.TryMoveBagItemToHead(_bagIndex))
 			return false;
 
@@ -702,7 +890,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			return false;
 
 		SyncBoundUnitInventoryToSnapshotIfEditingSamePreset();
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		if (!snapshot.TryMoveBagItemToBack(_bagIndex))
 			return false;
 
@@ -724,7 +912,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (!IsAvailableEquipmentSlot(_slot))
 			return false;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		InventorySlotRuntimeData clone = MissionPrepInventoryCopyUtility.CloneSlot(_slot.Data);
 		if (!MissionPrepWeaponEquipUtility.CanEquipToMainHand(clone))
 			return false;
@@ -754,7 +942,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (!IsAvailableEquipmentSlot(_slot))
 			return false;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		InventorySlotRuntimeData clone = MissionPrepInventoryCopyUtility.CloneSlot(_slot.Data);
 		if (!MissionPrepHelmetEquipUtility.CanEquipToHead(clone))
 			return false;
@@ -782,7 +970,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (!IsAvailableEquipmentSlot(_slot))
 			return false;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		InventorySlotRuntimeData clone = MissionPrepInventoryCopyUtility.CloneSlot(_slot.Data);
 		if (!MissionPrepBackpackEquipUtility.CanEquipToBack(clone))
 			return false;
@@ -838,7 +1026,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (m_SharedPresetStore == null)
 			return false;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		if (!snapshot.TryRemoveInventorySlot(
 			    _isMainHandEquipmentSlot,
 			    _isHeadEquipmentSlot,
@@ -963,7 +1151,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (!TryResolveInventoryDropTarget(_slot, out _isMainHandEquipmentSlot, out _isHeadEquipmentSlot, out _isBackEquipmentSlot, out _bagIndex))
 			return false;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		if (_isMainHandEquipmentSlot)
 			return !snapshot.MainHandEquipment.IsEmpty;
 
@@ -1032,7 +1220,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			return false;
 
 		SyncBoundUnitInventoryToSnapshotIfEditingSamePreset();
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		ItemDefinition weaponDefinition = null;
 		ItemInstanceState weaponInstance = null;
 		InventorySlotRuntimeData clickedWeapon = default;
@@ -1131,7 +1319,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (!TryResolveInventoryDropTarget(_slot, out bool isMainHand, out int bagIndex))
 			return false;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		InventorySlotRuntimeData weaponSlot = _slot.Data;
 		if (snapshot.TryGetInventorySlot(isMainHand, bagIndex, out InventorySlotRuntimeData snapshotSlot) &&
 		    !snapshotSlot.IsEmpty)
@@ -1170,7 +1358,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (!TryResolveInventoryDropTarget(_slot, out bool isMainHand, out int bagIndex))
 			return;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		InventorySlotRuntimeData weaponSlot = _slot.Data;
 		if (snapshot.TryGetInventorySlot(isMainHand, bagIndex, out InventorySlotRuntimeData snapshotSlot) &&
 		    !snapshotSlot.IsEmpty)
@@ -1193,7 +1381,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (!TryResolveInventorySlot(_slot, out bool isMainHand, out int bagIndex) || m_SharedPresetStore == null)
 			return RuntimeModifiableWeaponDisplayState.Collapsed;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		if (!snapshot.TryGetInventorySlot(isMainHand, bagIndex, out InventorySlotRuntimeData weaponSlot))
 			weaponSlot = _slot.Data;
 
@@ -1218,7 +1406,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (!m_ModificationUiState.HasSelection || m_SharedPresetStore == null)
 			return false;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		if (!snapshot.TryGetInventorySlot(m_ModificationUiState.IsMainHand, m_ModificationUiState.BagIndex, out _weaponSlot))
 			return false;
 
@@ -1477,7 +1665,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			return false;
 		}
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		if (!TryResolvePresetWeaponSlotForModification(
 			    snapshot,
 			    _weaponIsMainHand,
@@ -1616,7 +1804,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			return false;
 		}
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		if (!TryResolvePresetWeaponSlotForModification(
 			    snapshot,
 			    _weaponIsMainHand,
@@ -1758,7 +1946,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		int preservedExpandedListIndex = m_ExpandedWeaponListIndex;
 		MissionPrepModificationUiState preservedModificationUi = m_ModificationUiState;
 		MissionPrepInlineModificationBuilder.ClearAllRowsImmediate(m_PresetInventoryPanel);
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		m_PresetInventoryPanel.RepaintFromPresetSnapshot(snapshot);
 		EnsurePresetInventoryDragComponents();
 		EnsureModificationClickHandlers();
@@ -1860,10 +2048,15 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (m_RuntimePresetRegistry == null || m_SharedPresetStore == null)
 			return false;
 
+		MissionPrepPresetSnapshot sourceSnapshot = GetEditingSnapshot();
+		MissionPrepPresetSnapshot newSnapshot = CloneSnapshot(sourceSnapshot);
+
 		if (!m_RuntimePresetRegistry.TryCreateUserPreset(_proposedName, m_PresetCatalog, out _newPresetIndex, out _))
 			return false;
 
 		m_SharedPresetStore.AddEmptySnapshot();
+		m_SharedPresetStore.SetSnapshot(_newPresetIndex, newSnapshot);
+		CampMissionPrepProfileBridge.Active?.UpdateUserPresetFromSnapshot(_newPresetIndex, newSnapshot);
 		SwitchToPreset(_newPresetIndex);
 		return true;
 	}
@@ -1888,16 +2081,8 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			return false;
 
 		int clamped = Mathf.Clamp(_presetIndex, 0, GetPresetSlotCount() - 1);
-		if (m_EditingPresetCatalogIndex == clamped)
-		{
-			int fallbackIndex = clamped > 0 ? clamped - 1 : 0;
-			if (fallbackIndex >= clamped)
-				fallbackIndex = Mathf.Min(clamped + 1, GetPresetSlotCount() - 1);
-
-			m_EditingPresetCatalogIndex = fallbackIndex;
-		}
-		else if (m_EditingPresetCatalogIndex > clamped)
-			m_EditingPresetCatalogIndex--;
+		bool boundUnitUsedDeletedPreset = m_BoundPresetState != null
+			&& m_BoundPresetState.PresetCatalogIndex == clamped;
 
 		if (!m_RuntimePresetRegistry.TryDeleteUserPreset(clamped))
 			return false;
@@ -1909,12 +2094,15 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (m_BoundPresetState != null)
 		{
 			int presetCount = GetPresetSlotCount();
-			m_BoundPresetState.AdjustPresetCatalogIndexAfterDeletion(clamped);
-			m_BoundPresetState.SetActivePresetIndex(m_BoundPresetState.PresetCatalogIndex, presetCount);
-			ApplyUnitAssignedPresetToRuntime();
+			m_EditingPresetCatalogIndex = ClampPresetCatalogIndex(m_BoundPresetState.PresetCatalogIndex);
+			m_BoundPresetState.SetActivePresetIndex(m_EditingPresetCatalogIndex, presetCount);
+			if (boundUnitUsedDeletedPreset)
+				ApplyPresetTemplateToBoundUnit(m_EditingPresetCatalogIndex);
 		}
-
-		m_EditingPresetCatalogIndex = ClampPresetCatalogIndex(m_EditingPresetCatalogIndex);
+		else
+		{
+			m_EditingPresetCatalogIndex = ClampPresetCatalogIndex(m_EditingPresetCatalogIndex);
+		}
 
 		RepaintInventoryPanel();
 		RepaintAvailableEquipmentPanel();
@@ -2051,7 +2239,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (m_SharedPresetStore == null || m_BoundInventory == null)
 			return false;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		if (!snapshot.TryGetInventorySlot(_weaponIsMainHand, _weaponBagIndex, out InventorySlotRuntimeData weaponSlot))
 			return false;
 
@@ -2106,7 +2294,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (m_SharedPresetStore == null || m_BoundInventory == null)
 			return false;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		if (!snapshot.TryGetInventorySlot(_weaponIsMainHand, _weaponBagIndex, out InventorySlotRuntimeData weaponSlot))
 			return false;
 
@@ -2209,7 +2397,8 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		MissionPrepModificationUiState preservedModificationUi = m_ModificationUiState;
 		int preservedExpandedListIndex = m_ExpandedWeaponListIndex;
 		SyncBoundUnitInventoryToSnapshot();
-		PropagatePresetToAllUnits(m_EditingPresetCatalogIndex, _refreshBoundUnitRuntime: true, _saveSnapshotFromRuntime: false);
+		RefreshBoundUnitRuntimeVisuals();
+		MarkProfileDirty();
 		StartCoroutine(RepaintInventoryPanelAfterMagazineModificationCompleted(
 			preservedModificationUi,
 			preservedExpandedListIndex));
@@ -2221,7 +2410,8 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		int preservedExpandedListIndex = m_ExpandedWeaponListIndex;
 		WeaponMagazineModificationApplier.ShouldAddUiEjectedMagazineToBag = true;
 		SyncBoundUnitInventoryToSnapshot();
-		PropagatePresetToAllUnits(m_EditingPresetCatalogIndex, _refreshBoundUnitRuntime: true, _saveSnapshotFromRuntime: false);
+		RefreshBoundUnitRuntimeVisuals();
+		MarkProfileDirty();
 		StartCoroutine(RepaintInventoryPanelAfterMagazineModificationCompleted(
 			preservedModificationUi,
 			preservedExpandedListIndex));
@@ -2250,49 +2440,21 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 
 	private bool TryStartEquippedRocketInstallOnAllPresetUnits(int _launcherBagIndex, InventorySlotRuntimeData _rocketFromSource)
 	{
-		if (_rocketFromSource.IsEmpty || _launcherBagIndex < 0)
+		if (_rocketFromSource.IsEmpty || _launcherBagIndex < 0 || m_BoundInventory == null)
 			return false;
 
-		EnsureSharedPresetStore();
-		if (m_SharedPresetStore == null || m_BoundInventory == null)
+		EnsurePerUnitEditingSnapshot();
+		ApplyEditingSnapshotToBoundRuntime();
+		InventorySlotRuntimeData rocket = MissionPrepInventoryCopyUtility.CloneSlot(_rocketFromSource);
+		if (!RocketProjectileModificationApplier.TryStartEquippedRocketInstall(
+			    m_BoundInventory,
+			    _launcherBagIndex,
+			    rocket,
+			    false))
 			return false;
 
-		bool startedAuthoritative = false;
-		MissionPrepUnitPresetState[] units = FindObjectsByType<MissionPrepUnitPresetState>(
-			FindObjectsInactive.Exclude);
-
-		for (int i = 0; i < units.Length; i++)
-		{
-			MissionPrepUnitPresetState unit = units[i];
-			if (unit == null || unit.PresetCatalogIndex != m_EditingPresetCatalogIndex)
-				continue;
-
-			CharacterInventory inventory = unit.GetComponentInChildren<CharacterInventory>(true);
-			if (inventory == null)
-				continue;
-
-			m_SharedPresetStore.ApplyPresetToInventory(m_EditingPresetCatalogIndex, inventory);
-
-			bool isAuthoritative = inventory == m_BoundInventory;
-			bool mirrorAnimationOnly = !isAuthoritative;
-			InventorySlotRuntimeData rocket = MissionPrepInventoryCopyUtility.CloneSlot(_rocketFromSource);
-			if (!RocketProjectileModificationApplier.TryStartEquippedRocketInstall(
-				    inventory,
-				    _launcherBagIndex,
-				    rocket,
-				    mirrorAnimationOnly))
-			{
-				if (isAuthoritative)
-					return false;
-
-				continue;
-			}
-
-			if (isAuthoritative)
-				startedAuthoritative = true;
-		}
-
-		return startedAuthoritative;
+		RefreshBoundUnitRuntimeVisuals();
+		return true;
 	}
 
 	private bool TryStartEquippedMagazineEjectOnAllPresetUnits(bool _addEjectedMagazineToBag)
@@ -2308,46 +2470,19 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		Func<CharacterInventory, bool, InventorySlotRuntimeData, bool> _tryStart,
 		InventorySlotRuntimeData _magazineFromSource)
 	{
-		EnsureSharedPresetStore();
-		if (m_SharedPresetStore == null || m_BoundInventory == null)
+		if (m_BoundInventory == null)
 			return false;
 
-		bool startedAuthoritative = false;
-		MissionPrepUnitPresetState[] units = FindObjectsByType<MissionPrepUnitPresetState>(
-			FindObjectsInactive.Exclude);
+		EnsurePerUnitEditingSnapshot();
+		ApplyEditingSnapshotToBoundRuntime();
+		InventorySlotRuntimeData magazine = _magazineFromSource.IsEmpty
+			? default
+			: MissionPrepInventoryCopyUtility.CloneSlot(_magazineFromSource);
+		if (!_tryStart(m_BoundInventory, false, magazine))
+			return false;
 
-		for (int i = 0; i < units.Length; i++)
-		{
-			MissionPrepUnitPresetState unit = units[i];
-			if (unit == null || unit.PresetCatalogIndex != m_EditingPresetCatalogIndex)
-				continue;
-
-			CharacterInventory inventory = unit.GetComponentInChildren<CharacterInventory>(true);
-			if (inventory == null)
-				continue;
-
-			m_SharedPresetStore.ApplyPresetToInventory(m_EditingPresetCatalogIndex, inventory);
-
-			bool isAuthoritative = inventory == m_BoundInventory;
-			bool mirrorAnimationOnly = !isAuthoritative;
-			InventorySlotRuntimeData magazine = _magazineFromSource.IsEmpty
-				? default
-				: MissionPrepInventoryCopyUtility.CloneSlot(_magazineFromSource);
-
-			if (!_tryStart(inventory, mirrorAnimationOnly, magazine))
-				continue;
-
-			UnitWeaponRuntime weaponRuntime = inventory.GetComponentInChildren<UnitWeaponRuntime>(true);
-			if (weaponRuntime != null)
-				weaponRuntime.RefreshFromEquipment();
-
-			RefreshInventoryBodyDecorations(inventory);
-
-			if (isAuthoritative)
-				startedAuthoritative = true;
-		}
-
-		return startedAuthoritative;
+		RefreshBoundUnitRuntimeVisuals();
+		return true;
 	}
 
 	private static void RefreshInventoryBodyDecorations(CharacterInventory _inventory)
@@ -2374,47 +2509,63 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 
 	private void SyncBoundUnitInventoryToSnapshotIfEditingSamePreset()
 	{
-		if (m_BoundInventory == null || m_SharedPresetStore == null || m_BoundPresetState == null)
+		if (m_BoundInventory == null || m_BoundPresetState == null)
 			return;
 
 		if (m_BoundPresetState.PresetCatalogIndex != m_EditingPresetCatalogIndex)
 			return;
 
-		m_SharedPresetStore.SavePresetFromRuntime(
-			m_EditingPresetCatalogIndex,
-			m_BoundInventory,
-			GetActivePresetArmorIndex());
+		EnsurePerUnitEditingSnapshot();
+		if (m_PerUnitEditingSnapshot == null)
+			return;
+
+		int armorIndex = m_PerUnitEditingSnapshot.ArmorVisualIndex;
+		int camouflageIndex = m_PerUnitEditingSnapshot.CamouflageIndex;
+		m_PerUnitEditingSnapshot.SetFromInventory(m_BoundInventory, armorIndex);
+		m_PerUnitEditingSnapshot.SetCamouflageIndex(camouflageIndex);
 	}
 
-	private void ApplyUnitAssignedPresetToRuntime()
+	private void ApplyPresetTemplateToBoundUnit(int _presetIndex)
 	{
 		if (m_BoundPresetState == null)
 			return;
 
-		if (m_BoundInventory != null)
+		EnsureSharedPresetStore();
+		MissionPrepPresetSnapshot presetSnapshot = m_SharedPresetStore != null
+			? m_SharedPresetStore.GetSnapshot(_presetIndex)
+			: null;
+
+		if (m_BoundInventory != null && presetSnapshot != null)
 		{
-			m_BoundPresetState.ApplyActivePresetToRuntime(m_BoundInventory);
-			UnitWeaponRuntime weaponRuntime = m_BoundInventory.GetComponentInChildren<UnitWeaponRuntime>(true);
-			if (weaponRuntime != null)
-				weaponRuntime.RefreshFromEquipment();
+			m_BoundInventory.ApplySlotStatesInPlace(
+				presetSnapshot.MainHandEquipment,
+				presetSnapshot.HeadEquipment,
+				presetSnapshot.BackEquipment,
+				presetSnapshot.BagItems);
+			RefreshBoundUnitRuntimeVisuals();
 		}
 
-		GameObject unitRoot = m_BoundPresetState.gameObject;
-		int armorIndex = m_BoundPresetState.ActivePresetArmorIndex;
-		MissionPrepUnitArmorVisualController visual = MissionPrepUnitArmorVisualController.GetOrCreate(unitRoot, armorIndex);
-		visual.ApplyArmorVisual(armorIndex);
-		UnitArmor armor = unitRoot.GetComponent<UnitArmor>() ?? unitRoot.AddComponent<UnitArmor>();
-		armor.SetArmorFromPresetIndex(armorIndex);
+		if (presetSnapshot != null)
+		{
+			m_PerUnitEditingSnapshot = new MissionPrepPresetSnapshot();
+			if (m_BoundInventory != null)
+				m_PerUnitEditingSnapshot.SetFromInventory(m_BoundInventory, presetSnapshot.ArmorVisualIndex);
+			else
+				m_PerUnitEditingSnapshot.SetArmorVisualIndex(presetSnapshot.ArmorVisualIndex);
+			m_PerUnitEditingSnapshot.SetCamouflageIndex(presetSnapshot.CamouflageIndex);
 
-		int camouflageIndex = m_SharedPresetStore != null
-			? m_SharedPresetStore.GetCamouflageForPreset(m_BoundPresetState.PresetCatalogIndex)
-			: 0;
-		if (m_PresetCatalog != null)
-			camouflageIndex = m_PresetCatalog.ClampCamouflageIndex(camouflageIndex);
+			int armorIndex = presetSnapshot.ArmorVisualIndex;
+			int camouflageIndex = presetSnapshot.CamouflageIndex;
+			if (m_PresetCatalog != null)
+				camouflageIndex = m_PresetCatalog.ClampCamouflageIndex(camouflageIndex);
+			ApplyArmorAndCamouflageToUnit(m_BoundPresetState.gameObject, armorIndex, camouflageIndex);
+		}
 
-		UnitCharacterMaterialAppearance materialAppearance = UnitCharacterMaterialAppearance.GetOrCreate(unitRoot);
-		if (materialAppearance != null)
-			materialAppearance.SetCamouflageIndex(camouflageIndex);
+		CampUnitTemplateState templateState = CampUnitTemplateState.GetOrCreate(m_BoundPresetState.gameObject);
+		if (templateState != null)
+			templateState.SetHasManualOverrides(false);
+		CampMissionPrepProfileBridge.Active?.AssignTemplateToUnit(m_BoundPresetState.gameObject, _presetIndex);
+		MarkProfileDirty();
 	}
 
 	private bool IsAvailableEquipmentSlot(InventorySlotView _slot)
@@ -2602,7 +2753,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (m_SharedPresetStore == null)
 			return false;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		if (TryGetModificationWeaponSlot(out _weaponSlot))
 			return true;
 
@@ -2737,7 +2888,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (m_PresetInventoryPanel == null || m_SharedPresetStore == null)
 			return;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		IReadOnlyList<InventorySlotView> slots = m_PresetInventoryPanel.Slots;
 		int lead = Mathf.Max(0, m_PresetInventoryPanel.LeadingEquipmentSlotCount);
 
@@ -2989,7 +3140,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 
 		if (m_SharedPresetStore != null)
 		{
-			MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+			MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 			if (snapshot.TryGetInventorySlot(_binding.IsMainHand, _binding.BagIndex, out InventorySlotRuntimeData snapshotData) &&
 			    !snapshotData.IsEmpty)
 			{
@@ -3086,7 +3237,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 	{
 		ItemDefinition weaponDefinition = null;
 		if (m_SharedPresetStore != null &&
-		    m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex)
+		    GetEditingSnapshot()
 			    .TryGetInventorySlot(_isMainHand, _bagIndex, out InventorySlotRuntimeData snapshotWeapon) &&
 		    !snapshotWeapon.IsEmpty)
 			weaponDefinition = snapshotWeapon.Definition;
@@ -3179,7 +3330,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 	{
 		ItemDefinition weaponDefinition = m_KeepExpandedWeaponDefinition;
 		if (m_SharedPresetStore != null &&
-		    m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex)
+		    GetEditingSnapshot()
 			    .TryGetInventorySlot(_isMainHand, _bagIndex, out InventorySlotRuntimeData snapshotWeapon) &&
 		    !snapshotWeapon.IsEmpty)
 			weaponDefinition = snapshotWeapon.Definition;
@@ -3241,7 +3392,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		ItemInstanceState weaponInstance = slot.Data.InstanceState;
 		if (m_SharedPresetStore != null)
 		{
-			MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+			MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 			if (snapshot.TryGetInventorySlot(isMainHand, bagIndex, out InventorySlotRuntimeData snapshotSlot) &&
 			    !snapshotSlot.IsEmpty)
 				weaponInstance = snapshotSlot.InstanceState;
@@ -3259,7 +3410,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (!m_ModificationUiState.HasSelection && m_ExpandedWeaponListIndex < 0)
 			return false;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		if (!snapshot.TryGetInventorySlot(m_ModificationUiState.IsMainHand, m_ModificationUiState.BagIndex, out InventorySlotRuntimeData weaponSlot) ||
 		    weaponSlot.IsEmpty ||
 		    !ItemModificationUtility.IsModifiableWeapon(weaponSlot.Definition))
@@ -3331,7 +3482,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			InventorySlotRuntimeData weaponData = slot.Data;
 			if (m_SharedPresetStore != null)
 			{
-				MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+				MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 				if (snapshot.TryGetInventorySlot(isMainHand, bagIndex, out InventorySlotRuntimeData snapshotSlot) &&
 				    !snapshotSlot.IsEmpty)
 					weaponData = snapshotSlot;
@@ -3414,7 +3565,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (weaponInstance == null && _binding.SlotView != null && _binding.SlotView.HasItem)
 		{
 			if (m_SharedPresetStore != null &&
-			    m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex)
+			    GetEditingSnapshot()
 				    .TryGetInventorySlot(_binding.IsMainHand, _binding.BagIndex, out InventorySlotRuntimeData snapshotSlot) &&
 			    !snapshotSlot.IsEmpty)
 				weaponInstance = snapshotSlot.InstanceState;
@@ -3487,7 +3638,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (m_SharedPresetStore == null)
 			return false;
 
-		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex);
+		MissionPrepPresetSnapshot snapshot = GetEditingSnapshot();
 		if (TryFindSnapshotSlotForExpandedWeaponInSnapshot(
 			    snapshot,
 			    _weaponDefinition,
@@ -3808,7 +3959,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 
 		if (m_SharedPresetStore == null ||
 		    !TryFindWeaponSelectionLocationAfterSlotChange(
-			    m_SharedPresetStore.GetSnapshot(m_EditingPresetCatalogIndex),
+			    GetEditingSnapshot(),
 			    _fromMainHand,
 			    _fromBagIndex,
 			    out bool isMainHand,

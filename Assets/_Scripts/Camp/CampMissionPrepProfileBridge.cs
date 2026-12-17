@@ -261,6 +261,64 @@ public sealed class CampMissionPrepProfileBridge : MonoBehaviour
 			m_LoadoutCoordinator.RepaintInventoryPanel();
 		return true;
 	}
+	public void UpdatePresetVisualsOnly(int _presetIndex, int _armorIndex, int _camouflageIndex)
+	{
+		if (!m_Initialized || m_ProfileService == null)
+			return;
+
+		ProfileSaveData profile = m_ProfileService.ActiveProfile;
+		if (profile == null)
+			return;
+
+		EnsureProfileTemplateSlots(profile, _presetIndex + 1);
+		EnsureRuntimeTemplateSlots(_presetIndex + 1);
+		MissionPrepPresetSnapshot snapshot = m_SharedPresetStore != null
+			? m_SharedPresetStore.GetSnapshot(_presetIndex)
+			: null;
+		ProfileTemplateData updated = BuildProfileTemplateData(profile, _presetIndex, snapshot);
+		updated.armorVisualIndex = _armorIndex;
+		updated.camouflageIndex = _camouflageIndex;
+		profile.templates[_presetIndex] = updated;
+		RebuildRuntimeTemplate(_presetIndex, updated);
+		m_CaptureService?.MarkDirty();
+	}
+
+	public void AssignTemplateToUnit(GameObject _unit, int _presetIndex)
+	{
+		if (!m_Initialized || _unit == null || m_ProfileService == null)
+			return;
+
+		ProfileSaveData profile = m_ProfileService.ActiveProfile;
+		if (profile == null || _presetIndex < 0 || _presetIndex >= m_Templates.Count)
+			return;
+
+		EquipmentTemplateDefinition template = m_Templates[_presetIndex];
+		if (template == null || string.IsNullOrWhiteSpace(template.TemplateId))
+			return;
+
+		CampUnitTemplateState state = CampUnitTemplateState.GetOrCreate(_unit);
+		state.SetTemplateId(template.TemplateId);
+		state.SetHasManualOverrides(false);
+		UpdateProfileUnitTemplateId(_unit, template.TemplateId, profile);
+		m_CaptureService?.MarkDirty();
+	}
+
+	public void UpdateUserPresetFromSnapshot(int _presetIndex, MissionPrepPresetSnapshot _snapshot)
+	{
+		if (!m_Initialized || m_ProfileService == null || _snapshot == null)
+			return;
+
+		ProfileSaveData profile = m_ProfileService.ActiveProfile;
+		if (profile == null || _presetIndex < 0)
+			return;
+
+		EnsureProfileTemplateSlots(profile, _presetIndex + 1);
+		EnsureRuntimeTemplateSlots(_presetIndex + 1);
+		ProfileTemplateData updated = BuildProfileTemplateData(profile, _presetIndex, _snapshot);
+		profile.templates[_presetIndex] = updated;
+		RebuildRuntimeTemplate(_presetIndex, updated);
+		m_CaptureService?.MarkDirty();
+	}
 	#endregion
 
 	#region Initialization
@@ -426,6 +484,7 @@ public sealed class CampMissionPrepProfileBridge : MonoBehaviour
 				continue;
 
 			m_UnitMapper.TryRestore(data, unit);
+			UnitWeaponReadyHandsLayer.ApplyPeacefulNotReadyToHierarchy(unit);
 
 			string templateId = data.templateId;
 			int templateIndex = FindTemplateIndex(templateId);

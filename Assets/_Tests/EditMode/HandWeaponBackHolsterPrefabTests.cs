@@ -63,8 +63,23 @@ public sealed class HandWeaponBackHolsterPrefabTests
 		"RightHandIK",
 	};
 
+	private static readonly string[] c_OriginBodyMeshNames =
+	{
+		"SM_Wep_Mod_A_Body_01",
+		"SM_Wep_Mod_B_Body_01",
+		"SM_Wep_MachineGun_USA_01",
+		"SM_Wep_MachineGun_Bandit_01",
+		"SM_Wep_Rifle_01",
+		"SM_Wep_Preset_B_Sniper_01",
+		"SM_Wep_Sniper_01",
+		"SM_Wep_Shotgun_01",
+		"SM_Wep_RPG_01",
+		"SM_Wep_RocketLauncher_01",
+	};
+
 	private const float c_MaxBackAxisAngleDegrees = 12f;
 	private const float c_MinBarrelAxisLength = 0.2f;
+	private const float c_MaxBackOriginOffsetMeters = 0.03f;
 	#endregion
 
 	#region Tests
@@ -280,6 +295,23 @@ public sealed class HandWeaponBackHolsterPrefabTests
 			visual.localRotation = Quaternion.identity;
 			visual.localScale = Vector3.one;
 
+			Transform body = FindOriginBody(visual);
+			if (body == null)
+			{
+				_issues.Add($"{label}: cannot resolve origin body mesh under Visual.");
+			}
+			else
+			{
+				Vector3 bodyOffset = root.InverseTransformPoint(body.position);
+				if (bodyOffset.magnitude > c_MaxBackOriginOffsetMeters)
+				{
+					_issues.Add(
+						$"{label}: back reset shifts body origin by {bodyOffset.magnitude:F3} m " +
+						$"({bodyOffset.x:F3}, {bodyOffset.y:F3}, {bodyOffset.z:F3}); " +
+						$"max {c_MaxBackOriginOffsetMeters:F2} m.");
+				}
+			}
+
 			Transform muzzle = _entry.IsRocketLauncher
 				? FindDescendant(visual, "Muzzle")
 				: FindDescendant(visual, "MuzzleModuleVisualSocket");
@@ -337,6 +369,18 @@ public sealed class HandWeaponBackHolsterPrefabTests
 		}
 
 		return false;
+	}
+
+	private static Transform FindOriginBody(Transform _visual)
+	{
+		for (int i = 0; i < c_OriginBodyMeshNames.Length; i++)
+		{
+			Transform body = FindDescendant(_visual, c_OriginBodyMeshNames[i]);
+			if (body != null)
+				return body;
+		}
+
+		return null;
 	}
 
 	private static Transform FindDescendant(Transform _root, string _name)
