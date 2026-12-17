@@ -1,7 +1,7 @@
 # Отчёт пакета: документация по приёмке и тирам тестов + git-права (2026-12-17)
 
 **Состояние:** выполнен (только документация/конфигурация; механика тиров — следующий пакет `D-03`).
-**HEAD / baseline:** `git pull --ff-only` `d456edc4..98522df4` (подтянуты фиксы `D-02`/позы и зелёный полный gate `TestResults/gate/20261217-211243`: EditMode 815/815, PlayMode 328/328, skipped 0, `success=true`, см. `_Docs/reports/D02-Fix-Report.md`).
+**HEAD / baseline:** `git pull --ff-only` `d456edc4..98522df4` (подтянуты фиксы `D-02`/позы и зелёный полный gate `TestResults/gate/20261217-211243`: EditMode 815/815, PlayMode 328/328, skipped 0, `success=true`, см. `_Docs/reports/D02-Fix-Report.md`); коммит пакета — `4134b873`.
 **План и пункты контракта:** решения владельца по тирам тестов (2026-12-17): Long — фикстуры + отдельные тесты ≥15 с; EditMode Long не размечается; каденция полного прогона — каждые 5 пакетов/коммитов; `D-02` закрыт владельцем.
 **Изменённые файлы:** `AGENTS.md`, `README.md`, `opencode.json`, `.opencode/rules.md`, `.opencode/agents/reviewer.md`, `.opencode/commands/{gate,start,handoff,audit,review}.md`, `_Docs/process/TestTierPolicy.md` (новый), `_Docs/process/PlanExecutionPolicy.md`, `_Docs/DECISIONS.md` (`ADR-0006`), `_Docs/OPEN_ITEMS.md` (`D-03`, `D-04`, `M-02`), `_Docs/CURRENT_STATE.md`, `_Docs/SESSION_LOG.md`, `_Docs/README.md`, `_Docs/Metrics/README.md`, `_Docs/GLOSSARY.md`, `Tools/check-docs.ps1`, `_Docs/reports/TestTierDocs-Report.md` (этот файл).
 

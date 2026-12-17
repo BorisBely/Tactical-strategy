@@ -1,5 +1,5 @@
 **Обновлено:** 2026-12-17
-**Ветка / HEAD:** `main` / `98522df4` + docs/config пакет (коммит после проверки; изменения: политика тиров/приёмки, правила/команды/ревьюер, `opencode.json` git-права)
+**Ветка / HEAD:** `main` / `4134b873` (docs/config пакет: политика тиров/приёмки, правила/команды/ревьюер, `opencode.json` git-права; предыдущий `98522df4`)
 **Активный план:** документация по приёмке и тирам тестов обновлена (`ADR-0006`, `_Docs/process/TestTierPolicy.md`, DoD/шаблон отчёта/ревьюер/команды, `D-03`/`D-04`/`M-02`); механика тиров (`-Tier` в `Tools/gate.ps1`, карта `Tools/test-tiers.json`, разметка `[Category("Long")]`, пер-тир baseline) — следующий пакет `D-03`. `D-02` закрыт pulled-коммитом `5b682a3c` (+ `98522df4`).
 **Последний полный gate:** 2026-12-17, commit `5b682a3c`, `TestResults/gate/20261217-211243/summary.json` (по `_Docs/reports/D02-Fix-Report.md`): EditMode 815/815, PlayMode 328/328, skipped 0, `success=true`; пакетов после full: 1/5 (текущий docs/config пакет, код/тесты не менялись).
 
