@@ -1,5 +1,5 @@
 **Обновлено:** 2026-12-17
-**Ветка / HEAD:** `main` / `b31b4801` (+ D-02 пакет закоммичен этим пакетом; предыдущие: `f88ba13a`, `df9ae11e`, `219d079d`)
+**Ветка / HEAD:** `main` / `5b682a3c` (пакет `D-02`; предыдущие: `b31b4801`, `f88ba13a`, `df9ae11e`, `219d079d`)
 **Активный план:** `D-02` выполнен и закрыт: правки, точечные прогоны, независимое ревью (`PASS`) и полный зелёный gate `TestResults/gate/20261217-211243/` (EditMode 815/815, PlayMode 328/328, skipped 0, `success=true`). `Q-02` закрыт вариантом C. Проектные планы — `_Docs/plans/Roadmap_2026-12-12.md`, `BaseCamp_Profile_Concept_Plan_2026-12-14.md`, `FreeFly_Camera_Rework_Plan_2026-12-14.md`, `Weapon_Range_Report_System_Plan_2026-12-14.md`.
 
 ## Сделано и доказано
