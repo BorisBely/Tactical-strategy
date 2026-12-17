@@ -1,6 +1,6 @@
 # Политика производительности и оптимизации
 
-**Назначение:** единые правила замеров, оптимизаций и защиты от регрессий для пакетов проекта Tactical Strategy (`My project 001`). Общие правила — `AGENTS.md`; процесс — `_Docs/process/PlanExecutionPolicy.md`; артефакты и команды — `_Docs/Metrics/README.md`; журнал попыток — `_Docs/PERF_LOG.md`.
+**Назначение:** единые правила замеров, оптимизаций и защиты от регрессий для пакетов проекта Tactical Strategy (`My project 001`). Общие правила — `AGENTS.md`; процесс — `_Docs/process/PlanExecutionPolicy.md`; тиры тестов и каденция полного прогона — `_Docs/process/TestTierPolicy.md`; артефакты и команды — `_Docs/Metrics/README.md`; журнал попыток — `_Docs/PERF_LOG.md`.
 
 ---
 

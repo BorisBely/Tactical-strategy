@@ -52,6 +52,7 @@ $requiredFiles = @(
     "_Docs\SESSION_LOG.md",
     "_Docs\ProjectVersions.md",
     "_Docs\process\PlanExecutionPolicy.md",
+    "_Docs\process\TestTierPolicy.md",
     "_Docs\process\PerformancePolicy.md",
     "_Docs\ideas\ideas.md",
     "_Docs\Metrics\README.md",

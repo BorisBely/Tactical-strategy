@@ -47,15 +47,16 @@ opencode.json      конфигурация opencode (Unity MCP, инструк�
 - `_Docs/README.md` — карта документации; `_Docs/CURRENT_STATE.md` — где остановились.
 - `_Docs/DECISIONS.md`, `OPEN_ITEMS.md`, `TROUBLESHOOTING.md`, `PERF_LOG.md`, `SESSION_LOG.md` — живые журналы.
 - `_Docs/process/PlanExecutionPolicy.md` — как планировать и выполнять пакеты без упрощений.
+- `_Docs/process/TestTierPolicy.md` — тиры тестов по стоимости (`quick`/`full`/`targeted`), `Long`, каденция полного прогона и приёмка.
 - `_Docs/process/PerformancePolicy.md` — требования к замерам и оптимизациям.
 - `_Docs/plans/` — активные планы и дорожная карта; `_Docs/plans/archive/` — история.
 - `.opencode/rules.md` — стиль C#/Unity.
 
 ## Проверки
 
-- `Tools/gate.ps1` — полный gate: EditMode → разбор XML → PlayMode последовательно, сводка в `TestResults/gate/<время>/summary.json`.
+- `Tools/gate.ps1` — gate: EditMode → разбор XML → PlayMode последовательно, сводка в `TestResults/gate/<время>/summary.json`; после `D-03` — `-Tier quick|full` и `-Filter` (targeted), правила — `_Docs/process/TestTierPolicy.md`.
 - `Tools/check-docs.ps1` — проверка ссылок, обязательных документов и кодировки.
 - Вручную: `Window → General → Test Runner`.
 - Отчёты прогонов и baseline: `_Docs/Metrics/` (`README.md` внутри), отчёты пакетов: `_Docs/reports/`.
 
-Правило работы: изменение поведения и соответствующее обновление документации/журналов входят в один пакет и один коммит; коммиты — по команде владельца.
+Правило работы: изменение поведения и соответствующее обновление документации/журналов входят в один пакет и один коммит; `git add/commit/pull/push` разрешены без отдельного запроса (см. `AGENTS.md`).
