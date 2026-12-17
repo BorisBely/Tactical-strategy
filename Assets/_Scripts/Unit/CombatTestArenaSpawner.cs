@@ -371,7 +371,7 @@ public sealed class CombatTestArenaSpawner : MonoBehaviour
 		return new UnitSpawnConfig(
 			isPlayer ? UnitTeamId.Player : UnitTeamId.Enemy,
 			loadout,
-			false,
+			true,
 			displayName,
 			armorIndex,
 			camouflageIndex,

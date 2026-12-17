@@ -1036,17 +1036,49 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 
 		hands.SetPoseModeWanted(WeaponPoseMode.HipFire, false);
 		yield return null;
+		int aimStateHash = Animator.StringToHash(
+			"Base Layer.Rifle_Standing." + UnitPoseResolver.StateStandAimIdle);
+		Assert.That(animator.IsInTransition(0), Is.True,
+			"Setting HipFire did not start a base-layer transition to aim idle.");
+		Assert.That(animator.GetNextAnimatorStateInfo(0).fullPathHash, Is.EqualTo(aimStateHash),
+			"Setting HipFire did not target aim idle.");
+
 		hands.ApplySpawnPose(false);
 		yield return null;
 
-		int aimStateHash = Animator.StringToHash(
-			"Base Layer.Rifle_Standing." + UnitPoseResolver.StateStandAimIdle);
+		bool stillTransitioningToAim = animator.IsInTransition(0)
+			&& animator.GetNextAnimatorStateInfo(0).fullPathHash == aimStateHash;
+		Assert.That(stillTransitioningToAim, Is.False,
+			"Armed camp unit kept transitioning to aim idle instead of re-snapping to armed relaxed idle.");
+		Assert.That(AnimatorShowsState(animator, aimStateHash), Is.False,
+			"Armed camp unit still exposes aim idle after the interrupted spawn pose was restored.");
+		Assert.That(
+			animator.GetCurrentAnimatorStateInfo(0).fullPathHash == relaxedStateHash
+			|| (animator.IsInTransition(0) && animator.GetNextAnimatorStateInfo(0).fullPathHash == relaxedStateHash),
+			Is.True,
+			$"Armed camp unit did not return to armed relaxed idle immediately: " +
+			$"current={animator.GetCurrentAnimatorStateInfo(0).fullPathHash}, " +
+			$"next={animator.GetNextAnimatorStateInfo(0).fullPathHash}, " +
+			$"inTransition={animator.IsInTransition(0)}.");
+
 		yield return WaitForAnimatorState(animator, relaxedStateHash, 3f);
 		Assert.That(AnimatorShowsState(animator, aimStateHash), Is.False,
 			"Armed camp unit did not return to armed relaxed idle after an interrupted transition.");
 		Assert.That(AnimatorShowsState(animator, relaxedStateHash), Is.True);
 		Assert.That(hands.IsPeacefulNotReady, Is.True);
 		Assert.That(hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady));
+
+		hands.enabled = false;
+		yield return null;
+		hands.enabled = true;
+		yield return null;
+		Assert.That(hands.IsPeacefulNotReady, Is.True, "Re-enabling the unit must keep peaceful NotReady.");
+		Assert.That(hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.NotReady));
+
+		hands.ApplySpawnPose(true);
+		yield return null;
+		Assert.That(hands.IsPeacefulNotReady, Is.False);
+		Assert.That(hands.EffectivePoseState, Is.EqualTo(WeaponPoseState.HipFire));
 	}
 
 	private static IEnumerator WaitForAnimatorState(Animator _animator, int _stateHash, float _timeoutSeconds)

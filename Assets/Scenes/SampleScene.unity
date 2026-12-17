@@ -31625,7 +31625,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Player-01
     m_ArmorVisualIndex: 1
     m_BodyMeshArchetype: 0
@@ -31660,7 +31660,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: a1f2e3d4c5b6a9789090ab1cd2ef3045, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Player-02
     m_ArmorVisualIndex: 1
     m_BodyMeshArchetype: 0
@@ -31695,7 +31695,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: a1f2e3d4c5b6a9789090ab1cd2ef3045, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Player-03
     m_ArmorVisualIndex: 0
     m_BodyMeshArchetype: 0
@@ -31730,7 +31730,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Player-04
     m_ArmorVisualIndex: 0
     m_BodyMeshArchetype: 0
@@ -31765,7 +31765,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: a1f2e3d4c5b6a9789090ab1cd2ef3045, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Player-05
     m_ArmorVisualIndex: 0
     m_BodyMeshArchetype: 0
@@ -31790,7 +31790,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: a1f2e3d4c5b6a9789090ab1cd2ef3045, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Tune-M249
     m_ArmorVisualIndex: 0
     m_BodyMeshArchetype: 0
@@ -31815,7 +31815,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: 75af1b46b6c58ad459c8feb4df918d44, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Tune-PKM
     m_ArmorVisualIndex: 0
     m_BodyMeshArchetype: 0
@@ -31839,7 +31839,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: 75af1b46b6c58ad459c8feb4df918d44, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Tune-SVD
     m_ArmorVisualIndex: 0
     m_BodyMeshArchetype: 0
@@ -31862,7 +31862,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: 75af1b46b6c58ad459c8feb4df918d44, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Tune-Bolt762x54R
     m_ArmorVisualIndex: 0
     m_BodyMeshArchetype: 0
@@ -31886,7 +31886,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: 4296c5f3353784149b6b54053b55491d, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Tune-Sniper762
     m_ArmorVisualIndex: 0
     m_BodyMeshArchetype: 0
@@ -31909,7 +31909,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: 7d00972b5e51f9940ae45be9ac57a1c0, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Tune-Benelli
     m_ArmorVisualIndex: 0
     m_BodyMeshArchetype: 0
@@ -31946,7 +31946,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Enemy-01
     m_ArmorVisualIndex: 0
     m_BodyMeshArchetype: 2
@@ -31981,7 +31981,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Enemy-02
     m_ArmorVisualIndex: 0
     m_BodyMeshArchetype: 2
@@ -32016,7 +32016,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Enemy-03
     m_ArmorVisualIndex: 0
     m_BodyMeshArchetype: 2
@@ -32051,7 +32051,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Enemy-04
     m_ArmorVisualIndex: 0
     m_BodyMeshArchetype: 2
@@ -32086,7 +32086,7 @@ MonoBehaviour:
       m_AmmoForMagazines: {fileID: 11400000, guid: a33bd9274e8567e4fbeb0a04669fabfa, type: 2}
       m_RoundsPerMagazine: -1
       m_LoadMagazineIntoWeapon: 1
-    m_StartReady: 0
+    m_StartReady: 1
     m_DisplayName: Enemy-05
     m_ArmorVisualIndex: 0
     m_BodyMeshArchetype: 2

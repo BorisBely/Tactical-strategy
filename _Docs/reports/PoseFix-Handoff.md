@@ -40,3 +40,7 @@
 - В `UnitAnimatorWeaponMode` нельзя возвращать матчинг состояния по `shortNameHash`: `Stand_Relaxed_Idle` дублируется в `Locomotion_Unarmed` и `Rifle_Standing`.
 - `UnitWeaponReadyHandsLayer.ApplySpawnPose` применяет позу немедленно (`m_EquippedWeaponPose?.ApplyImmediateFromEquipment()`), чтобы спавн не давал ложный бленд из NotReady в HipFire.
 - Не возвращать `ApplyPeacefulNotReadyToHierarchy` и сценовые вызовы позы.
+
+## Статус после review-fix (2026-12-17)
+
+Пакет `219d079d` прошёл независимое ревью: первый проход `NEEDS_WORK`, после правок — `PASS` (см. `_Docs/reviews/PoseFix-review.md`). Закрыты: контракт `StartReady` (ADR-0004, production-спавнеры и armed-записи `SampleScene`), прерывание перехода при возврате к исходному стейту, аллокации/hot-path (`PoseRoute`, `CrossFadeRequestCount`, idle/alloc-тесты, `PERF_LOG.md`), покрытие resolver и мёртвые поля. Детали, красные/зелёные прогоны и финальный gate — в `_Docs/reports/PoseFix-ReviewFix-Report.md` и `_Docs/CURRENT_STATE.md`.

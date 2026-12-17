@@ -47,3 +47,13 @@
 **Отвергнутая альтернатива:** держать `opencode.json` локальным (настройки не воспроизводятся на другой машине), а стиль кода держать только в `AGENTS.md` (дублирование и риск расхождения).
 **Доказательство:** `opencode.json`, `.gitignore`, `.opencode/rules.md`, `Tools/check-docs.ps1`.
 **Пересмотреть, если:** в `opencode.json` появится машинно-зависимая конфигурация — вынести её в локальный файл/переменные окружения.
+
+## ADR-0004 — `StartReady` задаёт боевую/мирную позу спавна; поза принадлежит юниту
+
+**Статус:** accepted
+**Дата:** 2026-12-17
+**Контекст:** пакет `219d079d` ввёл юнит-владельца позы спавна (`UnitFactionConfigurator` → `UnitWeaponReadyHandsLayer.ApplySpawnPose(UnitSpawnConfig.StartReady)`) и убрал сценовое принуждение `ApplyPeacefulNotReadyToHierarchy`, но не зафиксировал семантику `StartReady` в ADR и не довёл её до боевых спавнеров/сцен: armed-юниты в `CombatTestArenaSpawner`, `EnemyAITestArenaController`, `PerfBenchRunner` и armed-записи `SampleScene` остались с `false`/`0`, тогда как тестовые хелперы перешли на `true`. Ревью `_Docs/reviews/PoseFix-review.md` отметило это как blocker.
+**Решение:** `StartReady` — это стартовая готовность к бою: armed + `StartReady=true` → `HipFire`; armed + `StartReady=false` или без оружия → мирная `NotReady` (relaxed idle, без `WeaponHold`). Боевые спавнеры и тестовые арены передают `true`, боевые armed-записи `SampleScene` имеют `m_StartReady: 1`; лагерь, подготовка миссии, гражданские и невооружённые шаблоны остаются с `false`. Позу по-прежнему применяет только юнит; сценовое принуждение позы не возвращается.
+**Отвергнутая альтернатива:** вернуть `ApplyDefaultEquippedPose` (armed всегда `HipFire`) и оставить `StartReady` только для `EnemyUnitSetup` — тогда лагерь снова требует сценового форсирования `NotReady`, а полю `StartReady` нельзя доверять; либо оставить production на `false` и подгонять только тесты — тесты перестают представлять реальный спавн.
+**Доказательство:** `UnitPoseResolverTests`, `BaseCampLegacyIntegrationPlayModeTests` (armed-юнит лагеря: `NotReady` и relaxed idle), `WeaponEngagementPosePlayModeTests` (armed-спавн с `StartReady=true` → `HipFire`), изменения `CombatTestArenaSpawner.cs`, `EnemyAITestArenaController.cs`, `PerfBenchRunner.cs`, `Assets/Scenes/SampleScene.unity`; подтверждение владельца в сессии 2026-12-17 (команда «делай» по плану с вопросом о контракте).
+**Пересмотреть, если:** понадобится третье состояние спавна (например, `LowReady`) или мирный спавн вооружённых юнитов в боевой сцене станет массовым сценарием.

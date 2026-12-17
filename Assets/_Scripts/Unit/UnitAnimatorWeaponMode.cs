@@ -69,8 +69,10 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 	private string m_TargetQualifiedPath;
 	private int m_TargetQualifiedHash;
 	private int m_TargetLeafHash;
+	private string m_TargetLeafName;
 	private bool m_TargetUseLocomotion;
 	private int m_MissingStateHash;
+	private int m_CrossFadeRequestCount;
 	private RtsUnitMember m_LogMember;
 	private bool m_WasInTransition;
 	private int m_LoggedCurrentHash;
@@ -78,6 +80,11 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 	private string m_PendingXfadeReason;
 	private string m_PendingXfadeTarget;
 	private int m_PendingXfadeFrame = -1;
+	#endregion
+
+	#region Public Properties
+	/// <summary>Diagnostics: number of base-layer crossfades requested (must stay flat in idle).</summary>
+	public int CrossFadeRequestCount => m_CrossFadeRequestCount;
 	#endregion
 
 	#region Public Methods
@@ -111,8 +118,10 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 		m_TargetQualifiedPath = null;
 		m_TargetQualifiedHash = 0;
 		m_TargetLeafHash = 0;
+		m_TargetLeafName = null;
 		m_TargetUseLocomotion = false;
 		m_MissingStateHash = 0;
+		m_CrossFadeRequestCount = 0;
 		m_WasInTransition = false;
 		m_LoggedCurrentHash = 0;
 		m_LoggedNextHash = 0;
@@ -185,13 +194,15 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 				m_TargetQualifiedPath = null;
 				m_TargetQualifiedHash = 0;
 				m_TargetLeafHash = 0;
+				m_TargetLeafName = null;
 				m_TargetUseLocomotion = false;
 				return;
 			}
 
 			m_TargetQualifiedPath = decision.QualifiedPath;
-			m_TargetQualifiedHash = Animator.StringToHash(decision.QualifiedPath);
-			m_TargetLeafHash = Animator.StringToHash(decision.Leaf);
+			m_TargetQualifiedHash = decision.QualifiedPathHash;
+			m_TargetLeafHash = decision.LeafHash;
+			m_TargetLeafName = decision.Leaf;
 			m_TargetUseLocomotion = decision.UseLocomotion;
 			if (string.IsNullOrEmpty(_reason))
 				_reason = "pose";
@@ -225,29 +236,33 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 
 		string reason = _reason ?? "resolve";
 		m_PendingXfadeReason = reason;
-		m_PendingXfadeTarget = LeafName(m_TargetQualifiedPath);
+		m_PendingXfadeTarget = m_TargetLeafName;
 		m_PendingXfadeFrame = Time.frameCount;
-		if (IsCrouchWatchLeaf(currentState.shortNameHash) || IsCrouchWatchLeaf(m_TargetLeafHash))
+		if (m_LogCrouchTransitions
+		    && UnitFacingDebugLog.ShouldLog(m_LogMember)
+		    && (IsCrouchWatchLeaf(currentState.shortNameHash) || IsCrouchWatchLeaf(m_TargetLeafHash)))
 		{
 			LogCrouchXfade(
 				"code",
-				$"reason={reason} {LeafLabel(currentState.shortNameHash)} → {m_PendingXfadeTarget} " +
+				$"reason={reason} {LeafLabel(currentState.shortNameHash)} → {m_TargetLeafName} " +
 				$"dur={Mathf.Max(0.02f, m_WeaponModeCrossFadeSeconds):F2} nrm={normalizedTime:F2}");
 		}
 
+		m_CrossFadeRequestCount++;
 		m_Animator.CrossFadeInFixedTime(m_TargetQualifiedPath, Mathf.Max(0.02f, m_WeaponModeCrossFadeSeconds), 0, normalizedTime);
 	}
 
 	private bool IsAnimatorAtOrTransitioningToTarget(int _targetQualifiedHash)
 	{
-		AnimatorStateInfo current = m_Animator.GetCurrentAnimatorStateInfo(0);
-		if (current.fullPathHash == _targetQualifiedHash)
+		if (m_Animator.IsInTransition(0))
+		{
+			AnimatorStateInfo next = m_Animator.GetNextAnimatorStateInfo(0);
+			if (next.fullPathHash != _targetQualifiedHash)
+				return false;
 			return true;
-		if (!m_Animator.IsInTransition(0))
-			return false;
+		}
 
-		AnimatorStateInfo next = m_Animator.GetNextAnimatorStateInfo(0);
-		return next.fullPathHash == _targetQualifiedHash;
+		return m_Animator.GetCurrentAnimatorStateInfo(0).fullPathHash == _targetQualifiedHash;
 	}
 
 	private LocomotionStance ResolveLocomotionStanceType()
@@ -345,12 +360,6 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 		if (_shortNameHash == s_RifleCrouchIdleReady)
 			return UnitPoseResolver.StateRifleCrouchIdleReady;
 		return $"hash:{_shortNameHash}";
-	}
-
-	private static string LeafName(string _qualified)
-	{
-		int dot = _qualified.LastIndexOf('.');
-		return dot >= 0 ? _qualified.Substring(dot + 1) : _qualified;
 	}
 	#endregion
 }

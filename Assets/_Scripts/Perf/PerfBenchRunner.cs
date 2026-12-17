@@ -282,7 +282,7 @@ public sealed class PerfBenchRunner : MonoBehaviour
 			}
 
 			UnitTeamId team = isTarget || isAiEnemy ? UnitTeamId.Enemy : UnitTeamId.Player;
-			configurator.Configure(new UnitSpawnConfig(team, loadout, false));
+			configurator.Configure(new UnitSpawnConfig(team, loadout, true));
 			configurator.ApplyConfiguration();
 
 			if (isTarget)

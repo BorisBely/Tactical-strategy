@@ -219,7 +219,7 @@ public sealed class EnemyAITestArenaController : MonoBehaviour
 			System.Array.Empty<ItemDefinition>(),
 			System.Array.Empty<ItemDefinition>(),
 			null);
-		configurator.Configure(UnitFactionConfigurator.CreatePlayerConfig(loadout, false, "PlayerTarget"));
+		configurator.Configure(UnitFactionConfigurator.CreatePlayerConfig(loadout, true, "PlayerTarget"));
 		configurator.ApplyConfiguration();
 		configurator.ActivateSpawnedControl();
 
@@ -246,7 +246,7 @@ public sealed class EnemyAITestArenaController : MonoBehaviour
 		UnitFactionConfigurator configurator = unit.GetComponent<UnitFactionConfigurator>();
 		if (configurator == null)
 			configurator = unit.AddComponent<UnitFactionConfigurator>();
-		configurator.Configure(UnitFactionConfigurator.CreateEnemyConfig(BuildEnemyLoadout(), false, unit.name));
+		configurator.Configure(UnitFactionConfigurator.CreateEnemyConfig(BuildEnemyLoadout(), true, unit.name));
 		configurator.ApplyConfiguration();
 		configurator.ActivateSpawnedControl();
 		ApplyRpgLoadedState(unit);
