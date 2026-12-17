@@ -32,7 +32,7 @@
    - `EquipmentTemplateMigrationTests.TemplateLibrary_IdsAreUnique` (`Duplicate template entry id 'head.item.helmet.kevlar_1'`);
    - `SampleSceneSmokeTest.ManualBoltCycle_Crouch_UsesPresentationCrossFades` — timing-flaky: падает на `IsInTransition` после одного `yield return null`; в baseline падал `Tune-Bolt762x54R`, сейчас нестабильно падают оба варианта. Не ослаблять тест без решения владельца.
 3. Прогнать `reviewer` по `219d079d` (особенно `UnitAnimatorWeaponMode`, `UnitWeaponReadyHandsLayer`, `UnitPoseResolver`, diff тестовых хелперов); при необходимости — правки.
-4. WIP владельца по BaseCamp/камере (`Assets/Scenes/BaseCamp.unity`, `CampCinematicCameraController.cs`, `BaseCampSceneBuilder.cs`, `BaseCampSceneTests.cs`, `CampCinematicCameraPlayModeTests.cs`) не тронут и остаётся незакоммиченным — не коммитить/не откатывать без команды владельца.
+4. WIP владельца по BaseCamp/камере (`Assets/Scenes/BaseCamp.unity`, `CampCinematicCameraController.cs`, `BaseCampSceneBuilder.cs`, `BaseCampSceneTests.cs`, `CampCinematicCameraPlayModeTests.cs`) закоммичен отдельным коммитом `a0ca58cc` по команде владельца; не откатывать без его команды.
 
 ## Полезные детали
 

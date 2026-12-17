@@ -1,5 +1,5 @@
 **Обновлено:** 2026-12-17
-**Ветка / HEAD:** `main` / `73ff851f` (код позы — `219d079d`; docs/handoff и процессный контур — `73ff851f`; WIP владельца по BaseCamp/камере — 5 файлов — остаётся незакоммиченным)
+**Ветка / HEAD:** `main` / `a0ca58cc` (код позы — `219d079d`; docs/handoff и процессный контур — `73ff851f`; правила git — `b976d490`; WIP владельца по BaseCamp/камере закоммичен — `a0ca58cc`)
 **Активный план:** пакет «универсальная поза юнита» выполнен по коду (`219d079d`); полный gate после изменений не доведён до конца (PlayMode-прогон прерван по времени). Проектные планы — `_Docs/plans/Roadmap_2026-12-12.md`, `BaseCamp_Profile_Concept_Plan_2026-12-14.md`, `FreeFly_Camera_Rework_Plan_2026-12-14.md`, `Weapon_Range_Report_System_Plan_2026-12-14.md`.
 
 ## Сделано и доказано
@@ -18,7 +18,8 @@
 - Известные падения baseline (`D-02`): EditMode `SoundConfidenceDecay_DoesNotRaiseContactsChanged_UntilEvidenceExpires`, `TemplateLibrary_IdsAreUnique` — не связаны с позой; PlayMode `ManualBoltCycle_Crouch_UsesPresentationCrossFades` — тайминг-флейк (в baseline падал `Tune-Bolt762x54R`, сейчас нестабильно падает на обоих вариантах; HighReady/LowReady в `SquadCombatTests` теперь проходят при helper `StartReady=false`).
 - В `WeaponEngagementPosePlayModeTests`, `FastMoveReadyPlayModeTests`, `AIUnitPlayModeTestKit`, `CombatReactionTimingPlayModeTests`, `CoverTargetabilityTests`, `FacingBoneMatrixDiagnosticsTests`, `FacingContinuityTests`, `RocketLauncherAlignmentPlayModeTests`, `RocketLauncherReloadFirstShotPlayModeTests` тестовые хелперы переведены на `StartReady=true` для боевых юнитов (ассерты не менялись; изменение контракта спавна требует подтверждения/ревью владельца). `SquadCombatTests` helper оставлен `false`.
 - Независимое ревью `reviewer` пакета `219d079d` не запускалось.
-- WIP владельца (5 файлов: `Assets/Scenes/BaseCamp.unity`, `CampCinematicCameraController.cs`, `BaseCampSceneBuilder.cs`, `BaseCampSceneTests.cs`, `CampCinematicCameraPlayModeTests.cs`) не трогался и не закоммичен.
+- WIP владельца по BaseCamp/камере (`Assets/Scenes/BaseCamp.unity`, `CampCinematicCameraController.cs`, `BaseCampSceneBuilder.cs`, `BaseCampSceneTests.cs`, `CampCinematicCameraPlayModeTests.cs`) закоммичен отдельно (`a0ca58cc`) по команде владельца; отдельной проверки/ревью этого WIP не было.
+- Правила git обновлены (`b976d490`): `git add/commit/pull/push` выполняются без запроса подтверждения; разрушительные git-команды по-прежнему требуют одобрения владельца.
 
 ## Следующие 3 шага
 1. Закрыть Unity Editor и запустить полный `powershell -NoProfile -ExecutionPolicy Bypass -File Tools/gate.ps1`; разобрать `summary.json`/XML; ожидаемо остаются только падения `D-02` (2 EditMode + `ManualBoltCycle` PlayMode); зафиксировать новый baseline/отчёт.
