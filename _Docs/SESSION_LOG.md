@@ -1,0 +1,8 @@
+# Журнал сессий и пакетов
+
+> Append-only, одна строка на пакет/сессию. Новые записи добавляются в конец. Кратко: дата — пакет — коммит — результат gate — отчёт/детали.
+
+| Дата | Пакет | Коммит | Gate | Отчёт / примечание |
+|---|---|---|---|---|
+| 2026-12-17 | Внедрение агентского процессного контура из voxel rts: `AGENTS.md`, `README.md`, `opencode.json`, `.opencode/{agents,commands}`, `_Docs/` (журналы, политики, Metrics, ideas, sources), `Tools/gate.ps1`, `Tools/check-docs.ps1`; перенос планов/источников в `_Docs` (ADR-0001..0003) | docs-коммит сессии | `Tools/check-docs.ps1`: OK (58 файлов, 280 ссылок, exit 0); полный `Tools/gate.ps1` `TestResults/gate/20261217-133653`: EditMode 768/766 passed/2 failed/0 skipped, PlayMode 325/322 passed/3 failed/0 skipped, `success=false` (5 исходных падений — `D-02`, не связаны с пакетом; код/сцены/тесты не менялись); фильтрованный smoke исправленного gate: `-EditModeOnly -Filter GroupFormationLayoutTests` — 19/19 passed, exit 0 (`20261217-143355`) | `_Docs/reports/ProcessSetup-Report.md`; baseline XML в `_Docs/Metrics/baseline/`; `D-02`, `M-01` |
+| 2026-12-17 | Универсальная поза юнита: `UnitPoseResolver`, самовосстанавливающийся `UnitAnimatorWeaponMode`, unit-owned `ApplySpawnPose`/`StartReady`, удаление сценового `ApplyPeacefulNotReadyToHierarchy`; тесты resolver + PlayMode-регрессия лагеря | `219d079d` | точечно после финальной правки: EditMode `20261217-191508` 30/30 passed; PlayMode `20261217-191652` 15/15 passed; полный gate не завершён (PlayMode прерван); известные `D-02` остаются | `_Docs/reports/PoseFix-Handoff.md`; `_Docs/CURRENT_STATE.md` |

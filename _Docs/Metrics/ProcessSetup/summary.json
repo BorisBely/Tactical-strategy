@@ -1,0 +1,68 @@
+{
+    "timestamp":  "2026-12-17T14:31:14.9109096+03:00",
+    "projectPath":  "D:\\UnityProjects\\My project 001",
+    "unityPath":  "D:\\Programs\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe",
+    "unityVersion":  "6000.5.7f1",
+    "filter":  "",
+    "baseRef":  "",
+    "outputDir":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261217-133653",
+    "platforms":  {
+                      "editmode":  {
+                                       "platform":  "editmode",
+                                       "ran":  true,
+                                       "command":  "D:\\Programs\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe -batchmode -nographics -projectPath D:\\UnityProjects\\My project 001 -runTests -testPlatform EditMode -testResults D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261217-133653\\editmode.xml -logFile D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261217-133653\\editmode.log",
+                                       "exitCode":  2,
+                                       "xml":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261217-133653\\editmode.xml",
+                                       "log":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261217-133653\\editmode.log",
+                                       "exists":  true,
+                                       "parseError":  "",
+                                       "total":  768,
+                                       "passed":  766,
+                                       "failed":  2,
+                                       "skipped":  0,
+                                       "inconclusive":  0,
+                                       "result":  "Failed(Child)",
+                                       "failedTests":  [
+                                                           "SoundConfidenceDecay_DoesNotRaiseContactsChanged_UntilEvidenceExpires",
+                                                           "TemplateLibrary_IdsAreUnique"
+                                                       ],
+                                       "skippedTests":  [
+
+                                                        ],
+                                       "success":  false,
+                                       "previousTotal":  null
+                                   },
+                      "playmode":  {
+                                       "platform":  "playmode",
+                                       "ran":  true,
+                                       "command":  "D:\\Programs\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe -batchmode -force-d3d11 -projectPath D:\\UnityProjects\\My project 001 -runTests -testPlatform PlayMode -testResults D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261217-133653\\playmode.xml -logFile D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261217-133653\\playmode.log",
+                                       "exitCode":  2,
+                                       "xml":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261217-133653\\playmode.xml",
+                                       "log":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261217-133653\\playmode.log",
+                                       "exists":  true,
+                                       "parseError":  "",
+                                       "total":  325,
+                                       "passed":  322,
+                                       "failed":  3,
+                                       "skipped":  0,
+                                       "inconclusive":  0,
+                                       "result":  "Failed(Child)",
+                                       "failedTests":  [
+                                                           "ManualBoltCycle_Crouch_UsesPresentationCrossFades(\"Tune-Bolt762x54R\")",
+                                                           "HighReady_Idle_DoesNotUseAimLayer",
+                                                           "LowReady_Idle_NoTarget_DoesNotUseAimLayer"
+                                                       ],
+                                       "skippedTests":  [
+
+                                                        ],
+                                       "success":  false,
+                                       "previousTotal":  null
+                                   }
+                  },
+    "changedTestFiles":  [
+
+                         ],
+    "testsDecreased":  false,
+    "previousSummary":  null,
+    "success":  false
+}

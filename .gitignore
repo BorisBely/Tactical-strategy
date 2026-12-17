@@ -93,7 +93,6 @@ __pycache__/
 # Local archives / working copies / tool configs (not project content).
 /Assets.zip
 /WorkingFiles/
-/opencode.json
 /WeaponHoldSetupPending
 /[Aa]ssets/Animations_Used_Sorted/
 /[Aa]ssets/Animations_Used_Sorted.meta
@@ -101,3 +100,4 @@ __pycache__/
 # Local agent temp state and Unity Test Framework output (never commit).
 /.kimi-tmp/
 /TestResults-*.xml
+/TestResults/
