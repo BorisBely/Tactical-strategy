@@ -26,6 +26,7 @@ public sealed class SampleSceneSmokeTest
 	[SetUp]
 	public void SetUp()
 	{
+		Time.timeScale = 1f;
 		m_Errors.Clear();
 		m_TestObjects.Clear();
 		Application.logMessageReceived += OnLog;
@@ -34,6 +35,7 @@ public sealed class SampleSceneSmokeTest
 	[TearDown]
 	public void TearDown()
 	{
+		Time.timeScale = 1f;
 		Application.logMessageReceived -= OnLog;
 		for (int i = 0; i < m_TestObjects.Count; i++)
 			if (m_TestObjects[i] != null)
@@ -110,6 +112,8 @@ public sealed class SampleSceneSmokeTest
 		Assert.That(stance, Is.Not.Null);
 		Assert.That(readyHands, Is.Not.Null);
 		Assert.That(animator, Is.Not.Null);
+		int layer = animator.GetLayerIndex(UnitWeaponReloadController.AimReloadLayerName);
+		Assert.That(layer, Is.GreaterThanOrEqualTo(0));
 		stance.RequestCrouch();
 		readyHands.SetReadyWanted(true, false);
 		yield return WaitUntil(() => stance.CurrentStance == LocomotionStance.Crouch,
@@ -119,16 +123,21 @@ public sealed class SampleSceneSmokeTest
 		PrepareDirectShot(rig);
 		Assert.That(rig.Fire.TryFireSingleShot(), Is.EqualTo(WeaponShotAttemptResult.Success));
 		Assert.That(rig.Reload.IsCyclingBolt, Is.True);
-		int layer = animator.GetLayerIndex(UnitWeaponReloadController.AimReloadLayerName);
-		Assert.That(layer, Is.GreaterThanOrEqualTo(0));
+		Time.timeScale = 0f;
 		yield return null;
+		Time.timeScale = 1f;
 		Assert.That(animator.IsInTransition(layer), Is.True,
-			_displayName + " crouch bolt snapped into its different starting grip without a crossfade");
+			_displayName + " crouch bolt snapped into its different starting grip without a crossfade: " +
+			$"inTransition={animator.IsInTransition(layer)} current={animator.GetCurrentAnimatorStateInfo(layer).shortNameHash} " +
+			$"next={animator.GetNextAnimatorStateInfo(layer).shortNameHash} " +
+			$"transition={animator.GetAnimatorTransitionInfo(layer).duration:F3}");
 
 		yield return WaitUntil(() => !rig.Reload.IsReloadBusy,
 			_displayName + " crouch bolt completion", 10f);
 		Assert.That(rig.Runtime.HasRoundInChamber, Is.True);
+		Time.timeScale = 0f;
 		yield return null;
+		Time.timeScale = 1f;
 		Assert.That(animator.IsInTransition(layer), Is.True,
 			_displayName + " crouch bolt exited without a presentation crossfade: " +
 			$"inTransition={animator.IsInTransition(layer)} current={animator.GetCurrentAnimatorStateInfo(layer).shortNameHash} " +

@@ -55,7 +55,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.ak47.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -1153,7 +1153,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.ak47_1.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -2251,7 +2251,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.ak47mod1.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -3349,7 +3349,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.ak47s.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -4447,7 +4447,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.rpk47.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -5545,7 +5545,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.rpk47mod1.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -6643,7 +6643,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.ak74.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -7741,7 +7741,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.ak74mod1.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -8839,7 +8839,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.ak74u.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -9937,7 +9937,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.ak74umod1.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -11035,7 +11035,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.rpk74.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -12133,7 +12133,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.rpk74mod1.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -13231,7 +13231,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.m4_moda_1.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -14227,7 +14227,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.m4_moda_2.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -15223,7 +15223,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.m16a_moda_1.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -16219,7 +16219,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.m16a4_moda_2.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -17215,7 +17215,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.mk12.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -18211,7 +18211,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.mk18.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -19207,7 +19207,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.m249.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -20067,7 +20067,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.pkm.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -20893,7 +20893,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.svd.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -21855,7 +21855,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.bolt762x54r.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -22817,7 +22817,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.sniper_7_62x51.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0
@@ -23779,7 +23779,7 @@ MonoBehaviour:
         m_RocketLoaded: 0
         m_LoadedRocket: {fileID: 0}
     m_Head:
-      m_TemplateEntryId: head.item.helmet.kevlar_1
+      m_TemplateEntryId: builtin.benelli_m4.head.item.helmet.kevlar_1
       m_Item: {fileID: 11400000, guid: 1bc0a7bd18300e34684838075dec899d, type: 2}
       m_State:
         m_Kind: 0

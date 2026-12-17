@@ -29,8 +29,20 @@ public sealed class DetectionProcessorChangeSemanticsTests
 	[Test]
 	public void SoundConfidenceDecay_DoesNotRaiseContactsChanged_UntilEvidenceExpires()
 	{
+		int contactsChangedCount = 0;
+		m_Detection.ContactsChanged += () => contactsChangedCount++;
+		int revisionBeforeSound = m_Detection.PerceptionRevision;
 		m_Detection.ApplySyntheticSound(m_Target.transform, Vector3.forward, 1f);
+		Assert.That(m_Detection.PerceptionRevision, Is.EqualTo(revisionBeforeSound),
+			"Sound event must be coalesced instead of bumping the revision immediately.");
+		Assert.That(contactsChangedCount, Is.EqualTo(0),
+			"Sound event must not raise ContactsChanged before the maintenance tick.");
+
+		m_Detection.Advance(0f, 0f);
 		int revision = m_Detection.PerceptionRevision;
+		Assert.That(revision, Is.EqualTo(revisionBeforeSound + 1),
+			"Sound-only contact change must be dispatched once by the maintenance tick.");
+		Assert.That(contactsChangedCount, Is.EqualTo(1));
 		Assert.That(m_Detection.TryGetContact(m_Target.transform, out PerceivedContact contact), Is.True);
 		float initialConfidence = contact.SoundConfidence;
 
@@ -39,11 +51,13 @@ public sealed class DetectionProcessorChangeSemanticsTests
 		Assert.That(contact.SoundConfidence, Is.LessThan(initialConfidence));
 		Assert.That(contact.HasSoundEvidence, Is.True);
 		Assert.That(m_Detection.PerceptionRevision, Is.EqualTo(revision));
+		Assert.That(contactsChangedCount, Is.EqualTo(1));
 
 		m_Detection.Advance(2.75f, 3f);
 
 		Assert.That(contact.HasSoundEvidence, Is.False);
 		Assert.That(m_Detection.PerceptionRevision, Is.EqualTo(revision + 1));
+		Assert.That(contactsChangedCount, Is.EqualTo(2));
 	}
 
 	[Test]
