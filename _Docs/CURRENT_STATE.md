@@ -1,5 +1,5 @@
 **Обновлено:** 2026-12-17
-**Ветка / HEAD:** `main` / `d456edc4` (+ незакоммиченный review-fix по пакету `219d079d`; коммитится этим пакетом)
+**Ветка / HEAD:** `main` / `df9ae11e` (review-fix пакета `219d079d`; предыдущие: `d456edc4`, `219d079d`)
 **Активный план:** пакет «универсальная поза юнита» (`219d079d`) и его review-fix закрыты: ревью `PASS`, полный gate `TestResults/gate/20261217-201103/` завершён (EditMode 815/813 — только `D-02`, PlayMode 328/328). Проектные планы — `_Docs/plans/Roadmap_2026-12-12.md`, `BaseCamp_Profile_Concept_Plan_2026-12-14.md`, `FreeFly_Camera_Rework_Plan_2026-12-14.md`, `Weapon_Range_Report_System_Plan_2026-12-14.md`.
 
 ## Сделано и доказано
@@ -20,7 +20,7 @@
 - Старые точечные артефакты `191508`/`191652` из первого handoff в рабочей копии отсутствуют.
 
 ## Следующие 3 шага
-1. Закоммитить и запушить review-fix пакет (только относящиеся к нему файлы; см. `_Docs/reports/PoseFix-ReviewFix-Report.md`).
+1. Пакет review-fix закоммичен (`df9ae11e`) и запушен; при необходимости — переход к `D-02`.
 2. Отдельным пакетом закрыть `D-02`: семантика `PerceptionRevision`/коалесинга звука (`SoundConfidenceDecay...` — тест ждёт немедленного revision-бампа после `ApplySyntheticSound`, а `OnSoundEventsApplied` намеренно коалесит `ContactsChanged` до 4 Гц тика; нужно решение владельца, если это смена контракта), дубль `head.item.helmet.kevlar_1` в `EquipmentTemplateLibrary.asset` (24 одинаковых head-entry id вместо `<templateId>.head.<itemId>`), флейк `ManualBoltCycle_Crouch_UsesPresentationCrossFades` (не ослаблять тест).
 3. После `D-02` — следующий блок `Roadmap_2026-12-12.md` (блок 3 «Юниты в узких местах» или приоритет владельца).
 

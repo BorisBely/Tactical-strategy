@@ -1,7 +1,7 @@
 # Отчёт: закрытие замечаний ревью пакета универсальной позы (`219d079d`)
 
 **Состояние:** выполнен; правки, точечные тесты, повторное ревью (`PASS`) и полный `Tools/gate.ps1` (`TestResults/gate/20261217-201103/`) завершены. Остаются только исходные падения `D-02` (2 EditMode); PlayMode — 328/328.
-**HEAD / baseline:** `d456edc4`; ревьюируемый пакет `219d079d`; `D-02` (5 исходных падений baseline) остаётся открытым.
+**HEAD / baseline:** `d456edc4` на момент ревью; коммит пакета — `df9ae11e`; ревьюируемый пакет `219d079d`; `D-02` (5 исходных падений baseline) остаётся открытым.
 **План и пункты контракта:** `_Docs/reviews/PoseFix-review.md` (первый проход `NEEDS_WORK`), `_Docs/reports/PoseFix-Handoff.md`, ADR-0004 в `_Docs/DECISIONS.md`.
 **Изменённые файлы (рабочее дерево):**
 - `Assets/_Scripts/Unit/CombatTestArenaSpawner.cs`, `Assets/_Scripts/Unit/TestArena/EnemyAITestArenaController.cs`, `Assets/_Scripts/Perf/PerfBenchRunner.cs`, `Assets/Scenes/SampleScene.unity`;
