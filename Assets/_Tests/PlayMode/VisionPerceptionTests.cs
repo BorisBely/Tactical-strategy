@@ -72,6 +72,7 @@ public sealed class VisionPerceptionTests
 	}
 
 	[UnityTest]
+	[Category("Long")]
 	public IEnumerator PeripheralZone_61Degrees_RespectsRangeBoundary()
 	{
 		Camera cam = Camera.main;

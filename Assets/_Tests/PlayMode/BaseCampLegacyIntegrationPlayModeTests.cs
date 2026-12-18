@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
+[Category("Long")]
 public sealed class BaseCampLegacyIntegrationPlayModeTests
 {
 	private const string c_ScenePath = "Assets/Scenes/BaseCamp.unity";

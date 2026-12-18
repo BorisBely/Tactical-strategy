@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 
 [Category("ReactionMeasurement")]
+[Category("Long")]
 public sealed class CombatReactionMeasurementPlayModeTests
 {
 	private const float k_DistanceMeters = 20f;

@@ -12,6 +12,7 @@ using UnityEngine.TestTools;
 /// These cover residual rotation, repeated overrides, moving targets,
 /// arrival settle, deferred route facing and sleep restoration.
 /// </summary>
+[Category("Long")]
 public sealed class FacingContinuityTests
 {
 	private const string k_ArenaPath = "Assets/Scenes/Tests/TestArena.unity";

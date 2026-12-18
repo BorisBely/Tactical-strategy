@@ -71,6 +71,7 @@ public sealed class SquadMoveTests
 	}
 
 	[UnityTest]
+	[Category("Long")]
 	public IEnumerator Squad_IssueGroupMove_AllArrive_WithSpread()
 	{
 		var units = new List<RtsUnitMember>(4);
