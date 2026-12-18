@@ -13,6 +13,7 @@
 | `MissionPrep` | Подготовка миссии: состав/снаряжение перед миссией. |
 | `unplacedItems` | Арсенал неразмещённых предметов профиля. |
 | Восприятие / обнаружение | Зрение, слух, шум, видимость, приоритеты и тайминги обнаружения (`Vision*`, `Detection*`, `Perception*`). |
+| `VisionService` / `VisionLink` | Единый сервис зрения (контракт `_Docs/design/VisionService_Contract_2026-12-18.md`): оркестрация сканов, парная карточка геометрии «наблюдатель–цель», сетки юнитов/динамических препятствий, очередь бюджета и дельта-выдача наблюдений; план — `_Docs/plans/VisionService_Plan_2026-12-18.md`. |
 | Укрытие (cover) | Позиции и поведение за укрытиями: выбор, привязка, пики из-за угла (`AIUnitCover*`, `CoverTargetability*`). |
 | `Facing` / `WeaponHold` | Арбитраж поворота/таргетинга и позы оружия в руках (`Facing*`, `WeaponHold*`). |
 | RTS-камера / fly / камера лагеря | `RtsCameraRig`, `RtsSceneFlyCameraController` (свободный полёт), `CampCinematicCameraController`, `VehicleTempSideCameraFollow`. |
