@@ -35,6 +35,10 @@ public sealed class UnitDisposableLauncherHandler : MonoBehaviour
 		if (_handInstance == null)
 			return null;
 
+		// LOD мог выключить hand-визуал; выброшенная труба должна быть видимой и физически активной.
+		if (!_handInstance.activeSelf)
+			_handInstance.SetActive(true);
+
 		// После выстрела труба пустая — на выброшенном визуале ракета скрыта.
 		RocketLauncherVisualUtility.ApplyLoadedRocketVisual(_handInstance, false);
 

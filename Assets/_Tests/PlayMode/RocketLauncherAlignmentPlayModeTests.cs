@@ -165,6 +165,8 @@ public sealed class RocketLauncherAlignmentPlayModeTests
 			float startedAt = Time.time;
 			Assert.That(controller.TryStartOrderAtPoint(bagIndex, aimPoint, out RocketLauncherOrderDeny deny),
 				Is.True, "disposable order denied: " + deny);
+			Transform discardedRoot = controller.HandLauncherRoot;
+			Assert.That(discardedRoot, Is.Not.Null, "disposable visual was not spawned in hand");
 
 			float maxLauncherRootAngle = 0f;
 			while (result == RocketLauncherOrderResult.None && Time.time - startedAt < 15f)
@@ -179,6 +181,24 @@ public sealed class RocketLauncherAlignmentPlayModeTests
 			Assert.That(result, Is.EqualTo(RocketLauncherOrderResult.Completed), "disposable did not fire");
 			Assert.That(controller.LastFireTime, Is.GreaterThanOrEqualTo(startedAt));
 			Assert.That(controller.HandLauncherRoot, Is.Null, "disposable visual is still held");
+			Assert.That(discardedRoot, Is.Not.Null, "discarded disposable launcher was destroyed");
+			Rigidbody discardedBody = discardedRoot.GetComponent<Rigidbody>();
+			Assert.That(discardedBody, Is.Not.Null, "discarded disposable launcher has no Rigidbody");
+			Assert.That(discardedBody.isKinematic, Is.False, "discarded disposable launcher physics must be active");
+			string[] discardedVisualParts =
+			{
+				"SM_Wep_RocketLauncher_01",
+				"SM_Wep_RocketLauncher_Handle_01",
+				"SM_Wep_RocketLauncher_Handle_02",
+				"polySurface801",
+			};
+			for (int i = 0; i < discardedVisualParts.Length; i++)
+			{
+				Transform part = FindChildRecursive(discardedRoot, discardedVisualParts[i]);
+				Assert.That(part, Is.Not.Null, "Missing discarded disposable visual part: " + discardedVisualParts[i]);
+				Assert.That(part.gameObject.activeInHierarchy, Is.True,
+					$"Discarded disposable visual part '{discardedVisualParts[i]}' is hidden");
+			}
 			Assert.That(maxLauncherRootAngle, Is.LessThan(0.01f),
 				"disposable prefab root must remain identity in the hand");
 			Assert.That(Vector3.Angle(controller.LastMuzzleForward, controller.LastFireDirection),
@@ -216,6 +236,21 @@ public sealed class RocketLauncherAlignmentPlayModeTests
 		state.EnsureRocketLauncherState(slot.Definition);
 		state.RocketLauncherState.SetLoaded(true);
 		_inventory.TrySetBagItemAt(_bagIndex, slot);
+	}
+
+	private static Transform FindChildRecursive(Transform _root, string _name)
+	{
+		if (_root == null)
+			return null;
+
+		Transform[] children = _root.GetComponentsInChildren<Transform>(true);
+		for (int i = 0; i < children.Length; i++)
+		{
+			if (children[i] != null && children[i].name == _name)
+				return children[i];
+		}
+
+		return null;
 	}
 
 	private static T GetPrivate<T>(object _target, string _fieldName) where T : class

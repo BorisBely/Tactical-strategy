@@ -3477,7 +3477,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 						bagIndex,
 						order.TargetPosition,
 						out _)
-					: m_RocketLauncherOrderController.TryStartOrder(bagIndex);
+					: m_RocketLauncherOrderController.TryStartReloadOrder(bagIndex, out _);
 			}
 
 			if (!started)

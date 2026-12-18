@@ -154,11 +154,7 @@ public static class RocketLauncherEquippedIkSetup
 			if (child == null || child == socket)
 				continue;
 
-			string name = child.name;
-			bool isRocketPart =
-				name.IndexOf("Rocket", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-				name.IndexOf("Missile", System.StringComparison.OrdinalIgnoreCase) >= 0;
-			if (!isRocketPart)
+			if (!RocketLauncherVisualUtility.IsRocketPartName(child.name))
 				continue;
 
 			child.SetParent(socket, true);

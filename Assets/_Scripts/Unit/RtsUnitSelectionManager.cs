@@ -2060,10 +2060,27 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			return;
 		}
 
-		// Пустой РПГ-7 заряжается внутри целевого приказа: H → точка → reload → fire.
-		if (primary.NeedsReloadBeforeFirstShot(out bool hasRocketForReload) && !hasRocketForReload)
+		// Пустой РПГ-7: сразу перезарядка, без режима прицеливания и без клика.
+		if (primary.NeedsReloadBeforeFirstShot(out bool hasRocketForReload))
 		{
-			ShowTransientMessage("РПГ-7 пуст: нет ракеты в сумке");
+			if (!hasRocketForReload)
+			{
+				ShowTransientMessage("РПГ-7 пуст: нет ракеты в сумке");
+				return;
+			}
+
+			if (m_IsPreviewingMove)
+				CancelMovePreview();
+			if (m_IsRotateToPointMode)
+				ExitRotateToPointMode();
+
+			if (!primary.TryStartReloadOrder(out RocketLauncherOrderDeny reloadDeny))
+			{
+				ShowTransientMessage(reloadDeny == RocketLauncherOrderDeny.Busy
+					? "Юнит занят"
+					: "Не удалось начать перезарядку гранатомёта");
+			}
+
 			return;
 		}
 
@@ -2463,8 +2480,12 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 				break;
 
 			case RouteInteractionMenuAction.RocketLauncher:
-				BeginRouteRocketPlanningFromMenu(_unit, unitIndex, _segmentIndex, _worldPoint);
+			{
+				int rocketBagIndex = _payload is int bagIndexPayload ? bagIndexPayload : -1;
+				if (!TryQueueRouteRocketReloadOnly(_unit, rocketBagIndex, _segmentIndex, segmentT, _worldPoint))
+					BeginRouteRocketPlanningFromMenu(_unit, unitIndex, _segmentIndex, _worldPoint);
 				break;
+			}
 
 			case RouteInteractionMenuAction.Locomotion:
 				if (_payload is LocomotionRouteOrder locomotionTemplate)
@@ -2532,6 +2553,50 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			m_GrenadeAimMarker.SetThrowController(controller);
 		ShowGrenadeAimMarker();
 		PushAimModeEscapeLayer();
+	}
+
+	private bool TryQueueRouteRocketReloadOnly(
+		RtsUnitMember _unit,
+		int _bagIndex,
+		int _segmentIndex,
+		float _segmentT,
+		Vector3 _worldPoint)
+	{
+		if (_unit == null || _bagIndex < 0)
+			return false;
+
+		CharacterInventory inventory = _unit.CharacterInventory;
+		UnitRocketLauncherOrderController controller = ResolveRocketController(_unit);
+		if (inventory == null || controller == null || _bagIndex >= inventory.BagCount)
+			return false;
+
+		InventorySlotRuntimeData slot = inventory.BagItems[_bagIndex];
+		if (slot.IsEmpty || slot.Definition == null ||
+		    slot.Definition.RocketLauncherType != RocketLauncherType.Rpg7 ||
+		    RocketLauncherVisualUtility.ResolveIsLoaded(slot))
+			return false;
+
+		if (!controller.CanReloadLauncher(_bagIndex))
+		{
+			ShowTransientMessage("РПГ-7 пуст: нет ракеты в сумке");
+			return true;
+		}
+
+		if (m_IsPreviewingMove)
+			CancelMovePreview();
+		if (m_IsRotateToPointMode)
+			ExitRotateToPointMode();
+
+		_unit.AddRocketLauncherOrder(new RocketLauncherRouteOrder
+		{
+			BagIndex = _bagIndex,
+			LauncherInstance = slot.InstanceState,
+			RouteSegmentIndex = _segmentIndex,
+			RouteSegmentT = _segmentT,
+			WaypointPosition = _worldPoint,
+			HasTargetPosition = false
+		});
+		return true;
 	}
 
 	private void BeginRouteRocketPlanningFromMenu(
@@ -9324,12 +9389,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		GUI.backgroundColor = new Color(1f, 0.55f, 0.1f, 0.5f);
 		GUI.Box(new Rect(x, 8f, width, 30f), "ГРАНАТОМЁТ: выбор точки", s_RtsHintsGuiStyle);
 		s_RtsHintsGuiStyle.fontSize = 13;
-		bool needsReload = m_ActiveRocketController != null &&
-		                   m_ActiveRocketController.NeedsReloadBeforeFirstShot(out _);
 		GUI.Box(new Rect(x, 40f, width, 22f),
-			needsReload
-				? "ЛКМ — зарядка (первый клик), затем H → ЛКМ — выстрел  |  ПКМ / F / Esc / H — отмена"
-				: "ЛКМ — выстрел по любой точке  |  ПКМ / F / Esc / H — отмена",
+			"ЛКМ — выстрел по любой точке  |  ПКМ / F / Esc / H — отмена",
 			s_RtsHintsGuiStyle);
 		GUI.backgroundColor = Color.white;
 	}

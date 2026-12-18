@@ -46,7 +46,7 @@ public static class RocketLauncherVisualUtility
 	}
 
 	/// <summary>
-	/// Показывает/скрывает RocketSocket или дочерние меши ракеты (имя содержит Rocket/Missile).
+	/// Показывает/скрывает RocketSocket или дочерние меши ракеты (отдельный токен Rocket/Missile в имени).
 	/// </summary>
 	public static void ApplyLoadedRocketVisual(GameObject _launcherRoot, bool _isLoaded)
 	{
@@ -68,17 +68,18 @@ public static class RocketLauncherVisualUtility
 			if (child == null || child == _launcherRoot.transform)
 				continue;
 
-			string name = child.name;
-			bool isRocketPart =
-				name.IndexOf(c_RocketToken, System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-				name.IndexOf(c_MissileToken, System.StringComparison.OrdinalIgnoreCase) >= 0;
-
-			if (!isRocketPart)
+			if (!IsRocketPartName(child.name))
 				continue;
 
 			if (child.gameObject.activeSelf != _isLoaded)
 				child.gameObject.SetActive(_isLoaded);
 		}
+	}
+
+	public static bool IsRocketPartName(string _name)
+	{
+		return ContainsStandaloneToken(_name, c_RocketToken) ||
+		       ContainsStandaloneToken(_name, c_MissileToken);
 	}
 
 	public static void ApplyLoadedRocketVisual(GameObject _launcherRoot, InventorySlotRuntimeData _slot)
@@ -108,6 +109,32 @@ public static class RocketLauncherVisualUtility
 		}
 
 		return null;
+	}
+	#endregion
+
+	#region Private Methods
+	private static bool ContainsStandaloneToken(string _name, string _token)
+	{
+		if (string.IsNullOrEmpty(_name) || string.IsNullOrEmpty(_token))
+			return false;
+
+		int searchFrom = 0;
+		while (searchFrom <= _name.Length - _token.Length)
+		{
+			int index = _name.IndexOf(_token, searchFrom, System.StringComparison.OrdinalIgnoreCase);
+			if (index < 0)
+				return false;
+
+			int end = index + _token.Length;
+			bool startBoundary = index == 0 || !char.IsLetterOrDigit(_name[index - 1]);
+			bool endBoundary = end >= _name.Length || !char.IsLetterOrDigit(_name[end]);
+			if (startBoundary && endBoundary)
+				return true;
+
+			searchFrom = end;
+		}
+
+		return false;
 	}
 	#endregion
 }

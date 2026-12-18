@@ -26,5 +26,6 @@ public enum RocketLauncherOrderDeny
 	OutOfRange = 4,
 	BallisticsUnreachable = 5,
 	UnsafeBackblast = 6,
-	InvalidPoint = 7
+	InvalidPoint = 7,
+	AlreadyLoaded = 8
 }

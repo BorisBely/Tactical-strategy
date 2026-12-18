@@ -426,6 +426,80 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		return TryStartOrderInternal(slot, _bagIndex, false, Vector3.zero, null, Vector3.zero);
 	}
 
+	public bool TryStartReloadOrder(out RocketLauncherOrderDeny _reason)
+	{
+		if (!TryFindBestLauncher(out _, out int bagIndex))
+		{
+			_reason = RocketLauncherOrderDeny.NoLauncher;
+			return false;
+		}
+
+		return TryStartReloadOrder(bagIndex, out _reason);
+	}
+
+	/// <summary>
+	/// Немедленная перезарядка РПГ-7 без прицеливания и без выстрела.
+	/// </summary>
+	public bool TryStartReloadOrder(int _bagIndex, out RocketLauncherOrderDeny _reason)
+	{
+		_reason = RocketLauncherOrderDeny.None;
+		if (m_Phase != RocketLauncherOrderPhase.None)
+		{
+			_reason = RocketLauncherOrderDeny.Busy;
+			return false;
+		}
+
+		if (m_BusyState != null && m_BusyState.IsBusy)
+		{
+			_reason = RocketLauncherOrderDeny.Busy;
+			return false;
+		}
+
+		ResolveReferences();
+		if (m_Inventory == null || _bagIndex < 0 || _bagIndex >= m_Inventory.BagCount)
+		{
+			_reason = RocketLauncherOrderDeny.NoLauncher;
+			return false;
+		}
+
+		InventorySlotRuntimeData slot = m_Inventory.BagItems[_bagIndex];
+		if (!IsUsableLauncher(slot) || slot.Definition.RocketLauncherType != RocketLauncherType.Rpg7)
+		{
+			_reason = RocketLauncherOrderDeny.NoLauncher;
+			return false;
+		}
+
+		if (IsLauncherLoaded(slot))
+		{
+			_reason = RocketLauncherOrderDeny.AlreadyLoaded;
+			return false;
+		}
+
+		if (m_RpgHandler == null || !m_RpgHandler.HasRocketInBag(m_Inventory, slot.Definition))
+		{
+			_reason = RocketLauncherOrderDeny.NoRocket;
+			return false;
+		}
+
+		return TryStartOrderInternal(slot, _bagIndex, false, Vector3.zero, null, Vector3.zero, true);
+	}
+
+	public bool CanReloadLauncher(int _bagIndex)
+	{
+		ResolveReferences();
+		if (m_Inventory == null || _bagIndex < 0 || _bagIndex >= m_Inventory.BagCount)
+			return false;
+
+		InventorySlotRuntimeData slot = m_Inventory.BagItems[_bagIndex];
+		if (!IsUsableLauncher(slot) || slot.Definition.RocketLauncherType != RocketLauncherType.Rpg7)
+			return false;
+
+		if (IsLauncherLoaded(slot))
+			return false;
+
+		return m_RpgHandler != null && m_RpgHandler.HasRocketInBag(m_Inventory, slot.Definition);
+	}
+
 	public bool TryStartOrderAtPoint(
 		int _bagIndex,
 		Vector3 _aimPoint,
@@ -927,7 +1001,8 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		Vector3 _aimPoint,
 		Transform _target,
 		Vector3 _targetVelocity,
-		bool _manualPointOrder = false)
+		bool _manualPointOrder = false,
+		bool _forceReloadOnly = false)
 	{
 		ResolveReferences();
 		m_ActiveSlot = _slot;
@@ -961,11 +1036,12 @@ public sealed class UnitRocketLauncherOrderController : MonoBehaviour
 		HideMainWeapon();
 
 		bool needsReload =
-			!m_DebugHoldBeforeFire &&
-			m_ActiveDefinition != null &&
-			m_ActiveDefinition.RocketLauncherType == RocketLauncherType.Rpg7 &&
-			m_RpgHandler != null &&
-			m_RpgHandler.ShouldReload(m_ActiveSlot, m_Inventory);
+			_forceReloadOnly ||
+			(!m_DebugHoldBeforeFire &&
+			 m_ActiveDefinition != null &&
+			 m_ActiveDefinition.RocketLauncherType == RocketLauncherType.Rpg7 &&
+			 m_RpgHandler != null &&
+			 m_RpgHandler.ShouldReload(m_ActiveSlot, m_Inventory));
 
 		if (m_BusyState != null)
 			m_BusyState.SetReasonActive(UnitBusyState.BusyReason.RocketLauncher, true);
