@@ -47,7 +47,16 @@
         "Assets/_Scripts/VisualLod/**",
         "Assets/_Scripts/Localization/**",
         "Assets/_Scripts/ShootingRange/**",
-        "Assets/_Scripts/Debug/**"
+        "Assets/_Scripts/Debug/**",
+        "Assets/_Scripts/*.cs",
+        "Assets/_Scripts/Editor/**",
+        "Assets/Animations/**",
+        "Assets/Prefabs/**",
+        "Assets/Models/**",
+        "Assets/Audio/**",
+        "Assets/SFX/**",
+        "Assets/Materials/**",
+        "Assets/Settings/**"
       ],
       "longTests": [
         "FacingBoneMatrixDiagnosticsTests",

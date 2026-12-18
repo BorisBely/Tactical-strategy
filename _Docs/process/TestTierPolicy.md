@@ -1,6 +1,6 @@
 # Политика тиров тестов и приёмки (стоимость запуска)
 
-**Статус:** принято 2026-12-17 (`ADR-0006`); документация и правила приёмки обновлены. Механика тиров (`-Tier` в `Tools/gate.ps1`, карта областей, разметка `[Category("Long")]`, пер-тир baseline и проверки) внедряется отдельным пакетом `D-03` в `_Docs/OPEN_ITEMS.md`. До завершения `D-03` действует полный `Tools/gate.ps1`.
+**Статус:** принято 2026-12-17 (`ADR-0006`); механика тиров внедрена 2026-12-18 (`D-03`): `Tools/gate.ps1 -Tier quick|full` и `-Filter` (targeted), `Tools/test-tiers.json` (карта областей/областей→Long и пер-тир baseline/expected counts), разметка `[Category("Long")]` по §2, авто-targeted Long по изменённым путям/тестам, `tierIntegrity`/`lastFullGate`/каденция в `summary.json`. Доказательства — `_Docs/reports/D03-TestTiers-Report.md`, `TestResults/gate/20261218-103921` (quick), `20261218-110031` (full), `20261218-115551` (quick + авто-targeted Long), `20261218-131030` (второй подряд quick) и `_Docs/Metrics/D-03/`; полный `Tools/gate.ps1` (`-Tier full`, default) остаётся каноническим.
 
 **Назначение:** управлять частотой прогона тестов по стоимости запуска, не пропуская и не ослабляя проверки. Дешёвые и широкие тесты идут часто, тяжёлые — по каденции и триггерам; тест не пропускается (`[Ignore]`/skip запрещены), меняется только расписание.
 
@@ -28,11 +28,11 @@
 Замер по baseline `TestResults/gate/20261217-133653` (PlayMode: 325 тестов, 3029 с тестов, полный прогон ~54–55 мин; EditMode: 768 тестов, 14 с тестов при ~1 мин старта Unity):
 
 - 4 фикстуры из 38 (10.5%) дают ~72% времени PlayMode; явные диагностические/measurement-фикстуры — ещё ~1%; 8 отдельных тестов ≥15 с — ещё ~5%.
-- **PlayMode Long (fixture-level `[Category("Long")]`):** `FacingBoneMatrixDiagnosticsTests`, `FacingContinuityTests`, `MissionPrepSquadBoardPlayModeTests`, `BaseCampLegacyIntegrationPlayModeTests`, `CombatReactionMeasurementPlayModeTests`, `RocketLauncherAnimationDiagnosticsPlayModeTests`.
+- **PlayMode Long (fixture-level `[Category("Long")]`):** `FacingBoneMatrixDiagnosticsTests`, `FacingContinuityTests`, `MissionPrepSquadBoardPlayModeTests`, `BaseCampLegacyIntegrationPlayModeTests`, `CombatReactionMeasurementPlayModeTests`, `RocketLauncherAnimationDiagnosticsPlayModeTests`, `SquadHudPerfPlayModeTests` (добавлена в `HUD-01`: замер 37–90 с > 15 с).
 - **PlayMode Long (test-level, отдельные тесты ≥15 с вне этих фикстур):** `SampleSceneSmokeTest.SampleScene_Runs300Frames_WithoutErrors`, `RoutePlanHoldTests.PlannedRoute_WaitsAtStart_ThenReleasesByWaitGroups`, `SquadMoveTests.Squad_IssueGroupMove_AllArrive_WithSpread`, `FastMoveReadyPlayModeTests.InterruptThenNewFast_TakesFreshHipFireSnapshot`, `CampRosterPlayModeTests.PresetScreen_ShowsRosterAndTemplates_AndAppliesTemplate`, `AIUnitImmediateThreatPlayModeTests.ClearWindow_RemovesThreatImmediately`, `GroupFormationPlayModeTests.Wall_GroupReachesTargetAndStaysOnNavMesh`, `VisionPerceptionTests.PeripheralZone_61Degrees_RespectsRangeBoundary`.
 - **Исключение по параметризации:** `SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain` остаётся quick целиком (не дробим параметризованные кейсы; fire-regression guard остаётся в быстром контуре).
 - **EditMode:** `Long` не размечается, quick EditMode = full. Причина: экономия ~8–9 с тестов не оправдывает потерю быстрых guard-тестов и оверхед старта Unity; пересмотреть при росте EditMode.
-- Ориентир после разметки: quick PlayMode ~183 теста / ~660 с тестов (~14–15 мин с оверхедом), Long ~143 теста (~78% времени), ускорение ~3.5–4× относительно full. Точные числа фиксируются после свежего full-прогона и обновления пер-тир baseline в рамках `D-03`.
+- Фактические counts после `D-03` (`Tools/test-tiers.json` → `expectedCounts`, проверено `tierIntegrity`): full EditMode 815 / PlayMode 340; quick EditMode 815 / PlayMode 196; Long EditMode 0 / PlayMode 144 (7 фикстур + 8 тестов); `quick(196)+long(144)==full(340)`. Замеры (PlayMode-время тестов; `testsDurationSeconds` включает EditMode): quick `20261218-103921` — PlayMode 683.9 с (всего 699.1 с), `115551` — PlayMode 560.4 с + авто-targeted Long 2/2 за 24.0 с (всего 606.7 с), `131030` — PlayMode 630.4 с (всего 655.4 с; ~14–15 мин с оверхедом); full `20261218-110031` — PlayMode 2830.9 с (~50 мин с оверхедом; всего 2844.6 с). Ускорение quick относительно full по времени тестов ~4×. Попутно подтверждено отсутствие ложного `testsDecreased`: второй quick `20261218-131030` сравнивался с предыдущим quick `20261218-115551` (196=196), а не с full.
 - Новые фикстуры/тесты после 2026-12-17 (например, `UnitAnimatorWeaponModePerformanceTests`) остаются quick, пока замер не покажет превышение порога; микро-перф под порогом в Long не переводится.
 
 ---
@@ -51,17 +51,18 @@
 | Конец этапа / каждые 5 пакетов / перед приёмкой | `full` |
 | Флак-тест | отдельный карантин `D-`, не маскировать tier-ом |
 
-До завершения `D-03` используется полный `Tools/gate.ps1` и `-Filter` для точечных прогонов; запрещено имитировать quick, помечая падающие/флакующие тесты `Long` или пропуская их.
+После внедрения `D-03` (2026-12-18) применяются правила §3; запрещено имитировать quick, помечая падающие/флакующие тесты `Long` или пропуская их. Полный `Tools/gate.ps1` (`-Tier full`, default) остаётся каноническим.
 
 ---
 
-## 4. Механика раннера (целевая, `D-03`)
+## 4. Механика раннера (внедрена `D-03`)
 
 - `Tools/gate.ps1 -Tier quick|full` (default `full`); `-Filter` — targeted без исключения Long; quick передаёт тест-раннеру `-testCategory "!Long"`.
 - Автозащита quick: изменённые пути (`git diff HEAD`, untracked, `BaseRef..HEAD`) сверяются с картой `Tools/test-tiers.json`; изменённые/новые Long-тесты определяются по файлу/классу/атрибуту. При необходимости выполняется отдельный targeted-проход; в summary — причина, список тестов и результат.
 - `summary.json` содержит: `tier`, `excludedCategory`, `total/passed/failed/skipped`, `durationSeconds`, `changedFiles`, `changedTestFiles`, `filter`, `lastFullGate`, `tierIntegrity` (`quick + long == full`), `testsDecreased` (только тот же tier/filter), топ медленных неразмеченных тестов.
 - Защита от ошибок: `total > 0`, `skipped == 0`, `failed == 0`, `quick_count + long_count == full_count`; для quick — свой baseline/предыдущий quick-summary; для full — полный baseline.
-- Карта областей покрывает `Assets/_Scripts`, `Assets/Scenes`, `Assets/GameData` и связанные ассеты; изменение списка `Long` и карты — только через ревью/владельца. Валидация карты и ссылок на фикстуры выполняется при запуске gate.
+- Карта областей покрывает `Assets/_Scripts`, `Assets/Scenes`, `Assets/GameData` и связанные ассеты (`Assets/Animations`, `Assets/Prefabs`, `Assets/Models`, `Assets/Audio`, `Assets/SFX`, `Assets/Materials`, `Assets/Settings`, `Assets/Resources`, `Assets/_Scripts/Editor`, корневые `Assets/_Scripts/*.cs`); изменение списка `Long` и карты — только через ревью/владельца. Валидация карты и ссылок на фикстуры выполняется при запуске gate. `maxUnmarkedTestSeconds=15` — информационный порог: gate пишет `platforms.*.unmarkedOverThreshold` и корневой `unmarkedOverThreshold` (не-Long тесты ≥ порога) для аудита/`M-02`, но не блокирует запуск и не переводит тесты в Long автоматически; решение о разметке — через ревью/владельца. Периферийные ассеты `Assets/PolygonMilitary/**`, `Assets/_Data/**`, `Assets/TextMesh Pro/**` осознанно не входят в карту областей (не защищаются Long-фикстурами проекта); при появлении таких Long-тестов карта обновляется через ревью/владельца.
+- Частичные прогоны (`-EditModeOnly`/`-PlayModeOnly`) помечаются `summary.partial=true`: для них `tierIntegrity.applicable=false`/`verified=false`, `success=false` (кроме targeted `-Filter`), `lastFullGate`/каденция не обновляются, а частичные summary не выбираются как `previousSummary`/`lastFullGate`.
 - Каденция: summary фиксирует `lastFullGate` (дата, коммит, артефакт), `commitsSinceLastFull`/`fullGateDue` (порог 5); ревьюер и `/audit` проверяют непросроченность.
 
 ---
@@ -82,6 +83,6 @@
 
 ## 6. Внедрение и пилот (через `D-03` / `M-02`)
 
-1. `D-03`: раннер `-Tier quick|full`, `Tools/test-tiers.json`, разметка `[Category("Long")]` по §2, пер-тир baseline, обновление проверок, полный прогон (counts не изменились), quick (ожидаемые counts/время), два быстрых quick подряд без ложного `testsDecreased`, targeted Long, проверка автозащиты.
-2. `M-02`: пилот на 2–3 пакетах — замерить экономию, просрочку full, срабатывания карты; через 3–5 пакетов — аудит.
-3. Основание решений: `ADR-0006` в `_Docs/DECISIONS.md`, `_Docs/OPEN_ITEMS.md` (`D-03`, `M-02`), `_Docs/process/PlanExecutionPolicy.md` (DoD и шаблон отчёта).
+1. `D-03` — **выполнен 2026-12-18**: раннер `-Tier quick|full`/`-Filter`, `Tools/test-tiers.json`, разметка `[Category("Long")]` по §2 (7 фикстур + 8 тестов PlayMode, EditMode без Long), пер-тир baseline/expected counts (full 815/340, quick 815/196, long 0/144), `summary.json` с `tier/excludedCategory/durationSeconds/changedFiles/lastFullGate/commitsSinceLastFull/fullGateDue/tierIntegrity/autoTargeted/slowestUnmarkedTests`, валидация карты, автозащита quick (карта + изменённые Long-тесты → отдельный targeted-проход). Доказательства: full `20261218-110031` (EditMode 815/815; PlayMode 340/338/2 — `D-06`; counts те же), quick `20261218-103921` (815/196), quick+авто-targeted `20261218-115551` (main 196, targeted Long `CombatReactionMeasurementPlayModeTests` 2/2), второй подряд quick `20261218-131030` (196; `testsDecreased=false`, сравнение с предыдущим quick), `_Docs/Metrics/D-03/`, `_Docs/reports/D03-TestTiers-Report.md`; ревью `_Docs/reviews/D03-review.md` (первый проход `NEEDS_WORK`, findings закрыты, повторный проход `PASS`).
+2. `M-02`: пилот на 2–3 пакетах — замерить экономию, просрочку full, срабатывания карты; через 3–5 пакетов — аудит (`D-04`).
+3. Основание решений: `ADR-0006` в `_Docs/DECISIONS.md`, `_Docs/OPEN_ITEMS.md` (`D-03` closed, `D-04`/`M-02` open), `_Docs/process/PlanExecutionPolicy.md` (DoD и шаблон отчёта).

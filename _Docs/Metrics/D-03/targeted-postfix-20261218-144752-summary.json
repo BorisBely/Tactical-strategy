@@ -1,0 +1,185 @@
+{
+    "timestamp":  "2026-12-18T14:47:52.5894045+03:00",
+    "tier":  "targeted",
+    "requestedTier":  "full",
+    "partial":  true,
+    "excludedCategory":  "",
+    "projectPath":  "D:\\UnityProjects\\My project 001",
+    "unityPath":  "D:\\Programs\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe",
+    "unityVersion":  "6000.5.7f1",
+    "headCommit":  "83399ed2",
+    "dirty":  true,
+    "filter":  "SquadCombatOverlayPlayModeTests.Overlay_CardUsesCompactLayout",
+    "baseRef":  "",
+    "changedFiles":  [
+                         ".opencode/agents/reviewer.md",
+                         ".opencode/commands/gate.md",
+                         "_Docs/CURRENT_STATE.md",
+                         "_Docs/Metrics/D-03/autotargeted-20261218-115551.xml",
+                         "_Docs/Metrics/D-03/full-20261218-110031-summary.json",
+                         "_Docs/Metrics/D-03/map-validation-negative.txt",
+                         "_Docs/Metrics/D-03/partial-editmode-full-20261218-134416-summary.json",
+                         "_Docs/Metrics/D-03/partial-editmode-quick-assetprobe-20261218-134521-summary.json",
+                         "_Docs/Metrics/D-03/partial-playmode-full-20261218-135736-summary.json",
+                         "_Docs/Metrics/D-03/partial-playmode-quick-20261218-134625-summary.json",
+                         "_Docs/Metrics/D-03/quick-20261218-103921-summary.json",
+                         "_Docs/Metrics/D-03/quick-20261218-131030-summary.json",
+                         "_Docs/Metrics/D-03/quick-autotargeted-20261218-115551-summary.json",
+                         "_Docs/Metrics/README.md",
+                         "_Docs/Metrics/tiers/last-full-gate.json",
+                         "_Docs/OPEN_ITEMS.md",
+                         "_Docs/process/TestTierPolicy.md",
+                         "_Docs/reports/D03-TestTiers-Report.md",
+                         "_Docs/reviews/D03-review.md",
+                         "_Docs/SESSION_LOG.md",
+                         "AGENTS.md",
+                         "README.md",
+                         "Tools/_tmp_atp_2024_mirror.pdf",
+                         "Tools/_tmp_atp_matches.txt",
+                         "Tools/_tmp_m249_matches.txt",
+                         "Tools/_tmp_pdf_search.py",
+                         "Tools/_tmp_rifle_matches.txt",
+                         "Tools/_tmp_tc_3-22-249.pdf",
+                         "Tools/_tmp_tc_3-22-9.pdf",
+                         "Tools/_tmp_usmc_matches.txt",
+                         "Tools/_tmp_youtube_details.jsonl",
+                         "Tools/_tmp_youtube_details.py",
+                         "Tools/_tmp_youtube_search.py",
+                         "Tools/gate.ps1",
+                         "Tools/test-tiers.json"
+                     ],
+    "changedTestFiles":  [
+
+                         ],
+    "outputDir":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-144752",
+    "durationSeconds":  125.203,
+    "testsDurationSeconds":  19.853,
+    "platforms":  {
+                      "editmode":  {
+                                       "platform":  "editmode",
+                                       "ran":  false,
+                                       "success":  true,
+                                       "total":  0,
+                                       "longTestCount":  0,
+                                       "slowestUnmarkedTests":  [
+
+                                                                ],
+                                       "unmarkedOverThreshold":  [
+
+                                                                 ]
+                                   },
+                      "playmode":  {
+                                       "platform":  "playmode",
+                                       "ran":  true,
+                                       "command":  "D:\\Programs\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe -batchmode -force-d3d11 -projectPath D:\\UnityProjects\\My project 001 -runTests -testPlatform PlayMode -testResults D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-144752\\playmode.xml -logFile D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-144752\\playmode.log -testFilter SquadCombatOverlayPlayModeTests.Overlay_CardUsesCompactLayout",
+                                       "exitCode":  0,
+                                       "xml":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-144752\\playmode.xml",
+                                       "log":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-144752\\playmode.log",
+                                       "exists":  true,
+                                       "parseError":  "",
+                                       "total":  1,
+                                       "passed":  1,
+                                       "failed":  0,
+                                       "skipped":  0,
+                                       "inconclusive":  0,
+                                       "result":  "Passed",
+                                       "durationSeconds":  19.853,
+                                       "longTestCount":  0,
+                                       "failedTests":  [
+
+                                                       ],
+                                       "skippedTests":  [
+
+                                                        ],
+                                       "slowestUnmarkedTests":  [
+                                                                    {
+                                                                        "name":  "Overlay_CardUsesCompactLayout",
+                                                                        "fullname":  "SquadCombatOverlayPlayModeTests.Overlay_CardUsesCompactLayout",
+                                                                        "classname":  "SquadCombatOverlayPlayModeTests",
+                                                                        "durationSeconds":  19.695
+                                                                    }
+                                                                ],
+                                       "unmarkedOverThreshold":  [
+                                                                     {
+                                                                         "name":  "Overlay_CardUsesCompactLayout",
+                                                                         "fullname":  "SquadCombatOverlayPlayModeTests.Overlay_CardUsesCompactLayout",
+                                                                         "durationSeconds":  19.695
+                                                                     }
+                                                                 ],
+                                       "success":  true,
+                                       "previousTotal":  1
+                                   }
+                  },
+    "autoTargeted":  {
+                         "required":  false,
+                         "reasons":  [
+
+                                     ],
+                         "targets":  [
+
+                                     ],
+                         "ran":  false,
+                         "filter":  "",
+                         "success":  true,
+                         "total":  0,
+                         "passed":  0,
+                         "failed":  0,
+                         "skipped":  0,
+                         "durationSeconds":  0,
+                         "xml":  "",
+                         "log":  "",
+                         "note":  ""
+                     },
+    "tierIntegrity":  {
+                          "applicable":  false,
+                          "verified":  false,
+                          "quickPlusLongEqualsFull":  false,
+                          "checks":  {
+
+                                     },
+                          "note":  "targeted run (-Filter) does not verify tier counts"
+                      },
+    "expectedCounts":  {
+                           "full":  {
+                                        "editmode":  815,
+                                        "playmode":  340
+                                    },
+                           "quick":  {
+                                         "editmode":  815,
+                                         "playmode":  196
+                                     },
+                           "long":  {
+                                        "editmode":  0,
+                                        "playmode":  144
+                                    }
+                       },
+    "unmarkedThresholdSeconds":  15,
+    "slowestUnmarkedTests":  [
+                                 {
+                                     "name":  "Overlay_CardUsesCompactLayout",
+                                     "fullname":  "SquadCombatOverlayPlayModeTests.Overlay_CardUsesCompactLayout",
+                                     "classname":  "SquadCombatOverlayPlayModeTests",
+                                     "durationSeconds":  19.695
+                                 }
+                             ],
+    "unmarkedOverThreshold":  [
+                                  {
+                                      "name":  "Overlay_CardUsesCompactLayout",
+                                      "fullname":  "SquadCombatOverlayPlayModeTests.Overlay_CardUsesCompactLayout",
+                                      "durationSeconds":  19.695
+                                  }
+                              ],
+    "lastFullGate":  {
+                         "date":  "2026-12-18T11:00:31.7397813+03:00",
+                         "commit":  "83399ed2",
+                         "artifact":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-110031\\summary.json",
+                         "editmodeTotal":  815,
+                         "playmodeTotal":  340,
+                         "success":  false
+                     },
+    "commitsSinceLastFull":  0,
+    "fullGateDue":  false,
+    "previousSummary":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-103502\\summary.json",
+    "testsDecreased":  false,
+    "success":  true
+}

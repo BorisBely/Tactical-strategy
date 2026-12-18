@@ -1,0 +1,340 @@
+{
+    "timestamp":  "2026-12-18T11:00:31.7397813+03:00",
+    "tier":  "full",
+    "requestedTier":  "full",
+    "excludedCategory":  "",
+    "projectPath":  "D:\\UnityProjects\\My project 001",
+    "unityPath":  "D:\\Programs\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe",
+    "unityVersion":  "6000.5.7f1",
+    "headCommit":  "83399ed2",
+    "dirty":  true,
+    "filter":  "",
+    "baseRef":  "",
+    "changedFiles":  [
+                         "_Docs/Metrics/tiers/last-full-gate.json"
+                     ],
+    "changedTestFiles":  [
+
+                         ],
+    "outputDir":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-110031",
+    "durationSeconds":  3024.12,
+    "testsDurationSeconds":  2844.588,
+    "platforms":  {
+                      "editmode":  {
+                                       "platform":  "editmode",
+                                       "ran":  true,
+                                       "command":  "D:\\Programs\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe -batchmode -nographics -projectPath D:\\UnityProjects\\My project 001 -runTests -testPlatform EditMode -testResults D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-110031\\editmode.xml -logFile D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-110031\\editmode.log",
+                                       "exitCode":  0,
+                                       "xml":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-110031\\editmode.xml",
+                                       "log":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-110031\\editmode.log",
+                                       "exists":  true,
+                                       "parseError":  "",
+                                       "total":  815,
+                                       "passed":  815,
+                                       "failed":  0,
+                                       "skipped":  0,
+                                       "inconclusive":  0,
+                                       "result":  "Passed",
+                                       "durationSeconds":  13.69,
+                                       "longTestCount":  0,
+                                       "failedTests":  [
+
+                                                       ],
+                                       "skippedTests":  [
+
+                                                        ],
+                                       "slowestUnmarkedTests":  [
+                                                                    {
+                                                                        "name":  "BaseLayer_HasNoLegacyHipWalkStatesOrAnyStateOverrides",
+                                                                        "fullname":  "WeaponHoldStateMappingTests.BaseLayer_HasNoLegacyHipWalkStatesOrAnyStateOverrides",
+                                                                        "classname":  "WeaponHoldStateMappingTests",
+                                                                        "durationSeconds":  4.727
+                                                                    },
+                                                                    {
+                                                                        "name":  "BaseCampScene_UsesLegacySystemsAndProfileBridge",
+                                                                        "fullname":  "BaseCampSceneTests.BaseCampScene_UsesLegacySystemsAndProfileBridge",
+                                                                        "classname":  "BaseCampSceneTests",
+                                                                        "durationSeconds":  3.812
+                                                                    },
+                                                                    {
+                                                                        "name":  "CorruptMainProfile_FallsBackToBackupAndBlocksSave",
+                                                                        "fullname":  "ProfileRecoveryTests.CorruptMainProfile_FallsBackToBackupAndBlocksSave",
+                                                                        "classname":  "ProfileRecoveryTests",
+                                                                        "durationSeconds":  0.754
+                                                                    },
+                                                                    {
+                                                                        "name":  "UnresolvedReference_CreatesPlaceholderAndBlocksSave",
+                                                                        "fullname":  "ProfileRecoveryTests.UnresolvedReference_CreatesPlaceholderAndBlocksSave",
+                                                                        "classname":  "ProfileRecoveryTests",
+                                                                        "durationSeconds":  0.513
+                                                                    },
+                                                                    {
+                                                                        "name":  "ProfileFileStorage_CorruptMain_LoadsPreviousBackup",
+                                                                        "fullname":  "ProfileStorageTests.ProfileFileStorage_CorruptMain_LoadsPreviousBackup",
+                                                                        "classname":  "ProfileStorageTests",
+                                                                        "durationSeconds":  0.277
+                                                                    },
+                                                                    {
+                                                                        "name":  "GameProfileService_NewGameAndContinue_UseActiveProfile",
+                                                                        "fullname":  "ProfileStorageTests.GameProfileService_NewGameAndContinue_UseActiveProfile",
+                                                                        "classname":  "ProfileStorageTests",
+                                                                        "durationSeconds":  0.272
+                                                                    },
+                                                                    {
+                                                                        "name":  "ProfileFileStorage_RejectsUnsupportedSchema",
+                                                                        "fullname":  "ProfileStorageTests.ProfileFileStorage_RejectsUnsupportedSchema",
+                                                                        "classname":  "ProfileStorageTests",
+                                                                        "durationSeconds":  0.202
+                                                                    },
+                                                                    {
+                                                                        "name":  "Enemy_RememberedHostile_StartsSearchFromDefense",
+                                                                        "fullname":  "AIUnitControlRoleTests.Enemy_RememberedHostile_StartsSearchFromDefense",
+                                                                        "classname":  "AIUnitControlRoleTests",
+                                                                        "durationSeconds":  0.181
+                                                                    },
+                                                                    {
+                                                                        "name":  "ProfileFileStorage_SaveLoad_RoundTrip",
+                                                                        "fullname":  "ProfileStorageTests.ProfileFileStorage_SaveLoad_RoundTrip",
+                                                                        "classname":  "ProfileStorageTests",
+                                                                        "durationSeconds":  0.169
+                                                                    },
+                                                                    {
+                                                                        "name":  "Catalog_HasEntriesForEveryContentAsset",
+                                                                        "fullname":  "GameDataCatalogTests.Catalog_HasEntriesForEveryContentAsset",
+                                                                        "classname":  "GameDataCatalogTests",
+                                                                        "durationSeconds":  0.096
+                                                                    }
+                                                                ],
+                                       "success":  true,
+                                       "previousTotal":  815
+                                   },
+                      "playmode":  {
+                                       "platform":  "playmode",
+                                       "ran":  true,
+                                       "command":  "D:\\Programs\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe -batchmode -force-d3d11 -projectPath D:\\UnityProjects\\My project 001 -runTests -testPlatform PlayMode -testResults D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-110031\\playmode.xml -logFile D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-110031\\playmode.log",
+                                       "exitCode":  2,
+                                       "xml":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-110031\\playmode.xml",
+                                       "log":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-110031\\playmode.log",
+                                       "exists":  true,
+                                       "parseError":  "",
+                                       "total":  340,
+                                       "passed":  338,
+                                       "failed":  2,
+                                       "skipped":  0,
+                                       "inconclusive":  0,
+                                       "result":  "Failed(Child)",
+                                       "durationSeconds":  2830.898,
+                                       "longTestCount":  144,
+                                       "failedTests":  [
+                                                           "CampSpawnedArmedUnit_UsesArmedRelaxedIdle_AndReSnapsDuringTransition",
+                                                           "HighReady_Idle_DoesNotUseAimLayer"
+                                                       ],
+                                       "skippedTests":  [
+
+                                                        ],
+                                       "slowestUnmarkedTests":  [
+                                                                    {
+                                                                        "name":  "MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                                                        "fullname":  "SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                                                        "classname":  "SampleSceneSmokeTest",
+                                                                        "durationSeconds":  15.86
+                                                                    },
+                                                                    {
+                                                                        "name":  "ShiftAltFourthLeg_RunsWithoutWaitGroup",
+                                                                        "fullname":  "RoutePlanHoldTests.ShiftAltFourthLeg_RunsWithoutWaitGroup",
+                                                                        "classname":  "RoutePlanHoldTests",
+                                                                        "durationSeconds":  15.363
+                                                                    },
+                                                                    {
+                                                                        "name":  "SingleUnit_IssueMoveOrder_Arrives",
+                                                                        "fullname":  "SquadMoveTests.SingleUnit_IssueMoveOrder_Arrives",
+                                                                        "classname":  "SquadMoveTests",
+                                                                        "durationSeconds":  14.107
+                                                                    },
+                                                                    {
+                                                                        "name":  "LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-M249\")",
+                                                                        "fullname":  "SampleSceneSmokeTest.LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-M249\")",
+                                                                        "classname":  "SampleSceneSmokeTest",
+                                                                        "durationSeconds":  13.965
+                                                                    },
+                                                                    {
+                                                                        "name":  "LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-PKM\")",
+                                                                        "fullname":  "SampleSceneSmokeTest.LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-PKM\")",
+                                                                        "classname":  "SampleSceneSmokeTest",
+                                                                        "durationSeconds":  13.224
+                                                                    },
+                                                                    {
+                                                                        "name":  "WaitPoint_SettlesNavSpeedAnimatorParam",
+                                                                        "fullname":  "SquadMoveTests.WaitPoint_SettlesNavSpeedAnimatorParam",
+                                                                        "classname":  "SquadMoveTests",
+                                                                        "durationSeconds":  12.306
+                                                                    },
+                                                                    {
+                                                                        "name":  "MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-M249\")",
+                                                                        "fullname":  "SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-M249\")",
+                                                                        "classname":  "SampleSceneSmokeTest",
+                                                                        "durationSeconds":  11.115
+                                                                    },
+                                                                    {
+                                                                        "name":  "ShiftQueuedGroupMove_CreatesSessionOnActivation",
+                                                                        "fullname":  "GroupFormationPlayModeTests.ShiftQueuedGroupMove_CreatesSessionOnActivation",
+                                                                        "classname":  "GroupFormationPlayModeTests",
+                                                                        "durationSeconds":  10.961
+                                                                    },
+                                                                    {
+                                                                        "name":  "NarrowPassage_GroupPassesWithoutDeadlock",
+                                                                        "fullname":  "GroupFormationPlayModeTests.NarrowPassage_GroupPassesWithoutDeadlock",
+                                                                        "classname":  "GroupFormationPlayModeTests",
+                                                                        "durationSeconds":  10.736
+                                                                    },
+                                                                    {
+                                                                        "name":  "Unconscious_RemovesMemberAndOthersContinue",
+                                                                        "fullname":  "GroupFormationPlayModeTests.Unconscious_RemovesMemberAndOthersContinue",
+                                                                        "classname":  "GroupFormationPlayModeTests",
+                                                                        "durationSeconds":  10.548
+                                                                    }
+                                                                ],
+                                       "success":  false,
+                                       "previousTotal":  340
+                                   }
+                  },
+    "autoTargeted":  {
+                         "required":  false,
+                         "reasons":  [
+
+                                     ],
+                         "targets":  [
+
+                                     ],
+                         "ran":  false,
+                         "filter":  "",
+                         "success":  true,
+                         "total":  0,
+                         "passed":  0,
+                         "failed":  0,
+                         "skipped":  0,
+                         "durationSeconds":  0,
+                         "xml":  "",
+                         "log":  "",
+                         "note":  ""
+                     },
+    "tierIntegrity":  {
+                          "applicable":  true,
+                          "verified":  true,
+                          "quickPlusLongEqualsFull":  true,
+                          "checks":  {
+                                         "editmode":  {
+                                                          "total":  815,
+                                                          "quick":  815,
+                                                          "long":  0,
+                                                          "expectedFull":  815,
+                                                          "expectedQuick":  815,
+                                                          "expectedLong":  0,
+                                                          "quickPlusLong":  815,
+                                                          "quickPlusLongEqualsFull":  true,
+                                                          "match":  true
+                                                      },
+                                         "playmode":  {
+                                                          "total":  340,
+                                                          "quick":  196,
+                                                          "long":  144,
+                                                          "expectedFull":  340,
+                                                          "expectedQuick":  196,
+                                                          "expectedLong":  144,
+                                                          "quickPlusLong":  340,
+                                                          "quickPlusLongEqualsFull":  true,
+                                                          "match":  true
+                                                      }
+                                     }
+                      },
+    "expectedCounts":  {
+                           "full":  {
+                                        "editmode":  815,
+                                        "playmode":  340
+                                    },
+                           "quick":  {
+                                         "editmode":  815,
+                                         "playmode":  196
+                                     },
+                           "long":  {
+                                        "editmode":  0,
+                                        "playmode":  144
+                                    }
+                       },
+    "slowestUnmarkedTests":  [
+                                 {
+                                     "name":  "MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                     "fullname":  "SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                     "classname":  "SampleSceneSmokeTest",
+                                     "durationSeconds":  15.86
+                                 },
+                                 {
+                                     "name":  "ShiftAltFourthLeg_RunsWithoutWaitGroup",
+                                     "fullname":  "RoutePlanHoldTests.ShiftAltFourthLeg_RunsWithoutWaitGroup",
+                                     "classname":  "RoutePlanHoldTests",
+                                     "durationSeconds":  15.363
+                                 },
+                                 {
+                                     "name":  "SingleUnit_IssueMoveOrder_Arrives",
+                                     "fullname":  "SquadMoveTests.SingleUnit_IssueMoveOrder_Arrives",
+                                     "classname":  "SquadMoveTests",
+                                     "durationSeconds":  14.107
+                                 },
+                                 {
+                                     "name":  "LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-M249\")",
+                                     "fullname":  "SampleSceneSmokeTest.LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-M249\")",
+                                     "classname":  "SampleSceneSmokeTest",
+                                     "durationSeconds":  13.965
+                                 },
+                                 {
+                                     "name":  "LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-PKM\")",
+                                     "fullname":  "SampleSceneSmokeTest.LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-PKM\")",
+                                     "classname":  "SampleSceneSmokeTest",
+                                     "durationSeconds":  13.224
+                                 },
+                                 {
+                                     "name":  "WaitPoint_SettlesNavSpeedAnimatorParam",
+                                     "fullname":  "SquadMoveTests.WaitPoint_SettlesNavSpeedAnimatorParam",
+                                     "classname":  "SquadMoveTests",
+                                     "durationSeconds":  12.306
+                                 },
+                                 {
+                                     "name":  "MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-M249\")",
+                                     "fullname":  "SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-M249\")",
+                                     "classname":  "SampleSceneSmokeTest",
+                                     "durationSeconds":  11.115
+                                 },
+                                 {
+                                     "name":  "ShiftQueuedGroupMove_CreatesSessionOnActivation",
+                                     "fullname":  "GroupFormationPlayModeTests.ShiftQueuedGroupMove_CreatesSessionOnActivation",
+                                     "classname":  "GroupFormationPlayModeTests",
+                                     "durationSeconds":  10.961
+                                 },
+                                 {
+                                     "name":  "NarrowPassage_GroupPassesWithoutDeadlock",
+                                     "fullname":  "GroupFormationPlayModeTests.NarrowPassage_GroupPassesWithoutDeadlock",
+                                     "classname":  "GroupFormationPlayModeTests",
+                                     "durationSeconds":  10.736
+                                 },
+                                 {
+                                     "name":  "Unconscious_RemovesMemberAndOthersContinue",
+                                     "fullname":  "GroupFormationPlayModeTests.Unconscious_RemovesMemberAndOthersContinue",
+                                     "classname":  "GroupFormationPlayModeTests",
+                                     "durationSeconds":  10.548
+                                 }
+                             ],
+    "lastFullGate":  {
+                         "date":  "2026-12-18T11:00:31.7397813+03:00",
+                         "commit":  "83399ed2",
+                         "dirty":  true,
+                         "artifact":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-110031\\summary.json",
+                         "editmodeTotal":  815,
+                         "playmodeTotal":  340,
+                         "success":  false
+                     },
+    "commitsSinceLastFull":  0,
+    "fullGateDue":  false,
+    "previousSummary":  null,
+    "testsDecreased":  false,
+    "success":  false
+}

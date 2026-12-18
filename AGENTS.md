@@ -2,7 +2,7 @@
 
 **Проект:** тактическая стратегия/симуляция боя на Unity `6000.5.7f1` (URP `17.5.0`, Input System `1.20.0`, AI Navigation `2.0.14`, Test Framework `1.7.0`, Unity MCP). Код — `Assets/_Scripts/` (asmdef `_Scripts`, `_Scripts.Editor`), тесты — `Assets/_Tests/EditMode` и `Assets/_Tests/PlayMode` (asmdef `_Scripts.Tests.EditMode`/`.PlayMode`), сцены — `Assets/Scenes/BaseCamp.unity`, `CombatArena.unity`, `SampleScene.unity`.
 **Стиль кода:** `.opencode/rules.md` (авто-инструкция): префиксы `m_`/`c_`/`s_`, `#region`, `TryGetComponent`, `[SerializeField]`, TextMeshPro, пулинг.
-**Текущее состояние:** см. `_Docs/CURRENT_STATE.md`; `D-02` закрыт, полный gate зелёный, документация по приёмке и тирам тестов обновлена (`ADR-0006`), механика тиров — `D-03`.
+**Текущее состояние:** см. `_Docs/CURRENT_STATE.md`; `HUD-01` и механика тиров `D-03` внедрены (2026-12-18): `quick`/`full`/`targeted`, карта `Tools/test-tiers.json`, Long-разметка; последний full — `TestResults/gate/20261218-110031` (EditMode 815/815, PlayMode 340/338/2 — предсуществующие `D-06`), полный gate `HUD-01` принят владельцем (`ADR-0007`), открыты `D-04`/`M-02`/`D-05`/`D-06` (также `D-01`/`Q-01`).
 **Цели производительности (ориентиры до уточнения — `Q-01`):** 60 FPS обычно и ≥30 FPS в стрессе; покадровые пути без managed-аллокаций и LINQ/делегатов/замыканий; контроль p95/p99/max, а не среднего FPS. Точные нагрузки и бюджеты фиксирует владелец.
 
 Этот файл — единый вход для агента. Пользователь не обязан называть документы: маршрут выбирай сам по таблице ниже. `_Docs/CURRENT_STATE.md` и `.opencode/rules.md` подключены автоматически через `opencode.json → instructions`.
@@ -49,7 +49,7 @@
 3. **Красный тест:** для дефекта сначала воспроизведи падение тестом; для новой функциональности — тест из AC. Зафиксируй красный прогон в отчёте.
 4. **Минимальная полная реализация** вертикального среза: только модули задачи, без косметики и несвязанного рефакторинга, новый код подключён к реальному активному пути.
 5. **Негативные сценарии:** отмена, запрещённое состояние, лимит, отказ, повтор команды — там, где применимо.
-6. **Gate:** по `_Docs/process/TestTierPolicy.md`: после внедрения `D-03` — `quick` в рабочем цикле и `full` по каденции/триггерам, с `targeted` Long-тестов затронутой области и изменённых/новых Long-тестов; до `D-03` — полный `Tools/gate.ps1` (EditMode → разбор XML → PlayMode последовательно). Затем ручной сценарий, если его требует контракт. Проверяй XML/`summary.json` (tier, `excludedCategory`, counts, `lastFullGate`), а не только код выхода.
+6. **Gate:** по `_Docs/process/TestTierPolicy.md` (`D-03` внедрён): `quick` в рабочем цикле (`Tools/gate.ps1 -Tier quick`, авто-targeted Long по карте и изменённым Long-тестам) и `full` (`-Tier full`, default) по каденции/триггерам; `-Filter` — targeted без исключения Long. Затем ручной сценарий, если его требует контракт. Проверяй XML/`summary.json` (tier, `excludedCategory`, counts, `tierIntegrity`, `lastFullGate`, `autoTargeted`), а не только код выхода.
 7. **Converge:** сверь результат с контрактом и AC: что закрыто, что не проверено, что лишнее/недоделанное. Лишнее без одобрения — удалить/отложить; изменение контракта — только через владельца.
 8. **Документы и журналы** — в тот же коммит: план (статус с доказательствами), отчёт, `CURRENT_STATE`, `SESSION_LOG`, при необходимости `DECISIONS`/`OPEN_ITEMS`/`TROUBLESHOOTING`/`PERF_LOG`.
 9. **Отчёт** — по шаблону `_Docs/process/PlanExecutionPolicy.md` (таблица `AC → доказательство`, «не проверено», «отклонения/упрощения», diff тестов, перф, gate).
@@ -135,7 +135,7 @@
 
 ## 10. Команды и инструменты
 
-- `Tools/gate.ps1` — gate: EditMode (`-batchmode -nographics`) → разбор XML → PlayMode (`-force-d3d11`) последовательно; артефакты в `TestResults/gate/<время>/` (`editmode.xml/log`, `playmode.xml/log`, `summary.json`). Параметры сейчас: `-EditModeOnly`, `-PlayModeOnly`, `-Filter`, `-UnityPath`, `-BaseRef` (для списка изменённых тестов закоммиченного пакета). После `D-03`: `-Tier quick|full` (default `full`), `-Filter` — targeted без исключения Long; правила — `_Docs/process/TestTierPolicy.md`. Не запускать при открытом Unity Editor на этом же проекте.
+- `Tools/gate.ps1` — gate: EditMode (`-batchmode -nographics`) → разбор XML → PlayMode (`-force-d3d11`) последовательно; артефакты в `TestResults/gate/<время>/` (`editmode.xml/log`, `playmode.xml/log`, `summary.json`, при авто-targeted — `playmode-targeted.xml/log`). Параметры: `-Tier quick|full` (default `full`; `quick` = `-testCategory "!Long"`), `-Filter` — targeted без исключения Long, `-EditModeOnly`, `-PlayModeOnly`, `-UnityPath`, `-BaseRef` (для списка изменённых тестов закоммиченного пакета); карта/expected counts — `Tools/test-tiers.json`; правила — `_Docs/process/TestTierPolicy.md`. Не запускать при открытом Unity Editor на этом же проекте.
 - `Tools/check-docs.ps1` — проверка ссылок/путей `_Docs/...` и `Tools/...`, обязательных файлов, старых путей, длины `AGENTS.md`, UTF-8/BOM, предупреждение «код изменён без документации».
 - Слэш-команды: `/start`, `/gate`, `/review`, `/handoff`, `/audit`.
 - Ручной запуск тестов: `Window → General → Test Runner` (EditMode и PlayMode не запускать параллельно в одном проекте).
@@ -155,7 +155,7 @@
 
 - [ ] Поведение соответствует контракту и AC; нет скрытых упрощений и несанкционированных изменений соседних систем.
 - [ ] Добавлены точные автотесты успеха и отказа; красный прогон зафиксирован; тесты запущены.
-- [ ] Gate по `_Docs/process/TestTierPolicy.md` (после `D-03` — tier/summary, `targeted` Long затронутой области и изменённых тестов, `quick + long == full`; до `D-03` — полный `Tools/gate.ps1`) зелёный, skipped и логи разобраны; артефакт приложен; зафиксирован tier и последний полный прогон (дата, коммит, артефакт), полный прогон не просрочен (каденция 5 пакетов/коммитов).
+- [ ] Gate по `_Docs/process/TestTierPolicy.md` (`D-03` внедрён: tier/summary, `tierIntegrity`, `autoTargeted`, `targeted` Long затронутой области и изменённых тестов, `quick + long == full`) зелёный, skipped и логи разобраны; артефакт приложен; зафиксирован tier и последний полный прогон (дата, коммит, артефакт), полный прогон не просрочен (каденция 5 пакетов/коммитов).
 - [ ] Модель обновления зафиксирована: статичные действия не опрашивают состояние в `Update` впустую; покадровая проверка обоснована; покой доказан idle-тестом/замером или обосновано, почему он неприменим.
 - [ ] Ручной сценарий выполнен там, где автотест не доказывает ввод/визуал/производительность.
 - [ ] Diff тестов отражён в отчёте; ревью `reviewer` получено (`PASS` или замечания закрыты).

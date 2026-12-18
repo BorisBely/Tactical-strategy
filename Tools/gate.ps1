@@ -19,6 +19,7 @@ if ($Filter -and $PSBoundParameters.ContainsKey("Tier") -and $Tier -eq "quick") 
     throw "Use -Filter for a targeted run (Long is not excluded); -Tier quick cannot be combined with -Filter."
 }
 $effectiveTier = if ($Filter) { "targeted" } else { $Tier }
+$isPartial = [bool]($EditModeOnly -or $PlayModeOnly)
 
 if (-not $ProjectPath) {
     $ProjectPath = Split-Path -Parent $PSScriptRoot
@@ -367,7 +368,8 @@ function Invoke-TestPlatform {
         [string]$Category,
         [string]$OutputBaseName,
         [string[]]$LongFixtures,
-        [string[]]$LongTests
+        [string[]]$LongTests,
+        [double]$UnmarkedThreshold = 15.0
     )
 
     if (-not $OutputBaseName) { $OutputBaseName = $Platform }
@@ -403,8 +405,9 @@ function Invoke-TestPlatform {
     $ok = ($exitCode -eq 0) -and $parsed.exists -and (-not $parsed.parseError) -and ($parsed.total -gt 0) -and ($parsed.failed -eq 0) -and ($parsed.skipped -eq 0) -and ($parsed.inconclusive -eq 0) -and ($parsed.result -eq "Passed")
 
     $longCount = Count-LongTestCases -TestCases $parsed.testCases -LongFixtures $LongFixtures -LongTests $LongTests
-    $slowest = @($parsed.testCases |
-        Where-Object { -not (Test-IsLongTestCase -TestCase $_ -LongFixtures $LongFixtures -LongTests $LongTests) } |
+    $unmarked = @($parsed.testCases |
+        Where-Object { -not (Test-IsLongTestCase -TestCase $_ -LongFixtures $LongFixtures -LongTests $LongTests) })
+    $slowest = @($unmarked |
         Sort-Object { $_.durationSeconds } -Descending |
         Select-Object -First 10 |
         ForEach-Object {
@@ -412,6 +415,16 @@ function Invoke-TestPlatform {
                 name = $_.name
                 fullname = $_.fullname
                 classname = $_.classname
+                durationSeconds = [math]::Round([double]$_.durationSeconds, 3)
+            }
+        })
+    $overThreshold = @($unmarked |
+        Where-Object { [double]$_.durationSeconds -ge $UnmarkedThreshold } |
+        Sort-Object { $_.durationSeconds } -Descending |
+        ForEach-Object {
+            [ordered]@{
+                name = $_.name
+                fullname = $_.fullname
                 durationSeconds = [math]::Round([double]$_.durationSeconds, 3)
             }
         })
@@ -436,12 +449,27 @@ function Invoke-TestPlatform {
         failedTests = $parsed.failedTests
         skippedTests = $parsed.skippedTests
         slowestUnmarkedTests = $slowest
+        unmarkedOverThreshold = $overThreshold
         success = $ok
     }
 }
 
 function Get-ChangedFilesInfo {
     param([string]$Root, [string]$Base)
+    if ($Base) {
+        $previousCheck = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        try {
+            & git -C $Root rev-parse --verify --quiet ("{0}^{{commit}}" -f $Base) 2>$null | Out-Null
+            $refOk = ($LASTEXITCODE -eq 0)
+        }
+        finally {
+            $ErrorActionPreference = $previousCheck
+        }
+        if (-not $refOk) {
+            throw ("BaseRef not found or invalid: {0}" -f $Base)
+        }
+    }
     $previous = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {
@@ -518,6 +546,7 @@ function Find-PreviousSummaryForTier {
         if (-not (Test-Path -LiteralPath $candidate)) { continue }
         try {
             $summary = Get-Content -LiteralPath $candidate -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($summary.partial -eq $true) { continue }
             if ($summary.tier -eq $TierName -and ([string]$summary.filter) -eq ([string]$FilterText)) {
                 return @{ summary = $summary; path = $candidate }
             }
@@ -538,6 +567,7 @@ function Find-LastFullGate {
             if (-not (Test-Path -LiteralPath $candidate)) { continue }
             try {
                 $summary = Get-Content -LiteralPath $candidate -Raw -Encoding UTF8 | ConvertFrom-Json
+                if ($summary.partial -eq $true) { continue }
                 if ($summary.tier -eq "full") {
                     $editTotal = $null
                     $playTotal = $null
@@ -575,17 +605,27 @@ function Find-LastFullGate {
 }
 
 function New-TierIntegrity {
-    param([string]$TierName, $Platforms, $MapInfo, [string]$OutputDir)
+    param([string]$TierName, $Platforms, $MapInfo, [string]$OutputDir, [switch]$Partial)
     $expected = $MapInfo.map.expectedCounts
     $checks = [ordered]@{}
     $verified = $true
     if ($TierName -eq "targeted") {
         return [ordered]@{
             applicable = $false
-            verified = $true
+            verified = $false
             quickPlusLongEqualsFull = $false
             checks = $checks
             note = "targeted run (-Filter) does not verify tier counts"
+        }
+    }
+    if ($Partial) {
+        return [ordered]@{
+            applicable = $false
+            verified = $false
+            partial = $true
+            quickPlusLongEqualsFull = $false
+            checks = $checks
+            note = "partial run (-EditModeOnly/-PlayModeOnly): not a full quick/full tier verification"
         }
     }
     foreach ($platform in @("editmode", "playmode")) {
@@ -676,19 +716,20 @@ $dirty = $changedFiles.Count -gt 0
 
 $platforms = [ordered]@{}
 $categoryForMain = if ($effectiveTier -eq "quick") { "!Long" } else { "" }
+$unmarkedThreshold = [double]$tierMap.maxUnmarkedTestSeconds
 
 if (-not $PlayModeOnly) {
-    $platforms.editmode = Invoke-TestPlatform -UnityExe $resolvedUnity -Platform "editmode" -PlatformArg "EditMode" -OutputDir $outputDir -Filter $Filter -Category $categoryForMain -OutputBaseName "editmode" -LongFixtures $longFixtures -LongTests $longTests
+    $platforms.editmode = Invoke-TestPlatform -UnityExe $resolvedUnity -Platform "editmode" -PlatformArg "EditMode" -OutputDir $outputDir -Filter $Filter -Category $categoryForMain -OutputBaseName "editmode" -LongFixtures $longFixtures -LongTests $longTests -UnmarkedThreshold $unmarkedThreshold
 }
 else {
-    $platforms.editmode = [ordered]@{ platform = "editmode"; ran = $false; success = $true; total = 0; longTestCount = 0; slowestUnmarkedTests = @() }
+    $platforms.editmode = [ordered]@{ platform = "editmode"; ran = $false; success = $true; total = 0; longTestCount = 0; slowestUnmarkedTests = @(); unmarkedOverThreshold = @() }
 }
 
 if (-not $EditModeOnly) {
-    $platforms.playmode = Invoke-TestPlatform -UnityExe $resolvedUnity -Platform "playmode" -PlatformArg "PlayMode" -OutputDir $outputDir -Filter $Filter -Category $categoryForMain -OutputBaseName "playmode" -LongFixtures $longFixtures -LongTests $longTests
+    $platforms.playmode = Invoke-TestPlatform -UnityExe $resolvedUnity -Platform "playmode" -PlatformArg "PlayMode" -OutputDir $outputDir -Filter $Filter -Category $categoryForMain -OutputBaseName "playmode" -LongFixtures $longFixtures -LongTests $longTests -UnmarkedThreshold $unmarkedThreshold
 }
 else {
-    $platforms.playmode = [ordered]@{ platform = "playmode"; ran = $false; success = $true; total = 0; longTestCount = 0; slowestUnmarkedTests = @() }
+    $platforms.playmode = [ordered]@{ platform = "playmode"; ran = $false; success = $true; total = 0; longTestCount = 0; slowestUnmarkedTests = @(); unmarkedOverThreshold = @() }
 }
 
 $autoTargeted = [ordered]@{
@@ -714,11 +755,12 @@ if ($effectiveTier -eq "quick") {
         $autoTargeted.reasons = @($plan.reasons)
         $autoTargeted.targets = @($plan.targets)
         if ($EditModeOnly) {
-            $autoTargeted.note = "skipped: EditModeOnly quick run"
+            $autoTargeted.note = "skipped: EditModeOnly quick run (required Long targeted not run)"
+            $autoTargeted.success = $false
         }
         else {
             $targetFilter = (@($plan.targets) -join ";")
-            $autoResult = Invoke-TestPlatform -UnityExe $resolvedUnity -Platform "playmode" -PlatformArg "PlayMode" -OutputDir $outputDir -Filter $targetFilter -Category "" -OutputBaseName "playmode-targeted" -LongFixtures $longFixtures -LongTests $longTests
+            $autoResult = Invoke-TestPlatform -UnityExe $resolvedUnity -Platform "playmode" -PlatformArg "PlayMode" -OutputDir $outputDir -Filter $targetFilter -Category "" -OutputBaseName "playmode-targeted" -LongFixtures $longFixtures -LongTests $longTests -UnmarkedThreshold $unmarkedThreshold
             $autoTargeted.ran = $true
             $autoTargeted.filter = $targetFilter
             $autoTargeted.success = [bool]$autoResult.success
@@ -762,12 +804,12 @@ foreach ($name in @("editmode", "playmode")) {
     if ($null -ne $prevTotal -and $current.total -lt $prevTotal) { $decreased = $true }
 }
 
-$tierIntegrity = New-TierIntegrity -TierName $effectiveTier -Platforms $platforms -MapInfo $mapInfo -OutputDir $outputDir
+$tierIntegrity = New-TierIntegrity -TierName $effectiveTier -Platforms $platforms -MapInfo $mapInfo -OutputDir $outputDir -Partial:$isPartial
 
 $lastFullGate = Find-LastFullGate -Root $ProjectPath -GateRoot $gateRoot -OutputDir $outputDir
 $commitsSinceLastFull = -1
 $currentFullInfo = $null
-if ($effectiveTier -eq "full") {
+if ($effectiveTier -eq "full" -and -not $isPartial) {
     $currentFullInfo = [ordered]@{
         date = $startedAt.ToString("o")
         commit = $headCommit
@@ -800,8 +842,18 @@ else {
     $editSlow = $platforms.editmode["slowestUnmarkedTests"]
     if ($null -ne $editSlow) { $slowestRoot = @($editSlow) }
 }
+$overThresholdRoot = @()
+$playOver = $platforms.playmode["unmarkedOverThreshold"]
+if ($null -ne $playOver -and @($playOver).Count -gt 0) { $overThresholdRoot = @($playOver) }
+else {
+    $editOver = $platforms.editmode["unmarkedOverThreshold"]
+    if ($null -ne $editOver) { $overThresholdRoot = @($editOver) }
+}
 
-$overallSuccess = ($platforms.editmode.success -and $platforms.playmode.success) -and (-not $decreased) -and ($tierIntegrity.verified -eq $true) -and ($autoTargeted.success -eq $true)
+$tierOk = if ($effectiveTier -eq "targeted") { $true } else { $tierIntegrity.verified -eq $true }
+$autoOk = $true
+if ($autoTargeted.required -and (-not ($autoTargeted.ran -and $autoTargeted.success))) { $autoOk = $false }
+$overallSuccess = ($platforms.editmode.success -and $platforms.playmode.success) -and (-not $decreased) -and $tierOk -and $autoOk
 if ($currentFullInfo) { $currentFullInfo.success = $overallSuccess }
 
 $totalDuration = [double]$autoTargeted.durationSeconds
@@ -813,6 +865,7 @@ $summary = [ordered]@{
     timestamp = $startedAt.ToString("o")
     tier = $effectiveTier
     requestedTier = $Tier
+    partial = $isPartial
     excludedCategory = if ($effectiveTier -eq "quick") { "Long" } else { "" }
     projectPath = $ProjectPath
     unityPath = $resolvedUnity
@@ -830,7 +883,9 @@ $summary = [ordered]@{
     autoTargeted = $autoTargeted
     tierIntegrity = $tierIntegrity
     expectedCounts = $tierMap.expectedCounts
+    unmarkedThresholdSeconds = [double]$tierMap.maxUnmarkedTestSeconds
     slowestUnmarkedTests = $slowestRoot
+    unmarkedOverThreshold = $overThresholdRoot
     lastFullGate = $lastFullGate
     commitsSinceLastFull = $commitsSinceLastFull
     fullGateDue = $fullGateDue
@@ -846,7 +901,7 @@ $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 Write-Host ""
 Write-Host ("Gate summary: {0}" -f $summaryPath)
-Write-Host ("Tier: {0}; excludedCategory: '{1}'; head: {2}; commitsSinceLastFull: {3}; fullGateDue: {4}" -f $effectiveTier, $summary.excludedCategory, $headCommit, $commitsSinceLastFull, $fullGateDue)
+Write-Host ("Tier: {0}; partial: {1}; excludedCategory: '{2}'; head: {3}; commitsSinceLastFull: {4}; fullGateDue: {5}" -f $effectiveTier, $isPartial, $summary.excludedCategory, $headCommit, $commitsSinceLastFull, $fullGateDue)
 foreach ($name in @("editmode", "playmode")) {
     $p = $platforms[$name]
     if (-not $p.ran) { Write-Host ("[{0}] not run" -f $name); continue }

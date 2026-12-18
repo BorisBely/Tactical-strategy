@@ -54,7 +54,7 @@ opencode.json      конфигурация opencode (Unity MCP, инструк�
 
 ## Проверки
 
-- `Tools/gate.ps1` — gate: EditMode → разбор XML → PlayMode последовательно, сводка в `TestResults/gate/<время>/summary.json`; после `D-03` — `-Tier quick|full` и `-Filter` (targeted), правила — `_Docs/process/TestTierPolicy.md`.
+- `Tools/gate.ps1` — gate: EditMode → разбор XML → PlayMode последовательно, сводка в `TestResults/gate/<время>/summary.json`; `-Tier quick|full` (default `full`), `-Filter` (targeted), авто-targeted Long по `Tools/test-tiers.json`; правила — `_Docs/process/TestTierPolicy.md`.
 - `Tools/check-docs.ps1` — проверка ссылок, обязательных документов и кодировки.
 - Вручную: `Window → General → Test Runner`.
 - Отчёты прогонов и baseline: `_Docs/Metrics/` (`README.md` внутри), отчёты пакетов: `_Docs/reports/`.

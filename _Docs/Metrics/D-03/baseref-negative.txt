@@ -1,0 +1,9 @@
+command: Tools/gate.ps1 -EditModeOnly -Tier quick -BaseRef no_such_ref_d03
+exitCode: 1
+BaseRef not found or invalid: no_such_ref_d03
+D:\UnityProjects\My project 001\Tools\gate.ps1:470 знак:13
++             throw ("BaseRef not found or invalid: {0}" -f $Base)
++             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (BaseRef not fou...no_such_ref_d03:String) [], RuntimeException
+    + FullyQualifiedErrorId : BaseRef not found or invalid: no_such_ref_d03
+ 
