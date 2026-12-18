@@ -42,7 +42,6 @@
         "Assets/_Scripts/Camera/**",
         "Assets/_Scripts/Utilities/**",
         "Assets/_Scripts/RuntimeScheduler/**",
-        "Assets/_Scripts/CombatEvents/**",
         "Assets/_Scripts/Perf/**",
         "Assets/_Scripts/Player/**",
         "Assets/_Scripts/VisualLod/**",
@@ -59,8 +58,16 @@
         "AIUnitImmediateThreatPlayModeTests.ClearWindow_RemovesThreatImmediately",
         "GroupFormationPlayModeTests.Wall_GroupReachesTargetAndStaysOnNavMesh",
         "VisionPerceptionTests.PeripheralZone_61Degrees_RespectsRangeBoundary",
-        "CombatReactionMeasurementPlayModeTests",
         "RocketLauncherAnimationDiagnosticsPlayModeTests"
+      ]
+    },
+    {
+      "name": "combat-reaction-events",
+      "paths": [
+        "Assets/_Scripts/CombatEvents/**"
+      ],
+      "longTests": [
+        "CombatReactionMeasurementPlayModeTests"
       ]
     },
     {
