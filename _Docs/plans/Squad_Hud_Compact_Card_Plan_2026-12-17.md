@@ -1,6 +1,6 @@
 # Компактная HUD-панель отрядов: план пакета HUD-01
 
-**Статус:** план согласован с владельцем (2026-12-17), реализация не начата  
+**Статус:** план согласован с владельцем (2026-12-17), реализован 2026-12-18 (`HUD-01`, полный gate принят владельцем с предсуществующими падениями `D-06`; отчёт `_Docs/reports/HUD-01-Report.md`, ревью `_Docs/reviews/HUD-01-review.md`)
 **Проект:** `My project 001`  
 **Дата:** 2026-12-17  
 **Baseline:** `main` / `98522df4` (в рабочем дереве есть посторонние изменения `LiberationSans SDF - Fallback.asset` и `EditorBuildSettings.asset` — не трогать)  
@@ -321,3 +321,7 @@ Evidence: `HUD-01-Report.md (папка `_Docs/reports/`)`, `HUD-01-review.md (�
 | AC-6 | 1–3 | существующие HUD/MissionPrep тесты + новые collapse/vehicle/filter | полный `Tools/gate.ps1` XML/`summary.json` |
 | AC-7 | 4 | idle-тест 120 кадров, `[SquadHudPerf]` | лог/тест + отчёт |
 | AC-8 | 4 | baseline/after, gate, ручной чек-лист, ревью | `HUD-01-Report.md`, `HUD-01-review.md`, `PERF_LOG.md`, журналы |
+
+## 16. Итоги реализации (2026-12-18)
+
+**Статус:** задачи 1–4 выполнены; AC-1…AC-7 закрыты автотестами/замерами; AC-8 — ревью `PASS` и полный gate `TestResults/gate/20261218-010102` (EditMode 815/815; PlayMode 340/337/3 — три падения вне HUD `D-06`, подтверждены на baseline-коде `TestResults/gate/20261218-022431`), принят владельцем 2026-12-18 (`ADR-0007`); ручная приёмка human-only остаётся за владельцем. Доказательства: `_Docs/reports/HUD-01-Report.md`, `_Docs/reviews/HUD-01-review.md`, `_Docs/Metrics/HUD-01/perf-baseline.txt`, `_Docs/Metrics/HUD-01/perf-after.txt`, `_Docs/Metrics/HUD-01/summary.json`.

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -26,6 +27,7 @@ public sealed class SquadSubgroupDrag : MonoBehaviour,
 	private static readonly List<RaycastResult> s_RaycastBuffer = new List<RaycastResult>(24);
 
 	public SubgroupId DraggedSubgroupId => m_SubgroupId;
+	public Action<bool> DragActiveChanged { get; set; }
 
 	public void Configure(SquadId _sourceSquadId, SubgroupId _subgroupId)
 	{
@@ -73,6 +75,7 @@ public sealed class SquadSubgroupDrag : MonoBehaviour,
 		m_Dragging = true;
 		m_DropHandled = false;
 		m_SuppressClick = true;
+		NotifyDragActiveChanged(true);
 		SquadDropHighlightVisual.ClearAll();
 		SquadDragHintController.Hide();
 		CreateDragVisual();
@@ -102,6 +105,8 @@ public sealed class SquadSubgroupDrag : MonoBehaviour,
 
 		ClearHighlight();
 		DestroyDragVisual();
+		if (m_Dragging)
+			NotifyDragActiveChanged(false);
 		m_Dragging = false;
 		m_DropHandled = false;
 		EscapeInputRouter.Remove(this);
@@ -111,6 +116,8 @@ public sealed class SquadSubgroupDrag : MonoBehaviour,
 	{
 		ClearHighlight();
 		DestroyDragVisual();
+		if (m_Dragging)
+			NotifyDragActiveChanged(false);
 		m_Dragging = false;
 		EscapeInputRouter.Remove(this);
 	}
@@ -122,10 +129,18 @@ public sealed class SquadSubgroupDrag : MonoBehaviour,
 
 		ClearHighlight();
 		DestroyDragVisual();
+		NotifyDragActiveChanged(false);
 		m_Dragging = false;
 		m_DropHandled = false;
 		EscapeInputRouter.Remove(this);
 		return true;
+	}
+
+	private void NotifyDragActiveChanged(bool _active)
+	{
+		Action<bool> handler = DragActiveChanged;
+		if (handler != null)
+			handler(_active);
 	}
 
 	private void CreateDragVisual()
