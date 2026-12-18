@@ -54,9 +54,10 @@ $requiredFiles = @(
     "_Docs\process\PlanExecutionPolicy.md",
     "_Docs\process\TestTierPolicy.md",
     "_Docs\process\PerformancePolicy.md",
+    "_Docs\process\ProjectCoordination.md",
+    "_Docs\process\Navigation.md",
     "_Docs\ideas\ideas.md",
     "_Docs\Metrics\README.md",
-    ".opencode\rules.md",
     "Tools\gate.ps1",
     "Tools\check-docs.ps1"
 )
@@ -71,13 +72,19 @@ $agentsPath = Join-Path $Root "AGENTS.md"
 if (Test-Path -LiteralPath $agentsPath) {
     $agentsBytes = (Get-Item -LiteralPath $agentsPath).Length
     $agentsLines = @(Get-Content -LiteralPath $agentsPath -Encoding UTF8).Count
-    if ($agentsLines -gt 250) { Add-Failure ("AGENTS.md too long: {0} lines (limit 250)" -f $agentsLines) }
-    if ($agentsBytes -gt 45000) { Add-Failure ("AGENTS.md too large: {0} bytes (limit 45000)" -f $agentsBytes) }
+    if ($agentsLines -gt 220) { Add-Failure ("AGENTS.md too long: {0} lines (limit 220)" -f $agentsLines) }
+    if ($agentsBytes -gt 22000) { Add-Failure ("AGENTS.md too large: {0} bytes (limit 22000)" -f $agentsBytes) }
+}
+
+$currentStatePath = Join-Path $Root "_Docs\CURRENT_STATE.md"
+if (Test-Path -LiteralPath $currentStatePath) {
+    $currentStateBytes = (Get-Item -LiteralPath $currentStatePath).Length
+    if ($currentStateBytes -gt 12000) { Add-Warning ("CURRENT_STATE.md too large: {0} bytes (target 12000)" -f $currentStateBytes) }
 }
 
 $scanFiles = New-Object System.Collections.Generic.List[string]
 
-foreach ($rel in @("AGENTS.md", "README.md", "opencode.json", ".opencode\rules.md")) {
+foreach ($rel in @("AGENTS.md", "README.md", "opencode.json")) {
     $full = Join-Path $Root $rel
     if (Test-Path -LiteralPath $full) { $scanFiles.Add($full) | Out-Null }
 }

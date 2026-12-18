@@ -1,9 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "instructions": [
-    "_Docs/CURRENT_STATE.md",
-    ".opencode/rules.md"
-  ],
+  "instructions": ["_Docs/CURRENT_STATE.md"],
   "permission": {
     "bash": {
       "git *": "allow",
@@ -21,6 +18,10 @@
       "git push --force*": "ask",
       "git push *--force*": "ask",
       "git push -f*": "ask"
+    },
+    "external_directory": {
+      "D:\\UnityProjects\\.opencode-lock\\*": "allow",
+      "D:\\UnityProjects\\.opencode-lock": "allow"
     }
   },
   "mcp": {
