@@ -50,7 +50,7 @@
 - Первый quick-прогон после основной части перешёл в авто-targeted Long (изменены файлы зоны `facing-movement-ai`) и был прерван владельцем; вместо него выполнены targeted зоны с Long и полный gate. После исправлений по ревью быстрый/целевой прогон зоны с Long выполнен, финальный полный gate перезапущен на итоговом коде.
 - В PlayMode-проверке выброшенного одноразового части проверяются по `activeInHierarchy`; `DiscardLauncherVisual` принудительно активирует корень, поэтому проверка ловит LOD-скрытие. Наличие `Rigidbody`, `isKinematic=false` и активность всех 4 частей проверены. Полная визуальная приёмка в сцене — human-only.
 - Fallback `ApplyLoadedRocketVisual` остаётся по имени (с токенными границами); для новых префабов предпочтителен явный `RocketSocket`. Выбор конкретного заряженного ствола из route-меню при нескольких гранатомётах вне reload-only пути не менялся.
-- `Tools/check-docs.ps1`: `Scanned files: 87; path references checked: 981; check-docs: OK` (после обновления доков, файла ревью и `CURRENT_STATE.md` — 11 961 байт).
+- `Tools/check-docs.ps1`: `Scanned files: 87; path references checked: 995; check-docs: OK` (после merge `origin/main` и обновления доков/ревью, `CURRENT_STATE.md` — 11 943 байт).
 
 ## 6. Ручная проверка (human-only — не выполнялась агентом)
 
