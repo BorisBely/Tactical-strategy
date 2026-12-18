@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 [Category("Long")]
 public sealed class BaseCampLegacyIntegrationPlayModeTests
@@ -539,6 +541,106 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		UnitArmor reloadedArmor = reloadedUnit.GetComponentInChildren<UnitArmor>(true);
 		Assert.That(reloadedArmor, Is.Not.Null);
 		Assert.That(reloadedArmor.Durability, Is.EqualTo(Mathf.Max(1f, armorBefore - 12f)).Within(0.05f));
+	}
+
+	[UnityTest]
+	public IEnumerator PauseMenu_LoadSlotAndNewGame_ReloadBaseCampWithSelectedProfile()
+	{
+		LogAssert.ignoreFailingMessages = true;
+		GameProfileService service = GameProfileService.Instance;
+		CampProfileCaptureService capture = Object.FindAnyObjectByType<CampProfileCaptureService>(FindObjectsInactive.Include);
+		PauseMenuController menu = PauseMenuController.Instance;
+		Assert.That(service, Is.Not.Null);
+		Assert.That(capture, Is.Not.Null);
+		Assert.That(menu, Is.Not.Null);
+		if (PauseMenuController.IsPaused)
+			menu.ToggleMenuPause();
+		menu.SetTestPlatformActions(null, null);
+
+		string firstProfileId = service.ActiveProfile.profileId;
+		string firstUnitId = service.ActiveProfile.units[0].unitId;
+		service.ActiveProfile.meta.displayName = "FirstSlot";
+		Assert.That(capture.SaveNow(), Is.True);
+
+		NewGameProfileResult secondSlot = service.CreateNewGame("pause_slot_second", "SecondSlot");
+		Assert.That(secondSlot.Success, Is.True, secondSlot.Error);
+
+		menu.ToggleMenuPause();
+		yield return null;
+		menu.LoadButton.onClick.Invoke();
+		Assert.That(menu.SlotRowCount, Is.EqualTo(2));
+		int firstRow = FindPauseSlotRow(menu, "FirstSlot");
+		Assert.That(firstRow, Is.GreaterThanOrEqualTo(0));
+		menu.GetSlotSelectButton(firstRow).onClick.Invoke();
+		Assert.That(menu.IsConfirmOpen, Is.True);
+		menu.ConfirmAcceptButton.onClick.Invoke();
+
+		for (int i = 0; i < 10; i++)
+			yield return null;
+
+		CampMissionPrepProfileBridge reloadedBridge = Object.FindAnyObjectByType<CampMissionPrepProfileBridge>(FindObjectsInactive.Include);
+		Assert.That(reloadedBridge, Is.Not.Null);
+		for (int i = 0; i < 120 && !reloadedBridge.IsInitialized; i++)
+			yield return null;
+		Assert.That(reloadedBridge.IsInitialized, Is.True);
+
+		GameProfileService reloadedService = GameProfileService.Instance;
+		CampRosterService reloadedRoster = Object.FindAnyObjectByType<CampRosterService>(FindObjectsInactive.Include);
+		Assert.That(reloadedService, Is.Not.Null);
+		Assert.That(reloadedRoster, Is.Not.Null);
+		Assert.That(PauseMenuController.IsPaused, Is.False);
+		Assert.That(Time.timeScale, Is.EqualTo(1f));
+		Assert.That(GamePauseState.IsTacticalPaused, Is.False);
+		Assert.That(reloadedService.ActiveProfile.profileId, Is.EqualTo(firstProfileId));
+		Assert.That(reloadedService.ActiveProfile.meta.displayName, Is.EqualTo("FirstSlot"));
+		Assert.That(reloadedRoster.Units.Count, Is.EqualTo(24));
+		Assert.That(reloadedService.ActiveProfile.units.Exists(_unit => _unit != null && _unit.unitId == firstUnitId), Is.True);
+
+		menu.ToggleMenuPause();
+		yield return null;
+		menu.NewGameButton.onClick.Invoke();
+		Assert.That(menu.SlotRowCount, Is.EqualTo(3));
+		menu.GetSlotSelectButton(0).onClick.Invoke();
+		Assert.That(menu.IsConfirmOpen, Is.True);
+		menu.ConfirmAcceptButton.onClick.Invoke();
+
+		for (int i = 0; i < 10; i++)
+			yield return null;
+
+		CampMissionPrepProfileBridge newGameBridge = Object.FindAnyObjectByType<CampMissionPrepProfileBridge>(FindObjectsInactive.Include);
+		Assert.That(newGameBridge, Is.Not.Null);
+		for (int i = 0; i < 120 && !newGameBridge.IsInitialized; i++)
+			yield return null;
+		Assert.That(newGameBridge.IsInitialized, Is.True);
+
+		GameProfileService newGameService = GameProfileService.Instance;
+		CampRosterService newGameRoster = Object.FindAnyObjectByType<CampRosterService>(FindObjectsInactive.Include);
+		Assert.That(newGameService, Is.Not.Null);
+		Assert.That(newGameRoster, Is.Not.Null);
+		Assert.That(PauseMenuController.IsPaused, Is.False);
+		Assert.That(Time.timeScale, Is.EqualTo(1f));
+		Assert.That(newGameService.ActiveProfile.profileId, Is.Not.EqualTo(firstProfileId));
+		Assert.That(newGameService.ActiveProfile.profileId, Is.Not.EqualTo("pause_slot_second"));
+		Assert.That(newGameService.ActiveProfile.units.Count, Is.EqualTo(24));
+		Assert.That(newGameRoster.Units.Count, Is.EqualTo(24));
+	}
+
+	private static int FindPauseSlotRow(PauseMenuController _menu, string _title)
+	{
+		for (int i = 0; i < _menu.SlotRowCount; i++)
+		{
+			Button button = _menu.GetSlotSelectButton(i);
+			if (button == null)
+				continue;
+			TextMeshProUGUI[] texts = button.GetComponentsInChildren<TextMeshProUGUI>(true);
+			for (int j = 0; j < texts.Length; j++)
+			{
+				if (texts[j] != null && texts[j].gameObject.name == "SlotName" && texts[j].text == _title)
+					return i;
+			}
+		}
+
+		return -1;
 	}
 
 	private static bool ContainsBagInstanceId(CharacterInventory _inventory, string _itemInstanceId)

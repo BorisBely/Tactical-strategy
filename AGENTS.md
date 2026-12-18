@@ -1,7 +1,7 @@
 # AGENTS.md — правила Tactical Strategy (`My project 001`)
 
 **Проект:** Unity `6000.5.7f1` (URP `17.5.0`, Input `1.20.0`, AI Navigation `2.0.14`, Test Framework `1.7.0`); код — `Assets/_Scripts/` (`_Scripts`, `_Scripts.Editor`), тесты — `Assets/_Tests/{EditMode,PlayMode}`, сцены — `Assets/Scenes/` (`BaseCamp`, `CombatArena`, `SampleScene`).
-**Состояние:** `_Docs/CURRENT_STATE.md` (авто). `HUD-01`/`D-03` (тиры) внедрены (2026-12-18); открыты `D-04`,`M-02`,`D-05`,`D-06`,`D-01`,`Q-01`.
+**Состояние:** `_Docs/CURRENT_STATE.md` (авто). `HUD-01`/`D-03` (тиры)/`PauseMenu` внедрены (2026-12-18); открыты `D-04`,`M-02`,`D-05`–`D-08`,`D-01`,`Q-01`.
 **Перф (`Q-01`):** 60 FPS обычно, ≥30 FPS в стрессе; hot-path без managed-аллокаций/LINQ/делегатов/замыканий; p95/p99/max; бюджеты — у владельца.
 
 Вход — §3/`_Docs/process/Navigation.md`; авто-инструкция — `_Docs/CURRENT_STATE.md`.
