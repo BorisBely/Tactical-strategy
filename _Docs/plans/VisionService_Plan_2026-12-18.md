@@ -5,7 +5,7 @@
 **База:** `main` / `1ecc35d8` (рабочее дерево содержит посторонние изменения TMP fallback и `ProjectSettings/EditorBuildSettings.asset` — не трогать и не коммитить)
 **Область:** `Assets/_Scripts/Unit/Vision/`, `Assets/_Scripts/Unit/UnitBodyHitZone.cs`, `Assets/_Scripts/Unit/UnitBodyHitZoneVisionUtility.cs`, `Assets/_Scripts/Unit/UnitObservationSource.cs`, `Assets/_Scripts/Unit/UnitAnimatorStance.cs`, `Assets/_Scripts/Unit/RtsUnitMember.cs`, `Assets/_Scripts/Vehicle/VehicleDoorController.cs`, новые тесты, `_Docs/`
 **Контракт механики:** `_Docs/design/VisionService_Contract_2026-12-18.md`
-**Место в дорожной карте:** §4.1 (`_Docs/plans/Roadmap_2026-12-12.md`) — первый подблок блока 4 «Юниты в узких местах» (нумерация после добавления блока 3 «Ведение стрелкового боя»)
+**Место в дорожной карте:** §3.1 (`_Docs/plans/Roadmap_2026-12-12.md`) — первый подблок блока 3 «Юниты в узких местах»; выполняется первым, раньше блока 4 «Ведение стрелкового боя» (автономной огневой политики P1)
 **Основание:** запрос владельца 2026-12-18: разобрать самые сложные механики, зрение — первое; найти более дешёвый способ без изменения правил; концепт новой механики; ответы владельца по вводным; распоряжение «VisionService — первым в блоке 3».
 
 ---
