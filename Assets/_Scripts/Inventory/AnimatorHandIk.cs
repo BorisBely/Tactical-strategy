@@ -455,7 +455,7 @@ public class AnimatorHandIk : MonoBehaviour
 			PoseBlending = poseBlending,
 			StanceBlending = stanceBlending,
 			StanceBusy = stanceBusy,
-			Running = IsRunningNow(),
+			Running = IsRunningNow() || IsSprintingNow(),
 			Walking = IsStandingWalkNow(),
 			PeacefulCarry = IsPeacefulCarryIkPose(),
 			Reacquiring = m_Reacquiring

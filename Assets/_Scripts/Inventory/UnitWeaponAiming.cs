@@ -527,14 +527,25 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	/// </summary>
 	private void FadeStationaryAimOverlay()
 	{
-		if (m_Animator == null || IsMovingForAimOverlay())
-			return;
-		if (PoseUsesAimPitch(ResolveAimPointPose()))
-			return;
-		if (m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsPoseBlendAnimating)
+		if (m_Animator == null)
 			return;
 		if (ShouldHoldAimLayerForAction())
 			return;
+
+		// Run/Sprint fast-lock (NotReady) owns the body: the aim layer weight must fade out on every
+		// presentation LOD, including VeryFar where TryBeginAim() never opens. Otherwise a unit that
+		// enters Run/Sprint from Aiming/HipFire can keep the Aim layer over the run clip.
+		bool forceOff = ShouldForceAimLayerOff();
+		if (!forceOff)
+		{
+			if (IsMovingForAimOverlay())
+				return;
+			if (PoseUsesAimPitch(ResolveAimPointPose()))
+				return;
+			if (m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsPoseBlendAnimating)
+				return;
+		}
+
 		if (m_SmoothedLayerWeight <= 0.0001f && m_AimTorsoLayerWeight <= 0.0001f)
 			return;
 
@@ -543,13 +554,27 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 
 		float step = Time.deltaTime / Mathf.Max(0.0001f, m_LayerWeightSmoothSeconds);
 		m_SmoothedLayerWeight = Mathf.MoveTowards(m_SmoothedLayerWeight, 0f, step);
+		if (m_SmoothedLayerWeight < 0.0001f)
+			m_SmoothedLayerWeight = 0f;
+		m_DebugAimLayerWeight = m_SmoothedLayerWeight;
 		SetAimLayerWeights(m_SmoothedLayerWeight);
 
 		if (m_AimTorsoLayerIndex >= 0 && m_AimTorsoLayerWeight > 0.0001f)
 		{
 			m_AimTorsoLayerWeight = Mathf.MoveTowards(m_AimTorsoLayerWeight, 0f, step);
+			if (m_AimTorsoLayerWeight < 0.0001f)
+				m_AimTorsoLayerWeight = 0f;
+			m_DebugAimTorsoLayerWeight = m_AimTorsoLayerWeight;
 			m_Animator.SetLayerWeight(m_AimTorsoLayerIndex, m_AimTorsoLayerWeight);
 		}
+	}
+
+	private bool ShouldForceAimLayerOff()
+	{
+		if (m_ReadyHands != null &&
+		    (m_ReadyHands.IsFastMoveReadyLocked || IsRunOrSprintMoveNow()))
+			return true;
+		return ResolveAimPointPose() == WeaponPoseState.NotReady;
 	}
 
 	private bool ShouldHoldAimLayerForAction()
