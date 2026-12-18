@@ -1,6 +1,6 @@
 # План: доступное снаряжение U — цельные списки + оптимизация (п.1 + п.2)
 
-**Статус:** выполнен: пагинация удалена, п.1 + п.2 внедрены, тесты и полный gate зелёные; отчёт `_Docs/reports/MissionPrepFullList-Report.md`, ревью `_Docs/reviews/MissionPrepFullList-review.md`, `ADR-0008`
+**Статус:** выполнен: пагинация удалена, п.1 + п.2 внедрены, тесты и полный gate зелёные; отчёт `_Docs/reports/MissionPrepFullList-Report.md`, ревью `_Docs/reviews/MissionPrepFullList-review.md`, `ADR-0010`
 **Дата:** 2026-12-17
 **Проект:** `My project 001`
 **База:** `main` / `9332dc04`
@@ -167,4 +167,4 @@
 - **Тесты:** изменён `AvailableColumn_FilterAndPagerUseSharedChrome` → `AvailableColumn_FilterUsesSharedChromeAndFullListWithoutPager` (по запросу владельца, добавлены проверка порядка заголовков/данных); добавлены `MissionPrepAvailableEquipmentPerformanceTests` (4 PlayMode, с guard-ассертами бюджета), `InventoryScrollCullMathTests` (16 EditMode cases). Красные: `20261217-231021` (пагинация), `20261217-234219` (mutation culling), `20261218-210633` (mutation порядка без `SetAsLastSibling`).
 - **Ревью:** первый проход `NEEDS_WORK` (порядок pooled-слотов, отключение culling, мёртвый код, guard-ассерты, проверка заголовков, доки), все замечания исправлены; повторный проход `PASS` — `_Docs/reviews/MissionPrepFullList-review.md`.
 - **Gate:** `TestResults/gate/20261218-210812/summary.json` — EditMode 836/836, PlayMode 335/335, skipped 0, `testsDecreased=false`, `success=true`; `changedTestFiles` — только 5 файлов тестов пакета.
-- **Решение:** `ADR-0008` (`_Docs/DECISIONS.md`): цельный список + event-driven culling; полная виртуализация отложена (`D-05`).
+- **Решение:** `ADR-0010` (`_Docs/DECISIONS.md`): цельный список + event-driven culling; полная виртуализация отложена (`D-09`).
