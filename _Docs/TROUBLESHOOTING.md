@@ -71,3 +71,19 @@
 - **Фикс:** перед запуском убедиться, что процессов `Unity.exe` нет (подождать 3–5 с стабильного отсутствия), не запускать два прогона параллельно; ошибочный ранний выход распознавать по размеру лога/отсутствию XML.
 - **Тест-фиксатор / доказательство:** артефакты `TestResults/gate/p2-run-sprint-probe`, `p3-run-sprint-probe`, `p3-run-sprint-audit2` (успешные после ожидания) и `TestResults/gate/20261218-001737/summary.json` (полный gate после освобождения проекта).
 - **Статус:** closed (документированная ловушка)
+
+## 2026-12-18 — `InventoryPanelView.RepaintFromSlotList`: переактивация заголовков групп на каждый repaint даёт ~135 КБ аллокаций
+
+- **Симптом:** после снятия пагинации и кэша каталога repaint 106 предметов всё равно давал ~135 КБ heap-delta на вызов (`GC.GetTotalMemory(false)`, `MissionPrepAvailableEquipmentPerformanceTests`), хотя `SetItem` по слотам и `RebuildContentLayout` давали 0 B.
+- **Причина:** `ApplyAvailableEquipmentGroupHeaders` перед каждым repaint вызывал `HideAvailableGroupHeaders` (`SetActive(false)` всем заголовкам), а затем `InventoryPanelSectionHeader.Ensure` снова делал `SetActive(true)`; для ~20 TMP-заголовков это запускало `OnDisable`/`OnEnable` (подписки и перестройка TMP) на каждый repaint.
+- **Фикс:** не скрывать активные заголовки группами; кэшировать `InventoryPanelSectionHeader` по индексу enum в `m_GroupHeaders`/`m_GroupHeaderUsed`, активировать только недостающие и деактивировать только ставшие ненужными; в `Ensure` пропускать `Configure`/`SetActive`, если заголовок уже активен с тем же ключом и меткой.
+- **Тест-фиксатор / доказательство:** `MissionPrepAvailableEquipmentPerformanceTests.AvailableList_FullCatalogRepaintMeasurements` — alloc/repaint 135 КБ → 9 420–9 830 B (`TestResults/gate/20261217-231850`, `232053`, `232228`, `20261218-210812`); `InventoryPanelView.cs`, `InventoryPanelSectionHeader.cs`.
+- **Статус:** closed (документированная ловушка)
+
+## 2026-12-18 — `InventoryPanelView.RepaintFromSlotList`: слот из пула сохраняет старый sibling index и ломает порядок списка
+
+- **Симптом:** после смены фильтра `Mods → off` (рост списка 39 → 106) порядок определений в `AvailableEquipmentPanel.Slots` не совпадал с порядком каталога, заголовки групп вставали не к своим группам; тест порядка падал (`Expected: same as Item_... But was: ...`).
+- **Причина:** `TakeFromPool()` возвращает неактивный слот, который остался ребёнком `Content`; `SetParent(m_SlotsContainer, false)` в того же родителя не переносит его в конец, слот реактивируется на старом sibling-индексе (в пул он попадал в обратном порядке из цикла рециклинга). `RefreshSlotsFromHierarchy()` строит `m_Slots` по иерархии, поэтому порядок данных (`m_SpawnedSlots`) и отображаемый порядок расходились.
+- **Фикс:** в `RepaintFromSlotList` для каждого активного слота в порядке данных вызывается `cell.transform.SetAsLastSibling()` до `RefreshSlotsFromHierarchy()`; заголовки/слоты далее упорядочиваются `ApplyAvailableEquipmentGroupHeaders`.
+- **Тест-фиксатор / доказательство:** `MissionPrepAvailableEquipmentPerformanceTests.AvailableList_FilterSwitch_ReusesPooledSlots` сравнивает `Slots[i].Data.Definition` с ожидаемым порядком `BuildSlotList`/`FilterInPlace`; `MissionPrepSquadBoardPlayModeTests.AvailableColumn_FilterUsesSharedChromeAndFullListWithoutPager` проверяет точный список/порядок активных `AvailGroup_*`. Красный `TestResults/gate/20261218-210633` (0/1, mutation без `SetAsLastSibling`) → зелёный `20261218-210718` (5/5) и полный gate `20261218-210812`.
+- **Статус:** closed (документированная ловушка)

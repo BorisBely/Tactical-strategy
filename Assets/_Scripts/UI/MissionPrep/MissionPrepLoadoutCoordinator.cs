@@ -20,7 +20,6 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 
 	#region Events
 	public event Action ModificationGraphDataChanged;
-	public event Action AvailableEquipmentPageStateChanged;
 	#endregion
 
 	#region Serialized Fields
@@ -42,6 +41,10 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 	private MissionPrepRuntimePresetRegistry m_RuntimePresetRegistry;
 	private MissionPrepModificationUiState m_ModificationUiState;
 	private readonly List<InventorySlotRuntimeData> m_AvailableSlotBuffer = new List<InventorySlotRuntimeData>();
+	private readonly List<InventorySlotRuntimeData> m_AvailableCatalogSlotBuffer = new List<InventorySlotRuntimeData>();
+	private bool m_AvailableCatalogCacheValid;
+	private GameLanguage m_AvailableCatalogLanguage;
+	private bool m_AvailableHighlightsActive;
 	private readonly List<ItemModificationSlotDescriptor> m_ModificationDescriptorBuffer = new List<ItemModificationSlotDescriptor>(8);
 	private readonly List<ItemModificationSlotDescriptor> m_VisibleModificationDescriptorBuffer = new List<ItemModificationSlotDescriptor>(8);
 	private readonly List<WeaponSlotBinding> m_WeaponSlotBindingBuffer = new List<WeaponSlotBinding>(8);
@@ -60,12 +63,6 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 	private InventorySlotRuntimeData m_HoveredModificationPreviewCandidate;
 	private InventorySlotRuntimeData m_HoveredWeaponGraphCandidate;
 	private bool m_PanelRepaintOnOpen;
-
-	private const int c_AvailableEquipmentPageSize = 24;
-	private int m_AvailableEquipmentPageIndex;
-	private int m_AvailableEquipmentPageCount = 1;
-	private readonly List<InventorySlotRuntimeData> m_AvailableEquipmentPageBuffer =
-		new List<InventorySlotRuntimeData>(c_AvailableEquipmentPageSize);
 	#endregion
 
 	private readonly struct WeaponSlotBinding
@@ -149,8 +146,6 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 	public MissionPrepUnitPresetState BoundPresetState => m_BoundPresetState;
 	public bool HasBoundUnit => m_BoundPresetState != null;
 	public int EditingPresetCatalogIndex => m_EditingPresetCatalogIndex;
-	public int AvailableEquipmentPageIndex => m_AvailableEquipmentPageIndex;
-	public int AvailableEquipmentPageCount => m_AvailableEquipmentPageCount;
 	#endregion
 
 	#region Public Methods
@@ -176,7 +171,8 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		MissionPrepPresetInventoryDropZone.EnsureOnPresetPanel(m_PresetInventoryPanel, this);
 		MissionPrepAvailableEquipmentDropZone.EnsureOnAvailablePanel(m_AvailableEquipmentPanel, this);
 		m_AvailableEquipmentPanel?.StabilizeListLayout();
-		MissionPrepAvailableEquipmentPager.EnsureOn(this);
+		InvalidateAvailableEquipmentCache();
+		m_AvailableEquipmentPanel?.SetViewportCullingEnabled(true);
 	}
 
 	/// <summary>Показать и подготовить редактирование пресета каталога (без выбора юнита).</summary>
@@ -597,7 +593,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		PropagatePresetToAllUnits(_presetIndex, _refreshBoundUnitRuntime: true);
 	}
 
-	public void RepaintAvailableEquipmentPanel(bool _resetPage = false)
+	public void RepaintAvailableEquipmentPanel()
 	{
 		if (m_AvailableEquipmentPanel == null || !m_AvailableEquipmentPanel.IsConfiguredForDynamicRepaint)
 			return;
@@ -607,15 +603,17 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 
 		if (m_AvailableEquipmentCatalog == null)
 		{
+			m_AvailableCatalogSlotBuffer.Clear();
+			m_AvailableCatalogCacheValid = false;
+			m_AvailableHighlightsActive = false;
 			m_AvailableEquipmentPanel.ClearAllSlots();
-			m_AvailableEquipmentPageBuffer.Clear();
-			m_AvailableEquipmentPageIndex = 0;
-			m_AvailableEquipmentPageCount = 1;
-			AvailableEquipmentPageStateChanged?.Invoke();
+			m_AvailableEquipmentPanel.RefreshViewportCulling();
 			return;
 		}
 
-		m_AvailableEquipmentCatalog.BuildSlotList(m_AvailableSlotBuffer);
+		EnsureAvailableEquipmentCatalogCache();
+		m_AvailableSlotBuffer.Clear();
+		m_AvailableSlotBuffer.AddRange(m_AvailableCatalogSlotBuffer);
 
 		MissionPrepAvailableEquipmentCategoryFilter categoryFilter = ResolveAvailableEquipmentCategoryFilter();
 		if (categoryFilter != null &&
@@ -624,25 +622,8 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			MissionPrepAvailableEquipmentFilterClassifier.FilterInPlace(m_AvailableSlotBuffer, category);
 		}
 
-		if (_resetPage)
-			m_AvailableEquipmentPageIndex = 0;
-
 		int totalCount = m_AvailableSlotBuffer.Count;
-		m_AvailableEquipmentPageCount = Mathf.Max(
-			1,
-			(totalCount + c_AvailableEquipmentPageSize - 1) / c_AvailableEquipmentPageSize);
-		m_AvailableEquipmentPageIndex = Mathf.Clamp(
-			m_AvailableEquipmentPageIndex,
-			0,
-			m_AvailableEquipmentPageCount - 1);
-
-		m_AvailableEquipmentPageBuffer.Clear();
-		int pageStart = m_AvailableEquipmentPageIndex * c_AvailableEquipmentPageSize;
-		int pageEnd = Mathf.Min(pageStart + c_AvailableEquipmentPageSize, totalCount);
-		for (int i = pageStart; i < pageEnd; i++)
-			m_AvailableEquipmentPageBuffer.Add(m_AvailableSlotBuffer[i]);
-
-		m_AvailableEquipmentPanel.RepaintFromSlotList(m_AvailableEquipmentPageBuffer);
+		m_AvailableEquipmentPanel.RepaintFromSlotList(m_AvailableSlotBuffer);
 		EnsureAvailableEquipmentDragComponents();
 		RefreshModificationCompatibilityHighlights();
 		categoryFilter?.SyncPaintedStateFromCurrent();
@@ -660,24 +641,24 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 			                 totalCount == 0;
 			hints.SetEmptyVisible(showEmpty);
 		}
-
-		AvailableEquipmentPageStateChanged?.Invoke();
 	}
 
-	public void ChangeAvailableEquipmentPage(int _delta)
+	public void InvalidateAvailableEquipmentCache()
 	{
-		if (m_AvailableEquipmentPageCount <= 1)
+		m_AvailableCatalogCacheValid = false;
+	}
+
+	private void EnsureAvailableEquipmentCatalogCache()
+	{
+		if (m_AvailableCatalogCacheValid &&
+		    m_AvailableCatalogLanguage == LocalizationManager.CurrentLanguage)
 			return;
 
-		int nextPage = Mathf.Clamp(
-			m_AvailableEquipmentPageIndex + _delta,
-			0,
-			m_AvailableEquipmentPageCount - 1);
-		if (nextPage == m_AvailableEquipmentPageIndex)
-			return;
-
-		m_AvailableEquipmentPageIndex = nextPage;
-		RepaintAvailableEquipmentPanel();
+		m_AvailableCatalogSlotBuffer.Clear();
+		if (m_AvailableEquipmentCatalog != null)
+			m_AvailableEquipmentCatalog.BuildSlotList(m_AvailableCatalogSlotBuffer);
+		m_AvailableCatalogLanguage = LocalizationManager.CurrentLanguage;
+		m_AvailableCatalogCacheValid = true;
 	}
 
 	private MissionPrepAvailableEquipmentCategoryFilter ResolveAvailableEquipmentCategoryFilter()
@@ -1592,6 +1573,13 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 		if (m_AvailableEquipmentPanel == null)
 			return;
 
+		InventorySlotRuntimeData weaponSlot = default;
+		bool hasContext = HasExpandedEmptyModificationSlots() &&
+		                  TryGetModificationWeaponSlot(out weaponSlot);
+		if (!hasContext && !m_AvailableHighlightsActive)
+			return;
+
+		m_AvailableHighlightsActive = hasContext;
 		IReadOnlyList<InventorySlotView> slots = m_AvailableEquipmentPanel.Slots;
 		for (int i = 0; i < slots.Count; i++)
 		{
@@ -1601,7 +1589,7 @@ public sealed class MissionPrepLoadoutCoordinator : MonoBehaviour
 
 			MissionPrepAvailableEquipmentSlotHighlightView highlight =
 				slot.GetComponent<MissionPrepAvailableEquipmentSlotHighlightView>();
-			highlight?.RefreshHighlight();
+			highlight?.RefreshHighlight(weaponSlot, hasContext);
 		}
 	}
 
@@ -4541,27 +4529,38 @@ public sealed class MissionPrepAvailableEquipmentSlotHighlightView : MonoBehavio
 	#region Public Methods
 	public void Bind(MissionPrepLoadoutCoordinator _coordinator)
 	{
+		bool firstBind = m_Coordinator != _coordinator;
 		m_Coordinator = _coordinator;
 		if (m_Slot == null)
 			m_Slot = GetComponent<InventorySlotView>();
 
 		EnsureBackgroundImage();
-		RefreshHighlight();
+		if (firstBind)
+			RefreshHighlight();
 	}
 
 	public void RefreshHighlight()
+	{
+		if (m_Coordinator == null)
+			m_Coordinator = MissionPrepLoadoutCoordinator.Instance;
+
+		InventorySlotRuntimeData weaponSlot = default;
+		bool hasContext = m_Coordinator != null &&
+		                  m_Coordinator.HasExpandedEmptyModificationSlots() &&
+		                  m_Coordinator.TryGetModificationWeaponSlot(out weaponSlot);
+		RefreshHighlight(weaponSlot, hasContext);
+	}
+
+	public void RefreshHighlight(InventorySlotRuntimeData _modificationWeaponSlot, bool _hasContext)
 	{
 		EnsureBackgroundImage();
 		if (m_BackgroundImage == null)
 			return;
 
-		if (m_Coordinator == null)
-			m_Coordinator = MissionPrepLoadoutCoordinator.Instance;
-
-		bool compatible = m_Slot != null &&
+		bool compatible = _hasContext &&
+		                  m_Slot != null &&
 		                  m_Slot.HasItem &&
-		                  m_Coordinator != null &&
-		                  m_Coordinator.ShouldHighlightCompatibleWithModificationWeapon(m_Slot.Data);
+		                  ItemModificationUtility.IsCompatibleWithWeapon(_modificationWeaponSlot, m_Slot.Data);
 		m_BackgroundImage.color = compatible ? m_CompatibleColor : m_NormalColor;
 	}
 	#endregion

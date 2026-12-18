@@ -1,9 +1,9 @@
 # План: доступное снаряжение U — цельные списки + оптимизация (п.1 + п.2)
 
-**Статус:** согласован (убрать пагинацию, сразу включить п.1 + п.2); реализация не начата
+**Статус:** выполнен: пагинация удалена, п.1 + п.2 внедрены, тесты и полный gate зелёные; отчёт `_Docs/reports/MissionPrepFullList-Report.md`, ревью `_Docs/reviews/MissionPrepFullList-review.md`, `ADR-0010`
 **Дата:** 2026-12-17
 **Проект:** `My project 001`
-**База:** `main` / `98522df4`
+**База:** `main` / `9332dc04`
 **Область:** `Assets/_Scripts/UI/MissionPrep/`, `Assets/_Scripts/Inventory/`, тесты PlayMode/EditMode, `_Docs/`
 
 ---
@@ -155,3 +155,16 @@
 - Если после замеров первичное открытие/repaint всё равно выйдет за бюджет — фиксируем разрыв в отчёте и `OPEN_ITEMS.md` (`D-`/`Q-`), эскалируем владельцу; виртуализация (п.3) — отдельным пакетом, без возврата страниц.
 - `CanvasRenderer.cull` не меняет иерархию/layout/индексы, поэтому drag/drop и hover-логика сохраняются; при реализации проверить, что `RefreshVisuals`/подсветка не сбрасывают cull у скрытых ячеек.
 - Кэш каталога обязан инвалидироваться при смене каталога/языка; `MissionPrepInventoryCopyUtility.CloneSlot` в drag/equip уже клонирует данные, поэтому shared-ссылки кэша не мутируются UI.
+
+---
+
+## 7. Результат (2026-12-18)
+
+- **Пагинация:** `MissionPrepAvailableEquipmentPager` и API страниц удалены; доступное снаряжение показывает цельные списки с категориями и заголовками `AvailGroup_*`.
+- **П.1:** layout-кэш `InventorySlotView` без per-slot `ForceRebuildLayoutImmediate`; in-place переиспользование pooled-слотов в `InventoryPanelView.RepaintFromSlotList` с явным `SetAsLastSibling()` в порядке данных; кэш каталога с инвалидацией (`Configure`/язык/`InvalidateAvailableEquipmentCache`); кэш заголовков групп без лишних `SetActive`-переключений; контекст подсветки вычисляется один раз.
+- **П.2:** `InventoryScrollViewportCuller` + `InventoryScrollCullMath` — `CanvasRenderer.cull` для ячеек/заголовков вне вьюпорта + буфер 2 строки; обновление по `ScrollRect.onValueChanged`/repaint/scroll-restore/`OnEnable`, без `Update`; флаг `m_CullingEnabled` отключает подписку/refresh/reset.
+- **Замеры (тот же метод, `SampleScene`, PlayMode batchmode D3D11):** baseline-naive `20261217-231249` → after `20261218-210812`: repaint full (106) 19.97 → 3.00 ms median (p95 22.34 → 4.97 ms), filtered Mods (39) 10.88 → 1.35 ms median (p95 13.51 → 2.32 ms); scroll-update p95 0.015 ms; idle 60 кадров refreshes=0; `RefreshNow` ×50 heapDelta=0 B; некull-элементов 30/33 из 129. Подробности — `_Docs/reports/MissionPrepFullList-Report.md`, `_Docs/PERF_LOG.md`.
+- **Тесты:** изменён `AvailableColumn_FilterAndPagerUseSharedChrome` → `AvailableColumn_FilterUsesSharedChromeAndFullListWithoutPager` (по запросу владельца, добавлены проверка порядка заголовков/данных); добавлены `MissionPrepAvailableEquipmentPerformanceTests` (4 PlayMode, с guard-ассертами бюджета), `InventoryScrollCullMathTests` (16 EditMode cases). Красные: `20261217-231021` (пагинация), `20261217-234219` (mutation culling), `20261218-210633` (mutation порядка без `SetAsLastSibling`).
+- **Ревью:** первый проход `NEEDS_WORK` (порядок pooled-слотов, отключение culling, мёртвый код, guard-ассерты, проверка заголовков, доки), все замечания исправлены; повторный проход `PASS` — `_Docs/reviews/MissionPrepFullList-review.md`.
+- **Gate:** `TestResults/gate/20261218-210812/summary.json` — EditMode 836/836, PlayMode 335/335, skipped 0, `testsDecreased=false`, `success=true`; `changedTestFiles` — только 5 файлов тестов пакета.
+- **Решение:** `ADR-0010` (`_Docs/DECISIONS.md`): цельный список + event-driven culling; полная виртуализация отложена (`D-09`).

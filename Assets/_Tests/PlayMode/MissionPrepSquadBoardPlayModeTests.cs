@@ -742,6 +742,39 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		return null;
 	}
 
+	private static void AssertAvailableGroupHeaderOrder(InventoryPanelView _panel)
+	{
+		Assert.That(_panel, Is.Not.Null);
+		Transform content = _panel.SlotsContainerTransform;
+		Assert.That(content, Is.Not.Null);
+
+		List<string> expected = new List<string>();
+		MissionPrepAvailableEquipmentGroup? lastGroup = null;
+		for (int i = 0; i < _panel.Slots.Count; i++)
+		{
+			InventorySlotView slot = _panel.Slots[i];
+			MissionPrepAvailableEquipmentGroup group =
+				MissionPrepAvailableEquipmentGroupClassifier.GetGroup(slot != null && slot.HasItem ? slot.Data.Definition : null);
+			if (!lastGroup.HasValue || lastGroup.Value != group)
+			{
+				expected.Add(MissionPrepAvailableEquipmentGroupClassifier.GetObjectName(group));
+				lastGroup = group;
+			}
+		}
+
+		List<string> actual = new List<string>();
+		for (int i = 0; i < content.childCount; i++)
+		{
+			Transform child = content.GetChild(i);
+			if (child == null || !child.gameObject.activeSelf)
+				continue;
+			if (child.GetComponent<InventoryPanelSectionHeader>() != null)
+				actual.Add(child.name);
+		}
+
+		Assert.That(actual, Is.EqualTo(expected));
+	}
+
 	private static Transform FindSubgroupPlate(Transform _groupRoot)
 	{
 		if (_groupRoot == null)
@@ -2333,7 +2366,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator AvailableColumn_FilterAndPagerUseSharedChrome()
+	public IEnumerator AvailableColumn_FilterUsesSharedChromeAndFullListWithoutPager()
 	{
 		MissionPrepAvailableEquipmentCategoryFilter filter =
 			Object.FindAnyObjectByType<MissionPrepAvailableEquipmentCategoryFilter>(FindObjectsInactive.Include);
@@ -2346,6 +2379,24 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(layout.childForceExpandWidth, Is.True);
 		Assert.That(layout.spacing, Is.EqualTo(4f).Within(0.01f));
 
+		MissionPrepLoadoutCoordinator coordinator = MissionPrepLoadoutCoordinator.Instance;
+		Assert.That(coordinator, Is.Not.Null);
+		MissionPrepAvailableEquipmentCatalog catalog =
+			Object.FindAnyObjectByType<MissionPrepAvailableEquipmentCatalog>(FindObjectsInactive.Include);
+		Assert.That(catalog, Is.Not.Null);
+
+		List<InventorySlotRuntimeData> source = new List<InventorySlotRuntimeData>();
+		catalog.BuildSlotList(source);
+		Assert.That(source.Count, Is.GreaterThan(24));
+
+		Assert.That(FindChildByName(filter.transform, "AvailableEquipmentPager"), Is.Null);
+		Assert.That(FindChildByName(filter.transform, "PrevPage"), Is.Null);
+		Assert.That(FindChildByName(filter.transform, "NextPage"), Is.Null);
+		Assert.That(FindChildByName(filter.transform, "PageLabel"), Is.Null);
+
+		Assert.That(coordinator.AvailableEquipmentPanel.Slots.Count, Is.EqualTo(source.Count));
+		AssertAvailableGroupHeaderOrder(coordinator.AvailableEquipmentPanel);
+
 		filter.HandleCategoryClicked(MissionPrepAvailableEquipmentFilterCategory.Weapons);
 		Button[] buttons = row.GetComponentsInChildren<Button>(true);
 		int activeCount = 0;
@@ -2357,30 +2408,32 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		}
 		Assert.That(activeCount, Is.EqualTo(1));
 
+		int expectedWeapons = 0;
+		for (int i = 0; i < source.Count; i++)
+		{
+			if (MissionPrepAvailableEquipmentFilterClassifier.Matches(
+				    source[i].Definition,
+				    MissionPrepAvailableEquipmentFilterCategory.Weapons))
+				expectedWeapons++;
+		}
+
+		Assert.That(expectedWeapons, Is.GreaterThan(0));
+		Assert.That(coordinator.AvailableEquipmentPanel.Slots.Count, Is.EqualTo(expectedWeapons));
+		AssertAvailableGroupHeaderOrder(coordinator.AvailableEquipmentPanel);
+
 		filter.HandleCategoryClicked(MissionPrepAvailableEquipmentFilterCategory.Weapons);
 		for (int i = 0; i < buttons.Length; i++)
 		{
 			Assert.That(buttons[i].targetGraphic.color, Is.EqualTo(InventoryUiTheme.CellBackground));
 		}
 
-		Transform pager = FindChildByName(filter.transform, "AvailableEquipmentPager");
-		Assert.That(pager, Is.Not.Null);
-		Transform previous = FindChildByName(pager, "PrevPage");
-		Transform pageLabel = FindChildByName(pager, "PageLabel");
-		Transform next = FindChildByName(pager, "NextPage");
-		Assert.That(previous, Is.Not.Null);
-		Assert.That(pageLabel, Is.Not.Null);
-		Assert.That(next, Is.Not.Null);
-		Assert.That(pageLabel.GetSiblingIndex(), Is.EqualTo(previous.GetSiblingIndex() + 1));
-		Assert.That(next.GetSiblingIndex(), Is.EqualTo(pageLabel.GetSiblingIndex() + 1));
+		Assert.That(coordinator.AvailableEquipmentPanel.Slots.Count, Is.EqualTo(source.Count));
+		AssertAvailableGroupHeaderOrder(coordinator.AvailableEquipmentPanel);
 
-		MissionPrepLoadoutCoordinator coordinator = MissionPrepLoadoutCoordinator.Instance;
-		Assert.That(coordinator, Is.Not.Null);
 		ScrollRect scroll = coordinator.AvailableEquipmentPanel.GetComponentInChildren<ScrollRect>(true);
 		Assert.That(scroll, Is.Not.Null);
 		Assert.That(scroll.viewport, Is.Not.Null);
-		float expectedReserve = coordinator.AvailableEquipmentPageCount > 1 ? 40f : 0f;
-		Assert.That(scroll.viewport.offsetMin.y, Is.EqualTo(expectedReserve).Within(0.1f));
+		Assert.That(scroll.viewport.offsetMin.y, Is.EqualTo(0f).Within(0.1f));
 		yield return null;
 	}
 

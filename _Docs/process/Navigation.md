@@ -4,6 +4,7 @@
 
 | Задача | Читать в первую очередь |
 |---|---|
+| Зрение, восприятие, `VisionService`, LOS, динамические препятствия | `_Docs/design/VisionService_Contract_2026-12-18.md`; `_Docs/plans/VisionService_Plan_2026-12-18.md`; код `Assets/_Scripts/Unit/Vision/`, тесты `Vision*Tests` |
 | AI юнитов: восприятие, укрытия, роли, ранги, выбор оружия, состояние/приказы | `_Docs/plans/Roadmap_2026-12-12.md`; архив: `_Docs/plans/archive/3_Combat_Chain_Rework_Plan_2026-12-10.md`, `_Docs/plans/archive/Vision_LOD_FOV_Peripheral_Plan_2026-12-02.md`; код `Assets/_Scripts/Unit/` |
 | Отряды, формации, движение, маршруты, поворот/поза оружия | `_Docs/plans/archive/WorkPlan_2026-12-04_GroupMovement_FormationLayout_Rework.md`, `_Docs/plans/archive/WorkPlan_2026-12-04_Facing_Continuous_Arbitration.md`, `_Docs/plans/archive/WorkPlan_2026-12-03_WeaponHold_Layer_Suppression.md`; тесты `GroupFormation*Tests`, `Squad*Tests`, `AIUnit*Tests` |
 | Камера (RTS/fly/лагерь) | `_Docs/plans/FreeFly_Camera_Rework_Plan_2026-12-14.md`; `Assets/_Scripts/Camera/`, `Assets/_Scripts/Camp/CampCinematicCameraController.cs`; `RtsCameraRigTests`, `CampCinematicCameraPlayModeTests` |

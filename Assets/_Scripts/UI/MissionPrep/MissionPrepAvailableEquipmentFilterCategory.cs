@@ -17,6 +17,9 @@ public enum MissionPrepAvailableEquipmentFilterCategory : byte
 /// </summary>
 public static class MissionPrepAvailableEquipmentFilterClassifier
 {
+	private static readonly System.Comparison<InventorySlotRuntimeData> s_CompareSlots =
+		MissionPrepAvailableEquipmentGroupClassifier.CompareSlots;
+
 	public static MissionPrepAvailableEquipmentFilterCategory GetCategory(ItemDefinition _definition)
 	{
 		if (_definition == null)
@@ -67,7 +70,7 @@ public static class MissionPrepAvailableEquipmentFilterClassifier
 		if (_slots == null || _slots.Count <= 1)
 			return;
 
-		_slots.Sort(MissionPrepAvailableEquipmentGroupClassifier.CompareSlots);
+		_slots.Sort(s_CompareSlots);
 	}
 
 	public static string GetLocalizationKey(MissionPrepAvailableEquipmentFilterCategory _category)
