@@ -42,14 +42,20 @@ public class InventoryPanelView : MonoBehaviour
 
 	#region Constants
 	public const float c_DefaultScrollSensitivity = 40f;
+	private const int c_AvailableGroupCount = (int)MissionPrepAvailableEquipmentGroup.Other + 1;
 	#endregion
 
 	#region Private Fields
 	private readonly List<InventorySlotView> m_Slots = new List<InventorySlotView>();
 	private readonly List<InventorySlotView> m_SpawnedSlots = new List<InventorySlotView>();
 	private readonly List<InventorySlotView> m_SlotPool = new List<InventorySlotView>(32);
+	private readonly List<InventorySlotView> m_RecycleBuffer = new List<InventorySlotView>(32);
+	private readonly InventoryPanelSectionHeader[] m_GroupHeaders = new InventoryPanelSectionHeader[c_AvailableGroupCount];
+	private readonly bool[] m_GroupHeaderUsed = new bool[c_AvailableGroupCount];
 	private bool m_LeadingEquipmentUsesVehicleLabels;
 	private Coroutine m_ScrollToTopCoroutine;
+	private bool m_ViewportCullingEnabled;
+	private InventoryScrollViewportCuller m_ViewportCuller;
 	#endregion
 
 	#region Public Properties
@@ -80,6 +86,27 @@ public class InventoryPanelView : MonoBehaviour
 	{
 		m_UseDefinitionIconsOnly = _enabled;
 	}
+
+	public void SetViewportCullingEnabled(bool _enabled)
+	{
+		m_ViewportCullingEnabled = _enabled;
+		if (_enabled)
+		{
+			m_ViewportCuller ??= InventoryScrollViewportCuller.EnsureOn(this);
+			m_ViewportCuller?.SetCullingEnabled(true);
+			return;
+		}
+
+		m_ViewportCuller?.SetCullingEnabled(false);
+	}
+
+	public void RefreshViewportCulling()
+	{
+		if (!m_ViewportCullingEnabled || m_ViewportCuller == null)
+			return;
+
+		m_ViewportCuller.RefreshNow();
+	}
 	#endregion
 
 	#region Unity Lifecycle
@@ -106,10 +133,10 @@ public class InventoryPanelView : MonoBehaviour
 		m_Slots.Clear();
 		Transform root = m_SlotsContainer != null ? m_SlotsContainer : transform;
 		CollectDirectChildSlotViews(root, m_Slots);
-		m_SpawnedSlots.RemoveAll(_s => _s == null);
 		for (int i = m_SpawnedSlots.Count - 1; i >= 0; i--)
 		{
-			if (!m_Slots.Contains(m_SpawnedSlots[i]))
+			InventorySlotView s = m_SpawnedSlots[i];
+			if (s == null || !m_Slots.Contains(s))
 				m_SpawnedSlots.RemoveAt(i);
 		}
 
@@ -189,6 +216,7 @@ public class InventoryPanelView : MonoBehaviour
 		scroll.normalizedPosition = _normalized;
 		if (Mathf.Abs(_normalized.y - 1f) < 0.01f)
 			ApplyScrollToTopImmediate();
+		RefreshViewportCulling();
 	}
 
 	public void ScrollToTop()
@@ -458,24 +486,69 @@ public class InventoryPanelView : MonoBehaviour
 		if (_slots == null || m_SlotPrefab == null || m_SlotsContainer == null)
 			return;
 
-		ClearAllSlots();
-		HideSectionHeaders();
+		HideStandardSectionHeaders();
 		ApplyScrollToTopImmediate();
 
+		int writeIndex = 0;
 		for (int i = 0; i < _slots.Count; i++)
 		{
 			InventorySlotRuntimeData data = _slots[i];
 			if (data.IsEmpty)
 				continue;
 
-			InventorySlotView cell = SpawnNewSlotFromPrefab();
+			InventorySlotView cell = writeIndex < m_SpawnedSlots.Count
+				? m_SpawnedSlots[writeIndex]
+				: null;
+			if (cell != null)
+			{
+				if (cell.transform.parent != m_SlotsContainer)
+					cell.transform.SetParent(m_SlotsContainer, false);
+				if (!cell.gameObject.activeSelf)
+					cell.gameObject.SetActive(true);
+			}
+			else
+			{
+				cell = TakeFromPool();
+				if (cell != null)
+				{
+					cell.transform.SetParent(m_SlotsContainer, false);
+					cell.gameObject.SetActive(true);
+					cell.SetEmptyLocalizationKey(string.Empty);
+				}
+				else
+				{
+					cell = Instantiate(m_SlotPrefab, m_SlotsContainer);
+					cell.MarkRuntimeSpawned();
+					cell.SetEmptyLocalizationKey(string.Empty);
+				}
+
+				cell.gameObject.name = $"{m_SlotPrefab.name}_{writeIndex}";
+				if (writeIndex < m_SpawnedSlots.Count)
+					m_SpawnedSlots[writeIndex] = cell;
+				else
+					m_SpawnedSlots.Add(cell);
+			}
+
+			cell.transform.SetAsLastSibling();
+			if (cell.UseDefinitionIconOnly != m_UseDefinitionIconsOnly)
+				cell.SetUseDefinitionIconOnly(m_UseDefinitionIconsOnly);
+
 			cell.SetItem(data);
+			writeIndex++;
+		}
+
+		for (int i = m_SpawnedSlots.Count - 1; i >= writeIndex; i--)
+		{
+			InventorySlotView surplus = m_SpawnedSlots[i];
+			m_SpawnedSlots.RemoveAt(i);
+			RecycleSlotFast(surplus);
 		}
 
 		RefreshSlotsFromHierarchy();
 		ApplyAvailableEquipmentGroupHeaders();
 		RebuildContentLayout();
 		ScrollToTop();
+		RefreshViewportCulling();
 	}
 
 	/// <summary>Индекс ячейки среди <see cref="InventorySlotView"/> на панели (без inline-строк модификации).</summary>
@@ -557,8 +630,7 @@ public class InventoryPanelView : MonoBehaviour
 			if (child == null || !child.gameObject.activeInHierarchy)
 				continue;
 
-			InventorySlotView slot = child.GetComponent<InventorySlotView>();
-			if (slot != null)
+			if (child.TryGetComponent(out InventorySlotView slot))
 				_outSlots.Add(slot);
 		}
 	}
@@ -633,6 +705,12 @@ public class InventoryPanelView : MonoBehaviour
 
 	private void HideSectionHeaders()
 	{
+		HideStandardSectionHeaders();
+		HideAvailableGroupHeaders();
+	}
+
+	private void HideStandardSectionHeaders()
+	{
 		if (m_SlotsContainer == null)
 			return;
 
@@ -645,7 +723,6 @@ public class InventoryPanelView : MonoBehaviour
 			bag.gameObject.SetActive(false);
 
 		HideEquipmentSlotHeaders();
-		HideAvailableGroupHeaders();
 	}
 
 	private void HideAvailableGroupHeaders()
@@ -669,9 +746,12 @@ public class InventoryPanelView : MonoBehaviour
 		if (m_SlotsContainer == null)
 			return;
 
-		HideAvailableGroupHeaders();
+		System.Array.Clear(m_GroupHeaderUsed, 0, m_GroupHeaderUsed.Length);
 		if (m_Slots.Count == 0)
+		{
+			HideAvailableGroupHeaders();
 			return;
+		}
 
 		int sibling = 0;
 		MissionPrepAvailableEquipmentGroup? lastGroup = null;
@@ -685,18 +765,40 @@ public class InventoryPanelView : MonoBehaviour
 				MissionPrepAvailableEquipmentGroupClassifier.GetGroup(slot.HasItem ? slot.Data.Definition : null);
 			if (!lastGroup.HasValue || lastGroup.Value != group)
 			{
-				InventoryPanelSectionHeader header = InventoryPanelSectionHeader.Ensure(
-					m_SlotsContainer,
-					MissionPrepAvailableEquipmentGroupClassifier.GetObjectName(group),
-					MissionPrepAvailableEquipmentGroupClassifier.GetLocalizationKey(group),
-					MissionPrepAvailableEquipmentGroupClassifier.GetFallback(group));
-				if (header != null)
-					header.transform.SetSiblingIndex(sibling++);
+				int groupIndex = (int)group;
+				if (groupIndex >= 0 && groupIndex < m_GroupHeaders.Length)
+				{
+					InventoryPanelSectionHeader header = m_GroupHeaders[groupIndex];
+					if (header == null)
+					{
+						header = InventoryPanelSectionHeader.Ensure(
+							m_SlotsContainer,
+							MissionPrepAvailableEquipmentGroupClassifier.GetObjectName(group),
+							MissionPrepAvailableEquipmentGroupClassifier.GetLocalizationKey(group),
+							MissionPrepAvailableEquipmentGroupClassifier.GetFallback(group));
+						m_GroupHeaders[groupIndex] = header;
+					}
+
+					if (header != null)
+					{
+						if (!header.gameObject.activeSelf)
+							header.gameObject.SetActive(true);
+						m_GroupHeaderUsed[groupIndex] = true;
+						header.transform.SetSiblingIndex(sibling++);
+					}
+				}
 
 				lastGroup = group;
 			}
 
 			slot.transform.SetSiblingIndex(sibling++);
+		}
+
+		for (int i = 0; i < m_GroupHeaders.Length; i++)
+		{
+			InventoryPanelSectionHeader header = m_GroupHeaders[i];
+			if (header != null && !m_GroupHeaderUsed[i] && header.gameObject.activeSelf)
+				header.gameObject.SetActive(false);
 		}
 	}
 
@@ -812,11 +914,11 @@ public class InventoryPanelView : MonoBehaviour
 
 	private void RecycleRuntimeSpawnedSlotsFromContainer()
 	{
-		var toRecycle = new List<InventorySlotView>(m_SpawnedSlots.Count + 8);
+		m_RecycleBuffer.Clear();
 		for (int i = 0; i < m_SpawnedSlots.Count; i++)
 		{
-			if (m_SpawnedSlots[i] != null && !toRecycle.Contains(m_SpawnedSlots[i]))
-				toRecycle.Add(m_SpawnedSlots[i]);
+			if (m_SpawnedSlots[i] != null && !m_RecycleBuffer.Contains(m_SpawnedSlots[i]))
+				m_RecycleBuffer.Add(m_SpawnedSlots[i]);
 		}
 
 		for (int i = 0; i < m_SlotsContainer.childCount; i++)
@@ -829,15 +931,30 @@ public class InventoryPanelView : MonoBehaviour
 			if (slot == null || !slot.IsRuntimeSpawned)
 				continue;
 
-			if (!toRecycle.Contains(slot))
-				toRecycle.Add(slot);
+			if (!m_RecycleBuffer.Contains(slot))
+				m_RecycleBuffer.Add(slot);
 		}
 
 		m_Slots.Clear();
 		m_SpawnedSlots.Clear();
 		HideEquipmentSlotHeaders();
-		for (int i = 0; i < toRecycle.Count; i++)
-			RecycleSlot(toRecycle[i]);
+		HideAvailableGroupHeaders();
+		for (int i = 0; i < m_RecycleBuffer.Count; i++)
+			RecycleSlot(m_RecycleBuffer[i]);
+		m_RecycleBuffer.Clear();
+	}
+
+	private void RecycleSlotFast(InventorySlotView _slot)
+	{
+		if (_slot == null)
+			return;
+
+		_slot.ResetVisualDataForPool();
+		if (_slot.TryGetComponent(out InventoryEquipmentSlotChrome chrome) && chrome.Header != null)
+			chrome.Header.gameObject.SetActive(false);
+		_slot.gameObject.SetActive(false);
+		if (!m_SlotPool.Contains(_slot))
+			m_SlotPool.Add(_slot);
 	}
 
 	private void RecycleSlot(InventorySlotView _slot)
@@ -896,8 +1013,10 @@ public class InventoryPanelView : MonoBehaviour
 	{
 		yield return null;
 		ApplyScrollToTopImmediate();
+		RefreshViewportCulling();
 		yield return null;
 		ApplyScrollToTopImmediate();
+		RefreshViewportCulling();
 		m_ScrollToTopCoroutine = null;
 	}
 

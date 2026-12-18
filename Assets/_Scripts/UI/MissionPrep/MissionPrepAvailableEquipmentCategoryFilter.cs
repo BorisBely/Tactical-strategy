@@ -188,7 +188,7 @@ public sealed class MissionPrepAvailableEquipmentCategoryFilter : MonoBehaviour
 		if (m_Coordinator == null)
 			TryResolveReferences();
 
-		m_Coordinator?.RepaintAvailableEquipmentPanel(_resetPage: true);
+		m_Coordinator?.RepaintAvailableEquipmentPanel();
 	}
 
 	/// <summary>Сброс кэша после внешнего repaint (координатор уже перерисовал).</summary>

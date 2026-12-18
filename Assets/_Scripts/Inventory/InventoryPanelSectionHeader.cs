@@ -20,8 +20,14 @@ public sealed class InventoryPanelSectionHeader : MonoBehaviour
 	[SerializeField] private string m_LocalizationKey;
 	#endregion
 
+	#region Private Fields
+	private CanvasRenderer[] m_VisualRenderers;
+	private bool m_VisualsCulled;
+	#endregion
+
 	#region Public Properties
 	public string LocalizationKey => m_LocalizationKey;
+	public bool IsVisualsCulled => m_VisualsCulled;
 	#endregion
 
 	#region Unity Lifecycle
@@ -54,6 +60,13 @@ public sealed class InventoryPanelSectionHeader : MonoBehaviour
 		bg.raycastTarget = _enabled;
 	}
 
+	public void SetVisualsCulled(bool _culled)
+	{
+		if (m_VisualRenderers == null)
+			m_VisualRenderers = GetComponentsInChildren<CanvasRenderer>(true);
+		InventoryVisualCullUtility.SetCulled(m_VisualRenderers, ref m_VisualsCulled, _culled);
+	}
+
 	public static InventoryPanelSectionHeader Ensure(
 		Transform _container,
 		string _objectName,
@@ -75,8 +88,13 @@ public sealed class InventoryPanelSectionHeader : MonoBehaviour
 			header = go.AddComponent<InventoryPanelSectionHeader>();
 		}
 
-		header.Configure(_localizationKey, _fallback);
-		header.gameObject.SetActive(true);
+		bool alreadyActive = header.gameObject.activeSelf &&
+		                     header.m_LocalizationKey == _localizationKey &&
+		                     header.m_Label != null;
+		if (!alreadyActive)
+			header.Configure(_localizationKey, _fallback);
+		if (!header.gameObject.activeSelf)
+			header.gameObject.SetActive(true);
 		return header;
 	}
 	#endregion

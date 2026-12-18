@@ -31,6 +31,10 @@ public class InventorySlotView : MonoBehaviour
 	private int m_CachedIconHash;
 	private Sprite m_CachedIconSprite;
 	private bool m_HasCachedIcon;
+	private bool m_LayoutInitialized;
+	private bool m_LayoutCompactEmpty;
+	private CanvasRenderer[] m_VisualRenderers;
+	private bool m_VisualsCulled;
 	#endregion
 
 	#region Public Properties
@@ -42,6 +46,7 @@ public class InventorySlotView : MonoBehaviour
 	public bool UseDefinitionIconOnly => m_UseDefinitionIconOnly;
 	/// <summary>Пустой слот экипировки с заголовком (оружие / шлем / рюкзак).</summary>
 	public bool IsEmptyEquipmentSlot => !m_HasItem && !string.IsNullOrWhiteSpace(m_EmptyLocalizationKey);
+	public bool IsVisualsCulled => m_VisualsCulled;
 	#endregion
 
 	#region Unity Lifecycle
@@ -65,6 +70,11 @@ public class InventorySlotView : MonoBehaviour
 	/// <summary>Обычная ячейка 48 / компактная пустая экипировка 32 как место в машине.</summary>
 	private void ApplyRowLayout(bool _compactEmpty)
 	{
+		if (m_LayoutInitialized && m_LayoutCompactEmpty == _compactEmpty)
+			return;
+
+		m_LayoutInitialized = true;
+		m_LayoutCompactEmpty = _compactEmpty;
 		float height = _compactEmpty ? InventoryUiTheme.CompactEmptyRowHeight : InventoryUiTheme.CellHeight;
 		float iconSize = _compactEmpty ? InventoryUiTheme.CompactEmptyIconSize : InventoryUiTheme.IconSize;
 		float fontSize = _compactEmpty ? InventoryUiTheme.CompactEmptyFontSize : InventoryUiTheme.CellFontSize;
@@ -144,9 +154,6 @@ public class InventorySlotView : MonoBehaviour
 			dividerImage.color = InventoryUiTheme.Divider;
 			dividerImage.raycastTarget = false;
 		}
-
-		if (rt != null)
-			LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
 	}
 
 	private void OnEnable()
@@ -247,6 +254,31 @@ public class InventorySlotView : MonoBehaviour
 
 			image.raycastTarget = _enabled;
 		}
+	}
+
+	public void SetVisualsCulled(bool _culled)
+	{
+		if (m_VisualRenderers == null)
+			m_VisualRenderers = GetComponentsInChildren<CanvasRenderer>(true);
+		InventoryVisualCullUtility.SetCulled(m_VisualRenderers, ref m_VisualsCulled, _culled);
+	}
+
+	/// <summary>Сброс данных без RefreshVisuals для возврата неактивной ячейки в пул.</summary>
+	public void ResetVisualDataForPool()
+	{
+		m_Data = default;
+		m_HasItem = false;
+		InvalidateIconCache();
+		if (m_VisualRenderers != null)
+		{
+			for (int i = 0; i < m_VisualRenderers.Length; i++)
+			{
+				if (m_VisualRenderers[i] != null)
+					m_VisualRenderers[i].cull = false;
+			}
+		}
+
+		m_VisualsCulled = false;
 	}
 	#endregion
 
