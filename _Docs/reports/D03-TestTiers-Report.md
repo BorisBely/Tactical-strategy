@@ -1,7 +1,7 @@
 # Отчёт пакета `D-03` — механика тиров тестов и каденции
 
-**Состояние:** выполнен — раннер `Tools/gate.ps1`, карта `Tools/test-tiers.json`, разметка `[Category("Long")]`, пер-тир baseline/проверки и доказательства полного/quick/авто-targeted прогонов готовы; исправления по первому проходу ревью `_Docs/reviews/D03-review.md` (первый проход `NEEDS_WORK`, findings закрыты; итоговый вердикт — в файле ревью); код/скрипты в коммитах `db33ebbd`, `83399ed2` + fix-коммит/документы.
-**HEAD и baseline:** HEAD пакета `83399ed2`; предыдущий `d4a57596`; baseline counts до тиров — `HUD-01` full `TestResults/gate/20261218-010102` (EditMode 815, PlayMode 340); фактические counts после разметки не изменились.
+**Состояние:** выполнен — раннер `Tools/gate.ps1`, карта `Tools/test-tiers.json`, разметка `[Category("Long")]`, пер-тир baseline/проверки и доказательства полного/quick/авто-targeted прогонов готовы; исправления по первому проходу ревью `_Docs/reviews/D03-review.md` (первый проход `NEEDS_WORK`, findings закрыты; итоговый вердикт — в файле ревью); код/скрипты в коммитах `db33ebbd`, `83399ed2`, fix/docs `d20731c9`.
+**HEAD и baseline:** HEAD пакета `d20731c9` (full `110031` снят на `83399ed2`); предыдущий `d4a57596`; baseline counts до тиров — `HUD-01` full `TestResults/gate/20261218-010102` (EditMode 815, PlayMode 340); фактические counts после разметки не изменились.
 **План и пункты контракта:** `_Docs/OPEN_ITEMS.md` (`D-03`), `ADR-0006`, `_Docs/process/TestTierPolicy.md` §2–§6, `_Docs/reports/TestTierDocs-Report.md`; команда владельца 2026-12-18 «продолжи» / «делай».
 **Изменённые файлы:**
 - `Tools/gate.ps1` — `-Tier quick|full`, targeted `-Filter`, `-testCategory "!Long"`, авто-targeted Long, валидация `Tools/test-tiers.json`, поля `summary.json`, пер-тир `testsDecreased`, каденция;
