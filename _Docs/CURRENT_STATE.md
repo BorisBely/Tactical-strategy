@@ -1,13 +1,13 @@
-**Обновлено:** 2026-12-18
+**Обновлено:** 2026-12-19
 **Ветка / HEAD:** `main` / merge `origin/main` (`ec207b0c`: MissionPrep U `be92d137`, docs `VisionService`, Run/Sprint `47ad3e38`, `PauseMenu` `4755f611`) + локальный docs-концепт `ff40511b`; HEAD — merge-коммит
 **Активный план:** docs `VisionService` (`_Docs/plans/VisionService_Plan_2026-12-18.md`, `_Docs/design/VisionService_Contract_2026-12-18.md`, `D-10`/`M-03`; §4.1 дорожной карты, первый подблок блока 4, не начато); docs-концепт «Ведение стрелкового боя» (`_Docs/design/Infantry_Fire_Control_Concept.md`, блок 3). Влиты: MissionPrep U (`be92d137`, `ADR-0010`, `D-09`), `PauseMenu` (`4755f611`, `ADR-0008`), Run/Sprint (`47ad3e38`, `ADR-0009`), `D-03` (`ADR-0006`), `HUD-01` (`3d436234`, `ADR-0007`). Открыты `D-04`/`M-02`, `D-05`–`D-10`, `D-01`, `Q-01`, `D-06`.
 **Координация/блокировки:** лок `D:\UnityProjects\.opencode-lock\owner.json` свободен (quick завершён, снят; `expectedCounts`: EditMode 840, PlayMode 356 / quick 211 / long 145). Правила — `AGENTS.md` §2, `_Docs/process/ProjectCoordination.md`. После merge heavy не запускался.
-**Последний полный gate:** на объединённом дереве full не запускался (`fullGateDue=true`, 9+ коммитов с full `20261218-110031`; remote 815/815, 340/338/2 `D-06`, skipped 0, `longTestCount=144`, verified, `success=false`). После merge quick `20261218-215937`: 840/840, 211/209/2 (`D-06`-флейки; targeted `220721` 2/2), skipped 0, verified, `testsDecreased=false`, `success=false`.
+**Последний полный gate:** на объединённом дереве full не запускался (`fullGateDue=true`, 9+ коммитов с full `20261218-110031`; remote 815/815, 340/338/2 `D-06`, skipped 0, `longTestCount=144`, verified, `success=false`).
 
 ## Сделано и доказано
 - MissionPrep U (`be92d137`, `ADR-0010`, `D-09`): полный список без пагинации, in-place pooled repaint, кэш каталога/заголовков, event-driven `InventoryScrollViewportCuller`; тесты `MissionPrepAvailableEquipmentPerformanceTests` (4 PlayMode), `InventoryScrollCullMathTests` (16 EditMode); полный gate `20261218-210812`; перф full 106: median 19.97→3.00, p95 22.34→4.97, filtered 10.88→1.35 ms, idle 0 B; отчёт `_Docs/reports/MissionPrepFullList-Report.md`.
 - `VisionService` (docs): план/контракт `_Docs/design/VisionService_Contract_2026-12-18.md` (`D-10` бюджеты 8/6/2/0, 160 лучей, 6 scope LOS; `M-03` baseline/after 100 юнитов); код/тесты/замеры не начаты.
-- Концепт «Ведение стрелкового боя» (docs): `_Docs/design/Infantry_Fire_Control_Concept.md`, `_Docs/ideas/ideas.md`, блок 3 и перенумерация 1–13 в `_Docs/plans/Roadmap_2026-12-12.md`; код/тесты не менялись.
+- Концепт «Ведение стрелкового боя» (docs): `_Docs/design/Infantry_Fire_Control_Concept.md`, `_Docs/ideas/ideas.md`, блок 3 и 1–13 в `_Docs/plans/Roadmap_2026-12-12.md`; код/тесты не менялись; пометка: слепая стрельба из-за угла/над головой перед P4-укрытиями (плана нет, Assets/Animations/New, слева — перекладка в левую руку).
 - `PauseMenu` (`4755f611`, `ADR-0008`): слоты/меню паузы (`ProfileFileStorage.ListSlots`, `GameProfileService.CreateNewGame`, `PauseMenuController`, `EscapeInputRouter`, RU/EN); отчёт `_Docs/reports/PauseMenu-Report.md`, ревью `_Docs/reviews/PauseMenu-review.md` PASS; quick `20261218-184614`, targeted 4/4, 11/11, Long 1/1; открыты `D-07`, `D-08`.
 - Run/Sprint loop fix (`47ad3e38`, `ADR-0009`): `RunSprintLoopClipRework` — `Run_F.anim`/`SprintFwdLoop.anim` (поза переноски/торс/голова, замкнутые C1-кривые, `RootT.x=0`; остальное сохранено); runtime — Aim=0 до `TryBeginAim` на всех LOD, Sprint→`Running` (`SoftHold`, IK 1.0), `Magazine_Loading_Hands.defaultWeight=0`. Тесты 5/5 и 3/3, красные 5/5 и 3/3 Failed, перф `hot` в шуме (`_Docs/PERF_LOG.md`), ревью `_Docs/reviews/RunSprintLoopFix-review.md` PASS, отчёт `_Docs/reports/RunSprintLoopFix-Report.md`.
 - Ранее: `D-03` (`ADR-0006`, `_Docs/reports/D03-TestTiers-Report.md`), `HUD-01` (`ADR-0007`, `_Docs/reports/HUD-01-Report.md`), унификация (`_Docs/reports/InstructionsUnification-Report.md`).
@@ -18,7 +18,7 @@
 - `PauseMenu`: красный прогон «тест до фикса» не зафиксирован (тесты писались параллельно) — отклонение от `PlanExecutionPolicy.md` §3, в отчёте.
 - `D-06`: флейки PlayMode (`CampSpawnedArmedUnit...`, `ManualBoltCycle_Crouch...` ×2, `SquadCombatTests.HighReady_Idle_DoesNotUseAimLayer`) + 2 флейка quick после merge (`FastMoveReady...RunManualFire...`, `SquadCombatTests.AimSplitTorso...`; targeted `20261218-220721` 2/2) — не в карантине; пакет по возврату владельца.
 - `M-02`/`D-04`: пилот 2–3 пакетов на quick и `/audit` через 3–5 пакетов не проводились.
-- Полный `-Tier full` на объединённом дереве не запускался (`fullGateDue=true`): при первом heavy — с локом.
+- Полный `-Tier full` на объединённом дереве не запускался: при первом heavy — с локом.
 - Посторонние TMP fallback, `ProjectSettings/EditorBuildSettings.asset`, untracked `Assets/Animations/New*`, `Tools/_tmp_*` — не трогать.
 
 ## Следующие 3 шага
