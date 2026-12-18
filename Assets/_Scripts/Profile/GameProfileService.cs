@@ -91,7 +91,12 @@ public sealed class GameProfileService : MonoBehaviour
 
 	public NewGameProfileResult CreateNewGame()
 	{
-		NewGameProfileResult result = NewGameProfileFactory.Create(m_NewGameDefaults, m_Catalog);
+		return CreateNewGame(null, null);
+	}
+
+	public NewGameProfileResult CreateNewGame(string _profileId, string _displayName)
+	{
+		NewGameProfileResult result = NewGameProfileFactory.Create(m_NewGameDefaults, m_Catalog, _profileId, _displayName);
 		if (!result.Success)
 			return result;
 
@@ -103,7 +108,13 @@ public sealed class GameProfileService : MonoBehaviour
 			return result;
 		}
 
-		m_Storage.SaveActiveProfileId(result.Profile.profileId);
+		if (!m_Storage.SaveActiveProfileId(result.Profile.profileId))
+		{
+			result.Success = false;
+			result.Error = "Failed to persist active profile id.";
+			return result;
+		}
+
 		m_ActiveProfile = result.Profile;
 		m_Dirty = false;
 		ProfileRecoveryState.Reset();
@@ -127,9 +138,12 @@ public sealed class GameProfileService : MonoBehaviour
 		EnsureStorage();
 		ProfileLoadResult result = m_Storage.Load(_profileId);
 		if (!result.Success)
+			return result;
+
+		if (!m_Storage.SaveActiveProfileId(result.Profile.profileId))
 		{
-			ProfileRecoveryState.Reset();
-			ProfileRecoveryState.SetLoadInfo(false, result.Error);
+			result.Success = false;
+			result.Error = "Failed to persist active profile id.";
 			return result;
 		}
 

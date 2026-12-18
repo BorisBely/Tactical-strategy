@@ -45,6 +45,7 @@ public sealed class RoutePlanHoldTests
 	}
 
 	[UnityTest]
+	[Category("Long")]
 	public IEnumerator PlannedRoute_WaitsAtStart_ThenReleasesByWaitGroups()
 	{
 		Vector3 start = new Vector3(0f, 0f, -10f);

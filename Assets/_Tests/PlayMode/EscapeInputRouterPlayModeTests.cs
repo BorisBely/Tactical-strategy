@@ -89,6 +89,26 @@ public sealed class EscapeInputRouterPlayModeTests
 		Assert.That(PauseMenuController.IsPaused, Is.False);
 	}
 
+	[UnityTest]
+	public IEnumerator Escape_InPauseSubView_ReturnsToMainBeforeClosingMenu()
+	{
+		PauseMenuController menu = PauseMenuController.Instance;
+		Assert.That(menu, Is.Not.Null);
+
+		yield return PressEscape();
+		Assert.That(PauseMenuController.IsPaused, Is.True);
+
+		menu.SettingsButton.onClick.Invoke();
+		Assert.That(menu.SettingsBackButton.gameObject.activeInHierarchy, Is.True);
+
+		yield return PressEscape();
+		Assert.That(PauseMenuController.IsPaused, Is.True);
+		Assert.That(menu.TitleText.text, Is.EqualTo(LocalizationManager.Get("pause.title", "Пауза")));
+
+		yield return PressEscape();
+		Assert.That(PauseMenuController.IsPaused, Is.False);
+	}
+
 	private IEnumerator PressEscape()
 	{
 		m_Input.Press(m_Keyboard.escapeKey);

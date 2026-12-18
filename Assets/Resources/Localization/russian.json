@@ -1358,6 +1358,202 @@
       "value": "Esc - Назад: закрыть окно/действие или пауза"
     },
     {
+      "key": "pause.menu.continue",
+      "value": "Продолжить"
+    },
+    {
+      "key": "pause.menu.save",
+      "value": "Сохранить"
+    },
+    {
+      "key": "pause.menu.load",
+      "value": "Загрузить"
+    },
+    {
+      "key": "pause.menu.new_game",
+      "value": "Новая игра"
+    },
+    {
+      "key": "pause.menu.settings",
+      "value": "Настройки"
+    },
+    {
+      "key": "pause.menu.exit",
+      "value": "Выйти из игры"
+    },
+    {
+      "key": "pause.menu.back",
+      "value": "Назад"
+    },
+    {
+      "key": "pause.menu.cancel",
+      "value": "Отмена"
+    },
+    {
+      "key": "pause.load.title",
+      "value": "Загрузить сохранение"
+    },
+    {
+      "key": "pause.load.subtitle",
+      "value": "Выберите слот для загрузки."
+    },
+    {
+      "key": "pause.load.empty",
+      "value": "Сохранений нет"
+    },
+    {
+      "key": "pause.new.title",
+      "value": "Новая игра"
+    },
+    {
+      "key": "pause.new.subtitle",
+      "value": "Выберите новый слот или слот для перезаписи."
+    },
+    {
+      "key": "pause.new.new_slot",
+      "value": "Новый слот"
+    },
+    {
+      "key": "pause.slot.current_marker",
+      "value": "текущий слот"
+    },
+    {
+      "key": "pause.slot.backup_marker",
+      "value": "резервная копия"
+    },
+    {
+      "key": "pause.slot.delete",
+      "value": "Удалить"
+    },
+    {
+      "key": "pause.slot.untitled",
+      "value": "Сохранение"
+    },
+    {
+      "key": "pause.slot.new_name_format",
+      "value": "Кампания {0}"
+    },
+    {
+      "key": "pause.slot.saved_prefix",
+      "value": "Сохранено: {0}"
+    },
+    {
+      "key": "pause.status.no_active_profile",
+      "value": "Профиль не загружен"
+    },
+    {
+      "key": "pause.status.camp_only",
+      "value": "Сохранение и загрузка доступны в лагере"
+    },
+    {
+      "key": "pause.status.saved",
+      "value": "Сохранено"
+    },
+    {
+      "key": "pause.status.save_failed",
+      "value": "Не удалось сохранить"
+    },
+    {
+      "key": "pause.status.load_failed",
+      "value": "Не удалось загрузить сохранение"
+    },
+    {
+      "key": "pause.status.load_failed_format",
+      "value": "Не удалось загрузить: {0}"
+    },
+    {
+      "key": "pause.status.new_failed_format",
+      "value": "Не удалось начать новую игру: {0}"
+    },
+    {
+      "key": "pause.status.delete_failed",
+      "value": "Не удалось удалить слот"
+    },
+    {
+      "key": "pause.status.delete_current",
+      "value": "Нельзя удалить текущий слот"
+    },
+    {
+      "key": "pause.status.slot_deleted",
+      "value": "Слот удалён"
+    },
+    {
+      "key": "pause.status.slot_prefix",
+      "value": "Слот: {0}"
+    },
+    {
+      "key": "pause.status.unsaved",
+      "value": "Есть несохранённые изменения"
+    },
+    {
+      "key": "pause.settings.title",
+      "value": "Настройки"
+    },
+    {
+      "key": "pause.settings.stub",
+      "value": "Раздел настроек пока в разработке."
+    },
+    {
+      "key": "pause.confirm.load.title",
+      "value": "Загрузить сохранение?"
+    },
+    {
+      "key": "pause.confirm.load.body_format",
+      "value": "Слот «{0}» ({1}) будет загружен. Несохранённые изменения текущей игры будут потеряны."
+    },
+    {
+      "key": "pause.confirm.load.accept",
+      "value": "Загрузить"
+    },
+    {
+      "key": "pause.confirm.new.title",
+      "value": "Начать новую игру?"
+    },
+    {
+      "key": "pause.confirm.new.body_format",
+      "value": "Будет создан слот «{0}». Несохранённые изменения текущей игры будут потеряны."
+    },
+    {
+      "key": "pause.confirm.new.accept",
+      "value": "Начать"
+    },
+    {
+      "key": "pause.confirm.overwrite.title",
+      "value": "Перезаписать слот?"
+    },
+    {
+      "key": "pause.confirm.overwrite.body_format",
+      "value": "Слот «{0}» будет заменён новой игрой. Несохранённые изменения будут потеряны."
+    },
+    {
+      "key": "pause.confirm.overwrite.accept",
+      "value": "Перезаписать"
+    },
+    {
+      "key": "pause.confirm.delete.title",
+      "value": "Удалить сохранение?"
+    },
+    {
+      "key": "pause.confirm.delete.body_format",
+      "value": "Слот «{0}» будет удалён с диска. Это действие нельзя отменить."
+    },
+    {
+      "key": "pause.confirm.delete.accept",
+      "value": "Удалить"
+    },
+    {
+      "key": "pause.confirm.exit.title",
+      "value": "Выйти из игры?"
+    },
+    {
+      "key": "pause.confirm.exit.body",
+      "value": "Несохранённые изменения будут потеряны."
+    },
+    {
+      "key": "pause.confirm.exit.accept",
+      "value": "Выйти без сохранения"
+    },
+    {
       "key": "tactical_pause.title",
       "value": "ТАКТИЧЕСКАЯ ПАУЗА"
     },

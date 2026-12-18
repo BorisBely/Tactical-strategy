@@ -1,0 +1,289 @@
+{
+    "timestamp":  "2026-12-18T13:57:36.3649036+03:00",
+    "tier":  "full",
+    "requestedTier":  "full",
+    "partial":  true,
+    "excludedCategory":  "",
+    "projectPath":  "D:\\UnityProjects\\My project 001",
+    "unityPath":  "D:\\Programs\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe",
+    "unityVersion":  "6000.5.7f1",
+    "headCommit":  "83399ed2",
+    "dirty":  true,
+    "filter":  "",
+    "baseRef":  "",
+    "changedFiles":  [
+                         ".opencode/agents/reviewer.md",
+                         ".opencode/commands/gate.md",
+                         "_Docs/CURRENT_STATE.md",
+                         "_Docs/Metrics/D-03/autotargeted-20261218-115551.xml",
+                         "_Docs/Metrics/D-03/full-20261218-110031-summary.json",
+                         "_Docs/Metrics/D-03/quick-20261218-103921-summary.json",
+                         "_Docs/Metrics/D-03/quick-20261218-131030-summary.json",
+                         "_Docs/Metrics/D-03/quick-autotargeted-20261218-115551-summary.json",
+                         "_Docs/Metrics/README.md",
+                         "_Docs/Metrics/tiers/last-full-gate.json",
+                         "_Docs/OPEN_ITEMS.md",
+                         "_Docs/process/TestTierPolicy.md",
+                         "_Docs/reports/D03-TestTiers-Report.md",
+                         "_Docs/reviews/D03-review.md",
+                         "_Docs/SESSION_LOG.md",
+                         "AGENTS.md",
+                         "README.md",
+                         "Tools/_tmp_atp_2024_mirror.pdf",
+                         "Tools/_tmp_atp_matches.txt",
+                         "Tools/_tmp_m249_matches.txt",
+                         "Tools/_tmp_pdf_search.py",
+                         "Tools/_tmp_rifle_matches.txt",
+                         "Tools/_tmp_tc_3-22-249.pdf",
+                         "Tools/_tmp_tc_3-22-9.pdf",
+                         "Tools/_tmp_usmc_matches.txt",
+                         "Tools/_tmp_youtube_details.jsonl",
+                         "Tools/_tmp_youtube_details.py",
+                         "Tools/_tmp_youtube_search.py",
+                         "Tools/gate.ps1",
+                         "Tools/test-tiers.json"
+                     ],
+    "changedTestFiles":  [
+
+                         ],
+    "outputDir":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-135736",
+    "durationSeconds":  2699.026,
+    "testsDurationSeconds":  2556.695,
+    "platforms":  {
+                      "editmode":  {
+                                       "platform":  "editmode",
+                                       "ran":  false,
+                                       "success":  true,
+                                       "total":  0,
+                                       "longTestCount":  0,
+                                       "slowestUnmarkedTests":  [
+
+                                                                ],
+                                       "unmarkedOverThreshold":  [
+
+                                                                 ]
+                                   },
+                      "playmode":  {
+                                       "platform":  "playmode",
+                                       "ran":  true,
+                                       "command":  "D:\\Programs\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe -batchmode -force-d3d11 -projectPath D:\\UnityProjects\\My project 001 -runTests -testPlatform PlayMode -testResults D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-135736\\playmode.xml -logFile D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-135736\\playmode.log",
+                                       "exitCode":  2,
+                                       "xml":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-135736\\playmode.xml",
+                                       "log":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-135736\\playmode.log",
+                                       "exists":  true,
+                                       "parseError":  "",
+                                       "total":  340,
+                                       "passed":  339,
+                                       "failed":  1,
+                                       "skipped":  0,
+                                       "inconclusive":  0,
+                                       "result":  "Failed(Child)",
+                                       "durationSeconds":  2556.695,
+                                       "longTestCount":  144,
+                                       "failedTests":  [
+                                                           "CampSpawnedArmedUnit_UsesArmedRelaxedIdle_AndReSnapsDuringTransition"
+                                                       ],
+                                       "skippedTests":  [
+
+                                                        ],
+                                       "slowestUnmarkedTests":  [
+                                                                    {
+                                                                        "name":  "MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                                                        "fullname":  "SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                                                        "classname":  "SampleSceneSmokeTest",
+                                                                        "durationSeconds":  15.748
+                                                                    },
+                                                                    {
+                                                                        "name":  "ShiftAltFourthLeg_RunsWithoutWaitGroup",
+                                                                        "fullname":  "RoutePlanHoldTests.ShiftAltFourthLeg_RunsWithoutWaitGroup",
+                                                                        "classname":  "RoutePlanHoldTests",
+                                                                        "durationSeconds":  14.397
+                                                                    },
+                                                                    {
+                                                                        "name":  "SingleUnit_IssueMoveOrder_Arrives",
+                                                                        "fullname":  "SquadMoveTests.SingleUnit_IssueMoveOrder_Arrives",
+                                                                        "classname":  "SquadMoveTests",
+                                                                        "durationSeconds":  13.842
+                                                                    },
+                                                                    {
+                                                                        "name":  "LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-M249\")",
+                                                                        "fullname":  "SampleSceneSmokeTest.LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-M249\")",
+                                                                        "classname":  "SampleSceneSmokeTest",
+                                                                        "durationSeconds":  13.101
+                                                                    },
+                                                                    {
+                                                                        "name":  "WaitPoint_SettlesNavSpeedAnimatorParam",
+                                                                        "fullname":  "SquadMoveTests.WaitPoint_SettlesNavSpeedAnimatorParam",
+                                                                        "classname":  "SquadMoveTests",
+                                                                        "durationSeconds":  12.823
+                                                                    },
+                                                                    {
+                                                                        "name":  "LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-PKM\")",
+                                                                        "fullname":  "SampleSceneSmokeTest.LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-PKM\")",
+                                                                        "classname":  "SampleSceneSmokeTest",
+                                                                        "durationSeconds":  12.412
+                                                                    },
+                                                                    {
+                                                                        "name":  "MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-M249\")",
+                                                                        "fullname":  "SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-M249\")",
+                                                                        "classname":  "SampleSceneSmokeTest",
+                                                                        "durationSeconds":  11.861
+                                                                    },
+                                                                    {
+                                                                        "name":  "MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-PKM\")",
+                                                                        "fullname":  "SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-PKM\")",
+                                                                        "classname":  "SampleSceneSmokeTest",
+                                                                        "durationSeconds":  10.448
+                                                                    },
+                                                                    {
+                                                                        "name":  "NarrowPassage_GroupPassesWithoutDeadlock",
+                                                                        "fullname":  "GroupFormationPlayModeTests.NarrowPassage_GroupPassesWithoutDeadlock",
+                                                                        "classname":  "GroupFormationPlayModeTests",
+                                                                        "durationSeconds":  10.348
+                                                                    },
+                                                                    {
+                                                                        "name":  "Unconscious_RemovesMemberAndOthersContinue",
+                                                                        "fullname":  "GroupFormationPlayModeTests.Unconscious_RemovesMemberAndOthersContinue",
+                                                                        "classname":  "GroupFormationPlayModeTests",
+                                                                        "durationSeconds":  10.259
+                                                                    }
+                                                                ],
+                                       "unmarkedOverThreshold":  [
+                                                                     {
+                                                                         "name":  "MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                                                         "fullname":  "SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                                                         "durationSeconds":  15.748
+                                                                     }
+                                                                 ],
+                                       "success":  false,
+                                       "previousTotal":  340
+                                   }
+                  },
+    "autoTargeted":  {
+                         "required":  false,
+                         "reasons":  [
+
+                                     ],
+                         "targets":  [
+
+                                     ],
+                         "ran":  false,
+                         "filter":  "",
+                         "success":  true,
+                         "total":  0,
+                         "passed":  0,
+                         "failed":  0,
+                         "skipped":  0,
+                         "durationSeconds":  0,
+                         "xml":  "",
+                         "log":  "",
+                         "note":  ""
+                     },
+    "tierIntegrity":  {
+                          "applicable":  false,
+                          "verified":  false,
+                          "partial":  true,
+                          "quickPlusLongEqualsFull":  false,
+                          "checks":  {
+
+                                     },
+                          "note":  "partial run (-EditModeOnly/-PlayModeOnly): not a full quick/full tier verification"
+                      },
+    "expectedCounts":  {
+                           "full":  {
+                                        "editmode":  815,
+                                        "playmode":  340
+                                    },
+                           "quick":  {
+                                         "editmode":  815,
+                                         "playmode":  196
+                                     },
+                           "long":  {
+                                        "editmode":  0,
+                                        "playmode":  144
+                                    }
+                       },
+    "unmarkedThresholdSeconds":  15,
+    "slowestUnmarkedTests":  [
+                                 {
+                                     "name":  "MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                     "fullname":  "SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                     "classname":  "SampleSceneSmokeTest",
+                                     "durationSeconds":  15.748
+                                 },
+                                 {
+                                     "name":  "ShiftAltFourthLeg_RunsWithoutWaitGroup",
+                                     "fullname":  "RoutePlanHoldTests.ShiftAltFourthLeg_RunsWithoutWaitGroup",
+                                     "classname":  "RoutePlanHoldTests",
+                                     "durationSeconds":  14.397
+                                 },
+                                 {
+                                     "name":  "SingleUnit_IssueMoveOrder_Arrives",
+                                     "fullname":  "SquadMoveTests.SingleUnit_IssueMoveOrder_Arrives",
+                                     "classname":  "SquadMoveTests",
+                                     "durationSeconds":  13.842
+                                 },
+                                 {
+                                     "name":  "LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-M249\")",
+                                     "fullname":  "SampleSceneSmokeTest.LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-M249\")",
+                                     "classname":  "SampleSceneSmokeTest",
+                                     "durationSeconds":  13.101
+                                 },
+                                 {
+                                     "name":  "WaitPoint_SettlesNavSpeedAnimatorParam",
+                                     "fullname":  "SquadMoveTests.WaitPoint_SettlesNavSpeedAnimatorParam",
+                                     "classname":  "SquadMoveTests",
+                                     "durationSeconds":  12.823
+                                 },
+                                 {
+                                     "name":  "LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-PKM\")",
+                                     "fullname":  "SampleSceneSmokeTest.LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-PKM\")",
+                                     "classname":  "SampleSceneSmokeTest",
+                                     "durationSeconds":  12.412
+                                 },
+                                 {
+                                     "name":  "MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-M249\")",
+                                     "fullname":  "SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-M249\")",
+                                     "classname":  "SampleSceneSmokeTest",
+                                     "durationSeconds":  11.861
+                                 },
+                                 {
+                                     "name":  "MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-PKM\")",
+                                     "fullname":  "SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-PKM\")",
+                                     "classname":  "SampleSceneSmokeTest",
+                                     "durationSeconds":  10.448
+                                 },
+                                 {
+                                     "name":  "NarrowPassage_GroupPassesWithoutDeadlock",
+                                     "fullname":  "GroupFormationPlayModeTests.NarrowPassage_GroupPassesWithoutDeadlock",
+                                     "classname":  "GroupFormationPlayModeTests",
+                                     "durationSeconds":  10.348
+                                 },
+                                 {
+                                     "name":  "Unconscious_RemovesMemberAndOthersContinue",
+                                     "fullname":  "GroupFormationPlayModeTests.Unconscious_RemovesMemberAndOthersContinue",
+                                     "classname":  "GroupFormationPlayModeTests",
+                                     "durationSeconds":  10.259
+                                 }
+                             ],
+    "unmarkedOverThreshold":  [
+                                  {
+                                      "name":  "MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                      "fullname":  "SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                      "durationSeconds":  15.748
+                                  }
+                              ],
+    "lastFullGate":  {
+                         "date":  "2026-12-18T11:00:31.7397813+03:00",
+                         "commit":  "83399ed2",
+                         "artifact":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-110031\\summary.json",
+                         "editmodeTotal":  815,
+                         "playmodeTotal":  340,
+                         "success":  false
+                     },
+    "commitsSinceLastFull":  0,
+    "fullGateDue":  false,
+    "previousSummary":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-110031\\summary.json",
+    "testsDecreased":  false,
+    "success":  false
+}

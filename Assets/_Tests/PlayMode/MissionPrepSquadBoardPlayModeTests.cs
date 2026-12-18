@@ -8,6 +8,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 
+[Category("Long")]
 public sealed class MissionPrepSquadBoardPlayModeTests
 {
 	private const string k_ScenePath = "Assets/Scenes/SampleScene.unity";

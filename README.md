@@ -38,7 +38,7 @@ Tools/             gate, проверка документации, офлайн
 _Docs/             документация, планы, отчёты, ревью, метрики, журналы, источники
 AGENTS.md          правила работы для агентов (авто-загрузка в opencode)
 opencode.json      конфигурация opencode (Unity MCP, инструкции, права)
-.opencode/         субагент reviewer, команды, правила стиля кода (rules.md)
+.opencode/         субагент reviewer и слэш-команды (/start, /gate, /review, /handoff, /audit)
 ```
 
 ## Документация и работа над проектом
@@ -49,12 +49,13 @@ opencode.json      конфигурация opencode (Unity MCP, инструк�
 - `_Docs/process/PlanExecutionPolicy.md` — как планировать и выполнять пакеты без упрощений.
 - `_Docs/process/TestTierPolicy.md` — тиры тестов по стоимости (`quick`/`full`/`targeted`), `Long`, каденция полного прогона и приёмка.
 - `_Docs/process/PerformancePolicy.md` — требования к замерам и оптимизациям.
+- `_Docs/process/ProjectCoordination.md` — общий лок машины (heavy/light) для параллельной работы проектов; `_Docs/process/Navigation.md` — полная маршрутизация задач.
 - `_Docs/plans/` — активные планы и дорожная карта; `_Docs/plans/archive/` — история.
-- `.opencode/rules.md` — стиль C#/Unity.
+- Стиль C#/Unity — `AGENTS.md` §11 (правила проекта — `AGENTS.md`; авто-инструкция opencode — `_Docs/CURRENT_STATE.md`).
 
 ## Проверки
 
-- `Tools/gate.ps1` — gate: EditMode → разбор XML → PlayMode последовательно, сводка в `TestResults/gate/<время>/summary.json`; после `D-03` — `-Tier quick|full` и `-Filter` (targeted), правила — `_Docs/process/TestTierPolicy.md`.
+- `Tools/gate.ps1` — gate: EditMode → разбор XML → PlayMode последовательно, сводка в `TestResults/gate/<время>/summary.json`; `-Tier quick|full` (default `full`), `-Filter` (targeted), авто-targeted Long по `Tools/test-tiers.json`; правила — `_Docs/process/TestTierPolicy.md`.
 - `Tools/check-docs.ps1` — проверка ссылок, обязательных документов и кодировки.
 - Вручную: `Window → General → Test Runner`.
 - Отчёты прогонов и baseline: `_Docs/Metrics/` (`README.md` внутри), отчёты пакетов: `_Docs/reports/`.

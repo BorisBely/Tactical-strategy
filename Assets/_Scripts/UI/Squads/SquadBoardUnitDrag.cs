@@ -37,6 +37,7 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 
 	public UnitId UnitId => m_SourceUnitId;
 	public IReadOnlyList<UnitId> DraggedUnits => m_Units;
+	public Action<bool> DragActiveChanged { get; set; }
 
 	public void Configure(MissionPrepSquadBoardController _board, UnitId _unitId)
 	{
@@ -99,6 +100,7 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		m_Dragging = true;
 		m_DropHandled = false;
 		m_SuppressClick = true;
+		NotifyDragActiveChanged(true);
 		SquadDropHighlightVisual.ClearAll();
 		MissionPrepVehicleSeatSlotView.ClearAllDropHighlights();
 		MissionPrepVehicleRosterBlock.ClearAllDropHighlights();
@@ -163,6 +165,8 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		RestoreParentScroll();
 		if (m_IsMissionPrepBoardDrag)
 			SquadBoardDragContext.EndUnit(m_SourceUnitId);
+		if (m_Dragging)
+			NotifyDragActiveChanged(false);
 		m_Dragging = false;
 		m_DropHandled = false;
 		EscapeInputRouter.Remove(this);
@@ -177,6 +181,8 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		RestoreParentScroll();
 		if (m_IsMissionPrepBoardDrag)
 			SquadBoardDragContext.EndUnit(m_SourceUnitId);
+		if (m_Dragging)
+			NotifyDragActiveChanged(false);
 		m_Dragging = false;
 		EscapeInputRouter.Remove(this);
 	}
@@ -193,10 +199,18 @@ public sealed class SquadBoardUnitDrag : MonoBehaviour,
 		RestoreParentScroll();
 		if (m_IsMissionPrepBoardDrag)
 			SquadBoardDragContext.EndUnit(m_SourceUnitId);
+		NotifyDragActiveChanged(false);
 		m_Dragging = false;
 		m_DropHandled = false;
 		EscapeInputRouter.Remove(this);
 		return true;
+	}
+
+	private void NotifyDragActiveChanged(bool _active)
+	{
+		Action<bool> handler = DragActiveChanged;
+		if (handler != null)
+			handler(_active);
 	}
 
 	private void CreateDragVisual()

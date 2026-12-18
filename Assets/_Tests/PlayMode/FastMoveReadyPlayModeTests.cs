@@ -880,6 +880,7 @@ public sealed class FastMoveReadyPlayModeTests
 	}
 
 	[UnityTest]
+	[Category("Long")]
 	public IEnumerator InterruptThenNewFast_TakesFreshHipFireSnapshot()
 	{
 		TestUnit unit = SpawnArmedShooter(Vector3.zero);

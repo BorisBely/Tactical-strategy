@@ -1,7 +1,7 @@
 # Run/Sprint: исправление петель анимаций и слоёв Animator
 
 > Дата: 2026-12-17  
-> Статус: реализовано 2026-12-18; финальный полный gate зелёный (`TestResults/gate/20261218-184443`); ревью `PASS` (первый проход `NEEDS_WORK` → замечания закрыты); отчёт `_Docs/reports/RunSprintLoopFix-Report.md`, ревью `_Docs/reviews/RunSprintLoopFix-review.md`, коммит — `_Docs/SESSION_LOG.md`.  
+> Статус: реализовано 2026-12-18; финальный полный gate зелёный (`TestResults/gate/20261218-184443`); ревью `PASS` (первый проход `NEEDS_WORK` → замечания закрыты); отчёт `_Docs/reports/RunSprintLoopFix-Report.md`, ревью `_Docs/reviews/RunSprintLoopFix-review.md`, коммит `47ad3e38` (merge с `origin/main`) — `_Docs/SESSION_LOG.md`.  
 > Основание: разбор HEAD `98522df4` (код `UnitWeaponAiming`, `UnitEquippedWeaponPose`, `AnimatorHandIk`, `UnitWeaponReadyHandsLayer`, `UnitHandIkModeResolver`, контроллер `Assets/Animations/UnitAnimController.controller`, клипы `Assets/Animations/Rifle/Stand/Run_F.anim` и `Assets/Animations/Rifle/Stand/SprintFwdLoop.anim`), история git клипов и диагностика `WorkingFiles/FacingBoneAudit/facing_bone_matrix_20261217_211432.tsv`.
 >
 > Решения владельца (A2 закрыты):
@@ -175,8 +175,8 @@
 - [x] Клипы переработаны Editor-скриптом `Assets/_Scripts/Editor/RunSprintLoopClipRework.cs`, аудит и `SampleAnimation` зелёные: `TestResults/gate/p3-run-sprint-audit3/out.xml` 5/5.
 - [ ] Ручная приёмка Run/Sprint в SampleScene (близко/далеко; из Idle/Walk/Ready) — human-only, за владельцем.
 - [x] Полный `Tools/gate.ps1` зелёный: `TestResults/gate/20261218-184443/summary.json` (EditMode 836/836, PlayMode 335/335, skipped 0, `testsDecreased=false`, `success=true`).
-- [x] Отчёт, `CURRENT_STATE`, `DECISIONS`, `TROUBLESHOOTING`; ревью `reviewer` PASS (`_Docs/reviews/RunSprintLoopFix-review.md`); `SESSION_LOG` — follow-up коммит с хэшем.
-- [x] Коммит и push без посторонних файлов.
+- [x] Отчёт, `CURRENT_STATE`, `DECISIONS`, `TROUBLESHOOTING`; ревью `reviewer` PASS (`_Docs/reviews/RunSprintLoopFix-review.md`); `SESSION_LOG` — в merge-коммите `47ad3e38` + `origin/main`.
+- [x] Коммит `47ad3e38` и merge/push с `origin/main` без посторонних файлов.
 
 ## 10. Результат реализации
 

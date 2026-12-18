@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using UnityEngine;
@@ -9,6 +11,15 @@ public sealed class ProfileLoadResult
 	public bool UsedBackup;
 	public ProfileSaveData Profile;
 	public string Error;
+}
+
+public sealed class ProfileSlotInfo
+{
+	public string ProfileId;
+	public string DisplayName;
+	public string LastPlayedUtc;
+	public DateTime LastPlayedUtcValue;
+	public bool UsedBackup;
 }
 
 public sealed class ProfileFileStorage
@@ -64,6 +75,60 @@ public sealed class ProfileFileStorage
 	public bool HasBackup(string _profileId)
 	{
 		return !string.IsNullOrWhiteSpace(_profileId) && File.Exists(GetBackupPath(_profileId));
+	}
+
+	public List<ProfileSlotInfo> ListSlots()
+	{
+		var slots = new List<ProfileSlotInfo>();
+		if (!Directory.Exists(m_RootDirectory))
+			return slots;
+
+		string[] directories;
+		try
+		{
+			directories = Directory.GetDirectories(m_RootDirectory);
+		}
+		catch (Exception exception)
+		{
+			Debug.LogWarning($"ProfileFileStorage: failed to enumerate profiles: {exception.Message}");
+			return slots;
+		}
+
+		for (int i = 0; i < directories.Length; i++)
+		{
+			string directoryName = Path.GetFileName(directories[i]);
+			if (string.IsNullOrWhiteSpace(directoryName) ||
+			    !string.Equals(NormalizeProfileId(directoryName), directoryName, StringComparison.Ordinal))
+			{
+				continue;
+			}
+
+			ProfileLoadResult loaded = Load(directoryName);
+			if (!loaded.Success || loaded.Profile == null)
+				continue;
+
+			if (!string.Equals(NormalizeProfileId(loaded.Profile.profileId), directoryName, StringComparison.OrdinalIgnoreCase))
+				continue;
+
+			ProfileMetaData meta = loaded.Profile.meta ?? new ProfileMetaData();
+			slots.Add(new ProfileSlotInfo
+			{
+				ProfileId = directoryName,
+				DisplayName = string.IsNullOrWhiteSpace(meta.displayName) ? directoryName : meta.displayName,
+				LastPlayedUtc = meta.lastPlayedUtc,
+				LastPlayedUtcValue = ParseUtc(meta.lastPlayedUtc),
+				UsedBackup = loaded.UsedBackup
+			});
+		}
+
+		slots.Sort((_left, _right) =>
+		{
+			int byDate = _right.LastPlayedUtcValue.CompareTo(_left.LastPlayedUtcValue);
+			if (byDate != 0)
+				return byDate;
+			return string.Compare(_left.DisplayName, _right.DisplayName, StringComparison.OrdinalIgnoreCase);
+		});
+		return slots;
 	}
 
 	public string LoadActiveProfileId()
@@ -243,6 +308,16 @@ public sealed class ProfileFileStorage
 	#endregion
 
 	#region Private Methods
+	private static DateTime ParseUtc(string _text)
+	{
+		if (string.IsNullOrWhiteSpace(_text))
+			return DateTime.MinValue;
+
+		return DateTime.TryParse(_text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime value)
+			? value
+			: DateTime.MinValue;
+	}
+
 	private static bool TryReadProfile(string _path, out ProfileSaveData _profile, out string _error)
 	{
 		_profile = null;
