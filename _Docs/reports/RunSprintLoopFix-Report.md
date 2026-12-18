@@ -3,7 +3,7 @@
 **Дата:** 2026-12-18  
 **План:** `_Docs/plans/RunSprint_Loop_Animator_Fix_Plan_2026-12-17.md`  
 **Ревью:** `_Docs/reviews/RunSprintLoopFix-review.md`  
-**Коммит:** HEAD пакета (см. `_Docs/SESSION_LOG.md`)
+**Коммит:** `47ad3e38` (merge с `origin/main`, см. `_Docs/SESSION_LOG.md`)
 
 ## 1. Итог
 
@@ -80,7 +80,7 @@
 
 ## 6. Gate
 
-- Финальный полный `Tools/gate.ps1` (без фильтра): `TestResults/gate/20261218-184443/summary.json` — EditMode 836 total / 836 passed / 0 failed / 0 skipped; PlayMode 335 / 335 / 0 / 0; `testsDecreased=false`; `success=true`; наши 5 EditMode и 3 PlayMode теста Passed. В работу gate входили и незакоммиченные изменения других параллельных задач в рабочем дереве (MissionPrep/Inventory — 9 файлов в `changedTestFiles`); файлы данного пакета к началу прогона (18:44) уже были в финальном состоянии.
+- Финальный полный `Tools/gate.ps1` (без фильтра): `TestResults/gate/20261218-184443/summary.json` — EditMode 836 total / 836 passed / 0 failed / 0 skipped; PlayMode 335 / 335 / 0 / 0; `testsDecreased=false`; `success=true`; наши 5 EditMode и 3 PlayMode теста Passed. На момент прогона `D-03` ещё не был внедрён в базе `9332dc04`; тиры внедрены в `origin/main` и влиты merge-коммитом — в объединённом дереве `Tools/test-tiers.json` `expectedCounts` обновлены (EditMode 824, PlayMode 352, Long 145 без изменений); gate на объединённом дереве не запускался (light-интеграция, конфликты только в 3 доках). В работу gate входили и незакоммиченные изменения других параллельных задач в рабочем дереве (MissionPrep/Inventory — 9 файлов в `changedTestFiles`); файлы данного пакета к началу прогона (18:44) уже были в финальном состоянии.
 - Предыдущий полный gate `20261218-001737` (EditMode 836/836, PlayMode 334/334, `success=true`) снят на более ранней версии PlayMode-пробы (2 теста) и заменён финальным `20261218-184443`.
 - Точечные прогоны пакета: см. §2, §5.
 

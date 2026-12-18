@@ -14,11 +14,7 @@ public sealed class SquadCombatOverlayDropZone : MonoBehaviour,
 	private Func<IReadOnlyList<UnitId>, bool> m_Preview;
 	private Func<SubgroupId, bool> m_AcceptSubgroup;
 	private Func<SubgroupId, bool> m_PreviewSubgroup;
-	private Image m_Background;
-	private Color m_NormalColor = Color.white;
-	private Color m_ActiveColor = new Color(0.3f, 0.55f, 0.38f, 1f);
-	private Color m_InvalidColor = new Color(0.8f, 0.25f, 0.2f, 1f);
-	private Image m_InsertionLine;
+	private Image m_HighlightOverlay;
 
 	public bool SupportsSubgroupDrop => m_AcceptSubgroup != null || m_PreviewSubgroup != null;
 
@@ -32,10 +28,13 @@ public sealed class SquadCombatOverlayDropZone : MonoBehaviour,
 		m_Preview = _preview;
 		m_AcceptSubgroup = _acceptSubgroup;
 		m_PreviewSubgroup = _previewSubgroup;
-		m_Background = GetComponent<Image>();
-		if (m_Background != null)
-			m_NormalColor = m_Background.color;
-		EnsureInsertionLine();
+	}
+
+	public void SetRaycastEnabled(bool _enabled)
+	{
+		Image host = GetComponent<Image>();
+		if (host != null)
+			host.raycastTarget = _enabled;
 	}
 
 	public bool TryAcceptUnits(IReadOnlyList<UnitId> _units)
@@ -60,15 +59,21 @@ public sealed class SquadCombatOverlayDropZone : MonoBehaviour,
 
 	public void SetDragHighlight(bool _active, bool _valid)
 	{
-		if (m_Background != null)
+		SetDragHighlightState(_active, _valid ? SquadDropPreviewState.Valid : SquadDropPreviewState.Invalid);
+	}
+
+	public void SetDragHighlightState(bool _active, SquadDropPreviewState _state)
+	{
+		if (_active)
 		{
-			m_Background.color = _active
-				? (_valid ? m_ActiveColor : m_InvalidColor)
-				: m_NormalColor;
+			if (m_HighlightOverlay == null)
+				m_HighlightOverlay = SquadDropHighlightVisual.Ensure(transform);
+			SquadDropHighlightVisual.Apply(m_HighlightOverlay, true, _state);
+			return;
 		}
 
-		if (m_InsertionLine != null)
-			m_InsertionLine.gameObject.SetActive(_active && _valid);
+		if (m_HighlightOverlay != null)
+			SquadDropHighlightVisual.Apply(m_HighlightOverlay, false, _state);
 	}
 
 	public void OnDrop(PointerEventData _eventData)
@@ -93,36 +98,9 @@ public sealed class SquadCombatOverlayDropZone : MonoBehaviour,
 	private void OnDisable()
 	{
 		SetDragHighlight(false, true);
-	}
-
-	private void EnsureInsertionLine()
-	{
-		if (m_InsertionLine != null)
-			return;
-
-		Transform existing = transform.Find("SquadOverlayInsertionLine");
-		GameObject lineGo = existing != null
-			? existing.gameObject
-			: new GameObject("SquadOverlayInsertionLine", typeof(RectTransform), typeof(Image));
-
-		if (existing == null)
-			lineGo.transform.SetParent(transform, false);
-
-		RectTransform rect = lineGo.transform as RectTransform;
-		rect.anchorMin = new Vector2(0f, 1f);
-		rect.anchorMax = new Vector2(1f, 1f);
-		rect.pivot = new Vector2(0.5f, 1f);
-		rect.anchoredPosition = Vector2.zero;
-		rect.sizeDelta = new Vector2(0f, 2f);
-
-		m_InsertionLine = lineGo.GetComponent<Image>();
-		if (m_InsertionLine == null)
-			m_InsertionLine = lineGo.AddComponent<Image>();
-
-		InventorySlotUiUtility.EnsureImageCanRenderSolidColor(m_InsertionLine);
-		m_InsertionLine.color = new Color(0.42f, 0.85f, 0.5f, 0.95f);
-		m_InsertionLine.raycastTarget = false;
-		lineGo.SetActive(false);
+		Image host = GetComponent<Image>();
+		if (host != null)
+			host.raycastTarget = false;
 	}
 
 	private static ISquadDragSource ResolveDragSource(PointerEventData _eventData)

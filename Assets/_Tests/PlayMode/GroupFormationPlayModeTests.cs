@@ -96,6 +96,7 @@ public sealed class GroupFormationPlayModeTests
 	}
 
 	[UnityTest]
+	[Category("Long")]
 	public IEnumerator Wall_GroupReachesTargetAndStaysOnNavMesh()
 	{
 		var units = new List<RtsUnitMember>(4);

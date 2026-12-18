@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "longCategory": "Long",
+  "maxUnmarkedTestSeconds": 15,
+  "cadencePackages": 5,
+  "editModeLongAllowed": false,
+  "longFixtures": [
+    "FacingBoneMatrixDiagnosticsTests",
+    "FacingContinuityTests",
+    "MissionPrepSquadBoardPlayModeTests",
+    "BaseCampLegacyIntegrationPlayModeTests",
+    "CombatReactionMeasurementPlayModeTests",
+    "RocketLauncherAnimationDiagnosticsPlayModeTests",
+    "SquadHudPerfPlayModeTests"
+  ],
+  "longTests": [
+    "SampleSceneSmokeTest.SampleScene_Runs300Frames_WithoutErrors",
+    "RoutePlanHoldTests.PlannedRoute_WaitsAtStart_ThenReleasesByWaitGroups",
+    "SquadMoveTests.Squad_IssueGroupMove_AllArrive_WithSpread",
+    "FastMoveReadyPlayModeTests.InterruptThenNewFast_TakesFreshHipFireSnapshot",
+    "CampRosterPlayModeTests.PresetScreen_ShowsRosterAndTemplates_AndAppliesTemplate",
+    "AIUnitImmediateThreatPlayModeTests.ClearWindow_RemovesThreatImmediately",
+    "GroupFormationPlayModeTests.Wall_GroupReachesTargetAndStaysOnNavMesh",
+    "VisionPerceptionTests.PeripheralZone_61Degrees_RespectsRangeBoundary"
+  ],
+  "expectedCounts": {
+    "full": { "editmode": 824, "playmode": 352 },
+    "quick": { "editmode": 824, "playmode": 207 },
+    "long": { "editmode": 0, "playmode": 145 }
+  },
+  "areas": [
+    {
+      "name": "facing-movement-ai",
+      "paths": [
+        "Assets/_Scripts/Unit/**",
+        "Assets/_Scripts/Combat/**",
+        "Assets/_Scripts/Shooting/**",
+        "Assets/_Scripts/Vehicle/**",
+        "Assets/_Scripts/VehiclePhysics/**",
+        "Assets/_Scripts/Health/**",
+        "Assets/_Scripts/Audio/**",
+        "Assets/_Scripts/Camera/**",
+        "Assets/_Scripts/Utilities/**",
+        "Assets/_Scripts/RuntimeScheduler/**",
+        "Assets/_Scripts/Perf/**",
+        "Assets/_Scripts/Player/**",
+        "Assets/_Scripts/VisualLod/**",
+        "Assets/_Scripts/Localization/**",
+        "Assets/_Scripts/ShootingRange/**",
+        "Assets/_Scripts/Debug/**",
+        "Assets/_Scripts/*.cs",
+        "Assets/_Scripts/Editor/**",
+        "Assets/Animations/**",
+        "Assets/Prefabs/**",
+        "Assets/Models/**",
+        "Assets/Audio/**",
+        "Assets/SFX/**",
+        "Assets/Materials/**",
+        "Assets/Settings/**"
+      ],
+      "longTests": [
+        "FacingBoneMatrixDiagnosticsTests",
+        "FacingContinuityTests",
+        "RoutePlanHoldTests.PlannedRoute_WaitsAtStart_ThenReleasesByWaitGroups",
+        "SquadMoveTests.Squad_IssueGroupMove_AllArrive_WithSpread",
+        "FastMoveReadyPlayModeTests.InterruptThenNewFast_TakesFreshHipFireSnapshot",
+        "AIUnitImmediateThreatPlayModeTests.ClearWindow_RemovesThreatImmediately",
+        "GroupFormationPlayModeTests.Wall_GroupReachesTargetAndStaysOnNavMesh",
+        "VisionPerceptionTests.PeripheralZone_61Degrees_RespectsRangeBoundary",
+        "RocketLauncherAnimationDiagnosticsPlayModeTests"
+      ]
+    },
+    {
+      "name": "combat-reaction-events",
+      "paths": [
+        "Assets/_Scripts/CombatEvents/**"
+      ],
+      "longTests": [
+        "CombatReactionMeasurementPlayModeTests"
+      ]
+    },
+    {
+      "name": "squad-hud-missionprep",
+      "paths": [
+        "Assets/_Scripts/UI/Squads/**",
+        "Assets/_Scripts/UI/MissionPrep/**",
+        "Assets/_Scripts/Unit/Squads/**",
+        "Assets/Resources/Squads/**"
+      ],
+      "longTests": [
+        "MissionPrepSquadBoardPlayModeTests",
+        "SquadHudPerfPlayModeTests"
+      ]
+    },
+    {
+      "name": "camp-profile-inventory-ui",
+      "paths": [
+        "Assets/_Scripts/Camp/**",
+        "Assets/_Scripts/Profile/**",
+        "Assets/_Scripts/Inventory/**",
+        "Assets/_Scripts/UI/**",
+        "Assets/Resources/**"
+      ],
+      "longTests": [
+        "BaseCampLegacyIntegrationPlayModeTests",
+        "CampRosterPlayModeTests.PresetScreen_ShowsRosterAndTemplates_AndAppliesTemplate",
+        "MissionPrepSquadBoardPlayModeTests",
+        "SquadHudPerfPlayModeTests"
+      ]
+    },
+    {
+      "name": "scenes-and-game-data",
+      "paths": [
+        "Assets/Scenes/**",
+        "Assets/GameData/**"
+      ],
+      "longTests": [
+        "SampleSceneSmokeTest.SampleScene_Runs300Frames_WithoutErrors",
+        "BaseCampLegacyIntegrationPlayModeTests",
+        "CampRosterPlayModeTests.PresetScreen_ShowsRosterAndTemplates_AndAppliesTemplate",
+        "MissionPrepSquadBoardPlayModeTests",
+        "GroupFormationPlayModeTests.Wall_GroupReachesTargetAndStaysOnNavMesh",
+        "SquadHudPerfPlayModeTests"
+      ]
+    }
+  ]
+}

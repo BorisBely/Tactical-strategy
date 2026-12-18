@@ -1214,6 +1214,202 @@
       "value": "Esc - Back: close window/action or pause menu"
     },
     {
+      "key": "pause.menu.continue",
+      "value": "Continue"
+    },
+    {
+      "key": "pause.menu.save",
+      "value": "Save"
+    },
+    {
+      "key": "pause.menu.load",
+      "value": "Load"
+    },
+    {
+      "key": "pause.menu.new_game",
+      "value": "New Game"
+    },
+    {
+      "key": "pause.menu.settings",
+      "value": "Settings"
+    },
+    {
+      "key": "pause.menu.exit",
+      "value": "Exit to Desktop"
+    },
+    {
+      "key": "pause.menu.back",
+      "value": "Back"
+    },
+    {
+      "key": "pause.menu.cancel",
+      "value": "Cancel"
+    },
+    {
+      "key": "pause.load.title",
+      "value": "Load Game"
+    },
+    {
+      "key": "pause.load.subtitle",
+      "value": "Choose a slot to load."
+    },
+    {
+      "key": "pause.load.empty",
+      "value": "No saved games"
+    },
+    {
+      "key": "pause.new.title",
+      "value": "New Game"
+    },
+    {
+      "key": "pause.new.subtitle",
+      "value": "Choose a new slot or a slot to overwrite."
+    },
+    {
+      "key": "pause.new.new_slot",
+      "value": "New slot"
+    },
+    {
+      "key": "pause.slot.current_marker",
+      "value": "current slot"
+    },
+    {
+      "key": "pause.slot.backup_marker",
+      "value": "backup copy"
+    },
+    {
+      "key": "pause.slot.delete",
+      "value": "Delete"
+    },
+    {
+      "key": "pause.slot.untitled",
+      "value": "Saved game"
+    },
+    {
+      "key": "pause.slot.new_name_format",
+      "value": "Campaign {0}"
+    },
+    {
+      "key": "pause.slot.saved_prefix",
+      "value": "Saved: {0}"
+    },
+    {
+      "key": "pause.status.no_active_profile",
+      "value": "No active profile"
+    },
+    {
+      "key": "pause.status.camp_only",
+      "value": "Saving and loading are available in the camp"
+    },
+    {
+      "key": "pause.status.saved",
+      "value": "Saved"
+    },
+    {
+      "key": "pause.status.save_failed",
+      "value": "Failed to save"
+    },
+    {
+      "key": "pause.status.load_failed",
+      "value": "Failed to load the saved game"
+    },
+    {
+      "key": "pause.status.load_failed_format",
+      "value": "Failed to load: {0}"
+    },
+    {
+      "key": "pause.status.new_failed_format",
+      "value": "Failed to start a new game: {0}"
+    },
+    {
+      "key": "pause.status.delete_failed",
+      "value": "Failed to delete the slot"
+    },
+    {
+      "key": "pause.status.delete_current",
+      "value": "The current slot cannot be deleted"
+    },
+    {
+      "key": "pause.status.slot_deleted",
+      "value": "Slot deleted"
+    },
+    {
+      "key": "pause.status.slot_prefix",
+      "value": "Slot: {0}"
+    },
+    {
+      "key": "pause.status.unsaved",
+      "value": "Unsaved changes"
+    },
+    {
+      "key": "pause.settings.title",
+      "value": "Settings"
+    },
+    {
+      "key": "pause.settings.stub",
+      "value": "Settings are not implemented yet."
+    },
+    {
+      "key": "pause.confirm.load.title",
+      "value": "Load saved game?"
+    },
+    {
+      "key": "pause.confirm.load.body_format",
+      "value": "Slot \"{0}\" ({1}) will be loaded. Unsaved changes in the current game will be lost."
+    },
+    {
+      "key": "pause.confirm.load.accept",
+      "value": "Load"
+    },
+    {
+      "key": "pause.confirm.new.title",
+      "value": "Start a new game?"
+    },
+    {
+      "key": "pause.confirm.new.body_format",
+      "value": "Slot \"{0}\" will be created. Unsaved changes in the current game will be lost."
+    },
+    {
+      "key": "pause.confirm.new.accept",
+      "value": "Start"
+    },
+    {
+      "key": "pause.confirm.overwrite.title",
+      "value": "Overwrite the slot?"
+    },
+    {
+      "key": "pause.confirm.overwrite.body_format",
+      "value": "Slot \"{0}\" will be replaced with a new game. Unsaved changes will be lost."
+    },
+    {
+      "key": "pause.confirm.overwrite.accept",
+      "value": "Overwrite"
+    },
+    {
+      "key": "pause.confirm.delete.title",
+      "value": "Delete saved game?"
+    },
+    {
+      "key": "pause.confirm.delete.body_format",
+      "value": "Slot \"{0}\" will be deleted from disk. This cannot be undone."
+    },
+    {
+      "key": "pause.confirm.delete.accept",
+      "value": "Delete"
+    },
+    {
+      "key": "pause.confirm.exit.title",
+      "value": "Exit the game?"
+    },
+    {
+      "key": "pause.confirm.exit.body",
+      "value": "Unsaved changes will be lost."
+    },
+    {
+      "key": "pause.confirm.exit.accept",
+      "value": "Exit without saving"
+    },
+    {
       "key": "tactical_pause.title",
       "value": "TACTICAL PAUSE"
     },

@@ -1,11 +1,13 @@
-using System.Text;
+using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 [DefaultExecutionOrder(-900)]
 [DisallowMultipleComponent]
-public sealed class PauseMenuController : MonoBehaviour
+public sealed partial class PauseMenuController : MonoBehaviour
 {
 	#region Constants
 	private static readonly CommandHint[] s_CommandHints =
@@ -36,11 +38,16 @@ public sealed class PauseMenuController : MonoBehaviour
 	#region Private Fields
 	private static PauseMenuController s_Instance;
 
-	[SerializeField] private Canvas m_Canvas;
-	[SerializeField] private GameObject m_RootPanel;
-	[SerializeField] private TextMeshProUGUI m_TitleText;
-	[SerializeField] private TextMeshProUGUI m_LeftColumnText;
-	[SerializeField] private TextMeshProUGUI m_RightColumnText;
+	private readonly PauseMenuSessionActions m_SessionActions = new PauseMenuSessionActions();
+	private readonly List<ProfileSlotInfo> m_VisibleSlots = new List<ProfileSlotInfo>();
+	private GameProfileService m_ProfileService;
+	private CampProfileCaptureService m_CaptureService;
+	private PauseMenuView m_ActiveView = PauseMenuView.Main;
+	private PauseMenuSlotPickerMode m_SlotPickerMode = PauseMenuSlotPickerMode.Load;
+	private Action m_ConfirmAction;
+	private bool m_ConfirmOpen;
+	private Action m_TestSceneReload;
+	private Action m_TestQuit;
 	#endregion
 
 	#region Public Properties
@@ -49,6 +56,21 @@ public sealed class PauseMenuController : MonoBehaviour
 
 	#region Internal Properties
 	internal static PauseMenuController Instance => s_Instance;
+	internal Button ContinueButton => m_ContinueButton;
+	internal Button SaveButton => m_SaveButton;
+	internal Button LoadButton => m_LoadButton;
+	internal Button NewGameButton => m_NewGameButton;
+	internal Button SettingsButton => m_SettingsButton;
+	internal Button ExitButton => m_ExitButton;
+	internal Button BackButton => m_BackButton;
+	internal Button SettingsBackButton => m_SettingsBackButton;
+	internal Button ConfirmAcceptButton => m_ConfirmAcceptButton;
+	internal Button ConfirmCancelButton => m_ConfirmCancelButton;
+	internal TextMeshProUGUI StatusText => m_StatusText;
+	internal TextMeshProUGUI SlotsStatusText => m_SlotsStatusText;
+	internal TextMeshProUGUI TitleText => m_TitleText;
+	internal bool IsConfirmOpen => m_ConfirmOpen;
+	internal int SlotRowCount => m_SlotRowButtons.Count;
 	#endregion
 
 	#region Bootstrap
@@ -84,17 +106,17 @@ public sealed class PauseMenuController : MonoBehaviour
 
 	private void OnEnable()
 	{
-		LocalizationManager.LanguageChanged += RefreshTexts;
+		LocalizationManager.LanguageChanged += HandleLanguageChanged;
 	}
 
 	private void OnDisable()
 	{
-		LocalizationManager.LanguageChanged -= RefreshTexts;
+		LocalizationManager.LanguageChanged -= HandleLanguageChanged;
 	}
 
 	private void OnDestroy()
 	{
-		LocalizationManager.LanguageChanged -= RefreshTexts;
+		LocalizationManager.LanguageChanged -= HandleLanguageChanged;
 		if (s_Instance == this)
 			s_Instance = null;
 
@@ -110,11 +132,59 @@ public sealed class PauseMenuController : MonoBehaviour
 	{
 		SetPaused(!IsPaused, true);
 	}
+
+	internal void HandleEscape()
+	{
+		if (!IsPaused)
+		{
+			SetPaused(true, true);
+			return;
+		}
+
+		if (m_ConfirmOpen)
+		{
+			HideConfirm();
+			return;
+		}
+
+		if (m_ActiveView != PauseMenuView.Main)
+		{
+			ShowMainView();
+			return;
+		}
+
+		SetPaused(false, false);
+	}
+
+	internal void SetTestPlatformActions(Action _reloadScene, Action _quitApplication)
+	{
+		m_TestSceneReload = _reloadScene;
+		m_TestQuit = _quitApplication;
+	}
+
+	internal Button GetSlotSelectButton(int _index)
+	{
+		return _index >= 0 && _index < m_SlotRowButtons.Count ? m_SlotRowButtons[_index] : null;
+	}
+
+	internal Button GetSlotDeleteButton(int _index)
+	{
+		return _index >= 0 && _index < m_SlotDeleteButtons.Count ? m_SlotDeleteButtons[_index] : null;
+	}
 	#endregion
 
 	#region Private Methods
 	private void SetPaused(bool _paused, bool _refreshTexts)
 	{
+		if (_paused)
+		{
+			ResolveSessionServices();
+			HideConfirm();
+			m_ActiveView = PauseMenuView.Main;
+			m_StatusOverride = null;
+			m_StatusOverrideIsError = false;
+		}
+
 		IsPaused = _paused;
 		GamePauseState.SetMenuPaused(_paused);
 		TacticalPauseController.NotifyMenuPauseChanged(_paused);
@@ -125,145 +195,266 @@ public sealed class PauseMenuController : MonoBehaviour
 		if (m_RootPanel != null)
 			m_RootPanel.SetActive(_paused);
 
-		if (_paused && _refreshTexts)
+		if (!_paused)
+			return;
+
+		EnsureEventSystem();
+		ApplyViewVisibility(PauseMenuView.Main);
+		if (_refreshTexts)
 			RefreshTexts();
+		RefreshMainState(null, false);
 	}
 
-	private void BuildUiIfNeeded()
+	private void ResolveSessionServices()
 	{
-		if (m_Canvas != null && m_RootPanel != null && m_TitleText != null && m_LeftColumnText != null && m_RightColumnText != null)
-			return;
+		m_ProfileService = GameProfileService.Instance;
+		if (m_ProfileService == null)
+			m_ProfileService = FindAnyObjectByType<GameProfileService>(FindObjectsInactive.Include);
 
-		m_Canvas = gameObject.GetComponent<Canvas>();
-		if (m_Canvas == null)
-			m_Canvas = gameObject.AddComponent<Canvas>();
-
-		m_Canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-		m_Canvas.sortingOrder = 1000;
-
-		CanvasScaler scaler = gameObject.GetComponent<CanvasScaler>();
-		if (scaler == null)
-			scaler = gameObject.AddComponent<CanvasScaler>();
-		scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-		scaler.referenceResolution = new Vector2(1920f, 1080f);
-		scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-		scaler.matchWidthOrHeight = 0.5f;
-
-		if (gameObject.GetComponent<GraphicRaycaster>() == null)
-			gameObject.AddComponent<GraphicRaycaster>();
-
-		m_RootPanel = CreatePanel("PausePanel", transform);
-		RectTransform panelRect = m_RootPanel.transform as RectTransform;
-		panelRect.anchorMin = Vector2.zero;
-		panelRect.anchorMax = Vector2.one;
-		panelRect.offsetMin = Vector2.zero;
-		panelRect.offsetMax = Vector2.zero;
-
-		Image background = m_RootPanel.GetComponent<Image>();
-		background.color = new Color(0f, 0f, 0f, 0.72f);
-
-		GameObject content = CreateRectObject("Content", m_RootPanel.transform);
-		RectTransform contentRect = content.transform as RectTransform;
-		contentRect.anchorMin = new Vector2(0.5f, 0.5f);
-		contentRect.anchorMax = new Vector2(0.5f, 0.5f);
-		contentRect.pivot = new Vector2(0.5f, 0.5f);
-		contentRect.sizeDelta = new Vector2(980f, 720f);
-
-		VerticalLayoutGroup layout = content.AddComponent<VerticalLayoutGroup>();
-		layout.childAlignment = TextAnchor.MiddleCenter;
-		layout.childControlHeight = false;
-		layout.childControlWidth = true;
-		layout.childForceExpandHeight = false;
-		layout.childForceExpandWidth = true;
-		layout.spacing = 18f;
-		layout.padding = new RectOffset(40, 40, 40, 40);
-
-		ContentSizeFitter fitter = content.AddComponent<ContentSizeFitter>();
-		fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-		m_TitleText = CreateText("Title", content.transform, 54f, FontStyles.Bold, TextAlignmentOptions.Center);
-
-		LayoutElement titleLayout = m_TitleText.gameObject.AddComponent<LayoutElement>();
-		titleLayout.preferredHeight = 82f;
-
-		GameObject columnsRoot = CreateRectObject("Columns", content.transform);
-		HorizontalLayoutGroup columnsLayout = columnsRoot.AddComponent<HorizontalLayoutGroup>();
-		columnsLayout.childAlignment = TextAnchor.UpperCenter;
-		columnsLayout.childControlWidth = true;
-		columnsLayout.childControlHeight = true;
-		columnsLayout.childForceExpandWidth = true;
-		columnsLayout.childForceExpandHeight = true;
-		columnsLayout.spacing = 28f;
-
-		LayoutElement columnsElement = columnsRoot.AddComponent<LayoutElement>();
-		columnsElement.preferredHeight = 560f;
-
-		m_LeftColumnText = CreateText("LeftColumn", columnsRoot.transform, 24f, FontStyles.Normal, TextAlignmentOptions.TopLeft);
-		m_RightColumnText = CreateText("RightColumn", columnsRoot.transform, 24f, FontStyles.Normal, TextAlignmentOptions.TopLeft);
-		m_LeftColumnText.textWrappingMode = TextWrappingModes.Normal;
-		m_RightColumnText.textWrappingMode = TextWrappingModes.Normal;
-
-		LayoutElement leftLayout = m_LeftColumnText.gameObject.AddComponent<LayoutElement>();
-		leftLayout.minWidth = 420f;
-		LayoutElement rightLayout = m_RightColumnText.gameObject.AddComponent<LayoutElement>();
-		rightLayout.minWidth = 420f;
-
-		RefreshTexts();
+		m_CaptureService = FindAnyObjectByType<CampProfileCaptureService>(FindObjectsInactive.Exclude);
 	}
 
-	private void RefreshTexts()
+	private void HandleContinueClicked()
 	{
-		if (m_TitleText == null || m_LeftColumnText == null || m_RightColumnText == null)
-			return;
+		SetPaused(false, false);
+	}
 
-		m_TitleText.text = $"{LocalizationManager.Get("pause.title")}\n<size=28>{LocalizationManager.Get("pause.subtitle")}</size>";
+	private void HandleSaveClicked()
+	{
+		ResolveSessionServices();
+		PauseMenuOperationResult result = m_SessionActions.TrySave(m_ProfileService, m_CaptureService);
+		RefreshMainState(result.Message, !result.Success);
+	}
 
-		StringBuilder leftBuilder = new StringBuilder(320);
-		StringBuilder rightBuilder = new StringBuilder(320);
-		int splitIndex = (s_CommandHints.Length + 1) / 2;
-
-		for (int i = 0; i < s_CommandHints.Length; i++)
+	private void HandleLoadClicked()
+	{
+		ResolveSessionServices();
+		if (!m_SessionActions.CanUseProfileActions(m_ProfileService, m_CaptureService, out string reason))
 		{
-			StringBuilder targetBuilder = i < splitIndex ? leftBuilder : rightBuilder;
-			targetBuilder.AppendLine(LocalizationManager.Get(s_CommandHints[i].LocalizationKey));
+			RefreshMainState(reason, true);
+			return;
 		}
 
-		m_LeftColumnText.text = leftBuilder.ToString().TrimEnd();
-		m_RightColumnText.text = rightBuilder.ToString().TrimEnd();
+		OpenSlotPicker(PauseMenuSlotPickerMode.Load);
 	}
 
-	private static GameObject CreatePanel(string _name, Transform _parent)
+	private void HandleNewGameClicked()
 	{
-		GameObject root = CreateRectObject(_name, _parent);
-		root.AddComponent<CanvasRenderer>();
-		root.AddComponent<Image>();
-		return root;
+		ResolveSessionServices();
+		if (!m_SessionActions.CanUseProfileActions(m_ProfileService, m_CaptureService, out string reason))
+		{
+			RefreshMainState(reason, true);
+			return;
+		}
+
+		OpenSlotPicker(PauseMenuSlotPickerMode.NewGame);
 	}
 
-	private static GameObject CreateRectObject(string _name, Transform _parent)
+	private void HandleSettingsClicked()
 	{
-		GameObject go = new GameObject(_name, typeof(RectTransform));
-		go.transform.SetParent(_parent, false);
-		return go;
+		ShowSettingsStub();
 	}
 
-	private static TextMeshProUGUI CreateText(string _name, Transform _parent, float _fontSize, FontStyles _fontStyle,
-		TextAlignmentOptions _alignment)
+	private void HandleExitClicked()
 	{
-		GameObject go = CreateRectObject(_name, _parent);
-		TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
-		text.fontSize = _fontSize;
-		text.fontStyle = _fontStyle;
-		text.alignment = _alignment;
-		text.color = Color.white;
-		text.raycastTarget = false;
+		m_StatusOverride = null;
+		ShowConfirm(
+			"pause.confirm.exit.title",
+			"Выйти из игры?",
+			LocalizationManager.Get("pause.confirm.exit.body", "Несохранённые изменения будут потеряны."),
+			"pause.confirm.exit.accept",
+			"Выйти без сохранения",
+			HandleExitConfirmed);
+	}
 
-		RectTransform rect = text.rectTransform;
-		rect.anchorMin = new Vector2(0f, 0f);
-		rect.anchorMax = new Vector2(1f, 1f);
-		rect.offsetMin = Vector2.zero;
-		rect.offsetMax = Vector2.zero;
-		return text;
+	private void HandleBackClicked()
+	{
+		ShowMainView();
+	}
+
+	private void RequestLoadSlot(ProfileSlotInfo _slot)
+	{
+		if (_slot == null)
+			return;
+
+		string body = string.Format(
+			System.Globalization.CultureInfo.InvariantCulture,
+			LocalizationManager.Get(
+				"pause.confirm.load.body_format",
+				"Слот «{0}» ({1}) будет загружен. Несохранённые изменения текущей игры будут потеряны."),
+			_slot.DisplayName,
+			m_SessionActions.FormatSavedAt(_slot));
+		string slotId = _slot.ProfileId;
+		ShowConfirm(
+			"pause.confirm.load.title",
+			"Загрузить сохранение?",
+			body,
+			"pause.confirm.load.accept",
+			"Загрузить",
+			() => ExecuteLoadSlot(slotId));
+	}
+
+	private void ExecuteLoadSlot(string _slotId)
+	{
+		PauseMenuOperationResult result = m_SessionActions.TryLoad(m_ProfileService, _slotId);
+		if (!result.Success)
+		{
+			RefreshSlotPicker(result.Message, true);
+			return;
+		}
+
+		CompleteProfileTransition();
+	}
+
+	private void RequestNewGameSlot()
+	{
+		string slotName = m_SessionActions.BuildNewSlotName(m_ProfileService);
+		string body = string.Format(
+			System.Globalization.CultureInfo.InvariantCulture,
+			LocalizationManager.Get(
+				"pause.confirm.new.body_format",
+				"Будет создан слот «{0}». Несохранённые изменения текущей игры будут потеряны."),
+			slotName);
+		ShowConfirm(
+			"pause.confirm.new.title",
+			"Начать новую игру?",
+			body,
+			"pause.confirm.new.accept",
+			"Начать",
+			() => ExecuteNewGameSlot(null));
+	}
+
+	private void RequestOverwriteSlot(ProfileSlotInfo _slot)
+	{
+		if (_slot == null)
+			return;
+
+		string body = string.Format(
+			System.Globalization.CultureInfo.InvariantCulture,
+			LocalizationManager.Get(
+				"pause.confirm.overwrite.body_format",
+				"Слот «{0}» будет заменён новой игрой. Несохранённые изменения будут потеряны."),
+			_slot.DisplayName);
+		ProfileSlotInfo target = _slot;
+		ShowConfirm(
+			"pause.confirm.overwrite.title",
+			"Перезаписать слот?",
+			body,
+			"pause.confirm.overwrite.accept",
+			"Перезаписать",
+			() => ExecuteNewGameSlot(target));
+	}
+
+	private void ExecuteNewGameSlot(ProfileSlotInfo _slotToOverwrite)
+	{
+		PauseMenuOperationResult result = m_SessionActions.TryCreateNewGame(m_ProfileService, m_CaptureService, _slotToOverwrite);
+		if (!result.Success)
+		{
+			RefreshSlotPicker(result.Message, true);
+			return;
+		}
+
+		CompleteProfileTransition();
+	}
+
+	private void RequestDeleteSlot(ProfileSlotInfo _slot)
+	{
+		if (_slot == null)
+			return;
+
+		string body = string.Format(
+			System.Globalization.CultureInfo.InvariantCulture,
+			LocalizationManager.Get(
+				"pause.confirm.delete.body_format",
+				"Слот «{0}» будет удалён с диска. Это действие нельзя отменить."),
+			_slot.DisplayName);
+		string slotId = _slot.ProfileId;
+		ShowConfirm(
+			"pause.confirm.delete.title",
+			"Удалить сохранение?",
+			body,
+			"pause.confirm.delete.accept",
+			"Удалить",
+			() => ExecuteDeleteSlot(slotId));
+	}
+
+	private void ExecuteDeleteSlot(string _slotId)
+	{
+		PauseMenuOperationResult result = m_SessionActions.TryDeleteSlot(
+			m_ProfileService,
+			_slotId,
+			GetActiveProfileId());
+		RefreshSlotPicker(result.Message, !result.Success);
+	}
+
+	private void HandleExitConfirmed()
+	{
+		if (m_TestQuit != null)
+		{
+			m_TestQuit();
+			return;
+		}
+
+		QuitApplication();
+	}
+
+	private void HandleConfirmAccept()
+	{
+		Action action = m_ConfirmAction;
+		HideConfirm();
+		action?.Invoke();
+	}
+
+	private void HandleConfirmCancel()
+	{
+		HideConfirm();
+	}
+
+	private void CompleteProfileTransition()
+	{
+		HideConfirm();
+		SetPaused(false, false);
+		GamePauseState.ResetAll();
+		TacticalPauseController.NotifyMenuPauseChanged(false);
+		m_ActiveView = PauseMenuView.Main;
+
+		if (m_TestSceneReload != null)
+		{
+			m_TestSceneReload();
+			return;
+		}
+
+		ReloadActiveScene();
+	}
+
+	private static void ReloadActiveScene()
+	{
+		Scene active = SceneManager.GetActiveScene();
+		if (!active.IsValid() || !active.isLoaded)
+			return;
+
+		if (active.buildIndex >= 0)
+			SceneManager.LoadScene(active.buildIndex);
+		else if (!string.IsNullOrWhiteSpace(active.path))
+			SceneManager.LoadScene(active.path);
+		else if (!string.IsNullOrWhiteSpace(active.name))
+			SceneManager.LoadScene(active.name);
+	}
+
+	private static void QuitApplication()
+	{
+#if UNITY_EDITOR
+		UnityEditor.EditorApplication.isPlaying = false;
+#else
+		Application.Quit();
+#endif
+	}
+
+	private string GetActiveProfileId()
+	{
+		return m_ProfileService != null && m_ProfileService.ActiveProfile != null
+			? m_ProfileService.ActiveProfile.profileId
+			: null;
 	}
 	#endregion
 
@@ -276,6 +467,20 @@ public sealed class PauseMenuController : MonoBehaviour
 		{
 			LocalizationKey = _localizationKey;
 		}
+	}
+
+	private enum PauseMenuView
+	{
+		Main,
+		LoadSlots,
+		NewGameSlots,
+		Settings
+	}
+
+	private enum PauseMenuSlotPickerMode
+	{
+		Load,
+		NewGame
 	}
 	#endregion
 }

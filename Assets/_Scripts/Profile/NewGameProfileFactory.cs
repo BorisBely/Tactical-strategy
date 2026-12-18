@@ -15,7 +15,9 @@ public static class NewGameProfileFactory
 	#region Public Methods
 	public static NewGameProfileResult Create(
 		NewGameDefaults _defaults,
-		GameDataCatalog _catalog)
+		GameDataCatalog _catalog,
+		string _profileId = null,
+		string _displayName = null)
 	{
 		var result = new NewGameProfileResult();
 		if (_defaults == null)
@@ -36,14 +38,18 @@ public static class NewGameProfileFactory
 			return result;
 		}
 
+		string profileId = string.IsNullOrWhiteSpace(_profileId)
+			? Guid.NewGuid().ToString("N")
+			: _profileId.Trim();
+		string displayName = string.IsNullOrWhiteSpace(_displayName)
+			? (string.IsNullOrWhiteSpace(_defaults.ProfileDisplayName) ? "Campaign" : _defaults.ProfileDisplayName)
+			: _displayName.Trim();
 		var profile = new ProfileSaveData
 		{
-			profileId = Guid.NewGuid().ToString("N"),
+			profileId = profileId,
 			meta = new ProfileMetaData
 			{
-				displayName = string.IsNullOrWhiteSpace(_defaults.ProfileDisplayName)
-					? "Campaign"
-					: _defaults.ProfileDisplayName,
+				displayName = displayName,
 				createdUtc = DateTime.UtcNow.ToString("O"),
 				lastPlayedUtc = DateTime.UtcNow.ToString("O"),
 				gameVersion = Application.version

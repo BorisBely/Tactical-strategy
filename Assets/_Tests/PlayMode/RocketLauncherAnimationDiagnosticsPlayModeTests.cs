@@ -20,6 +20,7 @@ using UnityEngine.TestTools;
 /// Set RPG_ANIM_CAPTURE=1 to also dump per-frame CSV and screenshots to %TEMP%/RpgAnimDiagnostics.
 /// </summary>
 [Category("RpgAnimDiagnostics")]
+[Category("Long")]
 public sealed class RocketLauncherAnimationDiagnosticsPlayModeTests
 {
 	private const string RpgItemPath = "Assets/GameData/Inventory/RocketLaunchers/Item_Weapon_Rpg7.asset";

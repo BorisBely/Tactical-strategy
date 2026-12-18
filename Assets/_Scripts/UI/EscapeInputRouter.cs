@@ -77,7 +77,7 @@ public sealed class EscapeInputRouter : MonoBehaviour
 
 		if (PauseMenuController.IsPaused)
 		{
-			PauseMenuController.Instance?.ToggleMenuPause();
+			PauseMenuController.Instance?.HandleEscape();
 			return;
 		}
 

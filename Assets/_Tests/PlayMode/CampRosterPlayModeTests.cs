@@ -106,6 +106,7 @@ public sealed class CampRosterPlayModeTests
 	}
 
 	[UnityTest]
+	[Category("Long")]
 	public IEnumerator PresetScreen_ShowsRosterAndTemplates_AndAppliesTemplate()
 	{
 		GameDataCatalog catalog = AssetDatabase.LoadAssetAtPath<GameDataCatalog>(c_CatalogPath);

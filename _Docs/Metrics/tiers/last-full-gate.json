@@ -1,0 +1,9 @@
+{
+  "date": "2026-12-18T11:00:31+03:00",
+  "commit": "83399ed2",
+  "artifact": "TestResults/gate/20261218-110031/summary.json",
+  "editmodeTotal": 815,
+  "playmodeTotal": 340,
+  "success": false,
+  "note": "D-03 full gate: EditMode 815/815; PlayMode 340/338/2 (D-06 pre-existing animation timing flakes outside tiers); tierIntegrity quick(196)+long(144)==full(340)"
+}

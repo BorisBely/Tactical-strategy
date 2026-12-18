@@ -1,0 +1,25 @@
+command: Tools/gate.ps1 -EditModeOnly -Tier quick (with invalid Tools/test-tiers.json)
+exitCode: 1
+test-tiers map validation failed:
+  - Long fixture missing from map longFixtures: BaseCampLegacyIntegrationPlayModeTests
+  - Long fixture missing from map longFixtures: CombatReactionMeasurementPlayModeTests
+  - Long fixture missing from map longFixtures: FacingBoneMatrixDiagnosticsTests
+  - Long fixture missing from map longFixtures: FacingContinuityTests
+  - Long fixture missing from map longFixtures: MissionPrepSquadBoardPlayModeTests
+  - Long fixture missing from map longFixtures: RocketLauncherAnimationDiagnosticsPlayModeTests
+  - Long fixture missing from map longFixtures: SquadHudPerfPlayModeTests
+  - Long test missing from map longTests: AIUnitImmediateThreatPlayModeTests.ClearWindow_RemovesThreatImmediately
+  - Long test missing from map longTests: CampRosterPlayModeTests.PresetScreen_ShowsRosterAndTemplates_AndAppliesTemplate
+  - Long test missing from map longTests: FastMoveReadyPlayModeTests.InterruptThenNewFast_TakesFreshHipFireSnapshot
+  - Long test missing from map longTests: GroupFormationPlayModeTests.Wall_GroupReachesTargetAndStaysOnNavMesh
+  - Long test missing from map longTests: RoutePlanHoldTests.PlannedRoute_WaitsAtStart_ThenReleasesByWaitGroups
+  - Long test missing from map longTests: SampleSceneSmokeTest.SampleScene_Runs300Frames_WithoutErrors
+  - Long test missing from map longTests: SquadMoveTests.Squad_IssueGroupMove_AllArrive_WithSpread
+  - Long test missing from map longTests: VisionPerceptionTests.PeripheralZone_61Degrees_RespectsRangeBoundary
+  - map area without name
+  - map area '' path must start with Assets/: 
+  - map area '' references unknown Long test: 
+  - expectedCounts missing or invalid for platform editmode
+  - expectedCounts missing or invalid for platform playmode
+  - maxUnmarkedTestSeconds must be positive
+  - cadencePackages must be >= 1

@@ -9,6 +9,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
+[Category("Long")]
 public sealed class FacingBoneMatrixDiagnosticsTests
 {
 	private const string k_ArenaPath = "Assets/Scenes/Tests/TestArena.unity";

@@ -19,7 +19,7 @@
 | Полный gate EditMode + PlayMode | `Tools/gate.ps1` | Последовательно, с разбором XML и `summary.json` в `TestResults/gate/<время>/` |
 | Только EditMode / только PlayMode | `Tools/gate.ps1 -EditModeOnly` / `-PlayModeOnly` | Параллельно платформы не запускать |
 | Фильтр по тестам | `Tools/gate.ps1 -Filter <шаблон/имя>` | Targeted-прогон без исключения `Long`; например, конкретный класс или тест |
-| Тиры тестов (после `D-03`) | `Tools/gate.ps1 -Tier quick` / `Tools/gate.ps1 -Tier full` | `quick` исключает `Long`, `full` — default; правила и каденция — `_Docs/process/TestTierPolicy.md` |
+| Тиры тестов (`D-03`, 2026-12-18) | `Tools/gate.ps1 -Tier quick` / `Tools/gate.ps1 -Tier full` | `quick` исключает `Long` (`196` PlayMode / `815` EditMode), `full` — default (`340` / `815`); карта/expected counts — `Tools/test-tiers.json`; авто-targeted Long и `tierIntegrity`/`lastFullGate` в `summary.json`; правила и каденция — `_Docs/process/TestTierPolicy.md`, отчёт `_Docs/reports/D03-TestTiers-Report.md` |
 | Проверка документации | `Tools/check-docs.ps1` | Ссылки, обязательные файлы, UTF-8/BOM, старые пути |
 | Ручной запуск тестов | `Window → General → Test Runner` | EditMode и PlayMode последовательно |
 | Перф- и диагностические тесты | `GroupFormationPerformanceTests`, `PerfDiagAllocTests`, `PerfDiagBucketTests` (EditMode); `CombatReactionMeasurementPlayModeTests`, `CombatReactionTimingPlayModeTests` (PlayMode) | Через `Tools/gate.ps1 -Filter`; условия и метрики фиксировать в перф-брифе |
@@ -30,6 +30,6 @@
 | Что | Файлы |
 |---|---|
 | Baseline gate EditMode/PlayMode | `_Docs/Metrics/baseline/` (`editmode.xml`, `playmode.xml`) — исторический baseline 2026-12-17 (`20261217-133653`): EditMode 768 total / 766 passed / 2 failed, PlayMode 325 / 322 / 3 failed, skipped 0; 5 падений — исходные (`D-02`), закрыты пакетом `5b682a3c`; сводка — `_Docs/Metrics/ProcessSetup/summary.json` |
-| Последний зелёный полный gate | 2026-12-17, `TestResults/gate/20261217-211243/summary.json`: EditMode 815/815, PlayMode 328/328, skipped 0, `success=true` (`D-02` закрыт; см. `_Docs/CURRENT_STATE.md`) |
-| Артефакты пакетов | `TestResults/gate/<время>/summary.json` (gitignored); ключевые копии — в `_Docs/Metrics/<пакет>/` |
+| Последний полный gate | 2026-12-18, `TestResults/gate/20261218-110031/summary.json` (`D-03`, `Tier=full`): EditMode 815/815; PlayMode 340 total / 338 passed / 2 failed (`D-06`, предсуществующие флейки вне тиров) / 0 skipped; `longTestCount=144`, `tierIntegrity.quick(196)+long(144)==full(340)` verified, `testsDecreased=false`; `success=false` из-за `D-06`; `lastFullGate` зафиксирован; см. `_Docs/reports/D03-TestTiers-Report.md`, копия `_Docs/Metrics/D-03/` |
+| Артефакты пакетов | `TestResults/gate/<время>/summary.json` (gitignored); ключевые копии — в `_Docs/Metrics/<пакет>/` (`HUD-01/`, `D-03/`); fallback последнего full — `_Docs/Metrics/tiers/last-full-gate.json` |
 | Отчёты и выводы | `_Docs/reports/` |

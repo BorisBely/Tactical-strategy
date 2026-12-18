@@ -44,6 +44,7 @@ public sealed class SampleSceneSmokeTest
 	}
 
 	[UnityTest]
+	[Category("Long")]
 	public IEnumerator SampleScene_Runs300Frames_WithoutErrors()
 	{
 		SceneManager.LoadScene(k_ScenePath);

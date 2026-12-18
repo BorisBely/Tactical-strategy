@@ -1,0 +1,69 @@
+{
+    "timestamp":  "2026-12-18T01:57:33.7019143+03:00",
+    "projectPath":  "D:\\UnityProjects\\My project 001",
+    "unityPath":  "D:\\Programs\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe",
+    "unityVersion":  "6000.5.7f1",
+    "filter":  "",
+    "baseRef":  "",
+    "outputDir":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-010102",
+    "platforms":  {
+                      "editmode":  {
+                                       "platform":  "editmode",
+                                       "ran":  true,
+                                       "command":  "D:\\Programs\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe -batchmode -nographics -projectPath D:\\UnityProjects\\My project 001 -runTests -testPlatform EditMode -testResults D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-010102\\editmode.xml -logFile D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-010102\\editmode.log",
+                                       "exitCode":  0,
+                                       "xml":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-010102\\editmode.xml",
+                                       "log":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-010102\\editmode.log",
+                                       "exists":  true,
+                                       "parseError":  "",
+                                       "total":  815,
+                                       "passed":  815,
+                                       "failed":  0,
+                                       "skipped":  0,
+                                       "inconclusive":  0,
+                                       "result":  "Passed",
+                                       "failedTests":  [
+
+                                                       ],
+                                       "skippedTests":  [
+
+                                                        ],
+                                       "success":  true,
+                                       "previousTotal":  768
+                                   },
+                      "playmode":  {
+                                       "platform":  "playmode",
+                                       "ran":  true,
+                                       "command":  "D:\\Programs\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe -batchmode -force-d3d11 -projectPath D:\\UnityProjects\\My project 001 -runTests -testPlatform PlayMode -testResults D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-010102\\playmode.xml -logFile D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-010102\\playmode.log",
+                                       "exitCode":  2,
+                                       "xml":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-010102\\playmode.xml",
+                                       "log":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-010102\\playmode.log",
+                                       "exists":  true,
+                                       "parseError":  "",
+                                       "total":  340,
+                                       "passed":  337,
+                                       "failed":  3,
+                                       "skipped":  0,
+                                       "inconclusive":  0,
+                                       "result":  "Failed(Child)",
+                                       "failedTests":  [
+                                                           "CampSpawnedArmedUnit_UsesArmedRelaxedIdle_AndReSnapsDuringTransition",
+                                                           "ManualBoltCycle_Crouch_UsesPresentationCrossFades(\"Tune-Bolt762x54R\")",
+                                                           "ManualBoltCycle_Crouch_UsesPresentationCrossFades(\"Tune-Sniper762\")"
+                                                       ],
+                                       "skippedTests":  [
+
+                                                        ],
+                                       "success":  false,
+                                       "previousTotal":  325
+                                   }
+                  },
+    "changedTestFiles":  [
+                             "Assets/_Tests/PlayMode/SquadCombatOverlayPlayModeTests.cs",
+                             "Assets/_Tests/PlayMode/SquadHudPerfPlayModeTests.cs",
+                             "Assets/_Tests/PlayMode/SquadHudPerfPlayModeTests.cs.meta"
+                         ],
+    "testsDecreased":  false,
+    "previousSummary":  "D:\\UnityProjects\\My project 001\\TestResults\\gate\\20261218-005504\\summary.json",
+    "success":  false
+}

@@ -130,6 +130,7 @@ public sealed class AIUnitImmediateThreatPlayModeTests
 	}
 
 	[UnityTest]
+	[Category("Long")]
 	public IEnumerator ClearWindow_RemovesThreatImmediately()
 	{
 		GameObject unit = AIUnitPlayModeTestKit.SpawnArmed(Vector3.zero, Quaternion.identity);
