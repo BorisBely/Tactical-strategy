@@ -1,7 +1,7 @@
 # Run/Sprint: исправление петель анимаций и слоёв Animator
 
 > Дата: 2026-12-17  
-> Статус: план записан, реализация не начата.  
+> Статус: реализовано 2026-12-18; финальный полный gate зелёный (`TestResults/gate/20261218-184443`); ревью `PASS` (первый проход `NEEDS_WORK` → замечания закрыты); отчёт `_Docs/reports/RunSprintLoopFix-Report.md`, ревью `_Docs/reviews/RunSprintLoopFix-review.md`, коммит — `_Docs/SESSION_LOG.md`.  
 > Основание: разбор HEAD `98522df4` (код `UnitWeaponAiming`, `UnitEquippedWeaponPose`, `AnimatorHandIk`, `UnitWeaponReadyHandsLayer`, `UnitHandIkModeResolver`, контроллер `Assets/Animations/UnitAnimController.controller`, клипы `Assets/Animations/Rifle/Stand/Run_F.anim` и `Assets/Animations/Rifle/Stand/SprintFwdLoop.anim`), история git клипов и диагностика `WorkingFiles/FacingBoneAudit/facing_bone_matrix_20261217_211432.tsv`.
 >
 > Решения владельца (A2 закрыты):
@@ -97,7 +97,7 @@
 5. Голова/шея: диапазон `Head Turn` ≤ 0.15, `Neck Turn` ≤ 0.15.
 6. Руки: правая рука/предплечье/кисть/пальцы — константы позы переноски `Walk_F_Loop` / `Rifle Idle` (диапазон ≈ 0); левая рука/предплечье/кисть в Run и Sprint — та же поза переноски (диапазон ≈ 0), IK 1.0 держит кисть на цевье; `RightHandT/Q` — константы Walk/Idle; `LeftHandT/Q` замкнуты.
 7. Runtime: в устоявшемся Run/Sprint на всех LOD (Near/Normal/Far/VeryFar): веса `WeaponHold`, `Aim_Point_U90-D90`, `AimPitchTorso` ≤ 0.001; base layer в `Run_F_Loop` / `Sprint_F_Loop` без переходов; `AnimatorHandIk`: левая рука вес 1.0, режим `SoftHold` в обоих режимах.
-8. Стык петли в позе: `SampleAnimation` на префабе `Unit.prefab` — шаг мировых позиций/углов `Hand_R`, `WeaponRoot`, `Hand_L`, `Spine_03` на стыке (T−ε → 0+ε) не превышает обычный внутрицикловый шаг (коэффициент ≤ 1.5).
+8. Стык петли в позе: `SampleAnimation` на префабе `Unit.prefab` — для `Hand_R`, `Hand_L`, `Head`, `Spine_03` позиции и повороты измеряются относительно `Hips` (в префабе нет `WeaponRoot` — трансформ оружия создаётся в рантайме; `RootT.z` — root motion и в игре не применяется), для `Hips` — поворот относительно корня инстанса; шаг на стыке (T−dt → 0) ≤ 1.5 × максимального внутрициклового шага за цикл.
 
 ## 6. Пакеты работ
 
@@ -107,9 +107,9 @@
   - загрузка `Run_F.anim` и `SprintFwdLoop.anim`; проверки §5 п.1–6 по кривым (`m_FloatCurves`/`EditorCurveBinding` или `SampleAnimation` на 60 шагах/цикл);
   - `SampleAnimation`-тест стыка петли по §5 п.8 (инстанс `Unit.prefab`, без запуска сцены).
 - PlayMode-тест `RunSprintLayerProbePlayModeTests` (новый, `Assets/_Tests/PlayMode/`):
-  - `TestArena`, armed unit; Run и Sprint из `NotReady` и из `HipFire`; `ForceNearPresentation` и `hub.SetLodOverride` Normal/Far/VeryFar; 2 цикла;
-  - логировать/проверять веса всех 9 слоёв, состояние base layer, `AnimatorHandIk.CurrentMode/LeftIntent`, веса IK;
-  - кейсы: VeryFar-залипание Aim/AimTorso, Sprint IK mode/weight, дёрганье `Hand_R` на стыке — красные до фиксов.
+  - `TestArena`, armed unit; Run и Sprint из `NotReady` и из `HipFire`; `hub.SetLodOverride` Near/Normal/Far/VeryFar; 3 теста (Near; Normal+Far; VeryFar);
+  - проверять веса всех 9 слоёв и base weight, состояние base layer, `AnimatorHandIk.CurrentMode/LeftIkIntent/RightIkIntent`, веса IK (допуск 0.001);
+  - кейсы: VeryFar-залипание Aim-слоя, Sprint IK mode/weight (вкл. Normal/Far) — красные до фиксов; дёрганье `Hand_R` на стыке — EditMode `SampleAnimation`.
 - Зафиксировать красные прогоны (артефакты) в отчёте.
 
 **AC-1.1:** оба теста компилируются и падают на HEAD по заявленным причинам (артефакты красного прогона).
@@ -170,10 +170,16 @@
 
 ## 9. Чек-лист готовности (DoD)
 
-- [ ] Красные прогоны пакета 1 зафиксированы.
-- [ ] Runtime-фиксы слоёв/IK/Magazine defaultWeight внесены, тесты зелёные.
-- [ ] Клипы переработаны Editor-скриптом, аудит и `SampleAnimation` зелёные.
-- [ ] Ручная приёмка Run/Sprint в SampleScene (близко/далеко; из Idle/Walk/Ready).
-- [ ] Полный `Tools/gate.ps1` зелёный, XML/`summary.json` разобраны.
-- [ ] Отчёт, `CURRENT_STATE`, `SESSION_LOG`, `DECISIONS`; ревью `reviewer` PASS.
-- [ ] Коммит и push без посторонних файлов.
+- [x] Красные прогоны пакета 1 зафиксированы (финальные версии тестов, HEAD-код/клипы): `TestResults/gate/red-run-sprint-audit-final/out.xml` (5/5 Failed), `TestResults/gate/red-run-sprint-probe-final/out.xml` (3/3 Failed).
+- [x] Runtime-фиксы слоёв/IK/Magazine defaultWeight внесены, тесты зелёные: `TestResults/gate/p2-run-sprint-probe/out.xml` 2/2 (ранняя версия пробы), `p3-run-sprint-probe2/out.xml` 3/3.
+- [x] Клипы переработаны Editor-скриптом `Assets/_Scripts/Editor/RunSprintLoopClipRework.cs`, аудит и `SampleAnimation` зелёные: `TestResults/gate/p3-run-sprint-audit3/out.xml` 5/5.
+- [ ] Ручная приёмка Run/Sprint в SampleScene (близко/далеко; из Idle/Walk/Ready) — human-only, за владельцем.
+- [x] Полный `Tools/gate.ps1` зелёный: `TestResults/gate/20261218-184443/summary.json` (EditMode 836/836, PlayMode 335/335, skipped 0, `testsDecreased=false`, `success=true`).
+- [x] Отчёт, `CURRENT_STATE`, `DECISIONS`, `TROUBLESHOOTING`; ревью `reviewer` PASS (`_Docs/reviews/RunSprintLoopFix-review.md`); `SESSION_LOG` — follow-up коммит с хэшем.
+- [x] Коммит и push без посторонних файлов.
+
+## 10. Результат реализации
+
+- Runtime: `UnitWeaponAiming.FadeStationaryAimOverlay` + `ShouldForceAimLayerOff` (вес Aim/AimTorso гаснет на всех LOD, включая VeryFar, до гейта `TryBeginAim`), `MarkAimPresentationDirty` на Begin/End fast-move, Sprint в `AnimatorHandIk` идёт как `SoftHold` с левой IK 1.0, `Magazine_Loading_Hands.defaultWeight=0`.
+- Клипы: `Run_F.anim`, `SprintFwdLoop.anim` переработаны `RunSprintLoopClipRework` (константная поза переноски `Walk_F_Loop`, торс/голова в порогах §5, замкнутые периодические C1-кривые, `RootT.x=0`, `RootT.z`/длительности/события сохранены).
+- Тесты: `Assets/_Tests/EditMode/RunSprintClipAuditTests.cs` (5), `Assets/_Tests/PlayMode/RunSprintLayerProbePlayModeTests.cs` (3); всего 8 новых тестов. Доказательства и метрики «до/после» — `_Docs/reports/RunSprintLoopFix-Report.md`.

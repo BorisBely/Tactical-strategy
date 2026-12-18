@@ -55,3 +55,19 @@
 - **Фикс/обход:** закладывать время на полный PlayMode gate; не запускать параллельно с другими тяжёлыми Unity-прогонами; для быстрых проверок использовать `-Filter` или `-EditModeOnly`; артефакты не коммитить целиком (baseline XML — в `_Docs/Metrics/baseline/`, логи — в `TestResults/`, gitignored).
 - **Тест-фиксатор / доказательство:** `TestResults/gate/20261217-133653/summary.json`; копии XML — `_Docs/Metrics/baseline/`.
 - **Статус:** closed (документированная ловушка)
+
+## 2026-12-18 — `AnimationClip` muscle-кривые: переиспользование `Keyframe` и `SetKey*TangentMode(Free)` пересчитывает наклоны
+
+- **Симптом:** после переработки `Run_F.anim`/`SprintFwdLoop.anim` через `AnimationUtility.SetEditorCurve` записанные в/из наклоны ключей не совпадали (изломы до 10.8/с сохранялись), хотя в коде `inTangent = outTangent = slope`; при чтении `GetKeyLeftTangentMode` показывал `Free`.
+- **Причина:** `Keyframe[]` из `curve.keys` унаследовал внутренний `tangentMode` исходных кривых; `AnimationUtility.SetKeyLeft/RightTangentMode(curve, i, Free)` на таком массиве пересчитывает наклоны по авто-правилам (tangentMode в YAML становился 1, авто-наклоны). Свежие `new Keyframe(time, value, inTangent, outTangent)` без вызова `SetKey*TangentMode` сохраняют заданные наклоны (tangentMode 0, inSlope == outSlope при чтении и после импорта).
+- **Фикс:** в `Assets/_Scripts/Editor/RunSprintLoopClipRework.cs` кривые собираются только из новых `Keyframe(time, value, inTangent, outTangent)`; `SetKeyLeft/RightTangentMode` не вызываются.
+- **Тест-фиксатор / доказательство:** `RunSprintClipAuditTests.CyclicCurves_HaveNoTangentKinksOrSeamBreaks` (макс. излом 0.000/с после фикса), `TestResults/gate/p3-run-sprint-audit2/editmode.xml` 5/5.
+- **Статус:** closed
+
+## 2026-12-18 — Параллельный batchmode Unity на том же проекте выходит с exit=1 и обрезанным логом
+
+- **Симптом:** запуск `Tools/gate.ps1` или прямого `Unity.exe -batchmode -runTests ...` завершается за 2–3 с с кодом 1; `editmode.log` ~1 КБ, обрывается на «Successfully changed project path… Exiting without the bug reporter».
+- **Причина:** в этот момент на том же проекте уже работал другой batchmode-инстанс Unity (параллельная задача/агент); второй экземпляр не получает проект и выходит до инициализации. Похоже на ловушку с открытым Editor, но процесс Editor может отсутствовать — виден только короткоживущий `Unity.exe`.
+- **Фикс:** перед запуском убедиться, что процессов `Unity.exe` нет (подождать 3–5 с стабильного отсутствия), не запускать два прогона параллельно; ошибочный ранний выход распознавать по размеру лога/отсутствию XML.
+- **Тест-фиксатор / доказательство:** артефакты `TestResults/gate/p2-run-sprint-probe`, `p3-run-sprint-probe`, `p3-run-sprint-audit2` (успешные после ожидания) и `TestResults/gate/20261218-001737/summary.json` (полный gate после освобождения проекта).
+- **Статус:** closed (документированная ловушка)

@@ -431,6 +431,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		m_EngagementOutput = default;
 		m_FireController?.StopFiring();
 		m_LastPoseLogKey = null;
+		MarkAimPresentationDirty();
 		LogPoseTransition(
 			$"FAST_BEGIN savedWanted={FormatFastSnapshot()} pose={ResolveEffectivePose()} {FormatLocomotionBits()}",
 			debounce: false);
@@ -474,6 +475,7 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			m_EngagementOutput = default;
 		}
 
+		MarkAimPresentationDirty();
 		LogPoseTransition(
 			$"FAST_END reason={_reason} decision={result.Decision} restoreWanted={result.RestoreMode}+peaceful:{result.RestorePeacefulNotReady} " +
 			$"pose={ResolveEffectivePose()} wanted={m_WantedMode}",
