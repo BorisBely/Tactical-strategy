@@ -11,7 +11,8 @@
     "BaseCampLegacyIntegrationPlayModeTests",
     "CombatReactionMeasurementPlayModeTests",
     "RocketLauncherAnimationDiagnosticsPlayModeTests",
-    "SquadHudPerfPlayModeTests"
+    "SquadHudPerfPlayModeTests",
+    "CampSquadStagingPreviewPlayModeTests"
   ],
   "longTests": [
     "SampleSceneSmokeTest.SampleScene_Runs300Frames_WithoutErrors",
@@ -24,9 +25,9 @@
     "VisionPerceptionTests.PeripheralZone_61Degrees_RespectsRangeBoundary"
   ],
   "expectedCounts": {
-    "full": { "editmode": 845, "playmode": 363 },
-    "quick": { "editmode": 845, "playmode": 216 },
-    "long": { "editmode": 0, "playmode": 147 }
+    "full": { "editmode": 865, "playmode": 367 },
+    "quick": { "editmode": 865, "playmode": 216 },
+    "long": { "editmode": 0, "playmode": 151 }
   },
   "areas": [
     {
@@ -67,7 +68,8 @@
         "AIUnitImmediateThreatPlayModeTests.ClearWindow_RemovesThreatImmediately",
         "GroupFormationPlayModeTests.Wall_GroupReachesTargetAndStaysOnNavMesh",
         "VisionPerceptionTests.PeripheralZone_61Degrees_RespectsRangeBoundary",
-        "RocketLauncherAnimationDiagnosticsPlayModeTests"
+        "RocketLauncherAnimationDiagnosticsPlayModeTests",
+        "CampSquadStagingPreviewPlayModeTests"
       ]
     },
     {
@@ -89,7 +91,8 @@
       ],
       "longTests": [
         "MissionPrepSquadBoardPlayModeTests",
-        "SquadHudPerfPlayModeTests"
+        "SquadHudPerfPlayModeTests",
+        "CampSquadStagingPreviewPlayModeTests"
       ]
     },
     {
@@ -105,7 +108,8 @@
         "BaseCampLegacyIntegrationPlayModeTests",
         "CampRosterPlayModeTests.PresetScreen_ShowsRosterAndTemplates_AndAppliesTemplate",
         "MissionPrepSquadBoardPlayModeTests",
-        "SquadHudPerfPlayModeTests"
+        "SquadHudPerfPlayModeTests",
+        "CampSquadStagingPreviewPlayModeTests"
       ]
     },
     {
@@ -120,7 +124,8 @@
         "CampRosterPlayModeTests.PresetScreen_ShowsRosterAndTemplates_AndAppliesTemplate",
         "MissionPrepSquadBoardPlayModeTests",
         "GroupFormationPlayModeTests.Wall_GroupReachesTargetAndStaysOnNavMesh",
-        "SquadHudPerfPlayModeTests"
+        "SquadHudPerfPlayModeTests",
+        "CampSquadStagingPreviewPlayModeTests"
       ]
     }
   ]

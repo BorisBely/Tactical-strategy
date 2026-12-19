@@ -20,6 +20,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	private const float c_RowPlankWidth = 18f;
 	private const float c_GroupPlateHeight = 18f;
 	private const float c_CardVehicleRowHeight = 34f;
+	private const float c_DoubleClickSeconds = 0.3f;
 
 	public static readonly Color SquadCellIdleColor = new Color(0.18f, 0.31f, 0.23f, 1f);
 	public static readonly Color SquadCellBackgroundColor = new Color(0.08f, 0.14f, 0.10f, 1f);
@@ -49,6 +50,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	private readonly List<MissionPrepVehicleRosterBlock> m_AutoExpandedVehicleBlocks =
 		new List<MissionPrepVehicleRosterBlock>(2);
 	private GameObject m_CreateSquadCard;
+	private Button m_CreateSquadButton;
 	private GameObject m_SubgroupRemoveButton;
 	private int m_BuiltCardCount;
 	private int m_LastBoardRefreshFrame = -1;
@@ -63,6 +65,10 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 	private UnitId m_EditorUnit;
 	private UnitId m_LastClickedUnit;
 	private float m_LastClickTime = -1f;
+	private SquadId m_LastClickedSquad;
+	private float m_LastSquadClickTime = -1f;
+	private VehicleId m_LastClickedVehicle;
+	private float m_LastVehicleClickTime = -1f;
 
 	private bool m_HasHoveredSelector;
 	private CardSelectorKind m_HoveredSelectorKind;
@@ -239,7 +245,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	public void CreateSquadDraft()
 	{
-		if (m_System == null)
+		if (m_System == null || !CanCreateSquad())
 			return;
 
 		SquadOperationResult result = m_System.Commands.Execute(
@@ -251,9 +257,24 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		ApplyResult(result);
 	}
 
-	private bool TryCreateSquadFromCell(MissionPrepUnitCellView _cell)
+	private bool CanCreateSquad()
 	{
 		if (m_System == null)
+			return false;
+
+		int maxSquads = m_System.Rules.MaxSquads;
+		return maxSquads <= 0 || m_System.Repository.Count < maxSquads;
+	}
+
+	private void RefreshCreateSquadAvailability()
+	{
+		if (m_CreateSquadButton != null)
+			m_CreateSquadButton.interactable = CanCreateSquad();
+	}
+
+	private bool TryCreateSquadFromCell(MissionPrepUnitCellView _cell)
+	{
+		if (m_System == null || !CanCreateSquad())
 			return false;
 
 		if (_cell != null && _cell.BoundVehicle != null)
@@ -269,7 +290,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	private bool TryCreateSquadFromVehicle(VehicleId _vehicleId)
 	{
-		if (m_System == null || _vehicleId.IsEmpty)
+		if (m_System == null || _vehicleId.IsEmpty || !CanCreateSquad())
 			return false;
 
 		if (IsVehicleAlreadyInMission(_vehicleId))
@@ -295,7 +316,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	private bool TryCreateSquadFromUnits(List<UnitId> _units)
 	{
-		if (m_System == null || _units == null || _units.Count == 0)
+		if (m_System == null || _units == null || _units.Count == 0 || !CanCreateSquad())
 			return false;
 
 		SquadOperationResult result = m_System.Commands.Execute(
@@ -319,7 +340,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	private SquadDropPreviewState PreviewCreateSquadFromCell(MissionPrepUnitCellView _cell)
 	{
-		if (m_System == null)
+		if (m_System == null || !CanCreateSquad())
 			return SquadDropPreviewState.Invalid;
 
 		if (_cell != null && _cell.BoundVehicle != null)
@@ -338,7 +359,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	private SquadDropPreviewState PreviewCreateSquadFromUnit(UnitId _unitId)
 	{
-		if (m_System == null || _unitId.IsEmpty)
+		if (m_System == null || _unitId.IsEmpty || !CanCreateSquad())
 			return SquadDropPreviewState.Invalid;
 
 		return PreviewUnitRequest(
@@ -348,7 +369,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	private SquadDropPreviewState PreviewCreateSquadFromVehicle(VehicleId _vehicleId)
 	{
-		if (m_System == null || _vehicleId.IsEmpty || IsVehicleAlreadyInMission(_vehicleId))
+		if (m_System == null || _vehicleId.IsEmpty || IsVehicleAlreadyInMission(_vehicleId) || !CanCreateSquad())
 			return SquadDropPreviewState.Invalid;
 
 		SquadOperationRequest request =
@@ -463,6 +484,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			LayoutRebuilder.ForceRebuildLayoutImmediate(m_MissionContent);
 
 		m_LastBoardSignature = ComputeBoardSignature();
+		RefreshCreateSquadAvailability();
 	}
 
 	private void ApplyCardOrder()
@@ -763,6 +785,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			button.targetGraphic = image;
 			ApplyBoardButtonTint(button);
 			button.onClick.AddListener(CreateSquadDraft);
+			m_CreateSquadButton = button;
 
 			TMP_Text label = CreateText(
 				card.transform,
@@ -790,6 +813,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		}
 
 		m_CreateSquadCard.transform.SetAsLastSibling();
+		RefreshCreateSquadAvailability();
 	}
 
 	private void BuildInspectorPanel()
@@ -854,15 +878,30 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			return;
 
 		IReadOnlyList<MissionPrepUnitCellView> cells = m_Spawner.UnitCells;
-		bool same = m_SubscribedCells.Count == cells.Count;
+		IReadOnlyList<MissionPrepUnitCellView> vehicleCells = m_Spawner.VehicleCells;
+		int total = cells.Count + vehicleCells.Count;
+		bool same = m_SubscribedCells.Count == total;
 		if (same)
 		{
-			for (int i = 0; i < cells.Count; i++)
+			int index = 0;
+			for (int i = 0; i < cells.Count; i++, index++)
 			{
-				if (m_SubscribedCells[i] != cells[i])
+				if (m_SubscribedCells[index] != cells[i])
 				{
 					same = false;
 					break;
+				}
+			}
+
+			if (same)
+			{
+				for (int i = 0; i < vehicleCells.Count; i++, index++)
+				{
+					if (m_SubscribedCells[index] != vehicleCells[i])
+					{
+						same = false;
+						break;
+					}
 				}
 			}
 		}
@@ -872,8 +911,12 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 		for (int i = 0; i < m_SubscribedCells.Count; i++)
 		{
-			if (m_SubscribedCells[i] != null)
-				m_SubscribedCells[i].Clicked -= HandleReserveCellClicked;
+			MissionPrepUnitCellView cell = m_SubscribedCells[i];
+			if (cell == null)
+				continue;
+
+			cell.Clicked -= HandleReserveCellClicked;
+			cell.DoubleClicked -= HandleReserveCellDoubleClicked;
 		}
 
 		m_SubscribedCells.Clear();
@@ -884,8 +927,41 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 				continue;
 
 			cell.Clicked += HandleReserveCellClicked;
+			cell.DoubleClicked += HandleReserveCellDoubleClicked;
 			m_SubscribedCells.Add(cell);
 		}
+
+		for (int i = 0; i < vehicleCells.Count; i++)
+		{
+			MissionPrepUnitCellView cell = vehicleCells[i];
+			if (cell == null)
+				continue;
+
+			cell.DoubleClicked += HandleReserveCellDoubleClicked;
+			m_SubscribedCells.Add(cell);
+		}
+	}
+
+	private void HandleReserveCellDoubleClicked(MissionPrepUnitCellView _cell)
+	{
+		if (_cell == null)
+			return;
+
+		if (_cell.IsVehicleCell)
+		{
+			if (_cell.BoundVehicle == null)
+				return;
+			VehicleId vehicleId = VehiclePersistentId.EnsureFor(_cell.BoundVehicle.gameObject);
+			if (!vehicleId.IsEmpty)
+				RequestParkingPreview(vehicleId);
+			return;
+		}
+
+		if (_cell.BoundUnitRoot == null)
+			return;
+		UnitId unitId = UnitPersistentId.EnsureFor(_cell.BoundUnitRoot);
+		if (!unitId.IsEmpty)
+			RequestUnitPreview(unitId);
 	}
 
 	private void HandleReserveCellClicked(MissionPrepUnitCellView _cell)
@@ -1046,13 +1122,17 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			cardSelectButton = card.AddComponent<Button>();
 		cardSelectButton.targetGraphic = cardImage;
 		ApplyBoardButtonTint(cardSelectButton);
+		SquadId cardSquadId = _squad.Id;
 		cardSelectButton.onClick.AddListener(() =>
 		{
 			SquadCardDrag drag = card.GetComponent<SquadCardDrag>();
 			if (drag != null && drag.ConsumeSuppressedClick())
 				return;
 
-			SelectSquad(_squad.Id);
+			bool doubleClick = RegisterSquadClick(cardSquadId);
+			SelectSquad(cardSquadId);
+			if (doubleClick)
+				RequestSquadPreview(cardSquadId);
 		});
 
 		VerticalLayoutGroup layout = card.GetComponent<VerticalLayoutGroup>();
@@ -1243,13 +1323,17 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		Button button = iconGo.AddComponent<Button>();
 		button.targetGraphic = iconGo.GetComponent<Image>();
 		ApplyBoardButtonTint(button);
+		SquadId iconSquadId = _squad.Id;
 		button.onClick.AddListener(() =>
 		{
 			SquadCardDrag drag = iconGo.GetComponentInParent<SquadCardDrag>();
 			if (drag != null && drag.ConsumeSuppressedClick())
 				return;
 
-			SelectSquad(_squad.Id);
+			bool doubleClick = RegisterSquadClick(iconSquadId);
+			SelectSquad(iconSquadId);
+			if (doubleClick)
+				RequestSquadPreview(iconSquadId);
 		});
 
 		CreateTextStretch(
@@ -1481,11 +1565,10 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			if (drag != null && drag.ConsumeSuppressedClick())
 				return;
 
-			bool doubleClick = unitId == m_LastClickedUnit
-			                   && Time.unscaledTime - m_LastClickTime <= 0.3f;
-			m_LastClickedUnit = unitId;
-			m_LastClickTime = doubleClick ? -1f : Time.unscaledTime;
+			bool doubleClick = RegisterUnitClick(unitId);
 			HandleUnitClicked(unitId, squadId, subgroupId, doubleClick);
+			if (doubleClick)
+				RequestUnitPreview(unitId);
 		});
 
 		SquadBoardUnitDrag unitDrag = buttonGo.AddComponent<SquadBoardUnitDrag>();
@@ -1943,6 +2026,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			vehicle.Seats.CollectConfiguredBoardingSeats(seats);
 		float width = ResolveCardVehicleWidth();
 
+		SquadId vehicleSquadId = _squad.Id;
+		VehicleId rowVehicleId = VehiclePersistentId.EnsureFor(vehicle.gameObject);
 		Button button = row.AddComponent<Button>();
 		button.targetGraphic = row.GetComponent<Image>();
 		ApplyBoardButtonTint(button);
@@ -1951,6 +2036,13 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 			SquadCardDrag drag = row.GetComponentInParent<SquadCardDrag>();
 			if (drag != null && drag.ConsumeSuppressedClick())
 				return;
+
+			bool doubleClick = RegisterVehicleClick(rowVehicleId);
+			if (doubleClick)
+			{
+				RequestSquadVehiclePreview(vehicleSquadId, rowVehicleId);
+				return;
+			}
 
 			group.ToggleExpanded();
 			arrow.text = group.IsExpanded ? "▾" : "▸";
@@ -2026,8 +2118,11 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		if (unitId.IsEmpty)
 			return;
 
+		bool doubleClick = RegisterUnitClick(unitId);
 		if (m_System.Repository.TryGetMembership(unitId, out SquadMembership membership))
 			HandleUnitClicked(unitId, membership.SquadId, membership.SubgroupId, false);
+		if (doubleClick)
+			RequestUnitPreview(unitId);
 	}
 
 	private void HandleUnitClicked(
@@ -2286,6 +2381,53 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		m_EditorUnit = default;
 		RefreshInspector();
 		ApplyCardSelectionVisuals();
+	}
+
+	private bool RegisterUnitClick(UnitId _unitId)
+	{
+		bool doubleClick = _unitId == m_LastClickedUnit
+		                   && Time.unscaledTime - m_LastClickTime <= c_DoubleClickSeconds;
+		m_LastClickedUnit = _unitId;
+		m_LastClickTime = doubleClick ? -1f : Time.unscaledTime;
+		return doubleClick;
+	}
+
+	private bool RegisterSquadClick(SquadId _squadId)
+	{
+		bool doubleClick = _squadId == m_LastClickedSquad
+		                   && Time.unscaledTime - m_LastSquadClickTime <= c_DoubleClickSeconds;
+		m_LastClickedSquad = _squadId;
+		m_LastSquadClickTime = doubleClick ? -1f : Time.unscaledTime;
+		return doubleClick;
+	}
+
+	private bool RegisterVehicleClick(VehicleId _vehicleId)
+	{
+		bool doubleClick = _vehicleId == m_LastClickedVehicle
+		                   && Time.unscaledTime - m_LastVehicleClickTime <= c_DoubleClickSeconds;
+		m_LastClickedVehicle = _vehicleId;
+		m_LastVehicleClickTime = doubleClick ? -1f : Time.unscaledTime;
+		return doubleClick;
+	}
+
+	private static void RequestSquadPreview(SquadId _squadId)
+	{
+		CampSquadPreviewBridge.Instance?.RequestSquad(_squadId);
+	}
+
+	private static void RequestSquadVehiclePreview(SquadId _squadId, VehicleId _vehicleId)
+	{
+		CampSquadPreviewBridge.Instance?.RequestSquadVehicle(_squadId, _vehicleId);
+	}
+
+	private static void RequestUnitPreview(UnitId _unitId)
+	{
+		CampSquadPreviewBridge.Instance?.RequestUnit(_unitId);
+	}
+
+	private static void RequestParkingPreview(VehicleId _vehicleId)
+	{
+		CampSquadPreviewBridge.Instance?.RequestParkingVehicle(_vehicleId);
 	}
 
 	private void AddCardSelector(

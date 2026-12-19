@@ -104,6 +104,8 @@ public sealed class SquadRulesConfig : ScriptableObject
 		internal set => m_KeepDestroyedSquadCards = value;
 	}
 
+	public const int CampMaxSquads = 9;
+
 	public static SquadRulesConfig Default
 	{
 		get
@@ -117,6 +119,27 @@ public sealed class SquadRulesConfig : ScriptableObject
 
 			return s_Default;
 		}
+	}
+
+	public static SquadRulesConfig CreateCampRules(SquadRulesConfig _source = null)
+	{
+		SquadRulesConfig source = _source != null ? _source : Default;
+		SquadRulesConfig rules = CreateInstance<SquadRulesConfig>();
+		rules.name = "SquadRulesConfig (Camp)";
+		rules.hideFlags = HideFlags.DontSave;
+		rules.m_MaxUnitsPerSubgroup = Mathf.Max(1, source.MaxUnitsPerSubgroup);
+		rules.m_MaxSubgroupsPerSquad = Mathf.Max(1, source.MaxSubgroupsPerSquad);
+		rules.m_MaxUnitsPerSquad = Mathf.Max(1, source.MaxUnitsPerSquad);
+		rules.m_SubgroupsPerVisualRow = Mathf.Max(1, source.SubgroupsPerVisualRow);
+		rules.m_UnitGridColumns = Mathf.Max(1, source.UnitGridColumns);
+		rules.m_MaxSquads = CampMaxSquads;
+		rules.m_VehicleCapacityPolicy = source.VehicleCapacityPolicy;
+		rules.m_DefaultDeploymentMode = source.DefaultDeploymentMode;
+		rules.m_AllowBattleSquadCreation = source.AllowBattleSquadCreation;
+		rules.m_AllowBattleReorganization = source.AllowBattleReorganization;
+		rules.m_ShowUnitMapMarkers = source.ShowUnitMapMarkers;
+		rules.m_KeepDestroyedSquadCards = source.KeepDestroyedSquadCards;
+		return rules;
 	}
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

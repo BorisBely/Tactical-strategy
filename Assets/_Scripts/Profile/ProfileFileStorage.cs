@@ -346,6 +346,7 @@ public sealed class ProfileFileStorage
 				return false;
 			}
 
+			ProfileSchema.Migrate(_profile);
 			return true;
 		}
 		catch (Exception exception)

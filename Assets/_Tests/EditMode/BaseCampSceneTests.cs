@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -31,6 +32,7 @@ public sealed class BaseCampSceneTests
 			RtsUnitSelectionManager rtsSelection = FindInScene<RtsUnitSelectionManager>(scene);
 			RtsSceneFlyCameraController rtsCamera = FindInScene<RtsSceneFlyCameraController>(scene);
 			CampCinematicCameraController cinematicCamera = FindInScene<CampCinematicCameraController>(scene);
+			CampCameraDirector cameraDirector = FindInScene<CampCameraDirector>(scene);
 			CampLegacyUiAdapter adapter = FindInScene<CampLegacyUiAdapter>(scene);
 			CampMissionPrepProfileBridge bridge = FindInScene<CampMissionPrepProfileBridge>(scene);
 			CampProfileCaptureService capture = FindInScene<CampProfileCaptureService>(scene);
@@ -39,6 +41,8 @@ public sealed class BaseCampSceneTests
 			GameProfileService profileService = FindInScene<GameProfileService>(scene);
 			CampSaveIndicatorController saveIndicator = FindInScene<CampSaveIndicatorController>(scene);
 			CampRecoveryPanelController recoveryPanel = FindInScene<CampRecoveryPanelController>(scene);
+			CampSquadStagingService staging = FindInScene<CampSquadStagingService>(scene);
+			CampSquadPreviewBridge previewBridge = FindInScene<CampSquadPreviewBridge>(scene);
 			CampSceneValidator validator = FindInScene<CampSceneValidator>(scene);
 			Component navSurface = FindInSceneByTypeName(scene, "NavMeshSurface");
 			GameDataCatalog catalog = AssetDatabase.LoadAssetAtPath<GameDataCatalog>("Assets/GameData/Catalogs/GameDataCatalog.asset");
@@ -53,6 +57,7 @@ public sealed class BaseCampSceneTests
 			Assert.That(rtsSelection, Is.Not.Null);
 			Assert.That(rtsCamera, Is.Not.Null);
 			Assert.That(cinematicCamera, Is.Not.Null);
+			Assert.That(cameraDirector, Is.Not.Null);
 			Assert.That(adapter, Is.Not.Null);
 			Assert.That(bridge, Is.Not.Null);
 			Assert.That(capture, Is.Not.Null);
@@ -61,6 +66,8 @@ public sealed class BaseCampSceneTests
 			Assert.That(profileService, Is.Not.Null);
 			Assert.That(saveIndicator, Is.Not.Null);
 			Assert.That(recoveryPanel, Is.Not.Null);
+			Assert.That(staging, Is.Not.Null);
+			Assert.That(previewBridge, Is.Not.Null);
 			Assert.That(validator, Is.Not.Null);
 			Assert.That(navSurface, Is.Not.Null);
 			Assert.That(catalog, Is.Not.Null);
@@ -104,7 +111,7 @@ public sealed class BaseCampSceneTests
 			Assert.That(hasCampEnvironment, Is.True);
 			Assert.That(hasOldEnvironment, Is.False);
 			Assert.That(unitMarkers, Is.EqualTo(24));
-			Assert.That(vehicleMarkers, Is.EqualTo(3));
+			Assert.That(vehicleMarkers, Is.EqualTo(CampSquadLayoutSolver.MaxParkingSlots));
 
 			AssertReference(bridge, "m_ProfileService", profileService);
 			AssertReference(bridge, "m_Catalog", catalog);
@@ -116,7 +123,17 @@ public sealed class BaseCampSceneTests
 			AssertReference(bridge, "m_ScreenController", screenController);
 			AssertReference(bridge, "m_LoadoutCoordinator", loadoutCoordinator);
 			AssertReference(adapter, "m_CinematicCamera", cinematicCamera);
+			AssertReference(adapter, "m_CameraDirector", cameraDirector);
 			AssertReference(adapter, "m_RecoveryPanel", recoveryPanel);
+			AssertReference(staging, "m_ProfileService", profileService);
+			AssertReference(staging, "m_Roster", roster);
+			AssertReference(staging, "m_SquadSpawner", spawner);
+			AssertReference(staging, "m_ProfileBridge", bridge);
+			AssertReference(staging, "m_CaptureService", capture);
+			AssertReference(previewBridge, "m_CameraDirector", cameraDirector);
+			AssertReference(previewBridge, "m_StagingService", staging);
+			AssertReference(cameraDirector, "m_Camera", cinematicCamera.GetComponent<Camera>());
+			AssertReference(cameraDirector, "m_RtsController", rtsCamera);
 			AssertReference(adapter, "m_RtsSelection", rtsSelection);
 			AssertReference(adapter, "m_ScreenController", screenController);
 			AssertReference(adapter, "m_SquadSpawner", spawner);
@@ -151,6 +168,106 @@ public sealed class BaseCampSceneTests
 			}
 
 			Assert.That(sceneInBuild, Is.True);
+		}
+		finally
+		{
+			if (opened)
+				EditorSceneManager.CloseScene(scene, true);
+		}
+	}
+
+	[Test]
+	public void BaseCampScene_ContainsSquadStagingAndPreviewGeometry()
+	{
+		bool opened = false;
+		Scene scene = SceneManager.GetSceneByPath(c_ScenePath);
+		if (!scene.IsValid() || !scene.isLoaded)
+		{
+			scene = EditorSceneManager.OpenScene(c_ScenePath, OpenSceneMode.Additive);
+			opened = true;
+		}
+
+		try
+		{
+			GameObject[] roots = scene.GetRootGameObjects();
+			var pads = new List<CampSquadPadMarker>(CampSquadLayoutSolver.PadCount);
+			var homes = new List<CampHomeMarker>(CampHomeDistributor.MarkerCount);
+			var parking = new List<CampVehicleSpawnMarker>(CampSquadLayoutSolver.MaxParkingSlots);
+			for (int i = 0; i < roots.Length; i++)
+			{
+				if (roots[i] == null)
+					continue;
+				pads.AddRange(roots[i].GetComponentsInChildren<CampSquadPadMarker>(true));
+				homes.AddRange(roots[i].GetComponentsInChildren<CampHomeMarker>(true));
+				parking.AddRange(roots[i].GetComponentsInChildren<CampVehicleSpawnMarker>(true));
+			}
+
+			Assert.That(pads.Count, Is.EqualTo(CampSquadLayoutSolver.PadCount));
+			Assert.That(homes.Count, Is.EqualTo(CampHomeDistributor.MarkerCount));
+			Assert.That(parking.Count, Is.EqualTo(CampSquadLayoutSolver.MaxParkingSlots));
+
+			var seenPads = new HashSet<int>();
+			for (int i = 0; i < pads.Count; i++)
+			{
+				CampSquadPadMarker pad = pads[i];
+				Assert.That(pad, Is.Not.Null);
+				Assert.That(seenPads.Add(pad.PadIndex), Is.True, $"Duplicate pad index {pad.PadIndex}.");
+				Assert.That(pad.PadIndex, Is.InRange(0, CampSquadLayoutSolver.PadCount - 1));
+				Assert.That(Vector3.Distance(pad.transform.position, CampSquadLayoutSolver.ResolvePadCenter(pad.PadIndex)),
+					Is.LessThanOrEqualTo(0.05f), $"Pad {pad.PadIndex} center mismatch.");
+				Assert.That(Vector3.Dot(pad.ResolveFrontDirection(), CampSquadLayoutSolver.PadFront),
+					Is.GreaterThanOrEqualTo(0.999f), $"Pad {pad.PadIndex} front mismatch.");
+				Assert.That(pad.UnitSlotCount, Is.EqualTo(CampSquadLayoutSolver.UnitSlotsPerPad));
+				for (int slot = 0; slot < pad.UnitSlotCount; slot++)
+				{
+					Assert.That(pad.TryGetUnitSlot(slot, out Transform slotTransform), Is.True);
+					Assert.That(slotTransform, Is.Not.Null);
+					Vector3 expected = CampSquadLayoutSolver.ResolveUnitSlotPosition(
+						pad.PadIndex,
+						slot,
+						CampSquadLayoutSolver.UnitSlotsPerPad);
+					Assert.That(Vector3.Distance(slotTransform.position, expected), Is.LessThanOrEqualTo(0.05f),
+						$"Pad {pad.PadIndex} slot {slot} position mismatch.");
+				}
+
+				Assert.That(pad.VehicleSlot, Is.Not.Null);
+				Assert.That(Vector3.Distance(
+						pad.VehicleSlot.position,
+						CampSquadLayoutSolver.ResolveVehicleSlotPosition(pad.PadIndex)),
+					Is.LessThanOrEqualTo(0.05f), $"Pad {pad.PadIndex} vehicle slot mismatch.");
+				float expectedYaw = CampSquadLayoutSolver.ResolveVehicleSlotRotation(pad.PadIndex).eulerAngles.y;
+				Assert.That(Mathf.Abs(Mathf.DeltaAngle(pad.VehicleSlot.eulerAngles.y, expectedYaw)),
+					Is.LessThanOrEqualTo(0.5f), $"Pad {pad.PadIndex} vehicle slot yaw mismatch.");
+			}
+
+			var groupCounts = new int[CampHomeDistributor.GroupCount];
+			var seenHomes = new HashSet<int>();
+			for (int i = 0; i < homes.Count; i++)
+			{
+				CampHomeMarker marker = homes[i];
+				Assert.That(marker, Is.Not.Null);
+				Assert.That(seenHomes.Add(marker.Index), Is.True, $"Duplicate home marker index {marker.Index}.");
+				Assert.That(marker.GroupIndex, Is.InRange(0, CampHomeDistributor.GroupCount - 1));
+				groupCounts[marker.GroupIndex]++;
+			}
+
+			for (int group = 0; group < groupCounts.Length; group++)
+			{
+				Assert.That(groupCounts[group], Is.EqualTo(CampHomeDistributor.GroupCapacity(group)),
+					$"Home group {group} capacity mismatch.");
+			}
+
+			var parkingIndices = new HashSet<int>();
+			for (int i = 0; i < parking.Count; i++)
+			{
+				CampVehicleSpawnMarker marker = parking[i];
+				Assert.That(marker, Is.Not.Null);
+				Assert.That(parkingIndices.Add(marker.Index), Is.True, $"Duplicate parking marker index {marker.Index}.");
+				Assert.That(Vector3.Distance(
+						marker.transform.position,
+						CampSquadLayoutSolver.ResolveParkingPosition(marker.Index)),
+					Is.LessThanOrEqualTo(0.05f), $"Parking marker {marker.Index} mismatch.");
+			}
 		}
 		finally
 		{

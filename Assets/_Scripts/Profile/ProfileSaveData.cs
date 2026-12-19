@@ -3,7 +3,26 @@ using System.Collections.Generic;
 
 public static class ProfileSchema
 {
-	public const int CurrentVersion = 1;
+	public const int CurrentVersion = 2;
+
+	public static void Migrate(ProfileSaveData _profile)
+	{
+		if (_profile == null)
+			return;
+
+		if (_profile.schemaVersion < 1)
+			_profile.schemaVersion = 1;
+
+		if (_profile.schemaVersion < 2)
+		{
+			if (_profile.squads == null)
+				_profile.squads = new SquadSaveData();
+			_profile.schemaVersion = 2;
+		}
+
+		if (_profile.squads == null)
+			_profile.squads = new SquadSaveData();
+	}
 }
 
 [Serializable]
@@ -18,6 +37,7 @@ public sealed class ProfileSaveData
 	public List<string> availableEquipmentDefinitionIds = new List<string>();
 	public List<ItemInstanceData> unplacedItems = new List<ItemInstanceData>();
 	public ProfileProgressionData progression = new ProfileProgressionData();
+	public SquadSaveData squads = new SquadSaveData();
 }
 
 [Serializable]

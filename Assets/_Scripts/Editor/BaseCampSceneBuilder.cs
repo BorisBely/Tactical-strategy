@@ -49,6 +49,7 @@ public static class BaseCampSceneBuilder
 		ConfigureCampLighting(scene);
 		CampEnvironmentRefs environment = CreateCampEnvironment(scene);
 		CampCinematicCameraController cinematicCamera = EnsureCinematicCamera(scene);
+		CampCameraDirector cameraDirector = EnsureCameraDirector(scene);
 		GameProfileService profileService = EnsureProfileService(catalog, defaults);
 		CampRtsReferences rts = ResolveRtsReferences(scene);
 		ConfigureSpawnerForCamp(rts.SquadSpawner, environment);
@@ -58,6 +59,7 @@ public static class BaseCampSceneBuilder
 			defaults,
 			profileService,
 			cinematicCamera,
+			cameraDirector,
 			rts);
 
 		ConfigureCampObjects(profileObjects);
@@ -331,7 +333,7 @@ public static class BaseCampSceneBuilder
 		{
 			SetObjectReference(flyCamera, "m_Camera", camera);
 			SetBool(flyCamera, "m_ClampHorizontalBounds", true);
-			SetBounds(flyCamera, "m_WorldBounds", new Bounds(new Vector3(0f, 0f, 2f), new Vector3(110f, 20f, 110f)));
+			SetBounds(flyCamera, "m_WorldBounds", new Bounds(new Vector3(0f, 0f, -8f), new Vector3(132f, 20f, 132f)));
 			SetFloat(flyCamera, "m_BoundsPadding", 8f);
 			SetFloat(flyCamera, "m_MinFlightY", 2f);
 			SetFloat(flyCamera, "m_MaxFlightY", 60f);
@@ -352,6 +354,28 @@ public static class BaseCampSceneBuilder
 		return cinematicCamera;
 	}
 
+	private static CampCameraDirector EnsureCameraDirector(Scene _scene)
+	{
+		GameObject cameraObject = FindSceneObject(_scene, "Main Camera");
+		if (cameraObject == null)
+			return null;
+
+		Camera camera = cameraObject.GetComponent<Camera>();
+		if (camera == null)
+			camera = cameraObject.AddComponent<Camera>();
+
+		CampCameraDirector director = cameraObject.GetComponent<CampCameraDirector>();
+		if (director == null)
+			director = cameraObject.AddComponent<CampCameraDirector>();
+		SetObjectReference(director, "m_Camera", camera);
+		SetObjectReference(director, "m_RtsController", cameraObject.GetComponent<RtsSceneFlyCameraController>());
+		SetFloat(director, "m_TransitionDuration", 0.55f);
+		SetFloat(director, "m_MaxAngularSpeedDegrees", 180f);
+		SetFloat(director, "m_RequestCoalesceSeconds", 0.15f);
+		EditorUtility.SetDirty(director);
+		return director;
+	}
+
 	private static CampEnvironmentRefs CreateCampEnvironment(Scene _scene)
 	{
 		Material groundMaterial = EnsureMaterial("CampGround", new Color(0.25f, 0.31f, 0.2f));
@@ -363,6 +387,7 @@ public static class BaseCampSceneBuilder
 		Material crateMaterial = EnsureMaterial("CampCrate", new Color(0.37f, 0.28f, 0.18f));
 		Material vehiclePadMaterial = EnsureMaterial("CampVehiclePad", new Color(0.2f, 0.21f, 0.2f));
 		Material accentMaterial = EnsureMaterial("CampAccent", new Color(0.55f, 0.16f, 0.1f));
+		Material paradePadMaterial = EnsureMaterial("CampParadePad", new Color(0.17f, 0.2f, 0.18f));
 
 		var campRoot = new GameObject("CampEnvironment");
 		EditorSceneManager.MoveGameObjectToScene(campRoot, _scene);
@@ -373,7 +398,7 @@ public static class BaseCampSceneBuilder
 		ground.layer = c_GroundLayer;
 		ground.transform.SetParent(root, false);
 		ground.transform.localPosition = Vector3.zero;
-		ground.transform.localScale = new Vector3(10f, 1f, 10f);
+		ground.transform.localScale = new Vector3(14f, 1f, 14f);
 		Renderer groundRenderer = ground.GetComponent<Renderer>();
 		if (groundRenderer != null)
 			groundRenderer.sharedMaterial = groundMaterial;
@@ -385,7 +410,9 @@ public static class BaseCampSceneBuilder
 		CreatePad("RoadEast", root, new Vector3(38f, 0.01f, 0f), new Vector3(5f, 0.02f, 70f), pathMaterial);
 		CreatePad("RoadWest", root, new Vector3(-38f, 0.01f, 0f), new Vector3(5f, 0.02f, 70f), pathMaterial);
 		CreatePad("RoadCrossNorth", root, new Vector3(0f, 0.01f, 34f), new Vector3(76f, 0.02f, 5f), pathMaterial);
-		CreatePad("VehiclePad", root, new Vector3(24f, 0.01f, -18f), new Vector3(14f, 0.02f, 28f), vehiclePadMaterial);
+		CreatePad("VehiclePad", root, new Vector3(24f, 0.01f, -18f), new Vector3(18f, 0.02f, 28f), vehiclePadMaterial);
+		CreateParadeGround(root, paradePadMaterial, accentMaterial);
+		CreateHomeMarkers(root);
 
 		CreateTent(root, "Tent_W1", new Vector3(-28f, 0f, 8f), tentMaterial, tentRoofMaterial);
 		CreateTent(root, "Tent_W2", new Vector3(-28f, 0f, 16f), tentMaterial, tentRoofMaterial);
@@ -434,18 +461,12 @@ public static class BaseCampSceneBuilder
 			}
 		}
 
-		Vector3[] vehiclePositions =
-		{
-			new Vector3(24f, 0f, -26f),
-			new Vector3(24f, 0f, -18f),
-			new Vector3(24f, 0f, -10f)
-		};
-		for (int i = 0; i < vehiclePositions.Length; i++)
+		for (int i = 0; i < CampSquadLayoutSolver.MaxParkingSlots; i++)
 		{
 			var markerObject = new GameObject($"VehicleSpawn_{i + 1:00}");
 			markerObject.transform.SetParent(vehicleMarkersRoot.transform, false);
-			markerObject.transform.localPosition = vehiclePositions[i];
-			markerObject.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+			markerObject.transform.localPosition = CampSquadLayoutSolver.ResolveParkingPosition(i);
+			markerObject.transform.localRotation = CampSquadLayoutSolver.ResolveParkingRotation(i);
 			markerObject.AddComponent<CampVehicleSpawnMarker>().SetIndex(i);
 		}
 
@@ -466,6 +487,119 @@ public static class BaseCampSceneBuilder
 		CreateBox(_name, _parent, _position, _size, _material, 0, false);
 	}
 
+	private static void CreateParadeGround(Transform _parent, Material _padMaterial, Material _accentMaterial)
+	{
+		var paradeRoot = new GameObject("ParadeGround");
+		paradeRoot.transform.SetParent(_parent, false);
+
+		for (int padIndex = 0; padIndex < CampSquadLayoutSolver.PadCount; padIndex++)
+		{
+			string suffix = (padIndex + 1).ToString("00");
+			Vector3 center = CampSquadLayoutSolver.ResolvePadCenter(padIndex);
+			CreateBox(
+				$"SquadPad_{suffix}",
+				paradeRoot.transform,
+				center + new Vector3(0f, 0.01f, 0f),
+				new Vector3(CampSquadLayoutSolver.PadWidth, 0.02f, CampSquadLayoutSolver.PadDepth),
+				_padMaterial,
+				0,
+				false);
+
+			Vector3 vehiclePosition = CampSquadLayoutSolver.ResolveVehicleSlotPosition(padIndex);
+			GameObject vehicleMark = CreateBox(
+				$"SquadPadVehicle_{suffix}",
+				paradeRoot.transform,
+				vehiclePosition + new Vector3(0f, 0.015f, 0f),
+				new Vector3(4.2f, 0.02f, 4.2f),
+				_accentMaterial,
+				0,
+				false);
+			vehicleMark.transform.localRotation = CampSquadLayoutSolver.ResolveVehicleSlotRotation(padIndex);
+
+			var padObject = new GameObject($"SquadPadMarker_{suffix}");
+			padObject.transform.SetParent(paradeRoot.transform, false);
+			padObject.transform.localPosition = center;
+			padObject.transform.localRotation = Quaternion.identity;
+
+			var front = new GameObject("Front");
+			front.transform.SetParent(padObject.transform, false);
+			front.transform.localPosition = Vector3.forward;
+			front.transform.localRotation = Quaternion.identity;
+
+			var unitSlots = new Transform[CampSquadLayoutSolver.UnitSlotsPerPad];
+			for (int slot = 0; slot < unitSlots.Length; slot++)
+			{
+				var slotObject = new GameObject($"UnitSlot_{slot + 1:00}");
+				slotObject.transform.SetParent(padObject.transform, false);
+				slotObject.transform.localPosition = CampSquadLayoutSolver.ResolveUnitSlotPosition(
+					padIndex,
+					slot,
+					CampSquadLayoutSolver.UnitSlotsPerPad) - center;
+				slotObject.transform.localRotation = CampSquadLayoutSolver.ResolveUnitFacingRotation();
+				unitSlots[slot] = slotObject.transform;
+			}
+
+			var vehicleSlot = new GameObject("VehicleSlot");
+			vehicleSlot.transform.SetParent(padObject.transform, false);
+			vehicleSlot.transform.localPosition = vehiclePosition - center;
+			vehicleSlot.transform.localRotation = CampSquadLayoutSolver.ResolveVehicleSlotRotation(padIndex);
+
+			CampSquadPadMarker marker = padObject.AddComponent<CampSquadPadMarker>();
+			marker.Configure(padIndex, front.transform, unitSlots, vehicleSlot.transform);
+			EditorUtility.SetDirty(marker);
+
+			CreatePadNumber(padObject.transform, padIndex + 1);
+		}
+	}
+
+	private static void CreatePadNumber(Transform _padTransform, int _number)
+	{
+		var labelObject = new GameObject($"PadNumber_{_number:00}");
+		labelObject.transform.SetParent(_padTransform, false);
+		labelObject.transform.localPosition = new Vector3(0f, 0.04f, 4.1f);
+		labelObject.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+		TextMesh text = labelObject.AddComponent<TextMesh>();
+		text.text = _number.ToString();
+		text.fontSize = 80;
+		text.characterSize = 0.08f;
+		text.anchor = TextAnchor.MiddleCenter;
+		text.alignment = TextAlignment.Center;
+		text.color = new Color(0.86f, 0.86f, 0.8f, 0.9f);
+		Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+		if (font == null)
+			font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+		if (font != null)
+		{
+			text.font = font;
+			MeshRenderer renderer = labelObject.GetComponent<MeshRenderer>();
+			if (renderer != null)
+				renderer.sharedMaterial = font.material;
+		}
+	}
+
+	private static void CreateHomeMarkers(Transform _parent)
+	{
+		var homeRoot = new GameObject("HomeMarkers");
+		homeRoot.transform.SetParent(_parent, false);
+
+		int index = 0;
+		for (int group = 0; group < CampHomeDistributor.GroupCount; group++)
+		{
+			int capacity = CampHomeDistributor.GroupCapacity(group);
+			for (int slot = 0; slot < capacity; slot++)
+			{
+				var markerObject = new GameObject($"Home_{index + 1:00}");
+				markerObject.transform.SetParent(homeRoot.transform, false);
+				markerObject.transform.localPosition = CampHomeDistributor.DefaultMarkerPosition(group, slot);
+				markerObject.transform.localRotation = Quaternion.identity;
+				CampHomeMarker marker = markerObject.AddComponent<CampHomeMarker>();
+				marker.Configure(index, group);
+				EditorUtility.SetDirty(marker);
+				index++;
+			}
+		}
+	}
+
 	private static void CreateTent(Transform _parent, string _name, Vector3 _position, Material _tentMaterial, Material _roofMaterial)
 	{
 		CreateBox(_name + "_Base", _parent, _position + new Vector3(0f, 1.1f, 0f), new Vector3(6.5f, 2.2f, 4.5f), _tentMaterial, c_GroundLayer, true);
@@ -474,21 +608,23 @@ public static class BaseCampSceneBuilder
 
 	private static void BuildPerimeterBarriers(Transform _parent, Material _material)
 	{
-		const float limit = 42f;
-		for (float x = -40f; x <= 40f; x += 4f)
+		const float northZ = 42f;
+		const float southZ = -68f;
+		const float sideX = 58f;
+		for (float x = -56f; x <= 56f; x += 4f)
 		{
 			if (Mathf.Abs(x) < 4.5f)
 				continue;
-			CreateBox($"Barrier_N_{Mathf.RoundToInt(x):+0;-0}", _parent, new Vector3(x, 0.65f, limit), new Vector3(3.2f, 1.3f, 0.5f), _material, c_GroundLayer, true);
-			CreateBox($"Barrier_S_{Mathf.RoundToInt(x):+0;-0}", _parent, new Vector3(x, 0.65f, -limit), new Vector3(3.2f, 1.3f, 0.5f), _material, c_GroundLayer, true);
+			CreateBox($"Barrier_N_{Mathf.RoundToInt(x):+0;-0}", _parent, new Vector3(x, 0.65f, northZ), new Vector3(3.2f, 1.3f, 0.5f), _material, c_GroundLayer, true);
+			CreateBox($"Barrier_S_{Mathf.RoundToInt(x):+0;-0}", _parent, new Vector3(x, 0.65f, southZ), new Vector3(3.2f, 1.3f, 0.5f), _material, c_GroundLayer, true);
 		}
 
-		for (float z = -40f; z <= 40f; z += 4f)
+		for (float z = -66f; z <= 40f; z += 4f)
 		{
 			if (Mathf.Abs(z - 18f) < 4.5f)
 				continue;
-			CreateBox($"Barrier_E_{Mathf.RoundToInt(z):+0;-0}", _parent, new Vector3(limit, 0.65f, z), new Vector3(0.5f, 1.3f, 3.2f), _material, c_GroundLayer, true);
-			CreateBox($"Barrier_W_{Mathf.RoundToInt(z):+0;-0}", _parent, new Vector3(-limit, 0.65f, z), new Vector3(0.5f, 1.3f, 3.2f), _material, c_GroundLayer, true);
+			CreateBox($"Barrier_E_{Mathf.RoundToInt(z):+0;-0}", _parent, new Vector3(sideX, 0.65f, z), new Vector3(0.5f, 1.3f, 3.2f), _material, c_GroundLayer, true);
+			CreateBox($"Barrier_W_{Mathf.RoundToInt(z):+0;-0}", _parent, new Vector3(-sideX, 0.65f, z), new Vector3(0.5f, 1.3f, 3.2f), _material, c_GroundLayer, true);
 		}
 	}
 
@@ -577,6 +713,7 @@ public static class BaseCampSceneBuilder
 		NewGameDefaults _defaults,
 		GameProfileService _profileService,
 		CampCinematicCameraController _cinematicCamera,
+		CampCameraDirector _cameraDirector,
 		CampRtsReferences _rts)
 	{
 		var systems = new GameObject("CampSystems");
@@ -585,6 +722,8 @@ public static class BaseCampSceneBuilder
 		CampProfileCaptureService capture = systems.AddComponent<CampProfileCaptureService>();
 		CampMissionPrepProfileBridge bridge = systems.AddComponent<CampMissionPrepProfileBridge>();
 		CampLegacyUiAdapter adapter = systems.AddComponent<CampLegacyUiAdapter>();
+		CampSquadStagingService staging = systems.AddComponent<CampSquadStagingService>();
+		CampSquadPreviewBridge previewBridge = systems.AddComponent<CampSquadPreviewBridge>();
 
 		var saveUiObject = new GameObject("CampSaveUI");
 		CampSaveIndicatorController saveIndicator = saveUiObject.AddComponent<CampSaveIndicatorController>();
@@ -603,6 +742,9 @@ public static class BaseCampSceneBuilder
 			SaveIndicator = saveIndicator,
 			RecoveryPanel = recoveryPanel,
 			CinematicCamera = _cinematicCamera,
+			CameraDirector = _cameraDirector,
+			Staging = staging,
+			PreviewBridge = previewBridge,
 			Rts = _rts
 		};
 	}
@@ -631,10 +773,20 @@ public static class BaseCampSceneBuilder
 		SetBool(_objects.Bridge, "m_LogBootstrap", true);
 
 		SetObjectReference(_objects.Adapter, "m_CinematicCamera", _objects.CinematicCamera);
+		SetObjectReference(_objects.Adapter, "m_CameraDirector", _objects.CameraDirector);
 		SetObjectReference(_objects.Adapter, "m_RecoveryPanel", _objects.RecoveryPanel);
 		SetObjectReference(_objects.Adapter, "m_RtsSelection", _objects.Rts.Selection);
 		SetObjectReference(_objects.Adapter, "m_ScreenController", _objects.Rts.ScreenController);
 		SetObjectReference(_objects.Adapter, "m_SquadSpawner", _objects.Rts.SquadSpawner);
+
+		SetObjectReference(_objects.Staging, "m_ProfileService", _objects.ProfileService);
+		SetObjectReference(_objects.Staging, "m_Roster", _objects.Roster);
+		SetObjectReference(_objects.Staging, "m_SquadSpawner", _objects.Rts.SquadSpawner);
+		SetObjectReference(_objects.Staging, "m_ProfileBridge", _objects.Bridge);
+		SetObjectReference(_objects.Staging, "m_CaptureService", _objects.Capture);
+
+		SetObjectReference(_objects.PreviewBridge, "m_CameraDirector", _objects.CameraDirector);
+		SetObjectReference(_objects.PreviewBridge, "m_StagingService", _objects.Staging);
 
 		SetObjectReference(_objects.SaveIndicator, "m_CaptureService", _objects.Capture);
 		SetObjectReference(_objects.SaveIndicator, "m_ProfileService", _objects.ProfileService);
@@ -648,6 +800,8 @@ public static class BaseCampSceneBuilder
 		EditorUtility.SetDirty(_objects.Capture);
 		EditorUtility.SetDirty(_objects.Bridge);
 		EditorUtility.SetDirty(_objects.Adapter);
+		EditorUtility.SetDirty(_objects.Staging);
+		EditorUtility.SetDirty(_objects.PreviewBridge);
 		EditorUtility.SetDirty(_objects.SaveIndicator);
 		EditorUtility.SetDirty(_objects.RecoveryPanel);
 	}
@@ -788,6 +942,9 @@ public static class BaseCampSceneBuilder
 		public CampSaveIndicatorController SaveIndicator;
 		public CampRecoveryPanelController RecoveryPanel;
 		public CampCinematicCameraController CinematicCamera;
+		public CampCameraDirector CameraDirector;
+		public CampSquadStagingService Staging;
+		public CampSquadPreviewBridge PreviewBridge;
 		public CampRtsReferences Rts;
 	}
 	#endregion

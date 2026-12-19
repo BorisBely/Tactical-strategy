@@ -9,8 +9,10 @@ public sealed class SquadSystem : MonoBehaviour
 	private static SquadSystem s_Instance;
 
 	[SerializeField] private SquadRulesConfig m_Rules;
+	[SerializeField] private bool m_CampMode;
 
 	public static SquadSystem Instance => s_Instance;
+	public bool IsCampMode => m_CampMode;
 
 	public static string DefaultMissionPath =>
 		System.IO.Path.Combine(Application.persistentDataPath, "squad_mission.json");
@@ -35,6 +37,9 @@ public sealed class SquadSystem : MonoBehaviour
 
 		s_Instance = this;
 		Rules = m_Rules != null ? m_Rules : SquadRulesConfig.Default;
+		if (m_CampMode)
+			Rules = SquadRulesConfig.CreateCampRules(Rules);
+
 		Repository = new SquadRepository();
 		RuntimeStates = new SquadRuntimeStateRepository();
 		MissionRoster = new MissionRosterState();
@@ -48,8 +53,16 @@ public sealed class SquadSystem : MonoBehaviour
 			new AvailabilityProvider(),
 			editability);
 
-		Commands.Context = SquadEditingContext.Battle;
-		SquadCombatOverlayController.EnsureExists();
+		if (m_CampMode)
+		{
+			Commands.Context = SquadEditingContext.Editor;
+		}
+		else
+		{
+			Commands.Context = SquadEditingContext.Battle;
+			SquadCombatOverlayController.EnsureExists();
+		}
+
 		gameObject.AddComponent<SquadAvailabilityWatcher>().Configure(this);
 	}
 
@@ -76,12 +89,59 @@ public sealed class SquadSystem : MonoBehaviour
 		return gameObject.AddComponent<SquadSystem>();
 	}
 
+	public static SquadSystem EnsureCampExists(SquadRulesConfig _rules = null)
+	{
+		if (s_Instance != null)
+			return s_Instance;
+
+		SquadSystem existing = FindAnyObjectByType<SquadSystem>(FindObjectsInactive.Include);
+		if (existing != null)
+			return existing;
+
+		GameObject gameObject = new GameObject(nameof(SquadSystem));
+		gameObject.SetActive(false);
+		SquadSystem system = gameObject.AddComponent<SquadSystem>();
+		system.m_CampMode = true;
+		system.m_Rules = _rules;
+		gameObject.SetActive(true);
+		return system;
+	}
+
 	public void SetMissionEditorOpen(bool _open)
 	{
 		if (Commands != null)
-			Commands.Context = _open ? SquadEditingContext.Editor : SquadEditingContext.Battle;
+			Commands.Context = m_CampMode || _open
+				? SquadEditingContext.Editor
+				: SquadEditingContext.Battle;
 
 		MissionRoster.SyncWithRepository(Repository);
+	}
+
+	public SquadSaveData CaptureSquads()
+	{
+		SquadPersistenceService persistence = new SquadPersistenceService(Rules, UnitExists, VehicleExists);
+		return persistence.Capture(Repository, MissionRoster);
+	}
+
+	public bool LoadSquads(SquadSaveData _data, out string _error)
+	{
+		_error = string.Empty;
+		SquadPersistenceService persistence = new SquadPersistenceService(Rules, UnitExists, VehicleExists);
+		SquadLoadResult result = persistence.Load(_data);
+		if (!result.Success)
+		{
+			_error = BuildPersistenceError(result);
+			return false;
+		}
+
+		SquadPersistenceService.Apply(Repository, MissionRoster, result);
+		RuntimeStates.Clear();
+		Selection.ClearSelection();
+		Commands.ClearHistory();
+		Commands.NotifyStateRestored();
+		if (Commands != null)
+			Commands.Context = SquadEditingContext.Editor;
+		return true;
 	}
 
 	private void DisembarkAssignedVehiclesForEditing()

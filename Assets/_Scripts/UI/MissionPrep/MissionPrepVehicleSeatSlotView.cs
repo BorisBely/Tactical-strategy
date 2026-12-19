@@ -634,6 +634,9 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour,
 		if (m_Assignments == null || m_Vehicle == null)
 			return;
 
+		if (CampSquadPreviewBridge.Instance != null)
+			return;
+
 		m_Assignments.ClearSeat(m_Vehicle, m_SeatId);
 	}
 
@@ -653,6 +656,13 @@ public sealed class MissionPrepVehicleSeatSlotView : MonoBehaviour,
 
 		if (unityReportsDouble || timedDouble)
 		{
+			if (CampSquadPreviewBridge.Instance != null)
+			{
+				if (m_OccupiedCell != null)
+					HandleOccupiedCellClicked(m_OccupiedCell);
+				return;
+			}
+
 			if (m_Assignments != null && m_Vehicle != null)
 				m_Assignments.ClearSeat(m_Vehicle, m_SeatId);
 			return;

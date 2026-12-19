@@ -12,6 +12,7 @@ public sealed class MissionPrepUnitCellView : MonoBehaviour, IScrollHandler
 {
 	#region Events
 	public event Action<MissionPrepUnitCellView> Clicked;
+	public event Action<MissionPrepUnitCellView> DoubleClicked;
 	#endregion
 
 	#region Private Fields
@@ -38,6 +39,7 @@ public sealed class MissionPrepUnitCellView : MonoBehaviour, IScrollHandler
 	/// <summary>null = обычная ячейка (техника / место); true = в машине; false = вне машины.</summary>
 	private bool? m_SquadBoarded;
 	private bool m_DropTargetHighlighted;
+	private float m_LastClickUnscaledTime = -1f;
 	#endregion
 
 	#region Public Properties
@@ -291,11 +293,25 @@ public sealed class MissionPrepUnitCellView : MonoBehaviour, IScrollHandler
 			if (drag != null && drag.ConsumeSuppressedClick())
 				return;
 
+			bool doubleClick = TryConsumeDoubleClick();
 			GetComponent<MissionPrepVehicleRosterBlock>()?.ToggleExpanded();
+			if (doubleClick)
+				DoubleClicked?.Invoke(this);
 			return;
 		}
 
+		bool unitDoubleClick = TryConsumeDoubleClick();
 		Clicked?.Invoke(this);
+		if (unitDoubleClick)
+			DoubleClicked?.Invoke(this);
+	}
+
+	private bool TryConsumeDoubleClick()
+	{
+		float now = Time.unscaledTime;
+		bool doubleClick = now - m_LastClickUnscaledTime <= 0.3f;
+		m_LastClickUnscaledTime = doubleClick ? -1f : now;
+		return doubleClick;
 	}
 
 	internal void SetHovered(bool _hovered)

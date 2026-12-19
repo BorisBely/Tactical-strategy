@@ -158,6 +158,8 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		selection.SetSelection(new List<RtsUnitMember> { firstMember });
 		yield return null;
 
+		CampCameraDirector cameraDirector = Object.FindAnyObjectByType<CampCameraDirector>(FindObjectsInactive.Include);
+		Assert.That(cameraDirector, Is.Not.Null);
 		Vector3 initialRtsPosition = rtsCamera.transform.position;
 		Quaternion initialRtsRotation = rtsCamera.transform.rotation;
 		screenBindings.SetMissionPrepWindowOpen(true);
@@ -168,15 +170,20 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		Assert.That(squadSpawner.SpawnedUnits.Count, Is.EqualTo(24), "Opening legacy U must not duplicate the profile roster.");
 		Assert.That(adapter.IsLegacyWindowOpen, Is.True);
 		Assert.That(selection.InputBlocked, Is.True);
-		Assert.That(cinematicCamera.IsActive, Is.True);
-		Assert.That(adapter.CurrentCameraTarget, Is.Not.Null);
-		Assert.That(rtsCamera.enabled, Is.False);
+		Assert.That(cinematicCamera.IsActive, Is.False, "Opening U must not auto-activate the legacy cinematic camera.");
+		Assert.That(cameraDirector.IsActive, Is.False, "Opening U must not move the preview camera without double click.");
+		Assert.That(adapter.CurrentCameraTarget, Is.Null);
+		Assert.That(rtsCamera.enabled, Is.True);
+		Assert.That(Vector3.Distance(cinematicCamera.transform.position, initialRtsPosition), Is.LessThan(0.05f));
+		Assert.That(Quaternion.Angle(cinematicCamera.transform.rotation, initialRtsRotation), Is.LessThan(0.5f));
 
 		MissionPrepScreenController screen = Object.FindAnyObjectByType<MissionPrepScreenController>(FindObjectsInactive.Include);
 		screen.SelectUnitForEditing(firstUnit);
 		yield return null;
 		yield return null;
-		Assert.That(adapter.CurrentCameraTarget, Is.SameAs(firstUnit));
+		Assert.That(adapter.CurrentCameraTarget, Is.Null);
+		Assert.That(cameraDirector.IsActive, Is.False);
+		Assert.That(Vector3.Distance(cinematicCamera.transform.position, initialRtsPosition), Is.LessThan(0.05f));
 
 		yield return new WaitForSecondsRealtime(0.4f);
 
@@ -194,8 +201,8 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		Assert.That(cinematicCamera.Target, Is.Null);
 		Assert.That(adapter.CurrentCameraTarget, Is.Null);
 		Assert.That(rtsCamera.enabled, Is.True);
-		Assert.That(Vector3.Distance(cinematicCamera.transform.position, initialRtsPosition), Is.GreaterThan(0.5f));
-		Assert.That(Quaternion.Angle(cinematicCamera.transform.rotation, initialRtsRotation), Is.GreaterThan(1f));
+		Assert.That(Vector3.Distance(cinematicCamera.transform.position, initialRtsPosition), Is.LessThan(0.05f));
+		Assert.That(Quaternion.Angle(cinematicCamera.transform.rotation, initialRtsRotation), Is.LessThan(0.5f));
 
 		Vector3 poseDuringInventory = cinematicCamera.transform.position;
 		Quaternion rotationDuringInventory = cinematicCamera.transform.rotation;
@@ -212,8 +219,6 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		Assert.That(rtsCamera.enabled, Is.True);
 		Assert.That(Vector3.Distance(cinematicCamera.transform.position, poseDuringInventory), Is.LessThan(0.05f));
 		Assert.That(Quaternion.Angle(cinematicCamera.transform.rotation, rotationDuringInventory), Is.LessThan(0.5f));
-		Assert.That(Vector3.Distance(cinematicCamera.transform.position, initialRtsPosition), Is.GreaterThan(0.5f));
-		Assert.That(Quaternion.Angle(cinematicCamera.transform.rotation, initialRtsRotation), Is.GreaterThan(1f));
 	}
 
 	[UnityTest]
@@ -803,27 +808,36 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		Assert.That(selection.IssueGroupMove(new List<RtsUnitMember> { member }, target, UnitClickToMove.MoveTier.Walk), Is.EqualTo(1));
 		yield return new WaitForSecondsRealtime(0.35f);
 
+		CampCameraDirector cameraDirector = Object.FindAnyObjectByType<CampCameraDirector>(FindObjectsInactive.Include);
+		Assert.That(cameraDirector, Is.Not.Null);
 		Vector3 beforeOpen = unit.transform.position;
+		Vector3 cameraPositionBeforeOpen = cinematicCamera.transform.position;
+		Quaternion cameraRotationBeforeOpen = cinematicCamera.transform.rotation;
 		screenBindings.SetMissionPrepWindowOpen(true);
 		yield return null;
 		yield return null;
 		Assert.That(adapter.IsLegacyWindowOpen, Is.True);
 		Assert.That(selection.InputBlocked, Is.True);
-		Assert.That(cinematicCamera.IsActive, Is.True);
-		Assert.That(cinematicCamera.Target, Is.SameAs(unit));
+		Assert.That(cinematicCamera.IsActive, Is.False);
+		Assert.That(cameraDirector.IsActive, Is.False);
+		Assert.That(adapter.CurrentCameraTarget, Is.Null);
 
 		yield return new WaitForSecondsRealtime(0.8f);
 		float moved = Vector3.Distance(
 			new Vector3(beforeOpen.x, 0f, beforeOpen.z),
 			new Vector3(unit.transform.position.x, 0f, unit.transform.position.z));
 		Assert.That(moved, Is.GreaterThan(0.25f), "Units must keep moving while legacy U is open.");
-		Assert.That(cinematicCamera.Target, Is.SameAs(unit));
-		Assert.That(adapter.CurrentCameraTarget, Is.SameAs(unit));
+		Assert.That(cinematicCamera.IsActive, Is.False);
+		Assert.That(cameraDirector.IsActive, Is.False);
+		Assert.That(adapter.CurrentCameraTarget, Is.Null);
+		Assert.That(Vector3.Distance(cinematicCamera.transform.position, cameraPositionBeforeOpen), Is.LessThan(0.05f));
+		Assert.That(Quaternion.Angle(cinematicCamera.transform.rotation, cameraRotationBeforeOpen), Is.LessThan(0.5f));
 
 		screenBindings.SetMissionPrepWindowOpen(false);
 		yield return null;
 		Assert.That(selection.InputBlocked, Is.False);
 		Assert.That(cinematicCamera.IsActive, Is.False);
+		Assert.That(cameraDirector.IsActive, Is.False);
 	}
 
 	[UnityTest]
@@ -1042,6 +1056,10 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		UnitWeaponReadyHandsLayer hands = unit.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
 		Assert.That(hands, Is.Not.Null);
 		Assert.That(hands.IsPeacefulNotReady, Is.True);
+		CampCameraDirector cameraDirector = Object.FindAnyObjectByType<CampCameraDirector>(FindObjectsInactive.Include);
+		Assert.That(cameraDirector, Is.Not.Null);
+		Vector3 cameraPositionBeforeOpen = camera.transform.position;
+		Quaternion cameraRotationBeforeOpen = camera.transform.rotation;
 
 		screenBindings.SetMissionPrepWindowOpen(true);
 		yield return null;
@@ -1051,9 +1069,9 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		Assert.That(screen, Is.Not.Null);
 		screen.SelectUnitForEditing(unit);
 		yield return null;
-		yield return new WaitForSecondsRealtime(1.0f);
-		Assert.That(camera.IsActive, Is.True);
-		Assert.That(camera.Target, Is.SameAs(unit));
+		yield return new WaitForSecondsRealtime(0.2f);
+		Assert.That(camera.IsActive, Is.False);
+		Assert.That(cameraDirector.IsActive, Is.False);
 		Assert.That(spawner.UnitCells.Count, Is.GreaterThan(0));
 		EntityId cellEntityId = spawner.UnitCells[0].GetEntityId();
 		Vector3 cellUnitPosition = unit.transform.position;
@@ -1061,6 +1079,8 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		Vector3 cameraPosition = camera.transform.position;
 		Quaternion cameraRotation = camera.transform.rotation;
 		WeaponPoseState poseBefore = hands.EffectivePoseState;
+		Assert.That(Vector3.Distance(cameraPosition, cameraPositionBeforeOpen), Is.LessThan(0.05f));
+		Assert.That(Quaternion.Angle(cameraRotation, cameraRotationBeforeOpen), Is.LessThan(0.5f));
 
 		screenBindings.SetMissionPrepWindowOpen(false);
 		yield return new WaitForSecondsRealtime(0.16f);
@@ -1068,6 +1088,7 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 
 		Assert.That(screenBindings.IsMissionPrepOpen, Is.False);
 		Assert.That(camera.IsActive, Is.False);
+		Assert.That(cameraDirector.IsActive, Is.False);
 		Assert.That(Vector3.Distance(camera.transform.position, cameraPosition), Is.LessThan(0.05f));
 		Assert.That(Quaternion.Angle(camera.transform.rotation, cameraRotation), Is.LessThan(0.5f));
 		Assert.That(hands.EffectivePoseState, Is.EqualTo(poseBefore));
@@ -1080,10 +1101,10 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		yield return null;
 
 		Assert.That(screenBindings.IsMissionPrepOpen, Is.True);
-		Assert.That(camera.IsActive, Is.True);
-		Assert.That(camera.Target, Is.SameAs(unit));
-		Assert.That(Vector3.Distance(camera.transform.position, cameraPosition), Is.LessThan(0.1f));
-		Assert.That(Quaternion.Angle(camera.transform.rotation, cameraRotation), Is.LessThan(1f));
+		Assert.That(camera.IsActive, Is.False);
+		Assert.That(cameraDirector.IsActive, Is.False);
+		Assert.That(Vector3.Distance(camera.transform.position, cameraPosition), Is.LessThan(0.05f));
+		Assert.That(Quaternion.Angle(camera.transform.rotation, cameraRotation), Is.LessThan(0.5f));
 		Assert.That(hands.EffectivePoseState, Is.EqualTo(poseBefore));
 		Assert.That(hands.IsPeacefulNotReady, Is.True);
 		Assert.That(spawner.UnitCells.Count, Is.GreaterThan(0));

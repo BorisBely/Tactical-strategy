@@ -7,6 +7,7 @@ public sealed class CampLegacyUiAdapter : MonoBehaviour
 {
 	#region Serialized Fields
 	[SerializeField] private CampCinematicCameraController m_CinematicCamera;
+	[SerializeField] private CampCameraDirector m_CameraDirector;
 	[SerializeField] private CampRecoveryPanelController m_RecoveryPanel;
 	[SerializeField] private RtsUnitSelectionManager m_RtsSelection;
 	[SerializeField] private MissionPrepScreenController m_ScreenController;
@@ -58,7 +59,10 @@ public sealed class CampLegacyUiAdapter : MonoBehaviour
 		bool anyOpen = IsLegacyWindowOpen;
 		ApplyInputBlocked(anyOpen);
 
-		bool driveCamera = IsMissionPrepOpen || IsRecoveryOpen;
+		if (!IsMissionPrepOpen)
+			m_CameraDirector?.ReleaseFocus();
+
+		bool driveCamera = IsRecoveryOpen;
 		GameObject target = driveCamera ? ResolveWindowTarget() : null;
 		if (driveCamera && target != null)
 		{
@@ -81,9 +85,11 @@ public sealed class CampLegacyUiAdapter : MonoBehaviour
 		CampRecoveryPanelController _recoveryPanel,
 		RtsUnitSelectionManager _rtsSelection,
 		MissionPrepScreenController _screenController,
-		MissionPrepSquadSpawner _squadSpawner)
+		MissionPrepSquadSpawner _squadSpawner,
+		CampCameraDirector _cameraDirector = null)
 	{
 		m_CinematicCamera = _cinematicCamera;
+		m_CameraDirector = _cameraDirector;
 		m_RecoveryPanel = _recoveryPanel;
 		m_RtsSelection = _rtsSelection;
 		m_ScreenController = _screenController;
@@ -101,6 +107,8 @@ public sealed class CampLegacyUiAdapter : MonoBehaviour
 	{
 		if (m_CinematicCamera == null)
 			m_CinematicCamera = FindAnyObjectByType<CampCinematicCameraController>(FindObjectsInactive.Include);
+		if (m_CameraDirector == null)
+			m_CameraDirector = FindAnyObjectByType<CampCameraDirector>(FindObjectsInactive.Include);
 		if (m_RecoveryPanel == null)
 			m_RecoveryPanel = FindAnyObjectByType<CampRecoveryPanelController>(FindObjectsInactive.Include);
 		if (m_RtsSelection == null)

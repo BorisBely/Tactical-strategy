@@ -190,6 +190,19 @@ public sealed class CampProfileCaptureService : MonoBehaviour
 		CampMissionPrepProfileBridge.Active?.CaptureTemplatesFromLegacyStore();
 		CaptureUnits(profile);
 		CaptureVehicles(profile);
+		CaptureSquads(profile);
+	}
+
+	private static void CaptureSquads(ProfileSaveData _profile)
+	{
+		SquadSystem system = SquadSystem.Instance;
+		if (_profile == null || system == null)
+			return;
+
+		if (_profile.squads == null)
+			_profile.squads = new SquadSaveData();
+		SquadPersistenceService persistence = new SquadPersistenceService(system.Rules);
+		_profile.squads = persistence.Capture(system.Repository, system.MissionRoster);
 	}
 
 	private void CaptureUnits(ProfileSaveData _profile)

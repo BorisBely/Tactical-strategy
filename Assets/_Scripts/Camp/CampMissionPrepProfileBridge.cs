@@ -501,6 +501,7 @@ public sealed class CampMissionPrepProfileBridge : MonoBehaviour
 			templateState.SetTemplateId(templateId);
 
 			CampRosterIdentitySetup(unit, data);
+			BindPersistentUnitId(unit, data.unitId);
 			m_Roster.RegisterUnit(unit);
 
 			MissionPrepUnitCellView cell = i < m_SquadSpawner.UnitCells.Count ? m_SquadSpawner.UnitCells[i] : null;
@@ -521,6 +522,28 @@ public sealed class CampMissionPrepProfileBridge : MonoBehaviour
 			string callsign = string.IsNullOrWhiteSpace(_data.callsign) ? "Unit" : _data.callsign;
 			_unit.name = $"CampUnit_{callsign}";
 		}
+	}
+
+	private static void BindPersistentUnitId(GameObject _unit, string _profileUnitId)
+	{
+		if (_unit == null || !Guid.TryParse(_profileUnitId, out Guid guid) || guid == Guid.Empty)
+			return;
+
+		UnitPersistentId identity = _unit.GetComponent<UnitPersistentId>();
+		if (identity == null)
+			identity = _unit.AddComponent<UnitPersistentId>();
+		identity.TryAssignId(UnitId.FromGuid(guid));
+	}
+
+	private static void BindPersistentVehicleId(GameObject _vehicle, string _profileVehicleId)
+	{
+		if (_vehicle == null || !Guid.TryParse(_profileVehicleId, out Guid guid) || guid == Guid.Empty)
+			return;
+
+		VehiclePersistentId identity = _vehicle.GetComponent<VehiclePersistentId>();
+		if (identity == null)
+			identity = _vehicle.AddComponent<VehiclePersistentId>();
+		identity.TryAssignId(VehicleId.FromGuid(guid));
 	}
 
 	private UnitProfileData ResolveUnitProfileData(ProfileSaveData _profile, int _index, GameObject _unit)
@@ -585,6 +608,7 @@ public sealed class CampMissionPrepProfileBridge : MonoBehaviour
 
 			m_VehicleMapper.TryRestore(data, vehicle.gameObject);
 			vehicle.gameObject.name = $"CampVehicle_{i + 1:00}_{data.archetypeId}";
+			BindPersistentVehicleId(vehicle.gameObject, data.vehicleId);
 			m_Roster.RegisterVehicle(vehicle.gameObject);
 
 			if (i < m_SquadSpawner.VehicleCells.Count)
