@@ -1414,6 +1414,18 @@
       "value": "Новый слот"
     },
     {
+      "key": "pause.save.title",
+      "value": "Сохранить игру"
+    },
+    {
+      "key": "pause.save.subtitle",
+      "value": "Выберите новый слот или слот для перезаписи."
+    },
+    {
+      "key": "pause.save.new_slot_detail",
+      "value": "Новый слот — сохранить текущую игру"
+    },
+    {
       "key": "pause.slot.current_marker",
       "value": "текущий слот"
     },
@@ -1450,8 +1462,16 @@
       "value": "Сохранено"
     },
     {
+      "key": "pause.status.saved_to_format",
+      "value": "Сохранено: «{0}»"
+    },
+    {
       "key": "pause.status.save_failed",
       "value": "Не удалось сохранить"
+    },
+    {
+      "key": "pause.status.save_failed_format",
+      "value": "Не удалось сохранить: {0}"
     },
     {
       "key": "pause.status.load_failed",
@@ -1528,6 +1548,10 @@
     {
       "key": "pause.confirm.overwrite.accept",
       "value": "Перезаписать"
+    },
+    {
+      "key": "pause.confirm.save_overwrite.body_format",
+      "value": "Слот «{0}» будет заменён текущим сохранением. Прежние данные слота останутся в резервной копии."
     },
     {
       "key": "pause.confirm.delete.title",

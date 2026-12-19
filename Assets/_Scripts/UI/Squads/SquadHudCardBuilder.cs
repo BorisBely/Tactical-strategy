@@ -12,7 +12,6 @@ internal sealed class SquadHudCardBuildRequest
 	public int UnitGridColumns = 2;
 	public int DisplayNumber;
 	public string Title;
-	public bool Collapsed;
 	public bool HasVehicle;
 	public string VehicleLabel;
 	public Func<UnitId, string> ResolveCallsign;
@@ -59,8 +58,6 @@ internal sealed class SquadHudCardParts
 	public GameObject Body;
 	public GameObject SelectionFrame;
 	public Image[] SelectionFrameImages;
-	public Button CollapseButton;
-	public TMP_Text CollapseLabel;
 	public Button VehicleButton;
 	public TMP_Text VehicleLabel;
 	public Button SquadButton;
@@ -136,12 +133,8 @@ internal static class SquadHudCardBuilder
 
 	internal static float ComputeCardHeight(
 		SquadCardProjection _projection,
-		int _maxUnitsPerSubgroup,
-		bool _collapsed)
+		int _maxUnitsPerSubgroup)
 	{
-		if (_collapsed)
-			return c_CardPadding * 2f + c_SquadHeaderHeight;
-
 		float rowsHeight = ComputeRowsHeight(_projection, _maxUnitsPerSubgroup);
 		float bodyHeight = Mathf.Max(c_SquadIconTopOffset + c_SquadIconSize, rowsHeight);
 		return c_CardPadding * 2f + c_SquadHeaderHeight + c_CardSpacing + bodyHeight;
@@ -158,7 +151,7 @@ internal static class SquadHudCardBuilder
 
 		SquadHudCardParts parts = new SquadHudCardParts();
 		parts.Width = ComputeCardWidth(projection, maxUnits, fallbackColumns);
-		parts.Height = ComputeCardHeight(projection, maxUnits, _request.Collapsed);
+		parts.Height = ComputeCardHeight(projection, maxUnits);
 
 		GameObject card = new GameObject("SquadCard", typeof(RectTransform));
 		card.transform.SetParent(_request.Parent, false);
@@ -238,20 +231,6 @@ internal static class SquadHudCardBuilder
 			_parts.VehicleButton = vehicleButton;
 			_parts.VehicleLabel = label;
 		}
-
-		Button collapseButton = CreateButton(
-			header.transform,
-			_request.Collapsed ? "▸" : "▾",
-			18f,
-			18f,
-			InventoryUiTheme.TitleBar,
-			"CollapseButton");
-		ApplyFlatButtonTint(collapseButton);
-		TMP_Text collapseLabel = collapseButton.GetComponentInChildren<TMP_Text>(true);
-		if (collapseLabel != null)
-			collapseLabel.fontSize = 10f;
-		_parts.CollapseButton = collapseButton;
-		_parts.CollapseLabel = collapseLabel;
 	}
 
 	private static void BuildBody(
@@ -279,8 +258,6 @@ internal static class SquadHudCardBuilder
 
 		BuildSquadIcon(body.transform, _request, _parts);
 		BuildRows(body.transform, _request, _maxUnits, _fallbackColumns, _parts);
-
-		body.SetActive(!_request.Collapsed);
 	}
 
 	private static void BuildSquadIcon(

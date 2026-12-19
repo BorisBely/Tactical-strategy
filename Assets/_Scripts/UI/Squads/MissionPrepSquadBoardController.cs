@@ -298,9 +298,6 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		if (m_System == null || _units == null || _units.Count == 0)
 			return false;
 
-		if (AreUnitsAlreadyInMission(_units))
-			return true;
-
 		SquadOperationResult result = m_System.Commands.Execute(
 			SquadOperationRequest.CreateSquad(_units));
 
@@ -309,29 +306,6 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 		ApplyResult(result);
 		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
-	}
-
-	private bool IsUnitAlreadyInMission(UnitId _unitId)
-	{
-		if (m_System == null || _unitId.IsEmpty)
-			return false;
-
-		return m_System.MissionRoster.ContainsUnit(_unitId)
-		       || m_System.Repository.TryGetMembership(_unitId, out _);
-	}
-
-	private bool AreUnitsAlreadyInMission(IReadOnlyList<UnitId> _units)
-	{
-		if (_units == null)
-			return false;
-
-		for (int i = 0; i < _units.Count; i++)
-		{
-			if (IsUnitAlreadyInMission(_units[i]))
-				return true;
-		}
-
-		return false;
 	}
 
 	private bool IsVehicleAlreadyInMission(VehicleId _vehicleId)
@@ -356,7 +330,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 		List<UnitId> units = new List<UnitId>(24);
 		ResolveCellUnits(_cell, units);
-		if (units.Count == 0 || AreUnitsAlreadyInMission(units))
+		if (units.Count == 0)
 			return SquadDropPreviewState.Invalid;
 
 		return PreviewRequest(units, SquadOperationRequest.CreateSquad(units));
@@ -364,7 +338,7 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	private SquadDropPreviewState PreviewCreateSquadFromUnit(UnitId _unitId)
 	{
-		if (m_System == null || _unitId.IsEmpty || IsUnitAlreadyInMission(_unitId))
+		if (m_System == null || _unitId.IsEmpty)
 			return SquadDropPreviewState.Invalid;
 
 		return PreviewUnitRequest(
@@ -3578,6 +3552,8 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 					AddCompatibleTarget(zone, zone.transform, allowed);
 				}
+
+				AddMissionColumnFreeAreaTarget(true, cell, default, allowed);
 			}
 		}
 		else
@@ -3610,9 +3586,30 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 			if (SquadBoardDragContext.Kind == SquadBoardDragKind.SquadUnit)
 				HighlightSquadVehicleSeats(allowed);
+
+			AddMissionColumnFreeAreaTarget(cellDrag, cell, unitId, allowed);
 		}
 
 		SquadBoardDragContext.SetAllowedTargets(allowed);
+	}
+
+	private void AddMissionColumnFreeAreaTarget(
+		bool _cellDrag,
+		MissionPrepUnitCellView _cell,
+		UnitId _unitId,
+		List<UnityEngine.Object> _allowed)
+	{
+		if (MissionColumnDropZone == null || _allowed == null)
+			return;
+
+		SquadDropPreviewState state = _cellDrag
+			? (_cell != null ? MissionColumnDropZone.PreviewCellState(_cell) : SquadDropPreviewState.Invalid)
+			: MissionColumnDropZone.PreviewUnitState(_unitId);
+		if (state != SquadDropPreviewState.Valid)
+			return;
+
+		if (!_allowed.Contains(MissionColumnDropZone))
+			_allowed.Add(MissionColumnDropZone);
 	}
 
 	private void AddCompatibleTarget(

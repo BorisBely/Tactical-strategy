@@ -16,8 +16,6 @@ public sealed class CampSaveIndicatorController : MonoBehaviour
 	private GameObject m_CanvasObject;
 	private TextMeshProUGUI m_StatusText;
 	private Image m_Background;
-	private Button m_SaveButton;
-	private TextMeshProUGUI m_SaveButtonLabel;
 	private float m_LastSavedUntil;
 	private float m_LastErrorUntil;
 	private string m_LastError;
@@ -26,8 +24,6 @@ public sealed class CampSaveIndicatorController : MonoBehaviour
 
 	#region Public Properties
 	public string StatusText => m_StatusText != null ? m_StatusText.text : string.Empty;
-	public Button SaveButton => m_SaveButton;
-	public TextMeshProUGUI SaveButtonLabel => m_SaveButtonLabel;
 	#endregion
 
 	#region Unity Lifecycle
@@ -53,8 +49,6 @@ public sealed class CampSaveIndicatorController : MonoBehaviour
 	private void OnDestroy()
 	{
 		Unsubscribe();
-		if (m_SaveButton != null)
-			m_SaveButton.onClick.RemoveListener(HandleSaveButtonClicked);
 	}
 
 	private void Update()
@@ -114,8 +108,8 @@ public sealed class CampSaveIndicatorController : MonoBehaviour
 		scaler.matchWidthOrHeight = 0.5f;
 
 		RectTransform container = CreateUiObject("Indicator", m_CanvasObject.transform);
-		container.anchorMin = new Vector2(0.70f, 0.94f);
-		container.anchorMax = new Vector2(0.895f, 0.985f);
+		container.anchorMin = new Vector2(0.31f, 0.035f);
+		container.anchorMax = new Vector2(0.69f, 0.09f);
 		container.offsetMin = Vector2.zero;
 		container.offsetMax = Vector2.zero;
 		m_Background = container.gameObject.AddComponent<Image>();
@@ -129,47 +123,11 @@ public sealed class CampSaveIndicatorController : MonoBehaviour
 		textRect.offsetMin = new Vector2(12f, 0f);
 		textRect.offsetMax = new Vector2(-12f, 0f);
 		m_StatusText.enableWordWrapping = false;
-
-		RectTransform buttonRoot = CreateUiObject("SaveButton", m_CanvasObject.transform);
-		buttonRoot.anchorMin = new Vector2(0.90f, 0.94f);
-		buttonRoot.anchorMax = new Vector2(0.985f, 0.985f);
-		buttonRoot.offsetMin = Vector2.zero;
-		buttonRoot.offsetMax = Vector2.zero;
-		Image buttonImage = buttonRoot.gameObject.AddComponent<Image>();
-		buttonImage.color = new Color(0.16f, 0.3f, 0.18f, 0.95f);
-		buttonImage.raycastTarget = true;
-
-		m_SaveButton = buttonRoot.gameObject.AddComponent<Button>();
-		m_SaveButton.targetGraphic = buttonImage;
-		ColorBlock colors = m_SaveButton.colors;
-		colors.normalColor = Color.white;
-		colors.highlightedColor = new Color(1.15f, 1.15f, 1.15f, 1f);
-		colors.pressedColor = new Color(0.8f, 0.85f, 0.8f, 1f);
-		m_SaveButton.colors = colors;
-
-		m_SaveButtonLabel = CreateText(
-			buttonRoot,
-			"Label",
-			LocalizationManager.Get("camp.save.button", "Сохранить"),
-			16f,
-			TextAlignmentOptions.Center,
-			new Color(0.95f, 1f, 0.95f, 1f));
-		RectTransform labelRect = m_SaveButtonLabel.rectTransform;
-		labelRect.anchorMin = Vector2.zero;
-		labelRect.anchorMax = Vector2.one;
-		labelRect.offsetMin = new Vector2(8f, 0f);
-		labelRect.offsetMax = new Vector2(-8f, 0f);
-		m_SaveButton.onClick.AddListener(HandleSaveButtonClicked);
 		RefreshStatus();
 	}
 	#endregion
 
 	#region Private Methods
-	private void HandleSaveButtonClicked()
-	{
-		SaveNow();
-	}
-
 	private void Subscribe()
 	{
 		if (m_Subscribed)

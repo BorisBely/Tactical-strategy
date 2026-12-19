@@ -129,6 +129,7 @@ public sealed class SquadCombatOverlayPlayModeTests
 		Assert.That(overlay.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
 
 		Assert.That(FindChildByName(cardRoot, "SquadCardHeader"), Is.Not.Null);
+		Assert.That(FindChildByName(cardRoot, "CollapseButton"), Is.Null);
 		Assert.That(FindChildByName(cardRoot, "SquadIcon"), Is.Not.Null);
 		Assert.That(FindChildByName(cardRoot, "SubgroupPlate"), Is.Not.Null);
 
@@ -479,11 +480,12 @@ public sealed class SquadCombatOverlayPlayModeTests
 		RectTransform canvasRect = FindChildByName(overlay.transform, "Canvas") as RectTransform;
 		RectTransform panelRect = FindChildByName(overlay.transform, "SquadPanel") as RectTransform;
 		RectTransform contentRect = FindChildByName(overlay.transform, "Content") as RectTransform;
-		RectTransform toolbarRect = FindChildByName(overlay.transform, "Toolbar") as RectTransform;
 		Assert.That(canvasRect, Is.Not.Null);
 		Assert.That(panelRect, Is.Not.Null);
 		Assert.That(contentRect, Is.Not.Null);
-		Assert.That(toolbarRect, Is.Not.Null);
+		Assert.That(FindChildByName(overlay.transform, "Toolbar"), Is.Null);
+		Assert.That(FindChildByName(overlay.transform, "CreateSquadButton"), Is.Null);
+		Assert.That(FindChildByName(overlay.transform, "FilterButton"), Is.Null);
 
 		ScrollRect scroll = panelRect.GetComponent<ScrollRect>();
 		Assert.That(scroll, Is.Not.Null);
@@ -494,10 +496,8 @@ public sealed class SquadCombatOverlayPlayModeTests
 		Assert.That(panelRect.rect.height, Is.LessThanOrEqualTo(availableReferenceHeight + 0.5f));
 		Assert.That(panelRect.rect.height, Is.LessThanOrEqualTo(availableCanvasHeight + 0.5f));
 		Assert.That(panelRect.rect.width, Is.EqualTo(283f).Within(2f));
-		Assert.That(panelRect.rect.height, Is.EqualTo(700f).Within(10f));
-		Assert.That(
-			contentRect.rect.height + toolbarRect.rect.height,
-			Is.LessThanOrEqualTo(availableReferenceHeight + 0.5f));
+		Assert.That(panelRect.rect.height, Is.EqualTo(680f).Within(10f));
+		Assert.That(contentRect.rect.height, Is.LessThanOrEqualTo(availableReferenceHeight + 0.5f));
 
 		Vector3[] panelCorners = new Vector3[4];
 		Vector3[] canvasCorners = new Vector3[4];
@@ -556,20 +556,15 @@ public sealed class SquadCombatOverlayPlayModeTests
 		Assert.That(system.Selection.GetSquadState(squadId), Is.EqualTo(SquadSelectionState.None));
 
 		AssertNoOpaqueBackground(FindChildByName(overlay.transform, "SquadPanel"), "SquadPanel");
-		AssertNoOpaqueBackground(FindChildByName(overlay.transform, "Toolbar"), "Toolbar");
 		AssertNoOpaqueBackground(FindChildByName(overlay.transform, "Viewport"), "Viewport");
 		AssertNoOpaqueBackground(cardRoot, "SquadCard");
 		AssertNoOpaqueBackground(FindChildByName(cardRoot, "SquadCardHeader"), "SquadCardHeader");
 		AssertNoOpaqueBackground(FindChildByName(cardRoot, "Subgroup_1"), "Subgroup");
 
-		Transform toolbar = FindChildByName(overlay.transform, "Toolbar");
-		Assert.That(FindChildByText(toolbar, "Отряды"), Is.Null);
-		Transform createButton = FindChildByName(toolbar, "CreateSquadButton");
-		Transform filterButton = FindChildByName(toolbar, "FilterButton");
-		Assert.That(createButton, Is.Not.Null);
-		Assert.That(filterButton, Is.Not.Null);
-		Assert.That(FindChildByText(createButton, "+"), Is.Not.Null);
-		Assert.That(FindChildByText(filterButton, "Все"), Is.Not.Null);
+		Assert.That(FindChildByName(overlay.transform, "Toolbar"), Is.Null);
+		Assert.That(FindChildByName(overlay.transform, "CreateSquadButton"), Is.Null);
+		Assert.That(FindChildByName(overlay.transform, "FilterButton"), Is.Null);
+		Assert.That(FindChildByName(overlay.transform, "CollapseButton"), Is.Null);
 
 		Image squadIcon = FindChildByName(cardRoot, "SquadIcon").GetComponent<Image>();
 		Image plate = FindChildByName(cardRoot, "SubgroupPlate").GetComponent<Image>();
@@ -649,7 +644,7 @@ public sealed class SquadCombatOverlayPlayModeTests
 		RectTransform panelRect = FindChildByName(overlay.transform, "SquadPanel") as RectTransform;
 		Assert.That(panelRect, Is.Not.Null);
 		Assert.That(panelRect.rect.width, Is.EqualTo(283f).Within(2f));
-		Assert.That(panelRect.rect.height, Is.EqualTo(156f).Within(4f));
+		Assert.That(panelRect.rect.height, Is.EqualTo(136f).Within(4f));
 
 		Assert.That(overlay.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
 		Assert.That(cardRoot.rect.width, Is.EqualTo(283f).Within(2f));
@@ -675,22 +670,17 @@ public sealed class SquadCombatOverlayPlayModeTests
 
 		RectTransform panelRect = FindChildByName(overlay.transform, "SquadPanel") as RectTransform;
 		Assert.That(panelRect, Is.Not.Null);
-		Assert.That(panelRect.rect.height, Is.LessThanOrEqualTo(30f));
-		Assert.That(panelRect.rect.height, Is.GreaterThanOrEqualTo(18f));
-		Assert.That(panelRect.rect.width, Is.LessThanOrEqualTo(120f));
+		Assert.That(panelRect.rect.height, Is.LessThanOrEqualTo(8f));
+		Assert.That(panelRect.rect.height, Is.GreaterThanOrEqualTo(0f));
+		Assert.That(panelRect.rect.width, Is.LessThanOrEqualTo(1f));
 
 		ScrollRect scroll = panelRect.GetComponent<ScrollRect>();
 		Assert.That(scroll, Is.Not.Null);
 		Assert.That(scroll.vertical, Is.False);
 
-		Transform createButton = FindChildByName(overlay.transform, "CreateSquadButton");
-		Transform filterButton = FindChildByName(overlay.transform, "FilterButton");
-		Assert.That(createButton, Is.Not.Null);
-		Assert.That(filterButton, Is.Not.Null);
-		Assert.That(createButton.gameObject.activeInHierarchy, Is.True);
-		Assert.That(filterButton.gameObject.activeInHierarchy, Is.True);
-		Assert.That(createButton.GetComponent<Button>().interactable, Is.True);
-		Assert.That(filterButton.GetComponent<Button>().interactable, Is.True);
+		Assert.That(FindChildByName(overlay.transform, "Toolbar"), Is.Null);
+		Assert.That(FindChildByName(overlay.transform, "CreateSquadButton"), Is.Null);
+		Assert.That(FindChildByName(overlay.transform, "FilterButton"), Is.Null);
 	}
 
 	[UnityTest]
@@ -958,7 +948,7 @@ public sealed class SquadCombatOverlayPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator Overlay_Collapse_HidesBodyAndRestores()
+	public IEnumerator Overlay_CollapseRemoved_BodyStaysVisible()
 	{
 		RtsUnitMember firstUnit = SpawnUnit(new Vector3(0f, 0f, -8f));
 		RtsUnitMember secondUnit = SpawnUnit(new Vector3(3f, 0f, -8f));
@@ -985,36 +975,25 @@ public sealed class SquadCombatOverlayPlayModeTests
 		float expandedHeight = cardRoot.rect.height;
 		Assert.That(expandedHeight, Is.EqualTo(132f).Within(2f));
 
-		Transform collapseTransform = FindChildByName(cardRoot, "CollapseButton");
-		Assert.That(collapseTransform, Is.Not.Null);
-		collapseTransform.GetComponent<Button>().onClick.Invoke();
-		yield return null;
-
-		Assert.That(overlay.TryGetCardRoot(squadId, out RectTransform collapsedRoot), Is.True);
-		Canvas.ForceUpdateCanvases();
-		Assert.That(collapsedRoot.rect.height, Is.EqualTo(22f).Within(1f));
-		Transform body = FindChildByName(collapsedRoot, "SquadCardBody");
+		Assert.That(FindChildByName(cardRoot, "CollapseButton"), Is.Null);
+		Transform body = FindChildByName(cardRoot, "SquadCardBody");
 		Assert.That(body, Is.Not.Null);
-		Assert.That(body.gameObject.activeSelf, Is.False);
+		Assert.That(body.gameObject.activeSelf, Is.True);
 		Assert.That(system.Selection.GetSquadState(squadId), Is.EqualTo(SquadSelectionState.Full));
-		Transform collapsedFrame = FindChildByName(collapsedRoot, "CardSelectionFrame");
-		Assert.That(collapsedFrame, Is.Not.Null);
-		Assert.That(collapsedFrame.gameObject.activeSelf, Is.True);
+		Transform frame = FindChildByName(cardRoot, "CardSelectionFrame");
+		Assert.That(frame, Is.Not.Null);
+		Assert.That(frame.gameObject.activeSelf, Is.True);
 
-		Transform collapseAgain = FindChildByName(collapsedRoot, "CollapseButton");
-		Assert.That(collapseAgain, Is.Not.Null);
-		collapseAgain.GetComponent<Button>().onClick.Invoke();
 		yield return null;
-
 		Assert.That(overlay.TryGetCardRoot(squadId, out RectTransform restoredRoot), Is.True);
 		Canvas.ForceUpdateCanvases();
 		Assert.That(restoredRoot.rect.height, Is.EqualTo(expandedHeight).Within(1f));
+		Assert.That(FindChildByName(restoredRoot, "CollapseButton"), Is.Null);
 		Assert.That(FindChildByName(restoredRoot, "SquadCardBody").gameObject.activeSelf, Is.True);
-		Assert.That(system.Selection.GetSquadState(squadId), Is.EqualTo(SquadSelectionState.Full));
 	}
 
 	[UnityTest]
-	public IEnumerator Overlay_Filter_HidesDestroyedAndUpdatesPanel()
+	public IEnumerator Overlay_FilterRemoved_ShowsAllSquadsWithoutHeaderControls()
 	{
 		RtsUnitMember firstUnit = SpawnUnit(new Vector3(0f, 0f, -8f));
 		RtsUnitMember secondUnit = SpawnUnit(new Vector3(3f, 0f, -8f));
@@ -1042,26 +1021,18 @@ public sealed class SquadCombatOverlayPlayModeTests
 		RectTransform panelRect = FindChildByName(overlay.transform, "SquadPanel") as RectTransform;
 		Assert.That(panelRect, Is.Not.Null);
 		Canvas.ForceUpdateCanvases();
-		float allHeight = panelRect.rect.height;
+		Assert.That(overlay.TryGetCardRoot(system.Repository.GetSquadAt(0).Id, out RectTransform firstCard), Is.True);
+		Assert.That(overlay.TryGetCardRoot(system.Repository.GetSquadAt(1).Id, out RectTransform secondCard), Is.True);
+		float cardsHeight = firstCard.rect.height + secondCard.rect.height;
+		Assert.That(panelRect.rect.height, Is.GreaterThan(cardsHeight));
+		Assert.That(panelRect.rect.height, Is.LessThan(cardsHeight + 16f));
+		Assert.That(FindChildByName(overlay.transform, "Toolbar"), Is.Null);
+		Assert.That(FindChildByName(overlay.transform, "CreateSquadButton"), Is.Null);
+		Assert.That(FindChildByName(overlay.transform, "FilterButton"), Is.Null);
 
-		Transform filterButton = FindChildByName(overlay.transform, "FilterButton");
-		Assert.That(filterButton, Is.Not.Null);
-		filterButton.GetComponent<Button>().onClick.Invoke();
 		yield return null;
-
-		Assert.That(overlay.BuiltCardCount, Is.EqualTo(1));
-		Assert.That(FindChildByText(filterButton, "Живые"), Is.Not.Null);
-		Canvas.ForceUpdateCanvases();
-		Assert.That(panelRect.rect.height, Is.LessThan(allHeight));
-		Assert.That(panelRect.rect.height, Is.EqualTo(156f).Within(4f));
-
-		filterButton.GetComponent<Button>().onClick.Invoke();
-		yield return null;
-
 		Assert.That(overlay.BuiltCardCount, Is.EqualTo(2));
-		Assert.That(FindChildByText(filterButton, "Все"), Is.Not.Null);
-		Canvas.ForceUpdateCanvases();
-		Assert.That(panelRect.rect.height, Is.EqualTo(allHeight).Within(1f));
+		Assert.That(system.Repository.GetSquadAt(1).Lifecycle, Is.EqualTo(SquadLifecycleState.Wiped));
 	}
 
 	[UnityTest]

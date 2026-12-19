@@ -8,12 +8,6 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public sealed class SquadCombatOverlayController : MonoBehaviour
 {
-	private const float c_ToolbarHeight = 18f;
-	private const float c_ToolbarGap = 2f;
-	private const float c_ToolbarButtonHeight = 18f;
-	private const float c_ToolbarCreateWidth = 18f;
-	private const float c_ToolbarFilterWidth = 42f;
-	private const float c_ToolbarMinWidth = c_ToolbarCreateWidth + 3f + c_ToolbarFilterWidth;
 	private const float c_PanelMargin = 12f;
 	private const float c_ContentPaddingVertical = 2f;
 	private const float c_MarkerSizeSquad = 26f;
@@ -26,19 +20,16 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 	private GameObject m_CanvasRoot;
 	private RectTransform m_CanvasRect;
 	private RectTransform m_PanelRoot;
-	private RectTransform m_ToolbarRect;
 	private RectTransform m_ViewportRect;
 	private ScrollRect m_Scroll;
 	private RectTransform m_ScrollContent;
 	private RectTransform m_MarkerRoot;
 	private int m_BuiltCardCount;
 	private bool m_Initialized;
-	private bool m_HideDestroyed;
 	private bool m_DragTargetsEnabled;
 	private SquadId m_HoveredSquad;
 	private Vector2 m_LastScreenSize;
 	private Vector2 m_LastCanvasSize;
-	private Button m_DestroyedFilterButton;
 	private int m_LastDigit;
 	private float m_LastDigitTime = -1f;
 
@@ -47,7 +38,6 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 	private readonly List<UnitId> m_DragUnitsBuffer = new List<UnitId>(24);
 	private readonly List<SquadMarkerView> m_SquadMarkers = new List<SquadMarkerView>(8);
 	private readonly List<UnitMarkerView> m_UnitMarkers = new List<UnitMarkerView>(32);
-	private readonly Dictionary<SquadId, bool> m_Collapsed = new Dictionary<SquadId, bool>();
 
 	public bool IsInitialized => m_Initialized;
 	public int BuiltCardCount => m_BuiltCardCount;
@@ -174,45 +164,13 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		m_PanelRoot.anchoredPosition = new Vector2(-c_PanelMargin, -c_PanelMargin);
 		m_PanelRoot.sizeDelta = Vector2.zero;
 
-		GameObject toolbar = new GameObject("Toolbar", typeof(RectTransform));
-		toolbar.transform.SetParent(panel.transform, false);
-		m_ToolbarRect = toolbar.transform as RectTransform;
-		m_ToolbarRect.anchorMin = new Vector2(0f, 1f);
-		m_ToolbarRect.anchorMax = new Vector2(1f, 1f);
-		m_ToolbarRect.pivot = new Vector2(0.5f, 1f);
-		m_ToolbarRect.anchoredPosition = Vector2.zero;
-		m_ToolbarRect.sizeDelta = new Vector2(0f, c_ToolbarHeight);
-		HorizontalLayoutGroup toolbarLayout = toolbar.AddComponent<HorizontalLayoutGroup>();
-		toolbarLayout.spacing = 3f;
-		toolbarLayout.padding = new RectOffset(0, 0, 0, 0);
-		toolbarLayout.childControlWidth = true;
-		toolbarLayout.childControlHeight = true;
-		toolbarLayout.childForceExpandWidth = false;
-		toolbarLayout.childForceExpandHeight = false;
-		toolbarLayout.childAlignment = TextAnchor.MiddleLeft;
-
-		CreateGhostButton(
-			toolbar.transform,
-			"+",
-			"CreateSquadButton",
-			c_ToolbarCreateWidth,
-			c_ToolbarButtonHeight,
-			CreateSquadFromSelection);
-		m_DestroyedFilterButton = CreateGhostButton(
-			toolbar.transform,
-			"Все",
-			"FilterButton",
-			c_ToolbarFilterWidth,
-			c_ToolbarButtonHeight,
-			ToggleDestroyedFilter);
-
 		GameObject viewport = new GameObject("Viewport", typeof(RectTransform));
 		viewport.transform.SetParent(panel.transform, false);
 		m_ViewportRect = viewport.transform as RectTransform;
 		m_ViewportRect.anchorMin = Vector2.zero;
 		m_ViewportRect.anchorMax = Vector2.one;
 		m_ViewportRect.offsetMin = new Vector2(0f, 0f);
-		m_ViewportRect.offsetMax = new Vector2(0f, -(c_ToolbarHeight + c_ToolbarGap));
+		m_ViewportRect.offsetMax = Vector2.zero;
 		viewport.AddComponent<RectMask2D>();
 
 		GameObject content = new GameObject("Content", typeof(RectTransform));
@@ -248,22 +206,6 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		m_Scroll.vertical = false;
 		m_Scroll.movementType = ScrollRect.MovementType.Clamped;
 		m_Scroll.scrollSensitivity = 30f;
-	}
-
-	private void CreateSquadFromSelection()
-	{
-		if (m_System == null)
-			return;
-
-		IReadOnlyList<UnitId> selected = m_System.Selection.GetSelectedUnitIds();
-		if (selected.Count == 0)
-			return;
-
-		List<UnitId> units = new List<UnitId>(selected.Count);
-		for (int i = 0; i < selected.Count; i++)
-			units.Add(selected[i]);
-
-		m_System.Commands.Execute(SquadOperationRequest.CreateSquad(units));
 	}
 
 	private IReadOnlyList<UnitId> ResolveOverlayDragUnits(UnitId _sourceUnitId)
@@ -573,23 +515,6 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		return units;
 	}
 
-	private void ToggleDestroyedFilter()
-	{
-		m_HideDestroyed = !m_HideDestroyed;
-		if (m_DestroyedFilterButton != null)
-		{
-			TMP_Text label = m_DestroyedFilterButton.GetComponentInChildren<TMP_Text>(true);
-			if (label != null)
-				label.text = m_HideDestroyed ? "Живые" : "Все";
-		}
-
-		SyncCards(null);
-		UpdateCardVisuals();
-		RefreshMarkers();
-		UpdateMarkerVisuals();
-		EnsureSelectionVisible();
-	}
-
 	private void UpdatePanelSize()
 	{
 		if (m_PanelRoot == null || m_CanvasRect == null)
@@ -626,28 +551,22 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 				maxCardWidth = width;
 		}
 
-		float panelWidth = Mathf.Max(c_ToolbarMinWidth, maxCardWidth);
+		float panelWidth = Mathf.Max(0f, maxCardWidth);
 		float contentHeight = m_ScrollContent.rect.height;
 		if (contentHeight <= 0f)
 			contentHeight = LayoutUtility.GetPreferredHeight(m_ScrollContent);
 
-		float availableHeight = Mathf.Max(
-			c_ToolbarHeight + c_ToolbarGap,
-			m_CanvasRect.rect.height - c_PanelMargin * 2f);
-		float desiredHeight = c_ToolbarHeight + c_ToolbarGap + contentHeight;
-		float panelHeight = Mathf.Min(desiredHeight, availableHeight);
+		float availableHeight = Mathf.Max(0f, m_CanvasRect.rect.height - c_PanelMargin * 2f);
+		float panelHeight = Mathf.Min(contentHeight, availableHeight);
 
 		m_PanelRoot.sizeDelta = new Vector2(panelWidth, panelHeight);
-		if (m_ToolbarRect != null)
-			m_ToolbarRect.sizeDelta = new Vector2(0f, c_ToolbarHeight);
 		if (m_ViewportRect != null)
 		{
-			m_ViewportRect.offsetMin = new Vector2(0f, 0f);
-			m_ViewportRect.offsetMax = new Vector2(0f, -(c_ToolbarHeight + c_ToolbarGap));
+			m_ViewportRect.offsetMin = Vector2.zero;
+			m_ViewportRect.offsetMax = Vector2.zero;
 		}
 
-		float viewportHeight = Mathf.Max(0f, panelHeight - c_ToolbarHeight - c_ToolbarGap);
-		bool overflow = contentHeight > viewportHeight + 0.5f;
+		bool overflow = contentHeight > panelHeight + 0.5f;
 		if (m_Scroll != null)
 			m_Scroll.vertical = overflow;
 
@@ -734,9 +653,6 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		if (_squad.Lifecycle == SquadLifecycleState.Draft && _squad.UnitCount == 0)
 			return false;
 
-		if (m_HideDestroyed && _squad.Lifecycle == SquadLifecycleState.Wiped)
-			return false;
-
 		return true;
 	}
 
@@ -781,7 +697,6 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		view.SquadId = _squad.Id;
 		view.HasVehicle = _squad.AssignedVehicle.HasValue;
 
-		bool collapsed = m_Collapsed.TryGetValue(_squad.Id, out bool state) && state;
 		SquadCardProjection projection = SquadLayoutProjector.Project(_squad, m_System.Rules);
 		string title = !string.IsNullOrWhiteSpace(_squad.DisplayName)
 			? _squad.DisplayName
@@ -798,7 +713,6 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			UnitGridColumns = m_System.Rules.UnitGridColumns,
 			DisplayNumber = _squad.DisplayNumber,
 			Title = title,
-			Collapsed = collapsed,
 			HasVehicle = _squad.AssignedVehicle.HasValue,
 			VehicleLabel = vehicleLabel,
 			ResolveCallsign = ResolveUnitCallsign,
@@ -841,8 +755,6 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 			VehicleId vehicleId = _squad.AssignedVehicle.Value;
 			parts.VehicleButton.onClick.AddListener(() => m_System.Selection.SelectVehicle(vehicleId));
 		}
-
-		parts.CollapseButton.onClick.AddListener(() => ToggleCollapse(squadId));
 
 		for (int i = 0; i < parts.Rows.Count; i++)
 		{
@@ -1132,15 +1044,6 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		return SquadSelectionMode.Replace;
 	}
 
-	private void ToggleCollapse(SquadId _squadId)
-	{
-		bool collapsed = m_Collapsed.TryGetValue(_squadId, out bool state) && state;
-		m_Collapsed[_squadId] = !collapsed;
-		SyncCards(new[] { _squadId });
-		UpdateCardVisuals();
-		EnsureSelectionVisible();
-	}
-
 	private void HandleHotkeys()
 	{
 		Keyboard keyboard = Keyboard.current;
@@ -1268,9 +1171,6 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 				continue;
 
 			if (squad.Lifecycle == SquadLifecycleState.Draft && squad.UnitCount == 0)
-				continue;
-
-			if (m_HideDestroyed && squad.Lifecycle == SquadLifecycleState.Wiped)
 				continue;
 
 			CreateSquadMarker(squad);
@@ -1695,48 +1595,6 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 		image.color = _color;
 		image.raycastTarget = true;
 		return gameObject;
-	}
-
-	private static Button CreateGhostButton(
-		Transform _parent,
-		string _label,
-		string _name,
-		float _width,
-		float _height,
-		Action _onClick)
-	{
-		GameObject gameObject = new GameObject(_name, typeof(RectTransform));
-		gameObject.transform.SetParent(_parent, false);
-		Image image = gameObject.AddComponent<Image>();
-		InventorySlotUiUtility.EnsureImageCanRenderSolidColor(image);
-		image.color = new Color(0f, 0f, 0f, 0f);
-		image.raycastTarget = true;
-		SetLayout(gameObject, _width, _height, false, false);
-
-		Button button = gameObject.AddComponent<Button>();
-		button.targetGraphic = image;
-		ApplyFlatButtonTint(button);
-
-		if (_onClick != null)
-			button.onClick.AddListener(() => _onClick());
-
-		TMP_Text text = CreateTextStretch(
-			gameObject.transform,
-			_label,
-			10f,
-			TextAlignmentOptions.Midline,
-			InventoryUiTheme.PrimaryText);
-		if (text != null)
-		{
-			Outline outline = text.gameObject.GetComponent<Outline>();
-			if (outline == null)
-				outline = text.gameObject.AddComponent<Outline>();
-			outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
-			outline.effectDistance = new Vector2(1f, -1f);
-			outline.useGraphicAlpha = true;
-		}
-
-		return button;
 	}
 
 	private static void ApplyFlatButtonTint(Button _button)

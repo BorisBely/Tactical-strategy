@@ -402,7 +402,14 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		Assert.That(roster, Is.Not.Null);
 		Assert.That(capture, Is.Not.Null);
 		Assert.That(saveIndicator, Is.Not.Null);
-		Assert.That(saveIndicator.SaveButton, Is.Not.Null);
+		Transform saveCanvas = saveIndicator.transform.Find("CampSaveIndicatorCanvas");
+		Assert.That(saveCanvas, Is.Not.Null);
+		Assert.That(saveCanvas.GetComponentsInChildren<Button>(true).Length, Is.EqualTo(0));
+		RectTransform indicatorRect = saveCanvas.Find("Indicator") as RectTransform;
+		Assert.That(indicatorRect, Is.Not.Null);
+		Assert.That(indicatorRect.anchorMin.y, Is.LessThan(0.1f));
+		Assert.That(indicatorRect.anchorMax.y, Is.LessThan(0.15f));
+		Assert.That((indicatorRect.anchorMin.x + indicatorRect.anchorMax.x) * 0.5f, Is.EqualTo(0.5f).Within(0.001f));
 		Assert.That(selection, Is.Not.Null);
 		Assert.That(inventoryBindings, Is.Not.Null);
 		Assert.That(availableLibrary, Is.Not.Null);
@@ -436,8 +443,7 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		Assert.That(string.IsNullOrWhiteSpace(unsavedUnit.loadout.mainHand.definitionId), Is.False);
 		Assert.That(unsavedUnit.loadout.bagItems.Exists(_item => _item != null && _item.itemInstanceId == mainHandId), Is.False);
 
-		Assert.That(saveIndicator.SaveButton.interactable, Is.True);
-		saveIndicator.SaveButton.onClick.Invoke();
+		Assert.That(saveIndicator.SaveNow(), Is.True);
 		yield return null;
 		Assert.That(capture.IsDirty, Is.False);
 		Assert.That(saveIndicator.StatusText, Is.EqualTo("Сохранено"));
@@ -599,8 +605,6 @@ public sealed class BaseCampLegacyIntegrationPlayModeTests
 		menu.ToggleMenuPause();
 		yield return null;
 		menu.NewGameButton.onClick.Invoke();
-		Assert.That(menu.SlotRowCount, Is.EqualTo(3));
-		menu.GetSlotSelectButton(0).onClick.Invoke();
 		Assert.That(menu.IsConfirmOpen, Is.True);
 		menu.ConfirmAcceptButton.onClick.Invoke();
 

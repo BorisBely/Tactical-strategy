@@ -1270,6 +1270,18 @@
       "value": "New slot"
     },
     {
+      "key": "pause.save.title",
+      "value": "Save Game"
+    },
+    {
+      "key": "pause.save.subtitle",
+      "value": "Choose a new slot or a slot to overwrite."
+    },
+    {
+      "key": "pause.save.new_slot_detail",
+      "value": "New slot — save the current game"
+    },
+    {
       "key": "pause.slot.current_marker",
       "value": "current slot"
     },
@@ -1306,8 +1318,16 @@
       "value": "Saved"
     },
     {
+      "key": "pause.status.saved_to_format",
+      "value": "Saved: \"{0}\""
+    },
+    {
       "key": "pause.status.save_failed",
       "value": "Failed to save"
+    },
+    {
+      "key": "pause.status.save_failed_format",
+      "value": "Failed to save: {0}"
     },
     {
       "key": "pause.status.load_failed",
@@ -1384,6 +1404,10 @@
     {
       "key": "pause.confirm.overwrite.accept",
       "value": "Overwrite"
+    },
+    {
+      "key": "pause.confirm.save_overwrite.body_format",
+      "value": "Slot \"{0}\" will be replaced with the current save. The previous slot data will be kept as a backup."
     },
     {
       "key": "pause.confirm.delete.title",

@@ -512,7 +512,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator Board_UnitDragFromSquadToMissionColumn_DoesNotCreateSquad()
+	public IEnumerator Board_UnitDragFromSquad_ToMissionFreeArea_CreatesNewSquadWithoutHighlight()
 	{
 		MissionPrepSquadBoardController board =
 			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
@@ -544,13 +544,16 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 			SquadOperationRequest.CreateSquad(units)).IsSuccess, Is.True);
 		yield return null;
 
-		SquadId squadId = system.Repository.GetSquadAt(0).Id;
-		Assert.That(board.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
+		SquadId sourceSquadId = system.Repository.GetSquadAt(0).Id;
+		Assert.That(board.TryGetCardRoot(sourceSquadId, out RectTransform cardRoot), Is.True);
 
 		SquadBoardUnitDrag source = cardRoot.GetComponentInChildren<SquadBoardUnitDrag>(true);
 		Assert.That(source, Is.Not.Null);
+		UnitId draggedUnitId = source.UnitId;
 		MissionPrepSquadBoardDropZone missionZone = board.MissionColumnDropZone;
 		Assert.That(missionZone, Is.Not.Null);
+		RectTransform createCard = FindChildByName(board.transform, "CreateSquadCard") as RectTransform;
+		Assert.That(createCard, Is.Not.Null);
 
 		PointerEventData data = new PointerEventData(EventSystem.current)
 		{
@@ -559,17 +562,25 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 			position = ScreenPoint(source.transform as RectTransform)
 		};
 		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.beginDragHandler);
+		Assert.That(SquadBoardDragContext.IsTargetAllowed(missionZone), Is.True);
+		Assert.That(missionZone.transform.Find("SquadCompatibleHighlightOverlay"), Is.Null);
+		Assert.That(missionZone.transform.Find("SquadDropHighlightOverlay"), Is.Null);
+
+		Vector2 freePoint = FreeAreaPointBelowCreateCard(missionZone, createCard);
+		AssertRaycastHitsDropZone(freePoint, missionZone);
+
 		data.dragging = true;
-		data.position = ScreenPoint(missionZone.transform as RectTransform);
-		ExecuteEvents.Execute(missionZone.gameObject, data, ExecuteEvents.pointerEnterHandler);
-		ExecuteEvents.Execute(missionZone.gameObject, data, ExecuteEvents.dropHandler);
+		data.position = freePoint;
+		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.dragHandler);
 		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.endDragHandler);
 		yield return null;
 
-		SquadDefinition squad = system.Repository.GetSquad(squadId);
-		Assert.That(squad, Is.Not.Null);
-		Assert.That(squad.UnitCount, Is.EqualTo(2));
-		Assert.That(system.Repository.Count, Is.EqualTo(1));
+		Assert.That(system.Repository.TryGetMembership(draggedUnitId, out SquadMembership membership), Is.True);
+		Assert.That(membership.SquadId, Is.Not.EqualTo(sourceSquadId));
+		Assert.That(system.Repository.GetSquad(membership.SquadId).UnitCount, Is.EqualTo(1));
+		Assert.That(system.Repository.GetSquad(sourceSquadId).UnitCount, Is.EqualTo(1));
+		Assert.That(system.MissionRoster.ContainsUnit(draggedUnitId), Is.True);
+		Assert.That(missionZone.transform.Find("SquadCompatibleHighlightOverlay"), Is.Null);
 		SquadDragHintController.Hide();
 	}
 
@@ -1694,6 +1705,56 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		SquadDragHintController.Hide();
 	}
 
+	private static Vector2 FreeAreaPointBelowCreateCard(
+		MissionPrepSquadBoardDropZone _zone,
+		RectTransform _createCard)
+	{
+		RectTransform viewport = _zone != null ? _zone.transform as RectTransform : null;
+		Assert.That(viewport, Is.Not.Null);
+		Assert.That(_createCard, Is.Not.Null);
+
+		Canvas.ForceUpdateCanvases();
+		var viewportCorners = new Vector3[4];
+		var cardCorners = new Vector3[4];
+		viewport.GetWorldCorners(viewportCorners);
+		_createCard.GetWorldCorners(cardCorners);
+		Canvas canvas = viewport.GetComponentInParent<Canvas>();
+		Camera camera = canvas != null ? canvas.worldCamera : null;
+		Vector2 viewportBottomCenter = RectTransformUtility.WorldToScreenPoint(
+			camera,
+			(viewportCorners[0] + viewportCorners[3]) * 0.5f);
+		Vector2 cardBottomCenter = RectTransformUtility.WorldToScreenPoint(
+			camera,
+			(cardCorners[0] + cardCorners[3]) * 0.5f);
+		Assert.That(cardBottomCenter.y, Is.GreaterThan(viewportBottomCenter.y + 8f));
+		return new Vector2(
+			Mathf.Lerp(cardBottomCenter.x, viewportBottomCenter.x, 0.5f),
+			Mathf.Lerp(cardBottomCenter.y, viewportBottomCenter.y, 0.5f));
+	}
+
+	private static void AssertRaycastHitsDropZone(
+		Vector2 _screenPoint,
+		MissionPrepSquadBoardDropZone _expectedZone)
+	{
+		Assert.That(EventSystem.current, Is.Not.Null);
+		var data = new PointerEventData(EventSystem.current) { position = _screenPoint };
+		var results = new List<RaycastResult>(16);
+		EventSystem.current.RaycastAll(data, results);
+		MissionPrepSquadBoardDropZone hitZone = null;
+		for (int i = 0; i < results.Count; i++)
+		{
+			GameObject hit = results[i].gameObject;
+			if (hit == null)
+				continue;
+			hitZone = hit.GetComponentInParent<MissionPrepSquadBoardDropZone>();
+			if (hitZone != null)
+				break;
+		}
+
+		Assert.That(hitZone, Is.SameAs(_expectedZone),
+			"Point below CreateSquadCard must raycast to the mission column drop zone.");
+	}
+
 	private static Vector2 ScreenPoint(RectTransform _rect)
 	{
 		if (_rect == null)
@@ -1848,6 +1909,57 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 	}
 
 	[UnityTest]
+	public IEnumerator ReserveCellDropToMissionFreeArea_CreatesSquad_WithoutHighlight()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 60 && spawner.UnitCells.Count == 0; i++)
+			yield return null;
+
+		MissionPrepUnitCellView cell = spawner.UnitCells[0];
+		Assert.That(cell, Is.Not.Null);
+		Assert.That(cell.BoundUnitRoot, Is.Not.Null);
+		UnitId unitId = UnitPersistentId.EnsureFor(cell.BoundUnitRoot);
+		MissionPrepSquadBoardDropZone missionZone = board.MissionColumnDropZone;
+		Assert.That(missionZone, Is.Not.Null);
+		RectTransform createCard = FindChildByName(board.transform, "CreateSquadCard") as RectTransform;
+		Assert.That(createCard, Is.Not.Null);
+
+		PointerEventData data = BeginCellDrag(cell);
+		Assert.That(SquadBoardDragContext.IsTargetAllowed(missionZone), Is.True);
+		Assert.That(missionZone.transform.Find("SquadCompatibleHighlightOverlay"), Is.Null);
+		Assert.That(missionZone.transform.Find("SquadDropHighlightOverlay"), Is.Null);
+
+		Vector2 freePoint = FreeAreaPointBelowCreateCard(missionZone, createCard);
+		AssertRaycastHitsDropZone(freePoint, missionZone);
+
+		data.position = freePoint;
+		ExecuteEvents.Execute(data.pointerDrag, data, ExecuteEvents.dragHandler);
+		ExecuteEvents.Execute(data.pointerDrag, data, ExecuteEvents.endDragHandler);
+		yield return null;
+
+		SquadSystem system = SquadSystem.Instance;
+		Assert.That(system.Repository.Count, Is.EqualTo(1));
+		Assert.That(system.Repository.TryGetMembership(unitId, out SquadMembership membership), Is.True);
+		Assert.That(system.Repository.GetSquad(membership.SquadId).UnitCount, Is.EqualTo(1));
+		Assert.That(system.MissionRoster.ContainsUnit(unitId), Is.True);
+		Assert.That(cell.gameObject.activeSelf, Is.False);
+		Assert.That(missionZone.transform.Find("SquadCompatibleHighlightOverlay"), Is.Null);
+		Assert.That(missionZone.transform.Find("SquadDropHighlightOverlay"), Is.Null);
+		SquadDragHintController.Hide();
+	}
+
+	[UnityTest]
 	public IEnumerator VehicleDropToMissionColumn_CreatesEmptySquadWithVehicle()
 	{
 		MissionPrepSquadBoardController board =
@@ -1903,6 +2015,63 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 	}
 
 	[UnityTest]
+	public IEnumerator VehicleCellDropToMissionFreeArea_CreatesEmptySquad_WithoutHighlight()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 120 && spawner.VehicleCells.Count == 0; i++)
+			yield return null;
+
+		MissionPrepUnitCellView vehicleCell = spawner.VehicleCells[0];
+		Assert.That(vehicleCell, Is.Not.Null);
+		Assert.That(vehicleCell.BoundVehicle, Is.Not.Null);
+		VehicleId vehicleId = VehiclePersistentId.EnsureFor(vehicleCell.BoundVehicle.gameObject);
+		Assert.That(vehicleId.IsEmpty, Is.False);
+
+		MissionPrepSquadBoardDropZone missionZone = board.MissionColumnDropZone;
+		Assert.That(missionZone, Is.Not.Null);
+		RectTransform createCard = FindChildByName(board.transform, "CreateSquadCard") as RectTransform;
+		Assert.That(createCard, Is.Not.Null);
+
+		PointerEventData data = BeginCellDrag(vehicleCell);
+		Assert.That(SquadBoardDragContext.IsTargetAllowed(missionZone), Is.True);
+		Assert.That(missionZone.transform.Find("SquadCompatibleHighlightOverlay"), Is.Null);
+		Assert.That(missionZone.transform.Find("SquadDropHighlightOverlay"), Is.Null);
+
+		Vector2 freePoint = FreeAreaPointBelowCreateCard(missionZone, createCard);
+		AssertRaycastHitsDropZone(freePoint, missionZone);
+
+		data.position = freePoint;
+		ExecuteEvents.Execute(data.pointerDrag, data, ExecuteEvents.dragHandler);
+		ExecuteEvents.Execute(data.pointerDrag, data, ExecuteEvents.endDragHandler);
+		yield return null;
+
+		SquadSystem system = SquadSystem.Instance;
+		Assert.That(system.Repository.Count, Is.EqualTo(1));
+		SquadDefinition squad = system.Repository.GetSquadAt(0);
+		Assert.That(squad, Is.Not.Null);
+		Assert.That(squad.UnitCount, Is.EqualTo(0));
+		Assert.That(squad.AssignedVehicle, Is.EqualTo(vehicleId));
+		Assert.That(system.MissionRoster.ContainsVehicle(vehicleId), Is.True);
+		Assert.That(vehicleCell.gameObject.activeSelf, Is.False);
+		Assert.That(board.TryGetCardRoot(squad.Id, out RectTransform cardRoot), Is.True);
+		Assert.That(FindChildByName(cardRoot, "SquadVehicleRow"), Is.Not.Null);
+		Assert.That(missionZone.transform.Find("SquadCompatibleHighlightOverlay"), Is.Null);
+		Assert.That(missionZone.transform.Find("SquadDropHighlightOverlay"), Is.Null);
+		SquadDragHintController.Hide();
+	}
+
+	[UnityTest]
 	public IEnumerator LegacyRosterZones_AreRemoved()
 	{
 		MissionPrepSquadBoardController board =
@@ -1922,7 +2091,7 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator BoardUnitDropToMissionColumn_FromSquad_DoesNotCreateSquad()
+	public IEnumerator BoardUnitDropToMissionColumn_FromSquad_CreatesNewSquad()
 	{
 		MissionPrepSquadBoardController board =
 			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
@@ -1982,10 +2151,11 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		ExecuteEvents.Execute(target.gameObject, data, ExecuteEvents.dropHandler);
 		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.endDragHandler);
 
-		Assert.That(system.Repository.Count, Is.EqualTo(1));
-		Assert.That(system.Repository.GetSquad(sourceSquadId).UnitCount, Is.EqualTo(1));
 		Assert.That(system.Repository.TryGetMembership(unitId, out SquadMembership membership), Is.True);
-		Assert.That(membership.SquadId, Is.EqualTo(sourceSquadId));
+		Assert.That(membership.SquadId, Is.Not.EqualTo(sourceSquadId));
+		Assert.That(system.Repository.GetSquad(membership.SquadId).UnitCount, Is.EqualTo(1));
+		SquadDefinition sourceSquad = system.Repository.GetSquad(sourceSquadId);
+		Assert.That(sourceSquad == null || sourceSquad.UnitCount == 0, Is.True);
 		Assert.That(system.MissionRoster.ContainsUnit(unitId), Is.True);
 	}
 

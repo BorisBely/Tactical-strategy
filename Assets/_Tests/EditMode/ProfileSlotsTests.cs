@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 public sealed class ProfileSlotsTests
 {
@@ -200,6 +202,115 @@ public sealed class ProfileSlotsTests
 		Assert.That(overwrite.Success, Is.True, overwrite.Message);
 		Assert.That(service.ActiveProfile.profileId, Is.EqualTo("slot_a"));
 		Assert.That(service.ActiveProfile.meta.displayName, Is.EqualTo("Alpha"));
+	}
+
+	[Test]
+	public void GameProfileService_SaveActiveProfileToSlot_CopiesIntoNewAndOverwritesExistingWithBackup()
+	{
+		GameProfileService service = CreateService();
+		Assert.That(service.CreateNewGame("slot_a", "Alpha").Success, Is.True);
+		Assert.That(service.ActiveProfile.units.Count, Is.GreaterThan(0));
+		service.ActiveProfile.units[0].callsign = "Original";
+		Assert.That(service.SaveNow(), Is.True);
+
+		service.ActiveProfile.units[0].callsign = "CopyOne";
+		Assert.That(service.SaveActiveProfileToSlot(null, "Campaign Copy", out string newError), Is.True, newError);
+		string newSlotId = service.ActiveProfile.profileId;
+		Assert.That(newSlotId, Is.Not.EqualTo("slot_a"));
+		Assert.That(service.ActiveProfile.meta.displayName, Is.EqualTo("Campaign Copy"));
+		Assert.That(service.Storage.LoadActiveProfileId(), Is.EqualTo(newSlotId));
+		ProfileLoadResult newSlot = service.Storage.Load(newSlotId);
+		Assert.That(newSlot.Success, Is.True, newSlot.Error);
+		Assert.That(newSlot.Profile.units[0].callsign, Is.EqualTo("CopyOne"));
+		ProfileLoadResult sourceSlot = service.Storage.Load("slot_a");
+		Assert.That(sourceSlot.Success, Is.True, sourceSlot.Error);
+		Assert.That(sourceSlot.Profile.units[0].callsign, Is.EqualTo("Original"));
+
+		service.ActiveProfile.units[0].callsign = "CopyTwo";
+		Assert.That(service.SaveActiveProfileToSlot("slot_a", "Alpha", out string overwriteError), Is.True, overwriteError);
+		Assert.That(service.ActiveProfile.profileId, Is.EqualTo("slot_a"));
+		Assert.That(service.ActiveProfile.meta.displayName, Is.EqualTo("Alpha"));
+		Assert.That(service.Storage.LoadActiveProfileId(), Is.EqualTo("slot_a"));
+		Assert.That(service.Storage.HasBackup("slot_a"), Is.True);
+		ProfileLoadResult overwritten = service.Storage.Load("slot_a");
+		Assert.That(overwritten.Success, Is.True, overwritten.Error);
+		Assert.That(overwritten.Profile.units[0].callsign, Is.EqualTo("CopyTwo"));
+		ProfileLoadResult previousNewSlot = service.Storage.Load(newSlotId);
+		Assert.That(previousNewSlot.Success, Is.True, previousNewSlot.Error);
+		Assert.That(previousNewSlot.Profile.units[0].callsign, Is.EqualTo("CopyOne"));
+	}
+
+	[Test]
+	public void GameProfileService_SaveActiveProfileToSlot_HasNoSlotLimit_AndFailedSaveKeepsActiveSlot()
+	{
+		GameProfileService service = CreateService();
+		Assert.That(service.CreateNewGame("slot_a", "Alpha").Success, Is.True);
+		Assert.That(service.SaveNow(), Is.True);
+
+		const int extraSlots = 12;
+		for (int i = 1; i <= extraSlots; i++)
+		{
+			service.ActiveProfile.units[0].callsign = $"Copy{i}";
+			Assert.That(service.SaveActiveProfileToSlot(null, $"Campaign {i}", out string error), Is.True, error);
+		}
+
+		List<ProfileSlotInfo> slots = service.Storage.ListSlots();
+		Assert.That(slots.Count, Is.EqualTo(extraSlots + 1));
+		string activeId = service.ActiveProfile.profileId;
+		Assert.That(service.ActiveProfile.meta.displayName, Is.EqualTo($"Campaign {extraSlots}"));
+		ProfileLoadResult last = service.Storage.Load(activeId);
+		Assert.That(last.Success, Is.True, last.Error);
+		Assert.That(last.Profile.units[0].callsign, Is.EqualTo($"Copy{extraSlots}"));
+
+		File.WriteAllText(Path.Combine(m_TempRoot, "blocked_target"), "not a directory", new UTF8Encoding(false));
+		LogAssert.Expect(LogType.Error, new Regex("ProfileFileStorage: failed to save profile"));
+		ProfileSaveData beforeFailure = service.ActiveProfile;
+		Assert.That(service.SaveActiveProfileToSlot("blocked_target", "Broken", out string failureError), Is.False);
+		Assert.That(failureError, Is.Not.Empty);
+		Assert.That(service.ActiveProfile, Is.SameAs(beforeFailure));
+		Assert.That(service.ActiveProfile.profileId, Is.EqualTo(activeId));
+		Assert.That(service.Storage.LoadActiveProfileId(), Is.EqualTo(activeId));
+	}
+
+	[Test]
+	public void PauseMenuSessionActions_TrySaveToSlot_NewAndExistingTargets()
+	{
+		GameProfileService service = CreateService();
+		Assert.That(service.CreateNewGame("slot_a", "Alpha").Success, Is.True);
+		Assert.That(service.SaveNow(), Is.True);
+
+		GameObject captureObject = new GameObject("PauseMenuCaptureSaveAsTest");
+		m_Created.Add(captureObject);
+		CampProfileCaptureService capture = captureObject.AddComponent<CampProfileCaptureService>();
+		capture.Configure(service, null, m_Catalog, 0.75f);
+		var actions = new PauseMenuSessionActions();
+
+		service.ActiveProfile.units[0].callsign = "SessionNew";
+		PauseMenuOperationResult newSlot = actions.TrySaveToSlot(service, capture, null);
+		Assert.That(newSlot.Success, Is.True, newSlot.Message);
+		Assert.That(capture.IsDirty, Is.False);
+		string firstNewId = service.ActiveProfile.profileId;
+		Assert.That(firstNewId, Is.Not.EqualTo("slot_a"));
+		Assert.That(newSlot.Message, Does.Contain(service.ActiveProfile.meta.displayName));
+
+		service.ActiveProfile.units[0].callsign = "SessionOverwrite";
+		PauseMenuOperationResult overwrite = actions.TrySaveToSlot(service, capture, new ProfileSlotInfo
+		{
+			ProfileId = "slot_a",
+			DisplayName = "Alpha"
+		});
+		Assert.That(overwrite.Success, Is.True, overwrite.Message);
+		Assert.That(service.ActiveProfile.profileId, Is.EqualTo("slot_a"));
+		Assert.That(service.Storage.HasBackup("slot_a"), Is.True);
+		ProfileLoadResult copied = service.Storage.Load(firstNewId);
+		Assert.That(copied.Success, Is.True, copied.Error);
+		Assert.That(copied.Profile.units[0].callsign, Is.EqualTo("SessionNew"));
+
+		ProfileRecoveryState.SetLoadInfo(true, "blocked-for-test");
+		PauseMenuOperationResult blocked = actions.TrySaveToSlot(service, capture, null);
+		Assert.That(blocked.Success, Is.False);
+		Assert.That(service.ActiveProfile.profileId, Is.EqualTo("slot_a"));
+		ProfileRecoveryState.Reset();
 	}
 
 	private GameProfileService CreateService()

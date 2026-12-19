@@ -348,7 +348,6 @@ public sealed partial class PauseMenuController
 		string _title,
 		string _detail,
 		Action _onSelect,
-		bool _showDelete,
 		Action _onDelete,
 		bool _deleteInteractable)
 	{
@@ -397,7 +396,7 @@ public sealed partial class PauseMenuController
 		detailLayout.flexibleWidth = 1f;
 
 		Button deleteButton = null;
-		if (_showDelete)
+		if (_onDelete != null)
 		{
 			deleteButton = CreateButton("SlotDeleteButton", row.transform, _onDelete, out TextMeshProUGUI deleteLabel);
 			deleteButton.GetComponent<Image>().color = new Color(0.34f, 0.13f, 0.12f, 0.96f);
@@ -504,7 +503,7 @@ public sealed partial class PauseMenuController
 		if (m_MainBody != null)
 			m_MainBody.SetActive(_view == PauseMenuView.Main);
 		if (m_SlotsBody != null)
-			m_SlotsBody.SetActive(_view == PauseMenuView.LoadSlots || _view == PauseMenuView.NewGameSlots);
+			m_SlotsBody.SetActive(_view == PauseMenuView.LoadSlots || _view == PauseMenuView.SaveSlots);
 		if (m_SettingsBody != null)
 			m_SettingsBody.SetActive(_view == PauseMenuView.Settings);
 	}
@@ -524,7 +523,7 @@ public sealed partial class PauseMenuController
 	{
 		HideConfirm();
 		m_SlotPickerMode = _mode;
-		m_ActiveView = _mode == PauseMenuSlotPickerMode.Load ? PauseMenuView.LoadSlots : PauseMenuView.NewGameSlots;
+		m_ActiveView = _mode == PauseMenuSlotPickerMode.Load ? PauseMenuView.LoadSlots : PauseMenuView.SaveSlots;
 		m_SlotsStatusOverride = null;
 		m_SlotsStatusError = false;
 		ApplyViewVisibility(m_ActiveView);
@@ -618,21 +617,20 @@ public sealed partial class PauseMenuController
 		{
 			m_SlotsSubtitleText.text = m_SlotPickerMode == PauseMenuSlotPickerMode.Load
 				? LocalizationManager.Get("pause.load.subtitle", "Выберите слот для загрузки.")
-				: LocalizationManager.Get("pause.new.subtitle", "Выберите новый слот или слот для перезаписи.");
+				: LocalizationManager.Get("pause.save.subtitle", "Выберите новый слот или слот для перезаписи.");
 		}
 
 		m_VisibleSlots.Clear();
 		List<ProfileSlotInfo> slots = m_SessionActions.ListSlots(m_ProfileService);
 		string activeId = GetActiveProfileId();
 
-		if (m_SlotPickerMode == PauseMenuSlotPickerMode.NewGame)
+		if (m_SlotPickerMode == PauseMenuSlotPickerMode.Save)
 		{
 			string newSlotName = m_SessionActions.BuildNewSlotName(m_ProfileService);
 			AddSlotRow(
 				newSlotName,
-				LocalizationManager.Get("pause.new.new_slot", "Новый слот"),
-				RequestNewGameSlot,
-				false,
+				LocalizationManager.Get("pause.save.new_slot_detail", "Новый слот — сохранить текущую игру"),
+				RequestSaveNewSlot,
 				null,
 				false);
 		}
@@ -659,7 +657,6 @@ public sealed partial class PauseMenuController
 					slot.DisplayName,
 					detail,
 					() => RequestLoadSlot(captured),
-					!isCurrent,
 					() => RequestDeleteSlot(captured),
 					!isCurrent);
 			}
@@ -668,8 +665,7 @@ public sealed partial class PauseMenuController
 				AddSlotRow(
 					slot.DisplayName,
 					detail,
-					() => RequestOverwriteSlot(captured),
-					false,
+					() => RequestSaveSlot(captured),
 					null,
 					false);
 			}
@@ -740,7 +736,7 @@ public sealed partial class PauseMenuController
 	#region Text Refresh
 	private void HandleLanguageChanged()
 	{
-		bool slotsOpen = m_ActiveView == PauseMenuView.LoadSlots || m_ActiveView == PauseMenuView.NewGameSlots;
+		bool slotsOpen = m_ActiveView == PauseMenuView.LoadSlots || m_ActiveView == PauseMenuView.SaveSlots;
 		RefreshTexts();
 		if (slotsOpen)
 			RefreshSlotRows(null, false);
@@ -773,8 +769,8 @@ public sealed partial class PauseMenuController
 			case PauseMenuView.LoadSlots:
 				m_TitleText.text = LocalizationManager.Get("pause.load.title", "Загрузить сохранение");
 				break;
-			case PauseMenuView.NewGameSlots:
-				m_TitleText.text = LocalizationManager.Get("pause.new.title", "Новая игра");
+			case PauseMenuView.SaveSlots:
+				m_TitleText.text = LocalizationManager.Get("pause.save.title", "Сохранить игру");
 				break;
 			case PauseMenuView.Settings:
 				m_TitleText.text = LocalizationManager.Get("pause.settings.title", "Настройки");
@@ -784,11 +780,11 @@ public sealed partial class PauseMenuController
 				break;
 		}
 
-		if (m_SlotsSubtitleText != null && (m_ActiveView == PauseMenuView.LoadSlots || m_ActiveView == PauseMenuView.NewGameSlots))
+		if (m_SlotsSubtitleText != null && (m_ActiveView == PauseMenuView.LoadSlots || m_ActiveView == PauseMenuView.SaveSlots))
 		{
 			m_SlotsSubtitleText.text = m_SlotPickerMode == PauseMenuSlotPickerMode.Load
 				? LocalizationManager.Get("pause.load.subtitle", "Выберите слот для загрузки.")
-				: LocalizationManager.Get("pause.new.subtitle", "Выберите новый слот или слот для перезаписи.");
+				: LocalizationManager.Get("pause.save.subtitle", "Выберите новый слот или слот для перезаписи.");
 		}
 
 		if (m_ConfirmTitleText != null && m_ConfirmOpen)

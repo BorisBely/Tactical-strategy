@@ -230,6 +230,60 @@ public sealed class GameProfileService : MonoBehaviour
 		return true;
 	}
 
+	public bool SaveActiveProfileToSlot(string _targetProfileId, string _displayName, out string _error)
+	{
+		_error = null;
+		if (m_ActiveProfile == null)
+		{
+			_error = "No active profile.";
+			return false;
+		}
+
+		if (ProfileRecoveryState.IsSaveBlocked)
+		{
+			_error = ProfileRecoveryState.BlockReason ?? "Сохранение профиля заблокировано.";
+			ProfileSaveFailed?.Invoke(_error);
+			return false;
+		}
+
+		EnsureStorage();
+		string targetId = string.IsNullOrWhiteSpace(_targetProfileId)
+			? CreateUniqueProfileId()
+			: _targetProfileId.Trim();
+		string displayName = string.IsNullOrWhiteSpace(_displayName)
+			? CreateFallbackDisplayName(targetId)
+			: _displayName.Trim();
+
+		ProfileSaveData copy = ProfileSaveDataCopy.CloneForSlot(m_ActiveProfile, targetId, displayName);
+		if (copy == null)
+		{
+			_error = "Failed to copy the active profile.";
+			ProfileSaveFailed?.Invoke(_error);
+			return false;
+		}
+
+		if (!m_Storage.Save(copy))
+		{
+			_error = "Failed to write profile to disk.";
+			ProfileSaveFailed?.Invoke(_error);
+			return false;
+		}
+
+		if (!m_Storage.SaveActiveProfileId(targetId))
+		{
+			_error = "Failed to persist active profile id.";
+			ProfileSaveFailed?.Invoke(_error);
+			return false;
+		}
+
+		m_ActiveProfile = copy;
+		m_Dirty = false;
+		ProfileRecoveryState.Reset();
+		ProfileRecoveryState.ValidateProfile(m_ActiveProfile, m_Catalog);
+		ProfileSaved?.Invoke(m_ActiveProfile);
+		return true;
+	}
+
 	public void MarkDirty()
 	{
 		if (ProfileRecoveryState.IsSaveBlocked)
@@ -251,6 +305,23 @@ public sealed class GameProfileService : MonoBehaviour
 
 		m_Storage = new ProfileFileStorage(
 			Path.Combine(Application.persistentDataPath, m_ProfilesFolderName));
+	}
+
+	private string CreateUniqueProfileId()
+	{
+		for (int attempt = 0; attempt < 64; attempt++)
+		{
+			string candidate = Guid.NewGuid().ToString("N");
+			if (!m_Storage.HasProfile(candidate))
+				return candidate;
+		}
+
+		return Guid.NewGuid().ToString("N");
+	}
+
+	private static string CreateFallbackDisplayName(string _profileId)
+	{
+		return string.IsNullOrWhiteSpace(_profileId) ? "Saved game" : _profileId;
 	}
 	#endregion
 }

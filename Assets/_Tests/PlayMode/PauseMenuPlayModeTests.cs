@@ -166,8 +166,16 @@ public sealed class PauseMenuPlayModeTests
 		yield return null;
 
 		m_Menu.SaveButton.onClick.Invoke();
+		Assert.That(m_Menu.TitleText.text, Is.EqualTo(LocalizationManager.Get("pause.save.title", "Сохранить игру")));
+		Assert.That(m_Menu.SlotRowCount, Is.EqualTo(2));
+		int alphaRow = FindSlotRow(m_Menu, "Alpha");
+		Assert.That(alphaRow, Is.GreaterThanOrEqualTo(0));
+		m_Menu.GetSlotSelectButton(alphaRow).onClick.Invoke();
+		yield return null;
 		Assert.That(m_Menu.StatusText.text, Is.EqualTo(LocalizationManager.Get("pause.status.saved", "Сохранено")));
+		Assert.That(m_Menu.TitleText.text, Is.EqualTo(LocalizationManager.Get("pause.title", "Пауза")));
 		Assert.That(PauseMenuController.IsPaused, Is.True);
+		Assert.That(m_Service.ActiveProfile.profileId, Is.EqualTo("slot_a"));
 		ProfileLoadResult saved = m_Service.Storage.Load("slot_a");
 		Assert.That(saved.Success, Is.True, saved.Error);
 		Assert.That(saved.Profile.meta.displayName, Is.EqualTo("Alpha Edited"));
@@ -181,6 +189,81 @@ public sealed class PauseMenuPlayModeTests
 		Assert.That(m_Menu.StatusText.text, Is.EqualTo(ProfileRecoveryState.BlockReason));
 		Assert.That(m_Menu.LoadButton.interactable, Is.True);
 		Assert.That(m_Menu.NewGameButton.interactable, Is.True);
+	}
+
+	[UnityTest]
+	public IEnumerator PauseMenu_SavePicker_NewSlotAndOverwriteOther_SwitchCurrentSlotAndKeepSource()
+	{
+		const string copiedCallsign = "SavedCopy_9137";
+		string sourceUnitId = m_Service.ActiveProfile.units[0].unitId;
+		m_Service.ActiveProfile.units[0].callsign = copiedCallsign;
+		m_Menu.ToggleMenuPause();
+		yield return null;
+
+		m_Menu.SaveButton.onClick.Invoke();
+		Assert.That(m_Menu.TitleText.text, Is.EqualTo(LocalizationManager.Get("pause.save.title", "Сохранить игру")));
+		Assert.That(m_Menu.SlotRowCount, Is.EqualTo(2));
+		string newSlotName = new PauseMenuSessionActions().BuildNewSlotName(m_Service);
+		int newRow = FindSlotRow(m_Menu, newSlotName);
+		Assert.That(newRow, Is.GreaterThanOrEqualTo(0));
+		m_Menu.GetSlotSelectButton(newRow).onClick.Invoke();
+
+		Assert.That(m_Menu.IsConfirmOpen, Is.False);
+		Assert.That(m_Menu.TitleText.text, Is.EqualTo(LocalizationManager.Get("pause.title", "Пауза")));
+		Assert.That(m_Menu.StatusText.text, Does.Contain(LocalizationManager.Get("pause.status.saved", "Сохранено")));
+		Assert.That(PauseMenuController.IsPaused, Is.True);
+		Assert.That(m_ReloadCount, Is.EqualTo(0));
+		string newSlotId = m_Service.ActiveProfile.profileId;
+		Assert.That(newSlotId, Is.Not.EqualTo("slot_a"));
+		Assert.That(m_Service.Storage.LoadActiveProfileId(), Is.EqualTo(newSlotId));
+		Assert.That(m_Service.ActiveProfile.meta.displayName, Is.EqualTo(newSlotName));
+		ProfileLoadResult newSlotReload = m_Service.Storage.Load(newSlotId);
+		Assert.That(newSlotReload.Success, Is.True, newSlotReload.Error);
+		Assert.That(newSlotReload.Profile.meta.displayName, Is.EqualTo(newSlotName));
+		Assert.That(newSlotReload.Profile.units[0].callsign, Is.EqualTo(copiedCallsign));
+		ProfileLoadResult sourceAfterNewSlot = m_Service.Storage.Load("slot_a");
+		Assert.That(sourceAfterNewSlot.Success, Is.True, sourceAfterNewSlot.Error);
+		Assert.That(sourceAfterNewSlot.Profile.units[0].callsign, Is.Not.EqualTo(copiedCallsign));
+
+		const string resavedCallsign = "SavedCopy_Resave_9137";
+		m_Service.ActiveProfile.units[0].callsign = resavedCallsign;
+		m_Menu.SaveButton.onClick.Invoke();
+		Assert.That(m_Menu.SlotRowCount, Is.EqualTo(3));
+		int resaveRow = FindSlotRow(m_Menu, newSlotName);
+		Assert.That(resaveRow, Is.GreaterThanOrEqualTo(0));
+		m_Menu.GetSlotSelectButton(resaveRow).onClick.Invoke();
+		Assert.That(m_Menu.IsConfirmOpen, Is.False);
+		Assert.That(m_Menu.StatusText.text, Is.EqualTo(LocalizationManager.Get("pause.status.saved", "Сохранено")));
+		Assert.That(PauseMenuController.IsPaused, Is.True);
+		Assert.That(m_ReloadCount, Is.EqualTo(0));
+		Assert.That(m_Service.ActiveProfile.profileId, Is.EqualTo(newSlotId));
+		Assert.That(m_Service.Storage.LoadActiveProfileId(), Is.EqualTo(newSlotId));
+		Assert.That(m_Service.Storage.HasBackup(newSlotId), Is.True);
+		ProfileLoadResult newSlotResaved = m_Service.Storage.Load(newSlotId);
+		Assert.That(newSlotResaved.Success, Is.True, newSlotResaved.Error);
+		Assert.That(newSlotResaved.Profile.units[0].callsign, Is.EqualTo(resavedCallsign));
+
+		m_Menu.SaveButton.onClick.Invoke();
+		Assert.That(m_Menu.SlotRowCount, Is.EqualTo(3));
+		int alphaRow = FindSlotRow(m_Menu, "Alpha");
+		Assert.That(alphaRow, Is.GreaterThanOrEqualTo(0));
+		m_Menu.GetSlotSelectButton(alphaRow).onClick.Invoke();
+		Assert.That(m_Menu.IsConfirmOpen, Is.True);
+		m_Menu.ConfirmAcceptButton.onClick.Invoke();
+
+		Assert.That(PauseMenuController.IsPaused, Is.True);
+		Assert.That(m_ReloadCount, Is.EqualTo(0));
+		Assert.That(m_Service.ActiveProfile.profileId, Is.EqualTo("slot_a"));
+		Assert.That(m_Service.ActiveProfile.meta.displayName, Is.EqualTo("Alpha"));
+		Assert.That(m_Service.Storage.LoadActiveProfileId(), Is.EqualTo("slot_a"));
+		Assert.That(m_Service.Storage.HasBackup("slot_a"), Is.True);
+		ProfileLoadResult overwritten = m_Service.Storage.Load("slot_a");
+		Assert.That(overwritten.Success, Is.True, overwritten.Error);
+		Assert.That(overwritten.Profile.units[0].callsign, Is.EqualTo(resavedCallsign));
+		ProfileLoadResult newSlotAfterOverwrite = m_Service.Storage.Load(newSlotId);
+		Assert.That(newSlotAfterOverwrite.Success, Is.True, newSlotAfterOverwrite.Error);
+		Assert.That(newSlotAfterOverwrite.Profile.units[0].callsign, Is.EqualTo(resavedCallsign));
+		Assert.That(newSlotAfterOverwrite.Profile.units[0].unitId, Is.EqualTo(sourceUnitId));
 	}
 
 	[UnityTest]
@@ -240,8 +323,16 @@ public sealed class PauseMenuPlayModeTests
 		int betaRow = FindSlotRow(m_Menu, "Beta");
 		Assert.That(alphaRow, Is.GreaterThanOrEqualTo(0));
 		Assert.That(betaRow, Is.GreaterThanOrEqualTo(0));
-		Assert.That(m_Menu.GetSlotDeleteButton(alphaRow), Is.Null);
-		Assert.That(m_Menu.GetSlotDeleteButton(betaRow), Is.Not.Null);
+		Button alphaDelete = m_Menu.GetSlotDeleteButton(alphaRow);
+		Button betaDelete = m_Menu.GetSlotDeleteButton(betaRow);
+		Assert.That(alphaDelete, Is.Not.Null);
+		Assert.That(alphaDelete.interactable, Is.False);
+		Assert.That(alphaDelete.transform.GetSiblingIndex(),
+			Is.GreaterThan(m_Menu.GetSlotSelectButton(alphaRow).transform.GetSiblingIndex()));
+		Assert.That(betaDelete, Is.Not.Null);
+		Assert.That(betaDelete.interactable, Is.True);
+		Assert.That(betaDelete.transform.GetSiblingIndex(),
+			Is.GreaterThan(m_Menu.GetSlotSelectButton(betaRow).transform.GetSiblingIndex()));
 
 		m_Menu.GetSlotDeleteButton(betaRow).onClick.Invoke();
 		Assert.That(m_Menu.IsConfirmOpen, Is.True);
@@ -250,48 +341,56 @@ public sealed class PauseMenuPlayModeTests
 		Assert.That(m_Service.Storage.HasProfile("slot_b"), Is.False);
 		Assert.That(m_Service.ActiveProfile.profileId, Is.EqualTo("slot_a"));
 		Assert.That(m_Menu.SlotRowCount, Is.EqualTo(1));
+		Assert.That(m_Menu.GetSlotDeleteButton(FindSlotRow(m_Menu, "Alpha")), Is.Not.Null);
 		Assert.That(PauseMenuController.IsPaused, Is.True);
 		Assert.That(m_ReloadCount, Is.EqualTo(0));
 		Assert.That(m_Menu.SlotsStatusText.text, Is.EqualTo(LocalizationManager.Get("pause.status.slot_deleted", "Слот удалён")));
 	}
 
 	[UnityTest]
-	public IEnumerator PauseMenu_NewGame_CreatesNewSlot_AndOverwritesChosenSlotWithBackup()
+	public IEnumerator PauseMenu_NewGame_CreatesNewSlotsDirectlyWithoutSlotPicker()
 	{
 		m_Menu.ToggleMenuPause();
 		yield return null;
 		m_Menu.NewGameButton.onClick.Invoke();
-		Assert.That(m_Menu.TitleText.text, Is.EqualTo(LocalizationManager.Get("pause.new.title", "Новая игра")));
-		Assert.That(m_Menu.SlotRowCount, Is.EqualTo(2));
-
-		m_Menu.GetSlotSelectButton(0).onClick.Invoke();
 		Assert.That(m_Menu.IsConfirmOpen, Is.True);
+		Assert.That(m_Menu.TitleText.text, Is.EqualTo(LocalizationManager.Get("pause.title", "Пауза")));
 		m_Menu.ConfirmAcceptButton.onClick.Invoke();
 
 		Assert.That(m_ReloadCount, Is.EqualTo(1));
 		Assert.That(PauseMenuController.IsPaused, Is.False);
 		Assert.That(Time.timeScale, Is.EqualTo(1f));
-		string createdId = m_Service.ActiveProfile.profileId;
-		Assert.That(createdId, Is.Not.EqualTo("slot_a"));
-		Assert.That(createdId, Is.Not.Empty);
+		string firstCreatedId = m_Service.ActiveProfile.profileId;
+		string expectedFirstName = string.Format(
+			System.Globalization.CultureInfo.InvariantCulture,
+			LocalizationManager.Get("pause.slot.new_name_format", "Кампания {0}"),
+			1);
+		Assert.That(firstCreatedId, Is.Not.EqualTo("slot_a"));
+		Assert.That(firstCreatedId, Is.Not.Empty);
+		Assert.That(m_Service.ActiveProfile.meta.displayName, Is.EqualTo(expectedFirstName));
 		Assert.That(m_Service.ActiveProfile.units.Count, Is.EqualTo(24));
-		Assert.That(m_Service.Storage.HasProfile(createdId), Is.True);
+		Assert.That(m_Service.Storage.HasProfile(firstCreatedId), Is.True);
 		Assert.That(m_Service.Storage.HasProfile("slot_a"), Is.True);
 
 		m_Menu.ToggleMenuPause();
 		yield return null;
 		m_Menu.NewGameButton.onClick.Invoke();
-		int alphaRow = FindSlotRow(m_Menu, "Alpha");
-		Assert.That(alphaRow, Is.GreaterThanOrEqualTo(0));
-		m_Menu.GetSlotSelectButton(alphaRow).onClick.Invoke();
 		Assert.That(m_Menu.IsConfirmOpen, Is.True);
+		Assert.That(m_Menu.TitleText.text, Is.EqualTo(LocalizationManager.Get("pause.title", "Пауза")));
 		m_Menu.ConfirmAcceptButton.onClick.Invoke();
 
 		Assert.That(m_ReloadCount, Is.EqualTo(2));
 		Assert.That(PauseMenuController.IsPaused, Is.False);
-		Assert.That(m_Service.ActiveProfile.profileId, Is.EqualTo("slot_a"));
-		Assert.That(m_Service.ActiveProfile.meta.displayName, Is.EqualTo("Alpha"));
-		Assert.That(m_Service.Storage.HasBackup("slot_a"), Is.True);
+		string secondCreatedId = m_Service.ActiveProfile.profileId;
+		string expectedSecondName = string.Format(
+			System.Globalization.CultureInfo.InvariantCulture,
+			LocalizationManager.Get("pause.slot.new_name_format", "Кампания {0}"),
+			2);
+		Assert.That(secondCreatedId, Is.Not.EqualTo(firstCreatedId));
+		Assert.That(secondCreatedId, Is.Not.EqualTo("slot_a"));
+		Assert.That(m_Service.ActiveProfile.meta.displayName, Is.EqualTo(expectedSecondName));
+		Assert.That(m_Service.Storage.HasProfile(firstCreatedId), Is.True);
+		Assert.That(m_Service.Storage.HasProfile(secondCreatedId), Is.True);
 	}
 
 	[UnityTest]

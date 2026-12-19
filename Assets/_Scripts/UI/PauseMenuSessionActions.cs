@@ -62,14 +62,14 @@ public sealed class PauseMenuSessionActions
 		}
 
 		string format = LocalizationManager.Get("pause.slot.new_name_format", "Кампания {0}");
-		for (int index = 1; index < 10000; index++)
+		if (string.IsNullOrWhiteSpace(format) || !format.Contains("{0}"))
+			format = "Кампания {0}";
+		for (long index = 1; ; index++)
 		{
 			string candidate = string.Format(CultureInfo.InvariantCulture, format, index);
 			if (!existingNames.Contains(candidate))
 				return candidate;
 		}
-
-		return LocalizationManager.Get("pause.slot.untitled", "Сохранение");
 	}
 
 	public PauseMenuOperationResult TrySave(
@@ -91,6 +91,50 @@ public sealed class PauseMenuSessionActions
 			return PauseMenuOperationResult.Fail(LocalizationManager.Get("pause.status.save_failed", "Не удалось сохранить"));
 
 		return PauseMenuOperationResult.Ok(LocalizationManager.Get("pause.status.saved", "Сохранено"));
+	}
+
+	public PauseMenuOperationResult TrySaveToSlot(
+		GameProfileService _profileService,
+		CampProfileCaptureService _captureService,
+		ProfileSlotInfo _slot)
+	{
+		if (!CanUseProfileActions(_profileService, _captureService, out string reason))
+			return PauseMenuOperationResult.Fail(reason);
+
+		if (ProfileRecoveryState.IsSaveBlocked)
+		{
+			string blockReason = ProfileRecoveryState.BlockReason;
+			return PauseMenuOperationResult.Fail(string.IsNullOrWhiteSpace(blockReason)
+				? LocalizationManager.Get("pause.status.save_failed", "Не удалось сохранить")
+				: blockReason);
+		}
+
+		string activeId = _profileService.ActiveProfile != null ? _profileService.ActiveProfile.profileId : null;
+		if (_slot != null && !string.IsNullOrWhiteSpace(_slot.ProfileId) &&
+		    string.Equals(_slot.ProfileId, activeId, StringComparison.Ordinal))
+		{
+			return TrySave(_profileService, _captureService);
+		}
+
+		bool createNewSlot = _slot == null || string.IsNullOrWhiteSpace(_slot.ProfileId);
+		string targetId = createNewSlot ? null : _slot.ProfileId;
+		string displayName = createNewSlot ? BuildNewSlotName(_profileService) : _slot.DisplayName;
+		if (!_captureService.SaveNowToSlot(targetId, displayName, out string error))
+		{
+			string detail = string.IsNullOrWhiteSpace(error) ? "unknown error" : error;
+			return PauseMenuOperationResult.Fail(string.Format(
+				CultureInfo.InvariantCulture,
+				LocalizationManager.Get("pause.status.save_failed_format", "Не удалось сохранить: {0}"),
+				detail));
+		}
+
+		string savedName = _profileService.ActiveProfile != null && _profileService.ActiveProfile.meta != null
+			? _profileService.ActiveProfile.meta.displayName
+			: displayName;
+		return PauseMenuOperationResult.Ok(string.Format(
+			CultureInfo.InvariantCulture,
+			LocalizationManager.Get("pause.status.saved_to_format", "Сохранено: «{0}»"),
+			savedName));
 	}
 
 	public PauseMenuOperationResult TryLoad(GameProfileService _profileService, string _slotId)

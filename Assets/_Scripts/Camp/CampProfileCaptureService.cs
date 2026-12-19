@@ -135,6 +135,43 @@ public sealed class CampProfileCaptureService : MonoBehaviour
 		SaveCompleted?.Invoke(saved);
 		return saved;
 	}
+
+	public bool SaveNowToSlot(string _targetProfileId, string _displayName, out string _error)
+	{
+		_error = null;
+		ResolveReferences();
+		if (m_ProfileService == null || !m_ProfileService.HasActiveProfile)
+		{
+			_error = "No active profile.";
+			SaveCompleted?.Invoke(false);
+			return false;
+		}
+		if (ProfileRecoveryState.IsSaveBlocked)
+		{
+			_error = ProfileRecoveryState.BlockReason;
+			Debug.LogWarning($"{nameof(CampProfileCaptureService)}: save blocked. {ProfileRecoveryState.BlockReason}", this);
+			SaveCompleted?.Invoke(false);
+			return false;
+		}
+
+		CaptureAll();
+		bool saved = m_ProfileService.SaveActiveProfileToSlot(_targetProfileId, _displayName, out _error);
+		if (saved)
+		{
+			m_Dirty = false;
+			m_FirstDirtyTime = 0f;
+			if (m_LogSaves)
+				Debug.Log($"{nameof(CampProfileCaptureService)}: profile saved to slot '{(m_ProfileService.ActiveProfile != null ? m_ProfileService.ActiveProfile.profileId : string.Empty)}'.", this);
+		}
+		else
+		{
+			m_FirstDirtyTime = Time.unscaledTime;
+			m_NextSaveTime = 0f;
+		}
+
+		SaveCompleted?.Invoke(saved);
+		return saved;
+	}
 	#endregion
 
 	#region Capture

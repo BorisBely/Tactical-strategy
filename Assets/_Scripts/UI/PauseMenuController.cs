@@ -222,8 +222,22 @@ public sealed partial class PauseMenuController : MonoBehaviour
 	private void HandleSaveClicked()
 	{
 		ResolveSessionServices();
-		PauseMenuOperationResult result = m_SessionActions.TrySave(m_ProfileService, m_CaptureService);
-		RefreshMainState(result.Message, !result.Success);
+		if (!m_SessionActions.CanUseProfileActions(m_ProfileService, m_CaptureService, out string reason))
+		{
+			RefreshMainState(reason, true);
+			return;
+		}
+
+		if (ProfileRecoveryState.IsSaveBlocked)
+		{
+			string blockReason = ProfileRecoveryState.BlockReason;
+			RefreshMainState(string.IsNullOrWhiteSpace(blockReason)
+				? LocalizationManager.Get("pause.status.save_failed", "Не удалось сохранить")
+				: blockReason, true);
+			return;
+		}
+
+		OpenSlotPicker(PauseMenuSlotPickerMode.Save);
 	}
 
 	private void HandleLoadClicked()
@@ -247,7 +261,7 @@ public sealed partial class PauseMenuController : MonoBehaviour
 			return;
 		}
 
-		OpenSlotPicker(PauseMenuSlotPickerMode.NewGame);
+		RequestNewGameSlot();
 	}
 
 	private void HandleSettingsClicked()
@@ -324,16 +338,29 @@ public sealed partial class PauseMenuController : MonoBehaviour
 			() => ExecuteNewGameSlot(null));
 	}
 
-	private void RequestOverwriteSlot(ProfileSlotInfo _slot)
+	private void RequestSaveNewSlot()
+	{
+		ExecuteSaveSlot(null);
+	}
+
+	private void RequestSaveSlot(ProfileSlotInfo _slot)
 	{
 		if (_slot == null)
 			return;
 
+		string activeId = GetActiveProfileId();
+		if (!string.IsNullOrEmpty(activeId) &&
+		    string.Equals(_slot.ProfileId, activeId, StringComparison.Ordinal))
+		{
+			ExecuteSaveSlot(_slot);
+			return;
+		}
+
 		string body = string.Format(
 			System.Globalization.CultureInfo.InvariantCulture,
 			LocalizationManager.Get(
-				"pause.confirm.overwrite.body_format",
-				"Слот «{0}» будет заменён новой игрой. Несохранённые изменения будут потеряны."),
+				"pause.confirm.save_overwrite.body_format",
+				"Слот «{0}» будет заменён текущим сохранением. Прежние данные слота останутся в резервной копии."),
 			_slot.DisplayName);
 		ProfileSlotInfo target = _slot;
 		ShowConfirm(
@@ -342,7 +369,24 @@ public sealed partial class PauseMenuController : MonoBehaviour
 			body,
 			"pause.confirm.overwrite.accept",
 			"Перезаписать",
-			() => ExecuteNewGameSlot(target));
+			() => ExecuteSaveSlot(target));
+	}
+
+	private void ExecuteSaveSlot(ProfileSlotInfo _slot)
+	{
+		PauseMenuOperationResult result = m_SessionActions.TrySaveToSlot(
+			m_ProfileService,
+			m_CaptureService,
+			_slot);
+		if (!result.Success)
+		{
+			RefreshSlotPicker(result.Message, true);
+			return;
+		}
+
+		HideConfirm();
+		ShowMainView();
+		RefreshMainState(result.Message, false);
 	}
 
 	private void ExecuteNewGameSlot(ProfileSlotInfo _slotToOverwrite)
@@ -350,7 +394,7 @@ public sealed partial class PauseMenuController : MonoBehaviour
 		PauseMenuOperationResult result = m_SessionActions.TryCreateNewGame(m_ProfileService, m_CaptureService, _slotToOverwrite);
 		if (!result.Success)
 		{
-			RefreshSlotPicker(result.Message, true);
+			RefreshMainState(result.Message, true);
 			return;
 		}
 
@@ -473,14 +517,14 @@ public sealed partial class PauseMenuController : MonoBehaviour
 	{
 		Main,
 		LoadSlots,
-		NewGameSlots,
+		SaveSlots,
 		Settings
 	}
 
 	private enum PauseMenuSlotPickerMode
 	{
 		Load,
-		NewGame
+		Save
 	}
 	#endregion
 }
