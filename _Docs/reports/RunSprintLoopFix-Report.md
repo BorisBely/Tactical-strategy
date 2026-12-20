@@ -1,7 +1,7 @@
 # Отчёт: Run/Sprint — петли анимаций, слои Animator и IK
 
 **Дата:** 2026-12-18  
-**План:** `_Docs/plans/RunSprint_Loop_Animator_Fix_Plan_2026-12-17.md`  
+**План:** `_Docs/plans/archive/RunSprint_Loop_Animator_Fix_Plan_2026-12-17.md`  
 **Ревью:** `_Docs/reviews/RunSprintLoopFix-review.md`  
 **Коммит:** `47ad3e38` (merge с `origin/main`, см. `_Docs/SESSION_LOG.md`)
 

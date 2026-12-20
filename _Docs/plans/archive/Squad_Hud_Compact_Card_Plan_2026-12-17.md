@@ -302,7 +302,7 @@ Evidence: `HUD-01-Report.md (папка `_Docs/reports/`)`, `HUD-01-review.md (�
 - `Assets/_Tests/PlayMode/SquadCombatOverlayPlayModeTests.cs` — обновление/добавление тестов; при необходимости отдельный файл компактных layout-тестов/перф-пробы.
 
 **Документы (в том же коммите после реализации):**
-- `_Docs/plans/Squad_Hud_Compact_Card_Plan_2026-12-17.md` — этот план, статусы и доказательства.
+- `_Docs/plans/archive/Squad_Hud_Compact_Card_Plan_2026-12-17.md` — этот план, статусы и доказательства.
 - `HUD-01-Report.md (папка `_Docs/reports/`)` — отчёт по шаблону `_Docs/process/PlanExecutionPolicy.md`.
 - `HUD-01-review.md (папка `_Docs/reviews/`)` — независимое ревью.
 - `_Docs/CURRENT_STATE.md`, `_Docs/SESSION_LOG.md`, при необходимости `_Docs/OPEN_ITEMS.md` (`D-` об общем builder U+HUD), `_Docs/DECISIONS.md`, `_Docs/PERF_LOG.md`.

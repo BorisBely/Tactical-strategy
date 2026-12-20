@@ -2,7 +2,7 @@
 
 **Состояние:** выполнен — код, тесты, перф-замеры, независимое ревью (`PASS`) и полный gate завершены; полный gate принят владельцем 2026-12-18 с 3 предсуществующими PlayMode-падениями вне пакета (подтверждено на baseline-коде без изменений HUD: `TestResults/gate/20261218-022431`; см. `D-06` в `_Docs/OPEN_ITEMS.md`).
 **HEAD и baseline:** HEAD до пакета `9332dc04` (в `Assets/` код HUD идентичен `98522df4`; изменения между `98522df4..9332dc04` — только документация/конфигурация); baseline перф-пробы — тот же код до правок, прогон `TestResults/gate/20261217-235139`; коммит пакета — `3d436234` (см. `_Docs/SESSION_LOG.md`).
-**План и пункты контракта:** `_Docs/plans/Squad_Hud_Compact_Card_Plan_2026-12-17.md` (`HUD-01`, задачи 1–4, AC-1…AC-8, §8–§13), решение владельца 2026-12-17.
+**План и пункты контракта:** `_Docs/plans/archive/Squad_Hud_Compact_Card_Plan_2026-12-17.md` (`HUD-01`, задачи 1–4, AC-1…AC-8, §8–§13), решение владельца 2026-12-17.
 **Изменённые файлы:**
 - `Assets/_Scripts/UI/Squads/SquadHudCardBuilder.cs` (новый) — компактный builder HUD-ячейки/подгруппы/юнита;
 - `Assets/_Scripts/UI/Squads/SquadCombatOverlayController.cs` — переход на builder, прозрачная оболочка, content-fit, состояния/рамка, drop-цели, кэш состояний маркеров;
@@ -10,7 +10,7 @@
 - `Assets/_Scripts/UI/Squads/SquadBoardUnitDrag.cs`, `Assets/_Scripts/UI/Squads/SquadSubgroupDrag.cs` — обратносовместимый хук `DragActiveChanged`;
 - `Assets/_Tests/PlayMode/SquadCombatOverlayPlayModeTests.cs` — обновлён тест геометрии, добавлены 11 тестов AC;
 - `Assets/_Tests/PlayMode/SquadHudPerfPlayModeTests.cs` (новый) — перф-проба `[SquadHudPerf]`, `[Category("Long")]`;
-- `_Docs/plans/Squad_Hud_Compact_Card_Plan_2026-12-17.md`, `_Docs/reports/HUD-01-Report.md`, `_Docs/reviews/HUD-01-review.md`, `_Docs/CURRENT_STATE.md`, `_Docs/SESSION_LOG.md`, `_Docs/OPEN_ITEMS.md`, `_Docs/DECISIONS.md`, `_Docs/PERF_LOG.md`, `_Docs/Metrics/HUD-01/perf-baseline.txt`, `_Docs/Metrics/HUD-01/perf-after.txt`, `_Docs/Metrics/HUD-01/summary.json`.
+- `_Docs/plans/archive/Squad_Hud_Compact_Card_Plan_2026-12-17.md`, `_Docs/reports/HUD-01-Report.md`, `_Docs/reviews/HUD-01-review.md`, `_Docs/CURRENT_STATE.md`, `_Docs/SESSION_LOG.md`, `_Docs/OPEN_ITEMS.md`, `_Docs/DECISIONS.md`, `_Docs/PERF_LOG.md`, `_Docs/Metrics/HUD-01/perf-baseline.txt`, `_Docs/Metrics/HUD-01/perf-after.txt`, `_Docs/Metrics/HUD-01/summary.json`.
 
 **Tier / последний полный прогон:** `full` (до `D-03`); 2026-12-18, рабочее дерево поверх `9332dc04`, `TestResults/gate/20261218-010102/summary.json`: EditMode 815/815 passed/0 failed/0 skipped (`success=true`); PlayMode 340 total / 337 passed / 3 failed / 0 skipped (3 падения — предсуществующие `D-06`, не связаны с HUD; все 19 тестов HUD/перф-пробы зелёные), `testsDecreased=false`. По решению владельца от 2026-12-18 полный gate считается закрытым; повторный full не требуется. Предыдущий зелёный full `5b682a3c` (`20261217-211243`) — до `D-06`; пакетов после full: 0/5.
 
@@ -67,7 +67,7 @@
 
 ### Документация и журналы
 
-- Обновлены: план `_Docs/plans/Squad_Hud_Compact_Card_Plan_2026-12-17.md` (статус/итоги), `_Docs/reports/HUD-01-Report.md`, `_Docs/reviews/HUD-01-review.md`, `_Docs/CURRENT_STATE.md`, `_Docs/SESSION_LOG.md`, `_Docs/OPEN_ITEMS.md` (`D-05` общий builder U+HUD, `D-06` предсуществующие PlayMode-флейки), `_Docs/DECISIONS.md` (`ADR-0007` приёмка полного gate с предсуществующими падениями), `_Docs/PERF_LOG.md`, `_Docs/Metrics/HUD-01/`.
+- Обновлены: план `_Docs/plans/archive/Squad_Hud_Compact_Card_Plan_2026-12-17.md` (статус/итоги), `_Docs/reports/HUD-01-Report.md`, `_Docs/reviews/HUD-01-review.md`, `_Docs/CURRENT_STATE.md`, `_Docs/SESSION_LOG.md`, `_Docs/OPEN_ITEMS.md` (`D-05` общий builder U+HUD, `D-06` предсуществующие PlayMode-флейки), `_Docs/DECISIONS.md` (`ADR-0007` приёмка полного gate с предсуществующими падениями), `_Docs/PERF_LOG.md`, `_Docs/Metrics/HUD-01/`.
 
 ### Отклонения от плана / упрощения
 

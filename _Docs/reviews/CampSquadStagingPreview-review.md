@@ -1,7 +1,7 @@
 # Ревью: BaseCamp squad staging preview
 
 - **Вердикт:** `NEEDS_WORK` (первый проход; повторный проход не проводился)
-- **Пакет:** `_Docs/plans/BaseCamp_Squad_Staging_Preview_Plan_2026-12-17.md`
+- **Пакет:** `_Docs/plans/archive/BaseCamp_Squad_Staging_Preview_Plan_2026-12-17.md`
 - **HEAD:** `ffde9a6c` + рабочее дерево пакета
 - **Артефакты:** `TestResults/gate/20261219-154928`, `160032`, `174221`, `174915`, `180945`, `181729` (XML), `202746` (после исправлений)
 - **Отчёт:** `_Docs/reports/CampSquadStagingPreview-Report.md`

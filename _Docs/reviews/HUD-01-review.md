@@ -2,7 +2,7 @@
 
 **Ревьюер:** субагент `reviewer` в чистом контексте по правилам `.opencode/agents/reviewer.md` (read-only).
 **Дата:** 2026-12-18.
-**Предмет:** незакоммиченные изменения `HUD-01` поверх `9332dc04` (`SquadHudCardBuilder.cs`, `SquadCombatOverlayController.cs`, `SquadCombatOverlayDropZone.cs`, `SquadBoardUnitDrag.cs`, `SquadSubgroupDrag.cs`, `SquadCombatOverlayPlayModeTests.cs`, `SquadHudPerfPlayModeTests.cs`); план `_Docs/plans/Squad_Hud_Compact_Card_Plan_2026-12-17.md`.
+**Предмет:** незакоммиченные изменения `HUD-01` поверх `9332dc04` (`SquadHudCardBuilder.cs`, `SquadCombatOverlayController.cs`, `SquadCombatOverlayDropZone.cs`, `SquadBoardUnitDrag.cs`, `SquadSubgroupDrag.cs`, `SquadCombatOverlayPlayModeTests.cs`, `SquadHudPerfPlayModeTests.cs`); план `_Docs/plans/archive/Squad_Hud_Compact_Card_Plan_2026-12-17.md`.
 **Вердикт:** `PASS` (blocker/major — нет; minor-замечания ниже).
 
 ## Findings

@@ -1,7 +1,7 @@
 # Отчёт пакета `PauseMenu` — меню паузы и слоты сохранений
 
 **Состояние:** выполнен — код, тесты, quick gate + auto-targeted Long, независимое ревью (`PASS`, minor закрыты/зафиксированы), документация и `Tools/check-docs.ps1`; коммит пакета — после отчёта (см. `_Docs/SESSION_LOG.md`). В quick/авто-targeted `success=false` только из-за предсуществующих `D-06` вне пакета; все тесты пакета зелёные.
-**План и контракт:** `_Docs/plans/PauseMenu_SaveSlots_Plan_2026-12-18.md`, решение владельца 2026-12-18 (несколько слотов, профильные действия только в `BaseCamp`, «Выйти» — выход из игры, настройки — заглушка), `ADR-0008` в `_Docs/DECISIONS.md`.
+**План и контракт:** `_Docs/plans/archive/PauseMenu_SaveSlots_Plan_2026-12-18.md`, решение владельца 2026-12-18 (несколько слотов, профильные действия только в `BaseCamp`, «Выйти» — выход из игры, настройки — заглушка), `ADR-0008` в `_Docs/DECISIONS.md`.
 **Последний полный gate (до пакета):** 2026-12-18, HEAD `83399ed2`, `TestResults/gate/20261218-110031/summary.json` (`Tier=full`): EditMode 815/815; PlayMode 340 total / 338 passed / 2 failed (`D-06`) / 0 skipped; `tierIntegrity.verified=true`, `longTestCount=144`, `testsDecreased=false`; `success=false` из-за предсуществующих `D-06` вне пакета. Пакетов после full — см. `Gate` и `_Docs/CURRENT_STATE.md`.
 
 **Изменённые файлы:**
@@ -14,7 +14,7 @@
 - `Assets/Resources/Localization/russian.json`, `Assets/Resources/Localization/english.json` — ключи `pause.menu.*`, `pause.load.*`, `pause.new.*`, `pause.slot.*`, `pause.status.*`, `pause.settings.*`, `pause.confirm.*`;
 - `Assets/_Tests/EditMode/ProfileSlotsTests.cs` (новый), `Assets/_Tests/PlayMode/PauseMenuPlayModeTests.cs` (новый), `Assets/_Tests/PlayMode/EscapeInputRouterPlayModeTests.cs`, `Assets/_Tests/PlayMode/BaseCampLegacyIntegrationPlayModeTests.cs`; новые `.meta` (`PauseMenuController.Ui.cs.meta`, `PauseMenuSessionActions.cs.meta`, `ProfileSlotsTests.cs.meta`, `PauseMenuPlayModeTests.cs.meta`) — в коммит пакета;
 - `Tools/test-tiers.json` — `expectedCounts`: full EditMode 819 / PlayMode 349; quick EditMode 819 / PlayMode 204; Long EditMode 0 / PlayMode 145 (`204+145==349`);
-- `_Docs/plans/PauseMenu_SaveSlots_Plan_2026-12-18.md`, `_Docs/reports/PauseMenu-Report.md`, `_Docs/reviews/PauseMenu-review.md`, `_Docs/DECISIONS.md` (`ADR-0008`), `_Docs/OPEN_ITEMS.md` (`D-07`, `D-08`), `AGENTS.md` (список открытых пунктов); `_Docs/CURRENT_STATE.md` и `_Docs/SESSION_LOG.md` обновлены в рабочем дереве, но не включаются в коммит пакета из-за незакоммиченного docs-концепта владельца (см. `Отклонения`).
+- `_Docs/plans/archive/PauseMenu_SaveSlots_Plan_2026-12-18.md`, `_Docs/reports/PauseMenu-Report.md`, `_Docs/reviews/PauseMenu-review.md`, `_Docs/DECISIONS.md` (`ADR-0008`), `_Docs/OPEN_ITEMS.md` (`D-07`, `D-08`), `AGENTS.md` (список открытых пунктов); `_Docs/CURRENT_STATE.md` и `_Docs/SESSION_LOG.md` обновлены в рабочем дереве, но не включаются в коммит пакета из-за незакоммиченного docs-концепта владельца (см. `Отклонения`).
 
 ### Реализованное поведение
 
@@ -99,7 +99,7 @@
 
 ### Документация
 
-- Обновлены/созданы: план `_Docs/plans/PauseMenu_SaveSlots_Plan_2026-12-18.md`, отчёт `_Docs/reports/PauseMenu-Report.md`, ревью `_Docs/reviews/PauseMenu-review.md`, `ADR-0008` в `_Docs/DECISIONS.md`, `D-07`/`D-08` в `_Docs/OPEN_ITEMS.md`, `AGENTS.md` (список открытых пунктов), `Tools/test-tiers.json`; `_Docs/CURRENT_STATE.md` и `_Docs/SESSION_LOG.md` обновлены в рабочем дереве (не в коммите пакета из-за незакоммиченного docs-концепта владельца).
+- Обновлены/созданы: план `_Docs/plans/archive/PauseMenu_SaveSlots_Plan_2026-12-18.md`, отчёт `_Docs/reports/PauseMenu-Report.md`, ревью `_Docs/reviews/PauseMenu-review.md`, `ADR-0008` в `_Docs/DECISIONS.md`, `D-07`/`D-08` в `_Docs/OPEN_ITEMS.md`, `AGENTS.md` (список открытых пунктов), `Tools/test-tiers.json`; `_Docs/CURRENT_STATE.md` и `_Docs/SESSION_LOG.md` обновлены в рабочем дереве (не в коммите пакета из-за незакоммиченного docs-концепта владельца).
 - `Tools/check-docs.ps1`: `Scanned files: 79; path references checked: 783; check-docs: OK` (запущен после сохранения ревью и правок отчёта; ссылки/лимиты/кодировка — OK).
 
 ### Не проверено

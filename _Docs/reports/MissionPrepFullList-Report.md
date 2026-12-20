@@ -1,13 +1,13 @@
 # Отчёт пакета: доступное снаряжение U — цельные списки + п.1 + п.2
 
 **Состояние:** реализован; точечные прогоны, полный `Tools/gate.ps1` (`TestResults/gate/20261218-210812/`), исправления по ревью и журналы завершены; вердикт ревью — `_Docs/reviews/MissionPrepFullList-review.md`.
-**HEAD / baseline:** `47ad3e38` (пакет Run/Sprint закоммичен); baseline-naive (pager снят, оптимизации ещё не внесены) — `TestResults/gate/20261217-231249/playmode.log`; план — `_Docs/plans/MissionPrep_AvailableEquipment_FullList_Plan_2026-12-17.md`.
+**HEAD / baseline:** `47ad3e38` (пакет Run/Sprint закоммичен); baseline-naive (pager снят, оптимизации ещё не внесены) — `TestResults/gate/20261217-231249/playmode.log`; план — `_Docs/plans/archive/MissionPrep_AvailableEquipment_FullList_Plan_2026-12-17.md`.
 **Основание изменения контракта:** запрос владельца (2026-12-17): убрать нижние страницы доступного снаряжения, сохранить смысловое разделение (категории/группы), показывать цельные списки; владелец подтвердил включение п.1 + п.2.
 **Изменённые файлы:**
 - удалено: `Assets/_Scripts/UI/MissionPrep/MissionPrepAvailableEquipmentPager.cs` (+ `.meta`);
 - изменено: `Assets/_Scripts/UI/MissionPrep/MissionPrepLoadoutCoordinator.cs`, `Assets/_Scripts/UI/MissionPrep/MissionPrepAvailableEquipmentCategoryFilter.cs`, `Assets/_Scripts/UI/MissionPrep/MissionPrepAvailableEquipmentFilterCategory.cs`, `Assets/_Scripts/Inventory/InventoryPanelView.cs`, `Assets/_Scripts/Inventory/InventorySlotView.cs`, `Assets/_Scripts/Inventory/InventoryPanelSectionHeader.cs`, `Assets/_Tests/PlayMode/MissionPrepSquadBoardPlayModeTests.cs`;
 - добавлено: `Assets/_Scripts/Inventory/InventoryScrollViewportCuller.cs`, `Assets/_Scripts/Inventory/InventoryScrollCullMath.cs`, `Assets/_Tests/PlayMode/MissionPrepAvailableEquipmentPerformanceTests.cs`, `Assets/_Tests/EditMode/InventoryScrollCullMathTests.cs` (+ `.meta`);
-- документы: `_Docs/plans/MissionPrep_AvailableEquipment_FullList_Plan_2026-12-17.md`, `_Docs/reports/MissionPrepFullList-Report.md`, `_Docs/reviews/MissionPrepFullList-review.md`, `_Docs/PERF_LOG.md`, `_Docs/DECISIONS.md` (`ADR-0010`), `_Docs/SESSION_LOG.md`, `_Docs/CURRENT_STATE.md`, `_Docs/TROUBLESHOOTING.md`, `_Docs/OPEN_ITEMS.md` (`D-09`).
+- документы: `_Docs/plans/archive/MissionPrep_AvailableEquipment_FullList_Plan_2026-12-17.md`, `_Docs/reports/MissionPrepFullList-Report.md`, `_Docs/reviews/MissionPrepFullList-review.md`, `_Docs/PERF_LOG.md`, `_Docs/DECISIONS.md` (`ADR-0010`), `_Docs/SESSION_LOG.md`, `_Docs/CURRENT_STATE.md`, `_Docs/TROUBLESHOOTING.md`, `_Docs/OPEN_ITEMS.md` (`D-09`).
 
 ## Реализованное поведение
 

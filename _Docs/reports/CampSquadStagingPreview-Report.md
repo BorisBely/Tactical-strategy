@@ -2,7 +2,7 @@
 
 **Состояние:** реализовано 2026-12-19 с открытыми пунктами (`D-11`, `M-04`, `D-12`; ручная приёмка не выполнена; повторное ревью не проводилось).
 **HEAD / основание:** `main` / `ffde9a6c` + рабочее дерево пакета.
-**План и контракт:** `_Docs/plans/BaseCamp_Squad_Staging_Preview_Plan_2026-12-17.md` (P1–P6, AC-1…AC-18), `_Docs/reviews/CampSquadStagingPreview-review.md`.
+**План и контракт:** `_Docs/plans/archive/BaseCamp_Squad_Staging_Preview_Plan_2026-12-17.md` (P1–P6, AC-1…AC-18), `_Docs/reviews/CampSquadStagingPreview-review.md`.
 **Координация:** heavy-лок `owner.json` взят 15:30, heartbeat обновлялся на каждом heavy-шаге, после завершения heavy снят; документация и коммит — light.
 
 ## Реализованное поведение

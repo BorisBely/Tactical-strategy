@@ -1,7 +1,7 @@
 # Ревью пакета: MissionPrep U — доступное снаряжение (цельные списки + п.1 + п.2)
 
 **Ревьюер:** независимый субагент `reviewer` (read-only, чистый контекст).
-**Контракт/план:** `_Docs/plans/MissionPrep_AvailableEquipment_FullList_Plan_2026-12-17.md`; отчёт — `_Docs/reports/MissionPrepFullList-Report.md`.
+**Контракт/план:** `_Docs/plans/archive/MissionPrep_AvailableEquipment_FullList_Plan_2026-12-17.md`; отчёт — `_Docs/reports/MissionPrepFullList-Report.md`.
 **Проверенный diff:** удаление `MissionPrepAvailableEquipmentPager`; `MissionPrepLoadoutCoordinator.cs`, `MissionPrepAvailableEquipmentCategoryFilter.cs`, `MissionPrepAvailableEquipmentFilterCategory.cs`, `InventoryPanelView.cs`, `InventorySlotView.cs`, `InventoryPanelSectionHeader.cs`, `InventoryScrollViewportCuller.cs`, `InventoryScrollCullMath.cs`; тесты `MissionPrepSquadBoardPlayModeTests.cs`, `MissionPrepAvailableEquipmentPerformanceTests.cs`, `InventoryScrollCullMathTests.cs`.
 
 ## Первый проход — вердикт `NEEDS_WORK`
