@@ -92,6 +92,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private readonly TacticalDestinationToken m_DestinationToken = new TacticalDestinationToken();
 	private ZoneTacticalDestination m_ZoneTacticalDestination;
 	private bool m_HasZoneTacticalDestination;
+	private bool m_ZoneTacticalCoverEnabled = true;
 	private readonly ZoneTacticalIntegrationDriver m_ZoneIntegration = new ZoneTacticalIntegrationDriver();
 	private TacticalWorld m_TacticalWorld;
 	private CoverOccupancyBoard m_CoverOccupancy;
@@ -649,6 +650,27 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	{
 		m_HasZoneTacticalDestination = false;
 		m_ZoneTacticalDestination = default;
+	}
+
+	/// <summary>
+	/// Per-unit gate for autonomous zone cover selection. Default true keeps existing scenes unchanged.
+	/// Disabled while a unit approaches an explicit point objective; enabled on arrival to occupy cover.
+	/// </summary>
+	public bool ZoneTacticalCoverEnabled => m_ZoneTacticalCoverEnabled;
+
+	public void SetZoneTacticalCoverEnabled(bool _enabled)
+	{
+		if (m_ZoneTacticalCoverEnabled == _enabled)
+			return;
+
+		m_ZoneTacticalCoverEnabled = _enabled;
+		if (_enabled)
+			return;
+
+		TryBindTacticalWorld();
+		if (m_ZoneIntegration.IsZoneRequest)
+			m_ZoneIntegration.Release(this, m_TacticalWorld, ZoneReservationReason.CommandChanged);
+		ClearZoneTacticalDestination();
 	}
 
 	/// <summary>
@@ -1997,7 +2019,7 @@ public sealed class UnitAIController : MonoBehaviour, ICombatIntentSource, IUnit
 	private void UpdateZoneTacticalIntegration()
 	{
 		TryBindTacticalWorld();
-		m_ZoneIntegration.Tick(this, m_TacticalWorld, UsesCover());
+		m_ZoneIntegration.Tick(this, m_TacticalWorld, UsesCover() && m_ZoneTacticalCoverEnabled);
 		CoverPathUseLog.NoteFromController(this);
 		EmitWeaponPositionPreference();
 	}

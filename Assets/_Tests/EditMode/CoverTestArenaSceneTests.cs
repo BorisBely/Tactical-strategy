@@ -1,0 +1,410 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
+using NUnit.Framework;
+using Unity.AI.Navigation;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// Scene-level contract for the primitive-cover test arena:
+/// copied UI canvas, full RTS wiring, primitive-only geometry, baked zones and build settings.
+/// </summary>
+public sealed class CoverTestArenaSceneTests
+{
+	private const string c_ScenePath = "Assets/Scenes/Tests/CoverTestArena.unity";
+
+	[Test]
+	public void CoverArenaScene_HasPrimitiveCover_NavMeshZones_AndRtsWiring()
+	{
+		bool opened = false;
+		Scene scene = SceneManager.GetSceneByPath(c_ScenePath);
+		if (!scene.IsValid() || !scene.isLoaded)
+		{
+			scene = EditorSceneManager.OpenScene(c_ScenePath, OpenSceneMode.Additive);
+			opened = true;
+		}
+
+		try
+		{
+			AssertNoMissingScripts(scene);
+
+			GameObject[] roots = scene.GetRootGameObjects();
+			CoverTestArenaController controller = FindInScene<CoverTestArenaController>(roots);
+			CombatTestArenaSpawner spawner = FindInScene<CombatTestArenaSpawner>(roots);
+			RtsUnitSelectionManager selection = FindInScene<RtsUnitSelectionManager>(roots);
+			RtsSceneFlyCameraController flyCamera = FindInScene<RtsSceneFlyCameraController>(roots);
+			NavMeshSurface navSurface = FindInScene<NavMeshSurface>(roots);
+			TacticalWorld world = FindInScene<TacticalWorld>(roots);
+			InventoryScreenBindings inventoryBindings = FindInScene<InventoryScreenBindings>(roots);
+			MissionPrepScreenBindings missionBindings = FindInScene<MissionPrepScreenBindings>(roots);
+			MissionPrepScreenController missionController = FindInScene<MissionPrepScreenController>(roots);
+			MissionPrepLoadoutCoordinator loadoutCoordinator = FindInScene<MissionPrepLoadoutCoordinator>(roots);
+			MissionPrepSquadSpawner missionSpawner = FindInScene<MissionPrepSquadSpawner>(roots);
+			UnitVisionRegistry visionRegistry = FindInScene<UnitVisionRegistry>(roots);
+
+			Assert.That(controller, Is.Not.Null, "CoverTestArenaController missing");
+			Assert.That(spawner, Is.Not.Null, "CombatTestArenaSpawner missing");
+			Assert.That(selection, Is.Not.Null, "RtsUnitSelectionManager missing");
+			Assert.That(flyCamera, Is.Not.Null, "RtsSceneFlyCameraController missing");
+			Assert.That(navSurface, Is.Not.Null, "NavMeshSurface missing");
+			Assert.That(world, Is.Not.Null, "TacticalWorld missing");
+			Assert.That(inventoryBindings, Is.Not.Null, "InventoryScreenBindings missing");
+			Assert.That(missionBindings, Is.Not.Null, "MissionPrepScreenBindings missing");
+			Assert.That(missionController, Is.Not.Null, "MissionPrepScreenController missing");
+			Assert.That(loadoutCoordinator, Is.Not.Null, "MissionPrepLoadoutCoordinator missing");
+			Assert.That(missionSpawner, Is.Not.Null, "MissionPrepSquadSpawner missing");
+			Assert.That(visionRegistry, Is.Not.Null, "UnitVisionRegistry missing");
+
+			// Camera + fly controller.
+			Camera mainCamera = flyCamera.GetComponent<Camera>();
+			Assert.That(mainCamera, Is.Not.Null);
+			Assert.That(mainCamera.CompareTag("MainCamera"), Is.True);
+			AssertReferenceInScene(scene, flyCamera, "m_Camera", mainCamera);
+			AssertSerializedBool(flyCamera, "m_ClampHorizontalBounds", true);
+			Vector3 cameraStart = mainCamera.transform.position;
+			Bounds flyBounds = GetSerializedBounds(flyCamera, "m_WorldBounds");
+			float padding = GetSerializedFloat(flyCamera, "m_BoundsPadding", 8f);
+			Assert.That(cameraStart.x, Is.InRange(flyBounds.min.x - padding, flyBounds.max.x + padding));
+			Assert.That(cameraStart.z, Is.InRange(flyBounds.min.z - padding, flyBounds.max.z + padding));
+			Assert.That(GetSerializedFloat(flyCamera, "m_MinFlightY", 0f), Is.GreaterThanOrEqualTo(2f));
+			Assert.That(GetSerializedFloat(flyCamera, "m_MaxFlightY", 0f), Is.GreaterThanOrEqualTo(cameraStart.y));
+
+			// RTS selection manager uses camera, layers and copied inventory.
+			AssertReferenceInScene(scene, selection, "m_SelectionCamera", mainCamera);
+			AssertReferenceInScene(scene, selection, "m_InventoryBindings", inventoryBindings);
+			InventoryPanelView unitPanel = FindNamed<InventoryPanelView>(roots, "RuntimeUnitInventoryPanel");
+			InventoryPanelView groundPanel = FindNamed<InventoryPanelView>(roots, "RuntimeGroundOrPartnerPanel");
+			Assert.That(unitPanel, Is.Not.Null, "copied unit inventory panel missing");
+			Assert.That(groundPanel, Is.Not.Null, "copied ground inventory panel missing");
+			AssertReferenceInScene(scene, selection, "m_CharacterInventoryPanel", unitPanel);
+			AssertReferenceInScene(scene, selection, "m_GroundPanel", groundPanel);
+			Assert.That(GetSerializedInt(selection, "m_SelectionRaycastMask"), Is.EqualTo(128));
+			Assert.That(GetSerializedInt(selection, "m_CommandGroundMask"), Is.EqualTo(64));
+			Assert.That(GetSerializedBool(selection, "m_SelectFirstPlayerUnitOnStart", true), Is.False);
+			Assert.That(GetObjectReference(selection, "m_DestinationMarkerPrefab"), Is.Not.Null);
+			Assert.That(GetObjectReference(selection, "m_GrenadeThrowData"), Is.Not.Null);
+
+			// Controller + spawner.
+			AssertReferenceInScene(scene, controller, "m_Spawner", spawner);
+			AssertReferenceInScene(scene, controller, "m_Camera", mainCamera);
+			Assert.That(GetSerializedBool(spawner, "m_SpawnOnStart", true), Is.False);
+			Assert.That(GetSerializedBool(spawner, "m_AutoSpawnEnabled", true), Is.False);
+			Assert.That(GetSerializedBool(spawner, "m_DisableAutoAttackOnSpawn", false), Is.True);
+			Assert.That(GetObjectReference(spawner, "m_UnitPrefab"), Is.Not.Null);
+			Assert.That(GetObjectReference(spawner, "m_SpawnedUnitsParent"), Is.Not.Null);
+			Assert.That(GetSerializedArraySize(spawner, "m_EnemyFillKits"), Is.GreaterThan(0));
+			Assert.That(GetSerializedArraySize(spawner, "m_NeutralTemplates"), Is.GreaterThan(0));
+
+			// NavMesh + baked protection zones.
+			Assert.That(navSurface.navMeshData, Is.Not.Null, "NavMeshSurface has no baked NavMeshData");
+			Assert.That(world.EnableZoneTacticalIntegration, Is.True);
+			Assert.That(world.Zones.Count, Is.GreaterThan(0), "TacticalWorld has no baked zones");
+			bool hasWall = false;
+			bool hasOpening = false;
+			bool hasWindow = false;
+			bool hasCorner = false;
+			for (int i = 0; i < world.Zones.Count; i++)
+			{
+				BakedProtectionZoneRecord zone = world.Zones[i];
+				if (zone.GeometryType == ProtectionZoneType.Wall) hasWall = true;
+				if (zone.GeometryType == ProtectionZoneType.Opening) hasOpening = true;
+				if (zone.GeometryType == ProtectionZoneType.Window) hasWindow = true;
+				if (zone.GeometryType == ProtectionZoneType.Corner) hasCorner = true;
+				Assert.That(zone.Center.z, Is.GreaterThan(-50f), "staging platform must not be in cover bake");
+			}
+
+			Assert.That(hasWall, Is.True, "no Wall zones baked");
+			Assert.That(hasOpening, Is.True, "no Opening zones baked (door expected)");
+			Assert.That(hasWindow, Is.True, "no Window zones baked (window expected)");
+			Assert.That(hasCorner, Is.True, "no Corner zones baked");
+			Assert.That(world.ResolveWorldBakeBounds().Contains(new Vector3(0f, 0f, -800f)), Is.False);
+
+			// Primitive cover pieces and spec values.
+			List<ArenaCoverPiece> pieces = new List<ArenaCoverPiece>();
+			List<MeshFilter> meshFilters = new List<MeshFilter>();
+			List<CombatTestSpawnMarker> markers = new List<CombatTestSpawnMarker>();
+			for (int i = 0; i < roots.Length; i++)
+			{
+				pieces.AddRange(roots[i].GetComponentsInChildren<ArenaCoverPiece>(true));
+				meshFilters.AddRange(roots[i].GetComponentsInChildren<MeshFilter>(true));
+				markers.AddRange(roots[i].GetComponentsInChildren<CombatTestSpawnMarker>(true));
+			}
+
+			int lowFences = 0;
+			int standingFences = 0;
+			int wallDoors = 0;
+			int wallWindows = 0;
+			int corners = 0;
+			int perimeter = 0;
+			int transparentPanes = 0;
+			for (int i = 0; i < pieces.Count; i++)
+			{
+				ArenaCoverPiece piece = pieces[i];
+				switch (piece.PieceKind)
+				{
+					case ArenaCoverPiece.Kind.LowFence:
+						lowFences++;
+						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.LowFenceHeight).Within(0.001f));
+						break;
+					case ArenaCoverPiece.Kind.StandingFence:
+						standingFences++;
+						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.StandingFenceHeight).Within(0.001f));
+						break;
+					case ArenaCoverPiece.Kind.WallDoor:
+						wallDoors++;
+						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.TallWallHeight).Within(0.001f));
+						break;
+					case ArenaCoverPiece.Kind.WallWindow:
+						wallWindows++;
+						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.TallWallHeight).Within(0.001f));
+						break;
+					case ArenaCoverPiece.Kind.Corner:
+						corners++;
+						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.CornerHeight).Within(0.001f));
+						break;
+					case ArenaCoverPiece.Kind.Perimeter:
+						perimeter++;
+						break;
+				}
+
+				transparentPanes += piece.GetComponentsInChildren<TacticalTransparent>(true).Length;
+			}
+
+			Assert.That(lowFences, Is.EqualTo(4));
+			Assert.That(standingFences, Is.EqualTo(4));
+			Assert.That(wallDoors, Is.EqualTo(1));
+			Assert.That(wallWindows, Is.EqualTo(1));
+			Assert.That(corners, Is.EqualTo(2));
+			Assert.That(perimeter, Is.EqualTo(4));
+			Assert.That(transparentPanes, Is.EqualTo(1), "window pane must carry TacticalTransparent");
+
+			Assert.That(meshFilters.Count, Is.GreaterThanOrEqualTo(26));
+			for (int i = 0; i < meshFilters.Count; i++)
+			{
+				MeshFilter filter = meshFilters[i];
+				if (filter == null || filter.sharedMesh == null)
+					continue;
+				Assert.That(filter.sharedMesh.name, Is.EqualTo("Cube"), "arena geometry must use built-in primitives only: " + filter.name);
+			}
+
+			// Spawn markers.
+			int playerMarkers = 0;
+			int enemyMarkers = 0;
+			int neutralMarkers = 0;
+			for (int i = 0; i < markers.Count; i++)
+			{
+				if (markers[i].Side == CombatTestSpawnMarker.MarkerSide.Player) playerMarkers++;
+				else if (markers[i].Side == CombatTestSpawnMarker.MarkerSide.Enemy) enemyMarkers++;
+				else neutralMarkers++;
+			}
+
+			Assert.That(playerMarkers, Is.EqualTo(10));
+			Assert.That(enemyMarkers, Is.EqualTo(10));
+			Assert.That(neutralMarkers, Is.EqualTo(20));
+
+			// Copied UI canvas references.
+			Transform inventoryRoot = FindTransformNamed(scene, "InventoryRoot");
+			Assert.That(inventoryRoot, Is.Not.Null, "InventoryRoot missing in copied UI canvas");
+			AssertReferenceInScene(scene, inventoryBindings, "m_InventoryCanvasRoot", inventoryRoot.gameObject);
+			Assert.That(GetObjectReference(inventoryBindings, "m_InventoryTitleText"), Is.Not.Null);
+			AssertReferenceInScene(scene, missionBindings, "m_MissionPrepCanvasRoot", missionController.gameObject);
+			AssertReferenceInScene(scene, missionBindings, "m_ScreenController", missionController);
+			AssertReferenceInScene(scene, missionController, "m_SquadSpawner", missionSpawner);
+			AssertReferenceInScene(scene, missionController, "m_LoadoutCoordinator", loadoutCoordinator);
+			Assert.That(GetObjectReference(missionController, "m_UnitList"), Is.Not.Null);
+			Assert.That(GetObjectReference(missionController, "m_VehicleList"), Is.Not.Null);
+			Assert.That(GetObjectReference(missionController, "m_EquipmentPanel"), Is.Not.Null);
+			Assert.That(GetObjectReference(missionController, "m_PresetInventoryPanel"), Is.Not.Null);
+			Assert.That(GetObjectReference(missionController, "m_AvailableEquipmentPanel"), Is.Not.Null);
+			Assert.That(GetObjectReference(missionController, "m_SquadSpawner"), Is.Not.Null);
+			Assert.That(GetObjectReference(missionSpawner, "m_UnitPrefab"), Is.Not.Null);
+			Assert.That(GetObjectReference(missionSpawner, "m_VehiclePrefab"), Is.Not.Null);
+			Assert.That(GetObjectReference(missionSpawner, "m_SpawnedUnitsParent"), Is.Not.Null);
+			Assert.That(GetObjectReference(missionSpawner, "m_SpawnAnchor"), Is.Not.Null);
+			Assert.That(GetSerializedBool(missionSpawner, "m_SpawnOnStart", true), Is.False);
+			Assert.That(loadoutCoordinator, Is.Not.Null);
+			Assert.That(GetObjectReference(loadoutCoordinator, "m_PresetCatalog"), Is.Not.Null);
+			Assert.That(GetObjectReference(loadoutCoordinator, "m_PresetInventoryPanel"), Is.Not.Null);
+			Assert.That(GetObjectReference(loadoutCoordinator, "m_AvailableEquipmentPanel"), Is.Not.Null);
+
+			Transform unitSpawner = FindTransformNamed(scene, "UnitSpawner");
+			Assert.That(unitSpawner, Is.Not.Null, "mission prep UnitSpawner missing");
+			Assert.That(missionSpawner.transform.position.z, Is.LessThan(-700f), "mission prep roster must be staged far from arena");
+			Assert.That(unitSpawner.position.z, Is.LessThan(-700f), "mission prep spawn points must be staged far from arena");
+			Transform staging = FindTransformNamed(scene, "StagingPlatform");
+			Assert.That(staging, Is.Not.Null);
+			Assert.That(staging.position.z, Is.LessThan(-700f));
+
+			// No pack/3D donor scene assets referenced; build settings point to this scene.
+			AssertNoPolygonMilitaryAssetsInSceneYaml(scene);
+			bool inBuildSettings = false;
+			string sceneGuid = AssetDatabase.AssetPathToGUID(c_ScenePath);
+			EditorBuildSettingsScene[] buildScenes = EditorBuildSettings.scenes;
+			for (int i = 0; i < buildScenes.Length; i++)
+			{
+				if (buildScenes[i].path != c_ScenePath)
+					continue;
+				inBuildSettings = buildScenes[i].enabled;
+				Assert.That(buildScenes[i].guid.ToString(), Is.EqualTo(sceneGuid), "build settings scene GUID is invalid");
+			}
+
+			Assert.That(inBuildSettings, Is.True, "CoverTestArena must be enabled in EditorBuildSettings");
+		}
+		finally
+		{
+			if (opened)
+				EditorSceneManager.CloseScene(scene, true);
+		}
+	}
+
+	private static void AssertNoMissingScripts(Scene _scene)
+	{
+		GameObject[] roots = _scene.GetRootGameObjects();
+		for (int i = 0; i < roots.Length; i++)
+		{
+			Component[] components = roots[i].GetComponentsInChildren<Component>(true);
+			for (int c = 0; c < components.Length; c++)
+				Assert.That(components[c], Is.Not.Null, "Missing script component under " + roots[i].name);
+		}
+	}
+
+	private static void AssertNoPolygonMilitaryAssetsInSceneYaml(Scene _scene)
+	{
+		string path = _scene.path;
+		Assert.That(File.Exists(path), Is.True);
+		string text = File.ReadAllText(path);
+		var matches = Regex.Matches(text, @"guid:\s*([0-9a-f]{32})");
+		var seen = new HashSet<string>();
+		for (int i = 0; i < matches.Count; i++)
+		{
+			string guid = matches[i].Groups[1].Value;
+			if (!seen.Add(guid))
+				continue;
+			string assetPath = AssetDatabase.GUIDToAssetPath(guid);
+			if (string.IsNullOrEmpty(assetPath))
+				continue;
+			Assert.That(assetPath.StartsWith("Assets/Polygon"), Is.False,
+				"Scene must not reference pack assets: " + assetPath);
+		}
+	}
+
+	private static T FindInScene<T>(GameObject[] _roots) where T : Component
+	{
+		for (int i = 0; i < _roots.Length; i++)
+		{
+			T component = _roots[i].GetComponentInChildren<T>(true);
+			if (component != null)
+				return component;
+		}
+
+		return null;
+	}
+
+	private static T FindNamed<T>(GameObject[] _roots, string _name) where T : Component
+	{
+		for (int i = 0; i < _roots.Length; i++)
+		{
+			Transform[] children = _roots[i].GetComponentsInChildren<Transform>(true);
+			for (int c = 0; c < children.Length; c++)
+			{
+				if (children[c].name != _name)
+					continue;
+				T component = children[c].GetComponent<T>();
+				if (component != null)
+					return component;
+			}
+		}
+
+		return null;
+	}
+
+	private static Transform FindTransformNamed(Scene _scene, string _name)
+	{
+		GameObject[] roots = _scene.GetRootGameObjects();
+		for (int i = 0; i < roots.Length; i++)
+		{
+			Transform[] children = roots[i].GetComponentsInChildren<Transform>(true);
+			for (int c = 0; c < children.Length; c++)
+			{
+				if (children[c].name == _name)
+					return children[c];
+			}
+		}
+
+		return null;
+	}
+
+	private static SerializedProperty GetProperty(Object _target, string _name)
+	{
+		SerializedObject so = new SerializedObject(_target);
+		SerializedProperty property = so.FindProperty(_name);
+		Assert.That(property, Is.Not.Null, $"Property '{_name}' not found on {_target.name}");
+		return property;
+	}
+
+	private static Object GetObjectReference(Object _target, string _name)
+	{
+		return GetProperty(_target, _name).objectReferenceValue;
+	}
+
+	private static int GetSerializedInt(Object _target, string _name)
+	{
+		return GetProperty(_target, _name).intValue;
+	}
+
+	private static int GetSerializedArraySize(Object _target, string _name)
+	{
+		return GetProperty(_target, _name).arraySize;
+	}
+
+	private static bool GetSerializedBool(Object _target, string _name, bool _default)
+	{
+		SerializedObject so = new SerializedObject(_target);
+		SerializedProperty property = so.FindProperty(_name);
+		return property != null ? property.boolValue : _default;
+	}
+
+	private static float GetSerializedFloat(Object _target, string _name, float _default)
+	{
+		SerializedObject so = new SerializedObject(_target);
+		SerializedProperty property = so.FindProperty(_name);
+		return property != null ? property.floatValue : _default;
+	}
+
+	private static Bounds GetSerializedBounds(Object _target, string _name)
+	{
+		return GetProperty(_target, _name).boundsValue;
+	}
+
+	private static void AssertSerializedBool(Object _target, string _name, bool _expected)
+	{
+		Assert.That(GetSerializedBool(_target, _name, !_expected), Is.EqualTo(_expected), _name);
+	}
+
+	private static void AssertReferenceInScene(Scene _scene, Object _target, string _propertyName, Object _expected)
+	{
+		SerializedProperty property = GetProperty(_target, _propertyName);
+		Assert.That(property.objectReferenceValue, Is.Not.Null, $"{_propertyName} is not assigned");
+		Assert.That(property.objectReferenceValue, Is.SameAs(_expected), $"{_propertyName} points to another object");
+		AssertObjectInScene(_scene, property.objectReferenceValue, _propertyName);
+	}
+
+	private static void AssertObjectInScene(Scene _scene, Object _value, string _label)
+	{
+		if (_value == null || AssetDatabase.Contains(_value))
+			return;
+		GameObject go = _value as GameObject;
+		if (go != null)
+		{
+			Assert.That(go.scene, Is.EqualTo(_scene), _label + " references another scene");
+			return;
+		}
+		Component component = _value as Component;
+		if (component != null)
+			Assert.That(component.gameObject.scene, Is.EqualTo(_scene), _label + " references another scene");
+	}
+}

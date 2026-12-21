@@ -25,6 +25,9 @@ public static class UiPointerUtility
 		if (EnemyAITestArenaController.IsPointerOverPanelArea())
 			return true;
 
+		if (CoverTestArenaController.IsPointerOverPanelArea())
+			return true;
+
 		EventSystem eventSystem = EventSystem.current;
 		if (eventSystem == null)
 			return false;

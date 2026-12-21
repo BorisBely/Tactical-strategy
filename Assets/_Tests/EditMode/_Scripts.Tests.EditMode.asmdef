@@ -2,7 +2,8 @@
     "name": "_Scripts.Tests.EditMode",
     "rootNamespace": "",
     "references": [
-        "_Scripts"
+        "_Scripts",
+        "Unity.AI.Navigation"
     ],
     "includePlatforms": [
         "Editor"

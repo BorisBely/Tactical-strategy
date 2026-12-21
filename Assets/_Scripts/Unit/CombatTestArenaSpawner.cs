@@ -51,6 +51,7 @@ public sealed class CombatTestArenaSpawner : MonoBehaviour
 
 	[SerializeField] private bool m_AutoSpawnEnabled;
 	[SerializeField, Min(MinAutoSpawnInterval)] private float m_AutoSpawnInterval = DefaultAutoSpawnInterval;
+	[SerializeField] private bool m_DisableAutoAttackOnSpawn;
 
 	private readonly List<GameObject> m_SpawnedInstances = new List<GameObject>(64);
 	private readonly List<CombatTestSpawnMarker> m_Markers = new List<CombatTestSpawnMarker>(40);
@@ -67,6 +68,12 @@ public sealed class CombatTestArenaSpawner : MonoBehaviour
 	public int EnemyFillKitCount => CountValid(m_EnemyFillKits);
 	public int GrenadeTypeCount => m_GrenadeTypes != null ? m_GrenadeTypes.Length : 0;
 	public int PlayerHelmetCount => m_PlayerHelmets != null ? m_PlayerHelmets.Length : 0;
+	public bool DisableAutoAttackOnSpawn
+	{
+		get => m_DisableAutoAttackOnSpawn;
+		set => m_DisableAutoAttackOnSpawn = value;
+	}
+	public IReadOnlyList<GameObject> SpawnedInstances => m_SpawnedInstances;
 	#endregion
 
 	#region Unity Lifecycle
@@ -115,6 +122,20 @@ public sealed class CombatTestArenaSpawner : MonoBehaviour
 
 	public int SpawnSide(CombatTestSpawnMarker.MarkerSide _side, bool _offset)
 	{
+		return SpawnSideInternal(_side, _offset, 0);
+	}
+
+	/// <summary>
+	/// Spawns a side's marker set at a deterministic wave ring offset (used by manual arena buttons).
+	/// Wave 0 behaves like <see cref="SpawnSide"/> with the offset flag.
+	/// </summary>
+	public int SpawnSideWave(CombatTestSpawnMarker.MarkerSide _side, int _waveIndex)
+	{
+		return SpawnSideInternal(_side, true, Mathf.Max(0, _waveIndex));
+	}
+
+	private int SpawnSideInternal(CombatTestSpawnMarker.MarkerSide _side, bool _offset, int _waveIndex)
+	{
 		EnsureReady();
 		if (m_UnitPrefab == null)
 		{
@@ -144,7 +165,7 @@ public sealed class CombatTestArenaSpawner : MonoBehaviour
 		for (int i = 0; i < sideMarkers.Count; i++)
 		{
 			UnitSpawnConfig config = BuildCombatConfig(_side, kits[i], i + 1);
-			if (SpawnAtMarker(sideMarkers[i], config, _offset))
+			if (SpawnAtMarker(sideMarkers[i], config, _offset, _waveIndex))
 				spawned++;
 		}
 
@@ -410,19 +431,34 @@ public sealed class CombatTestArenaSpawner : MonoBehaviour
 	private bool SpawnAtMarker(
 		CombatTestSpawnMarker _marker,
 		UnitSpawnConfig _config,
-		bool _offset)
+		bool _offset,
+		int _waveIndex = 0)
 	{
 		if (_marker == null || _config == null)
 			return false;
 
-		Vector3 offset = _offset
-			? new Vector3(UnityEngine.Random.Range(-c_WaveOffset, c_WaveOffset), 0f, UnityEngine.Random.Range(-c_WaveOffset, c_WaveOffset))
-			: Vector3.zero;
+		Vector3 spawnPosition = _marker.transform.position;
+		if (_waveIndex > 0)
+		{
+			Vector3 offset = WaveOffset(_marker, _waveIndex);
+			Vector3 candidate = _marker.transform.position + offset;
+			if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, 4f, NavMesh.AllAreas))
+				spawnPosition = hit.position;
+			else
+				spawnPosition = candidate;
+		}
+		else if (_offset)
+		{
+			spawnPosition += new Vector3(
+				UnityEngine.Random.Range(-c_WaveOffset, c_WaveOffset),
+				0f,
+				UnityEngine.Random.Range(-c_WaveOffset, c_WaveOffset));
+		}
 
 		Transform parent = m_SpawnedUnitsParent != null ? m_SpawnedUnitsParent : transform;
 		GameObject instance = Instantiate(
 			m_UnitPrefab,
-			_marker.transform.position + offset,
+			spawnPosition,
 			_marker.transform.rotation,
 			parent);
 
@@ -463,8 +499,19 @@ public sealed class CombatTestArenaSpawner : MonoBehaviour
 		ai.EnsureImmediateThreatSource();
 		ai.DrawSearchHud = false;
 		ai.TrySetUseOfForcePolicy(UseOfForceSideCommands.Peek(team.Team));
-		if (ai.IsAutonomousEnemy)
+		if (!m_DisableAutoAttackOnSpawn && ai.IsAutonomousEnemy)
 			ai.SetAttack(SpreadAround(ResolveCenterAttackPoint(), _instance), null);
+	}
+
+	private static Vector3 WaveOffset(CombatTestSpawnMarker _marker, int _waveIndex)
+	{
+		int seed = 0;
+		string name = _marker.name;
+		for (int i = 0; i < name.Length; i++)
+			seed = unchecked(seed * 31 + name[i]);
+		float angle = (Mathf.Abs(seed) % 360) * Mathf.Deg2Rad + _waveIndex * 2.399963f;
+		float radius = c_WaveOffset + _waveIndex * 1.8f;
+		return new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
 	}
 
 	private Vector3 ResolveCenterAttackPoint()

@@ -23,6 +23,8 @@ public sealed class WeaponHoldStateMappingTests
 		"Crouch_HighReady",
 		"Crouch_Aiming",
 		"Crouch_HipFire",
+		"Overhead",
+		"Crouch_Overhead",
 	};
 
 	private static readonly Dictionary<string, string> c_ExpectedClips = new Dictionary<string, string>
@@ -35,6 +37,8 @@ public sealed class WeaponHoldStateMappingTests
 		{ "Crouch_HighReady", "Crouch_WeaponHold_HighReady" },
 		{ "Crouch_Aiming", "Crouch_WeaponHold_Aiming" },
 		{ "Crouch_HipFire", "Crouch_WeaponHold_HipFire" },
+		{ "Overhead", "WeaponHold_Overhead" },
+		{ "Crouch_Overhead", "WeaponHold_Overhead" },
 	};
 
 	[Test]

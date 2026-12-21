@@ -43,6 +43,8 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	public const string CrouchHighReadyStateName = "Crouch_HighReady";
 	public const string CrouchAimingStateName = "Crouch_Aiming";
 	public const string CrouchHipFireStateName = "Crouch_HipFire";
+	public const string OverheadStateName = "Overhead";
+	public const string CrouchOverheadStateName = "Crouch_Overhead";
 
 	#region Serialized Fields
 	[SerializeField] private UnitEquipment m_UnitEquipment;
