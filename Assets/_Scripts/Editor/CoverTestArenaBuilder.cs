@@ -160,16 +160,18 @@ public static class CoverTestArenaBuilder
 		CreateWallModule(geometry.transform, "Wall_Window", new Vector3(10f, 0f, 10f), 0f, true, _wallMat);
 
 		// Standing fences: fully hide standing, support standing overhead fire.
-		CreateFence(geometry.transform, "Fence_Standing_W", new Vector3(-8f, 0f, 0f), 90f, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Standing_E", new Vector3(8f, 0f, 0f), 90f, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Standing_S", new Vector3(0f, 0f, -6f), 0f, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Standing_N", new Vector3(0f, 0f, 6f), 0f, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
+		// Class A practical minimum fences: hide standing, no fire over the top.
+		CreateFence(geometry.transform, "Fence_Full_W", new Vector3(-8f, 0f, 0f), 90f, ArenaCoverSpec.FullCoverFenceHeight, _fenceMat);
+		CreateFence(geometry.transform, "Fence_Full_E", new Vector3(8f, 0f, 0f), 90f, ArenaCoverSpec.FullCoverFenceHeight, _fenceMat);
+		CreateFence(geometry.transform, "Fence_Full_S", new Vector3(0f, 0f, -6f), 0f, ArenaCoverSpec.FullCoverFenceHeight, _fenceMat);
+		CreateFence(geometry.transform, "Fence_Full_N", new Vector3(0f, 0f, 6f), 0f, ArenaCoverSpec.FullCoverFenceHeight, _fenceMat);
 
 		// Low fences: crouch and standing can fire over them.
-		CreateFence(geometry.transform, "Fence_Low_SW", new Vector3(-6f, 0f, -10f), 0f, ArenaCoverSpec.LowFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Low_SE", new Vector3(6f, 0f, -10f), 0f, ArenaCoverSpec.LowFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Low_NW", new Vector3(-14f, 0f, 5f), 0f, ArenaCoverSpec.LowFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Low_NE", new Vector3(14f, 0f, 5f), 0f, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		// Class B firing / crouch cover: hide crouch, standing Aiming and crouch Overhead fire over.
+		CreateFence(geometry.transform, "Fence_Crouch_SW", new Vector3(-6f, 0f, -10f), 0f, ArenaCoverSpec.CrouchCoverHeight, _fenceMat);
+		CreateFence(geometry.transform, "Fence_Crouch_SE", new Vector3(6f, 0f, -10f), 0f, ArenaCoverSpec.CrouchCoverHeight, _fenceMat);
+		CreateFence(geometry.transform, "Fence_Crouch_NW", new Vector3(-14f, 0f, 5f), 0f, ArenaCoverSpec.CrouchCoverHeight, _fenceMat);
+		CreateFence(geometry.transform, "Fence_Crouch_NE", new Vector3(14f, 0f, 5f), 0f, ArenaCoverSpec.CrouchCoverHeight, _fenceMat);
 
 		// Tall corner pockets on both flanks.
 		CreateCorner(geometry.transform, "Corner_W", new Vector3(-16f, 0f, -3f), 0f, _wallMat);
@@ -229,9 +231,9 @@ public static class CoverTestArenaBuilder
 		root.transform.localRotation = Quaternion.Euler(0f, _yaw, 0f);
 		ArenaCoverPiece piece = root.AddComponent<ArenaCoverPiece>();
 		piece.Configure(
-			Mathf.Approximately(_height, ArenaCoverSpec.LowFenceHeight)
-				? ArenaCoverPiece.Kind.LowFence
-				: ArenaCoverPiece.Kind.StandingFence,
+			Mathf.Approximately(_height, ArenaCoverSpec.CrouchCoverHeight)
+				? ArenaCoverPiece.Kind.CrouchCover
+				: ArenaCoverPiece.Kind.FullCoverFence,
 			_height,
 			ArenaCoverSpec.FenceSegmentLength,
 			ArenaCoverSpec.FenceThickness);

@@ -108,7 +108,7 @@ public sealed class CoverTestArenaSceneTests
 			bool hasObstacle = false;
 			int openingZones = 0;
 			int windowZones = 0;
-			int lowFenceZones = 0;
+			int crouchCoverZones = 0;
 			for (int i = 0; i < world.Zones.Count; i++)
 			{
 				BakedProtectionZoneRecord zone = world.Zones[i];
@@ -118,8 +118,8 @@ public sealed class CoverTestArenaSceneTests
 				if (zone.GeometryType == ProtectionZoneType.Corner) hasCorner = true;
 				if (zone.GeometryType == ProtectionZoneType.Obstacle) hasObstacle = true;
 				if (zone.GeometryType == ProtectionZoneType.Wall &&
-				    Mathf.Abs(zone.ProtectionHeight - ArenaCoverSpec.LowFenceHeight) <= 0.01f)
-					lowFenceZones++;
+				    Mathf.Abs(zone.ProtectionHeight - ArenaCoverSpec.CrouchCoverHeight) <= 0.01f)
+					crouchCoverZones++;
 				Assert.That(zone.Center.z, Is.GreaterThan(-50f), "staging platform must not be in cover bake");
 			}
 
@@ -128,7 +128,7 @@ public sealed class CoverTestArenaSceneTests
 			Assert.That(windowZones, Is.EqualTo(0), "empty window has no glass pane, so no Window zones expected");
 			Assert.That(hasCorner, Is.True, "no Corner zones baked");
 			Assert.That(hasObstacle, Is.True, "window sill obstacle zone expected");
-			Assert.That(lowFenceZones, Is.EqualTo(8), "each of the 4 crouch-high low fences must bake 2 wall zones");
+			Assert.That(crouchCoverZones, Is.EqualTo(8), "each of the 4 crouch cover fences must bake 2 wall zones");
 			Assert.That(world.ResolveWorldBakeBounds().Contains(new Vector3(0f, 0f, -800f)), Is.False);
 
 			// Primitive cover pieces and spec values.
@@ -142,8 +142,8 @@ public sealed class CoverTestArenaSceneTests
 				markers.AddRange(roots[i].GetComponentsInChildren<CombatTestSpawnMarker>(true));
 			}
 
-			int lowFences = 0;
-			int standingFences = 0;
+			int crouchCovers = 0;
+			int fullCoverFences = 0;
 			int wallDoors = 0;
 			int wallWindows = 0;
 			int corners = 0;
@@ -154,41 +154,68 @@ public sealed class CoverTestArenaSceneTests
 				ArenaCoverPiece piece = pieces[i];
 				switch (piece.PieceKind)
 				{
-					case ArenaCoverPiece.Kind.LowFence:
-						lowFences++;
-						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.LowFenceHeight).Within(0.001f));
+					case ArenaCoverPiece.Kind.CrouchCover:
+						crouchCovers++;
+						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.CrouchCoverHeight).Within(0.001f));
+						Assert.That(ArenaCoverSpec.IsCrouchCover(piece.Height), Is.True,
+							"crouch cover must stay inside the firing cover band");
 						break;
-					case ArenaCoverPiece.Kind.StandingFence:
-						standingFences++;
-						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.StandingFenceHeight).Within(0.001f));
+					case ArenaCoverPiece.Kind.FullCoverFence:
+						fullCoverFences++;
+						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.FullCoverFenceHeight).Within(0.001f));
+						Assert.That(ArenaCoverSpec.IsPracticalFullCover(piece.Height), Is.True,
+							"full cover fence must hide standing and block over-fire");
+						break;
+					case ArenaCoverPiece.Kind.TallWall:
+						Assert.That(ArenaCoverSpec.IsFullCover(piece.Height), Is.True);
 						break;
 					case ArenaCoverPiece.Kind.WallDoor:
 						wallDoors++;
 						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.TallWallHeight).Within(0.001f));
+						Assert.That(ArenaCoverSpec.IsFullCover(piece.Height), Is.True);
 						break;
 					case ArenaCoverPiece.Kind.WallWindow:
 						wallWindows++;
 						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.TallWallHeight).Within(0.001f));
+						Assert.That(ArenaCoverSpec.IsFullCover(piece.Height), Is.True);
 						break;
 					case ArenaCoverPiece.Kind.Corner:
 						corners++;
 						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.CornerHeight).Within(0.001f));
+						Assert.That(ArenaCoverSpec.IsFullCover(piece.Height), Is.True);
+						Assert.That(piece.Width, Is.GreaterThanOrEqualTo(ArenaCoverSpec.CornerMinArmLength));
 						break;
 					case ArenaCoverPiece.Kind.Perimeter:
 						perimeter++;
+						Assert.That(ArenaCoverSpec.IsFullCover(piece.Height), Is.True);
 						break;
+				}
+
+				bool isSolid = piece.PieceKind != ArenaCoverPiece.Kind.WallDoor &&
+				               piece.PieceKind != ArenaCoverPiece.Kind.WallWindow;
+				if (isSolid)
+				{
+					Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(piece.Height), Is.False,
+						$"{piece.name}: solid cover height {piece.Height:F2} m is in a forbidden band");
+					Assert.That(ArenaCoverSpec.IsCrouchCover(piece.Height) || ArenaCoverSpec.IsPracticalFullCover(piece.Height),
+						Is.True, $"{piece.name}: solid cover height {piece.Height:F2} m is not in a cover class");
 				}
 
 				transparentPanes += piece.GetComponentsInChildren<TacticalTransparent>(true).Length;
 			}
 
-			Assert.That(lowFences, Is.EqualTo(4));
-			Assert.That(standingFences, Is.EqualTo(4));
+			Assert.That(crouchCovers, Is.EqualTo(4));
+			Assert.That(fullCoverFences, Is.EqualTo(4));
 			Assert.That(wallDoors, Is.EqualTo(1));
 			Assert.That(wallWindows, Is.EqualTo(1));
 			Assert.That(corners, Is.EqualTo(2));
 			Assert.That(perimeter, Is.EqualTo(4));
 			Assert.That(transparentPanes, Is.EqualTo(0), "window must be an empty opening without glass pane");
+			Assert.That(ArenaCoverSpec.IsDoorOpeningValid(ArenaCoverSpec.DoorWidth, ArenaCoverSpec.DoorHeight), Is.True,
+				"door must satisfy the minimum opening size");
+			Assert.That(ArenaCoverSpec.IsWindowOpeningValid(
+				ArenaCoverSpec.WindowOpeningWidth, ArenaCoverSpec.WindowSillHeight, ArenaCoverSpec.WindowOpeningTopHeight), Is.True,
+				"window must satisfy the minimum opening size");
 
 			Assert.That(meshFilters.Count, Is.GreaterThanOrEqualTo(25));
 			for (int i = 0; i < meshFilters.Count; i++)
