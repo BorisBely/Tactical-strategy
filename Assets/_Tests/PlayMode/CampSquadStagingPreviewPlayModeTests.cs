@@ -5,6 +5,7 @@ using NUnit.Framework;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -176,6 +177,98 @@ public sealed class CampSquadStagingPreviewPlayModeTests
 		Vector3 parkingPosition = CampSquadLayoutSolver.ResolveParkingPosition(0);
 		Assert.That(Vector3.Distance(vehicleRoot.transform.position, parkingPosition), Is.LessThan(0.5f),
 			"Unassigned vehicle must teleport back to its parking slot.");
+	}
+
+	[UnityTest]
+	public IEnumerator Staging_AddUnit_ExistingSpreadAndTurn_NewcomerArrives_AllRecheckFacing()
+	{
+		CampSquadStagingService staging = Object.FindAnyObjectByType<CampSquadStagingService>(FindObjectsInactive.Include);
+		CampRosterService roster = Object.FindAnyObjectByType<CampRosterService>(FindObjectsInactive.Include);
+		SquadSystem system = SquadSystem.Instance;
+		Assert.That(staging, Is.Not.Null);
+		Assert.That(roster, Is.Not.Null);
+		Assert.That(system, Is.Not.Null);
+
+		var excluded = new HashSet<UnitId>();
+		UnitId firstId = PickFreeUnitClosestToPad(staging, roster, 0, excluded);
+		excluded.Add(firstId);
+		UnitId secondId = PickFreeUnitClosestToPad(staging, roster, 0, excluded);
+		excluded.Add(secondId);
+		UnitId newcomerId = PickFreeUnitClosestToPad(staging, roster, 0, excluded);
+		Assert.That(firstId.IsEmpty, Is.False);
+		Assert.That(secondId.IsEmpty, Is.False);
+		Assert.That(newcomerId.IsEmpty, Is.False);
+
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new List<UnitId> { firstId, secondId })).IsSuccess, Is.True);
+		SquadId squadId = system.Repository.Order[0];
+		SquadDefinition squad = system.Repository.GetSquad(squadId);
+		int padIndex = CampSquadLayoutSolver.PadIndexForSquadNumber(squad.DisplayNumber);
+		yield return WaitForUnitAtSquadSlot(firstId, padIndex, 0, 2, 30f, "initial first");
+		yield return WaitForUnitAtSquadSlot(secondId, padIndex, 1, 2, 30f, "initial second");
+
+		Assert.That(UnitPersistentId.TryResolve(firstId, out GameObject firstRoot), Is.True);
+		Assert.That(UnitPersistentId.TryResolve(secondId, out GameObject secondRoot), Is.True);
+		Assert.That(UnitPersistentId.TryResolve(newcomerId, out GameObject newcomerRoot), Is.True);
+		RtsUnitMember firstMember = firstRoot.GetComponentInChildren<RtsUnitMember>(true);
+		RtsUnitMember secondMember = secondRoot.GetComponentInChildren<RtsUnitMember>(true);
+		RtsUnitMember newcomerMember = newcomerRoot.GetComponentInChildren<RtsUnitMember>(true);
+		NavMeshAgent firstAgent = firstRoot.GetComponentInChildren<NavMeshAgent>(true);
+		NavMeshAgent secondAgent = secondRoot.GetComponentInChildren<NavMeshAgent>(true);
+		Assert.That(firstMember, Is.Not.Null);
+		Assert.That(secondMember, Is.Not.Null);
+		Assert.That(newcomerMember, Is.Not.Null);
+		Assert.That(firstAgent, Is.Not.Null);
+		Assert.That(secondAgent, Is.Not.Null);
+
+		Vector3 newcomerHomePosition = newcomerRoot.transform.position;
+
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.MoveUnits(new List<UnitId> { newcomerId }, squadId)).IsSuccess, Is.True);
+
+		Vector3 firstNewSlot = CampSquadLayoutSolver.ResolveUnitSlotPosition(padIndex, 0, 3);
+		Vector3 secondNewSlot = CampSquadLayoutSolver.ResolveUnitSlotPosition(padIndex, 1, 3);
+		Assert.That(PlanarDistance(firstAgent.destination, firstNewSlot), Is.LessThan(0.2f),
+			"Existing squad member 1 must start spreading immediately.");
+		Assert.That(PlanarDistance(secondAgent.destination, secondNewSlot), Is.LessThan(0.2f),
+			"Existing squad member 2 must start spreading immediately.");
+		Assert.That(newcomerMember.HasPendingRtsCommand || newcomerMember.HasActiveDestination, Is.False,
+			"Newcomer must wait until existing members free the slot.");
+		Assert.That(PlanarDistance(newcomerRoot.transform.position, newcomerHomePosition), Is.LessThan(0.1f),
+			"Newcomer must stay at home until existing members free the slot.");
+
+		yield return WaitForUnitAtSquadSlot(firstId, padIndex, 0, 3, 15f, "existing first after add");
+		yield return WaitForUnitAtSquadSlot(secondId, padIndex, 1, 3, 15f, "existing second after add");
+
+		float launchDeadline = Time.realtimeSinceStartup + 1.5f;
+		while (Time.realtimeSinceStartup < launchDeadline
+		       && !newcomerMember.HasActiveDestination
+		       && !newcomerMember.HasPendingRtsCommand
+		       && PlanarDistance(newcomerRoot.transform.position, newcomerHomePosition) < 0.1f)
+		{
+			yield return null;
+		}
+
+		Assert.That(newcomerMember.HasActiveDestination || newcomerMember.HasPendingRtsCommand
+		            || PlanarDistance(newcomerRoot.transform.position, newcomerHomePosition) >= 0.1f,
+			Is.True, $"Newcomer must start after existing members free the slots. "
+			        + $"home={newcomerHomePosition}, pos={newcomerRoot.transform.position}, "
+			        + $"hasDest={newcomerMember.HasActiveDestination}, pending={newcomerMember.HasPendingRtsCommand}, "
+			        + $"firstPos={firstRoot.transform.position}, secondPos={secondRoot.transform.position}");
+		Vector3 newcomerSlot = CampSquadLayoutSolver.ResolveUnitSlotPosition(padIndex, 2, 3);
+		Assert.That(PlanarDistance(newcomerRoot.transform.position, newcomerSlot), Is.GreaterThan(2f),
+			"Newcomer must still be en route when the accidental turn is simulated.");
+
+		firstRoot.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+		Assert.That(Vector3.Dot(firstRoot.transform.forward, Vector3.forward), Is.LessThan(0.1f),
+			"Existing member must be sideways before the newcomer reports.");
+
+		yield return WaitForUnitAtSquadSlot(firstId, padIndex, 0, 3, 30f, "existing first after newcomer");
+		yield return WaitForUnitAtSquadSlot(secondId, padIndex, 1, 3, 30f, "existing second after newcomer");
+		yield return WaitForUnitAtSquadSlot(newcomerId, padIndex, 2, 3, 30f, "newcomer");
+
+		Assert.That(Vector3.Dot(firstRoot.transform.forward, Vector3.forward), Is.GreaterThan(0.95f),
+			"Existing member must be re-faced forward after the newcomer arrives.");
 	}
 
 	[UnityTest]
@@ -515,7 +608,11 @@ public sealed class CampSquadStagingPreviewPlayModeTests
 		yield return null;
 	}
 
-	private static UnitId PickFreeUnitClosestToPad(CampSquadStagingService _staging, CampRosterService _roster, int _padIndex)
+	private static UnitId PickFreeUnitClosestToPad(
+		CampSquadStagingService _staging,
+		CampRosterService _roster,
+		int _padIndex,
+		HashSet<UnitId> _excluded = null)
 	{
 		Vector3 padRowCenter = CampSquadLayoutSolver.ResolveUnitRowCenter(_padIndex);
 		UnitId bestId = UnitId.Empty;
@@ -524,6 +621,8 @@ public sealed class CampSquadStagingPreviewPlayModeTests
 		{
 			CampHomeAssignment assignment = _staging.HomeAssignments[i];
 			if (!assignment.AtHome)
+				continue;
+			if (_excluded != null && _excluded.Contains(assignment.UnitId))
 				continue;
 			if (!UnitPersistentId.TryResolve(assignment.UnitId, out GameObject unitRoot) || unitRoot == null)
 				continue;
@@ -537,6 +636,49 @@ public sealed class CampSquadStagingPreviewPlayModeTests
 		}
 
 		return bestId;
+	}
+
+	private static IEnumerator WaitForUnitAtSquadSlot(
+		UnitId _unitId,
+		int _padIndex,
+		int _slotIndex,
+		int _unitCount,
+		float _timeoutSeconds,
+		string _label)
+	{
+		Assert.That(UnitPersistentId.TryResolve(_unitId, out GameObject unitRoot), Is.True);
+		Assert.That(unitRoot, Is.Not.Null);
+		RtsUnitMember member = unitRoot.GetComponentInChildren<RtsUnitMember>(true);
+		NavMeshAgent agent = unitRoot.GetComponentInChildren<NavMeshAgent>(true);
+		Assert.That(member, Is.Not.Null);
+
+		Vector3 expected = CampSquadLayoutSolver.ResolveUnitSlotPosition(_padIndex, _slotIndex, _unitCount);
+		float deadline = Time.realtimeSinceStartup + _timeoutSeconds;
+		while (Time.realtimeSinceStartup < deadline)
+		{
+			if (PlanarDistance(unitRoot.transform.position, expected) < 0.4f
+			    && Vector3.Dot(unitRoot.transform.forward, Vector3.forward) > 0.95f
+			    && !member.HasActiveDestination
+			    && !member.HasQueuedCommands
+			    && !member.HasPendingRtsCommand
+			    && !member.HasWantedFacing
+			    && !member.IsRotatingToRouteFacing
+			    && (agent == null || agent.velocity.sqrMagnitude < 0.05f))
+			{
+				yield break;
+			}
+
+			yield return null;
+		}
+
+		Assert.Fail($"{_label}: unit {_unitId} did not settle at slot {_slotIndex} "
+		            + $"(pos={unitRoot.transform.position}, expected={expected}, "
+		            + $"dist={PlanarDistance(unitRoot.transform.position, expected):F2}, "
+		            + $"dot={Vector3.Dot(unitRoot.transform.forward, Vector3.forward):F2}, "
+		            + $"hasDest={member.HasActiveDestination}, queued={member.HasQueuedCommands}, "
+		            + $"pending={member.HasPendingRtsCommand}, wanted={member.HasWantedFacing}, "
+		            + $"rotating={member.IsRotatingToRouteFacing}, "
+		            + $"agent={(agent != null ? $"vel={agent.velocity}, hasPath={agent.hasPath}, pathPending={agent.pathPending}, rem={agent.remainingDistance}, stopped={agent.isStopped}" : "null")})");
 	}
 
 	private static void AssertUnitAtSquadSlot(UnitId _unitId, int _displayNumber, int _slotIndex, int _unitCount)

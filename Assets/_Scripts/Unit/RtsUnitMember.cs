@@ -113,6 +113,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private int m_SmoothingSubtargetIndex;
 	private bool m_IsExecutingSmoothingArc;
 	private bool m_PreferContinuousNextMoveOrder;
+	private bool m_StagingPreciseMovement;
 	private UnitClickToMove.MoveTier m_SmoothingMoveTier = UnitClickToMove.MoveTier.Walk;
 	private readonly List<Vector3> m_RawRoutePoints = new List<Vector3>(32);
 	private readonly List<Vector3> m_SmoothedRoutePoints = new List<Vector3>(64);
@@ -1299,9 +1300,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private void ResetContinuousRouteLocomotionFlags()
 	{
 		if (m_ClickToMove != null)
-			m_ClickToMove.SuppressEarlyArrivalStop = false;
+			m_ClickToMove.SuppressEarlyArrivalStop = m_StagingPreciseMovement;
 		if (m_LocomotionDriver != null)
-			m_LocomotionDriver.SuppressEarlyArrivalStop = false;
+			m_LocomotionDriver.SuppressEarlyArrivalStop = m_StagingPreciseMovement;
 	}
 
 	private void RefreshMovePreviewPathLine()
@@ -5513,10 +5514,17 @@ public sealed class RtsUnitMember : MonoBehaviour
 		return m_CommandQueue.Count > 0 || m_Waypoints.Count > 1;
 	}
 
+	/// <summary>Staging slot shifts can be shorter than the early-arrival slack; do not cut the move short.</summary>
+	public void SetStagingPreciseMovement(bool _enabled)
+	{
+		m_StagingPreciseMovement = _enabled;
+		UpdateContinuousRouteLocomotionFlags();
+	}
+
 	private void UpdateContinuousRouteLocomotionFlags()
 	{
 		// Arrival-wait destinations need a real stop so HasReachedActiveDestination can fire.
-		bool suppressEarlyStop = IsIntermediateRouteSegment() && m_ActiveDestinationWaitGroup < 1;
+		bool suppressEarlyStop = m_StagingPreciseMovement || (IsIntermediateRouteSegment() && m_ActiveDestinationWaitGroup < 1);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 		if (suppressEarlyStop != m_RouteDebugLastSuppressEarlyStop)
 		{
