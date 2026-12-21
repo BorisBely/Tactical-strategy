@@ -40,8 +40,6 @@ $requiredFiles = @(
     ".opencode\commands\start.md",
     ".opencode\commands\gate.md",
     ".opencode\commands\review.md",
-    ".opencode\commands\handoff.md",
-    ".opencode\commands\audit.md",
     "_Docs\README.md",
     "_Docs\CURRENT_STATE.md",
     "_Docs\DECISIONS.md",

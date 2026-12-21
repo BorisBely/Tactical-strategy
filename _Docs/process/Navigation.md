@@ -1,6 +1,6 @@
 # Навигация «задача → что читать»
 
-**Назначение:** полная таблица маршрутизации, краткая версия — `AGENTS.md` §3. Правила входа — `AGENTS.md`; карта документации — `_Docs/README.md`; процесс — `_Docs/process/PlanExecutionPolicy.md`.
+**Назначение:** таблица маршрутизации; правила входа — `AGENTS.md` §1; карта документации — `_Docs/README.md`.
 
 | Задача | Читать в первую очередь |
 |---|---|
@@ -11,11 +11,7 @@
 | BaseCamp, профиль, инвентарь, подготовка миссии | `_Docs/plans/BaseCamp_Profile_Concept_Plan_2026-12-14.md`; код `Assets/_Scripts/Camp/`, `Profile/`, `Inventory/`, `UI/` |
 | Оружие, дальности, урон, баланс | `_Docs/plans/Weapon_Range_Report_System_Plan_2026-12-14.md`; `Tools/*combat*balance*.py`, `Tools/weapon_range_catalog.py`; код `Assets/_Scripts/Shooting/`, `Combat/`, `Unit/` |
 | Здоровье, взрывы, техника, аудио (история и контракты) | `_Docs/plans/archive/Health_Damage_Rework_Plan_2026-12-13.md`, `_Docs/plans/archive/Combat_Audio_Silence_Fix_Plan_2026-12-13.md`, `_Docs/plans/archive/AI_Weapon_Choice_Grenades_TestArena_Plan_2026-12-13.md`; код `Health/`, `Vehicle/`, `VehiclePhysics/`, `Audio/` |
-| Планирование, выполнение, ревью, приёмка пакета | `_Docs/process/PlanExecutionPolicy.md`; тиры тестов, каденция full и gate — `_Docs/process/TestTierPolicy.md` |
-| Координация двух проектов, общий лок, heavy/light | `_Docs/process/ProjectCoordination.md`; `AGENTS.md` §2 |
-| Производительность, оптимизация, бюджеты, метрики | `_Docs/process/PerformancePolicy.md`, `_Docs/Metrics/README.md`, `_Docs/PERF_LOG.md` |
+| Проверки, gate, лок, производительность | `AGENTS.md` §3–§4; `_Docs/process/TestTierPolicy.md`; `_Docs/process/ProjectCoordination.md`; `_Docs/process/PerformancePolicy.md`; `_Docs/Metrics/README.md` |
 | Новая идея/механика | `_Docs/ideas/ideas.md` → после обсуждения переносится в `_Docs/plans/` или контракт в `_Docs/design/` |
 | История, доказательства, факты | `_Docs/plans/archive/`, `_Docs/reports/`, `_Docs/reviews/`, `_Docs/Metrics/` |
-| Ведение документации, свежесть, аудит | `_Docs/README.md`; `_Docs/process/Navigation.md` |
-| Стиль C#/Unity | `AGENTS.md` §11 |
-| Открытые вопросы, долги, недостающие замеры | `_Docs/OPEN_ITEMS.md`; последний снимок — `_Docs/CURRENT_STATE.md` |
+| Открытые вопросы, долги, замеры | `_Docs/OPEN_ITEMS.md`; текущий снимок — `_Docs/CURRENT_STATE.md` |

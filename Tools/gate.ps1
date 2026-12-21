@@ -3,7 +3,7 @@ param(
     [switch]$EditModeOnly,
     [switch]$PlayModeOnly,
     [ValidateSet("full", "quick")]
-    [string]$Tier = "full",
+    [string]$Tier = "quick",
     [string]$Filter = "",
     [string]$UnityPath = "",
     [string]$ProjectPath = "",

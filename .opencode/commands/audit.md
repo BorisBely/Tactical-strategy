@@ -1,5 +1,0 @@
----
-description: Shakedown audit: wiring, dead code, test integrity, docs freshness
----
-
-Проведи «встряску» (shakedown) по `_Docs/process/PlanExecutionPolicy.md` §8 каждые 3–5 пакетов: подключение нового кода к активному пути и отсутствие параллельных путей, мёртвый/неиспользуемый код и забытый legacy, покрытие изменённых модулей, diff тестов на ослабления/подгонку (diff тестов первым), свежесть документации и ссылок (`Tools/check-docs.ps1`), smoke сборки. Дополнительно по `_Docs/process/TestTierPolicy.md`: актуальность Long-разметки и карты `Tools/test-tiers.json`, медленные тесты без метки после последнего full (`slowestUnmarkedTests`/`unmarkedOverThreshold`), соблюдение каденции 5 пакетов/коммитов, `quick + long == full`, отсутствие `Long`-карантина. Проверь координацию/гигиену: лок heavy взят/отпущен (`_Docs/process/ProjectCoordination.md`), один пакет — одна сессия, контекст не раздут (`AGENTS.md` §10), «не проверено» зафиксировано с причиной. Дай отчёт с находками по severity и ссылками `file:line`. Объём/фокус: $ARGUMENTS

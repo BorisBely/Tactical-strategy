@@ -38,26 +38,26 @@ Tools/             gate, проверка документации, офлайн
 _Docs/             документация, планы, отчёты, ревью, метрики, журналы, источники
 AGENTS.md          правила работы для агентов (авто-загрузка в opencode)
 opencode.json      конфигурация opencode (Unity MCP, инструкции, права)
-.opencode/         субагент reviewer и слэш-команды (/start, /gate, /review, /handoff, /audit)
+.opencode/         субагент reviewer и слэш-команды (/start, /gate, /review)
 ```
 
 ## Документация и работа над проектом
 
-- `AGENTS.md` — единый вход для агента: правила, маршрутизация, команды, протокол сессии.
-- `_Docs/README.md` — карта документации; `_Docs/CURRENT_STATE.md` — где остановились.
-- `_Docs/DECISIONS.md`, `OPEN_ITEMS.md`, `TROUBLESHOOTING.md`, `PERF_LOG.md`, `SESSION_LOG.md` — живые журналы.
-- `_Docs/process/PlanExecutionPolicy.md` — как планировать и выполнять пакеты без упрощений.
-- `_Docs/process/TestTierPolicy.md` — тиры тестов по стоимости (`quick`/`full`/`targeted`), `Long`, каденция полного прогона и приёмка.
-- `_Docs/process/PerformancePolicy.md` — требования к замерам и оптимизациям.
-- `_Docs/process/ProjectCoordination.md` — общий лок машины (heavy/light) для параллельной работы проектов; `_Docs/process/Navigation.md` — полная маршрутизация задач.
+- `AGENTS.md` — единый короткий свод правил для агента: вход, работа, проверки, производительность, стиль, git, журналы, DoD.
+- `_Docs/README.md` — карта документации; `_Docs/CURRENT_STATE.md` — короткий актуальный снимок (авто-инструкция opencode).
+- `_Docs/DECISIONS.md`, `_Docs/OPEN_ITEMS.md`, `_Docs/TROUBLESHOOTING.md`, `_Docs/PERF_LOG.md`, `_Docs/SESSION_LOG.md` — живые журналы.
+- `_Docs/process/PlanExecutionPolicy.md` — короткая памятка (прежний формальный процесс отменён).
+- `_Docs/process/TestTierPolicy.md` — проверки соразмерно изменению (`targeted`/`quick`/`full`), `Long`, флаги `Tools/gate.ps1`.
+- `_Docs/process/PerformancePolicy.md` — hot-path, модель обновления, замеры при оптимизации.
+- `_Docs/process/ProjectCoordination.md` — общий лок машины (heavy/light); `_Docs/process/Navigation.md` — маршрутизация задач.
 - `_Docs/plans/` — активные планы и дорожная карта; `_Docs/plans/archive/` — история.
-- Стиль C#/Unity — `AGENTS.md` §11 (правила проекта — `AGENTS.md`; авто-инструкция opencode — `_Docs/CURRENT_STATE.md`).
+- Стиль C#/Unity — `AGENTS.md` §5; авто-инструкция opencode — `_Docs/CURRENT_STATE.md`.
 
 ## Проверки
 
-- `Tools/gate.ps1` — gate: EditMode → разбор XML → PlayMode последовательно, сводка в `TestResults/gate/<время>/summary.json`; `-Tier quick|full` (default `full`), `-Filter` (targeted), авто-targeted Long по `Tools/test-tiers.json`; правила — `_Docs/process/TestTierPolicy.md`.
-- `Tools/check-docs.ps1` — проверка ссылок, обязательных документов и кодировки.
+- `Tools/gate.ps1` — EditMode → разбор XML → PlayMode, сводка в `TestResults/gate/<время>/summary.json`; мелкая правка — `-Filter "<имя/область>"` (targeted), широкая — `-Tier quick`, полный `-Tier full` — только по прямому запросу владельца; правила — `_Docs/process/TestTierPolicy.md`.
+- `Tools/check-docs.ps1` — проверка ссылок, обязательных документов и кодировки (для правок доков/структуры).
 - Вручную: `Window → General → Test Runner`.
-- Отчёты прогонов и baseline: `_Docs/Metrics/` (`README.md` внутри), отчёты пакетов: `_Docs/reports/`.
+- Отчёты прогонов и baseline: `_Docs/Metrics/` (`README.md` внутри); отчёты пакетов: `_Docs/reports/` — по запросу/для крупных изменений.
 
-Правило работы: изменение поведения и соответствующее обновление документации/журналов входят в один пакет и один коммит; `git add/commit/pull/push` разрешены без отдельного запроса (см. `AGENTS.md`).
+Правило работы: изменение поведения и соответствующее обновление документации входят в один логический пакет и коммит; `git add/commit/pull/push` разрешены без отдельного запроса (см. `AGENTS.md`).
