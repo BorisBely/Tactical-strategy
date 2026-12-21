@@ -361,6 +361,65 @@ public sealed class SquadRepository
 		return true;
 	}
 
+	internal bool TrySwapUnits(UnitId _unitA, UnitId _unitB)
+	{
+		if (_unitA.IsEmpty || _unitB.IsEmpty || _unitA == _unitB)
+			return false;
+
+		if (!m_Membership.TryGetValue(_unitA, out SquadMembership membershipA)
+		    || !m_Membership.TryGetValue(_unitB, out SquadMembership membershipB))
+		{
+			return false;
+		}
+
+		SquadDefinition squadA = GetSquad(membershipA.SquadId);
+		SquadDefinition squadB = GetSquad(membershipB.SquadId);
+		SubgroupDefinition subgroupA = squadA != null ? squadA.FindSubgroup(membershipA.SubgroupId) : null;
+		SubgroupDefinition subgroupB = squadB != null ? squadB.FindSubgroup(membershipB.SubgroupId) : null;
+		if (subgroupA == null || subgroupB == null)
+			return false;
+
+		int indexA = subgroupA.IndexOfUnit(_unitA);
+		int indexB = subgroupB.IndexOfUnit(_unitB);
+		if (indexA < 0 || indexB < 0)
+			return false;
+
+		bool sameSubgroup = membershipA.SquadId == membershipB.SquadId
+		                    && membershipA.SubgroupId == membershipB.SubgroupId;
+		subgroupA.RemoveUnit(_unitA);
+		subgroupB.RemoveUnit(_unitB);
+
+		if (sameSubgroup)
+		{
+			// Insert lower target slot first so the higher original index stays valid.
+			if (indexA < indexB)
+			{
+				subgroupA.InsertUnit(indexA, _unitB);
+				subgroupA.InsertUnit(indexB, _unitA);
+			}
+			else
+			{
+				subgroupA.InsertUnit(indexB, _unitA);
+				subgroupA.InsertUnit(indexA, _unitB);
+			}
+		}
+		else
+		{
+			subgroupA.InsertUnit(indexA, _unitB);
+			subgroupB.InsertUnit(indexB, _unitA);
+		}
+
+		m_Membership[_unitA] = new SquadMembership(membershipB.SquadId, membershipB.SubgroupId);
+		m_Membership[_unitB] = new SquadMembership(membershipA.SquadId, membershipA.SubgroupId);
+		if (membershipA.SquadId != membershipB.SquadId)
+		{
+			m_VehicleSeats.ClearUnit(_unitA);
+			m_VehicleSeats.ClearUnit(_unitB);
+		}
+
+		return true;
+	}
+
 	internal bool TryRemoveUnit(UnitId _unitId)
 	{
 		if (!m_Membership.TryGetValue(_unitId, out SquadMembership membership))

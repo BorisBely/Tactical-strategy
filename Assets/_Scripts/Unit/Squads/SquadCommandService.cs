@@ -359,6 +359,10 @@ public sealed class SquadCommandService
 				ValidateMoveUnits(_repository, _request, _normalized, result, ref _noOp);
 				break;
 
+			case SquadOperationKind.SwapUnits:
+				ValidateSwapUnits(_repository, _normalized, result, ref _noOp);
+				break;
+
 			case SquadOperationKind.MoveUnitsToNewSubgroup:
 				ValidateMoveUnitsToNewSubgroup(_repository, _request, _normalized, result, ref _noOp);
 				break;
@@ -575,6 +579,55 @@ public sealed class SquadCommandService
 			SquadValidationCode.NotEnoughVehicleSeats,
 			_result,
 			targetSquad.Id);
+	}
+
+	private void ValidateSwapUnits(
+		SquadRepository _repository,
+		IReadOnlyList<UnitId> _units,
+		SquadValidationResult _result,
+		ref bool _noOp)
+	{
+		if (_units.Count < 2)
+		{
+			_noOp = true;
+			return;
+		}
+
+		if (_units.Count != 2)
+		{
+			AddError(_result, SquadValidationCode.InvalidRequest);
+			return;
+		}
+
+		for (int i = 0; i < _units.Count; i++)
+		{
+			UnitId unitId = _units[i];
+			if (!_repository.TryGetMembership(unitId, out SquadMembership membership))
+			{
+				AddError(_result, SquadValidationCode.UnitNotInSquad, _unitId: unitId);
+				return;
+			}
+
+			SquadDefinition squad = _repository.GetSquad(membership.SquadId);
+			if (squad == null)
+			{
+				AddError(_result, SquadValidationCode.TargetSquadMissing, membership.SquadId, _unitId: unitId);
+				return;
+			}
+
+			if (squad.FindSubgroup(membership.SubgroupId) == null)
+			{
+				AddError(
+					_result,
+					SquadValidationCode.TargetSubgroupMissing,
+					membership.SquadId,
+					membership.SubgroupId,
+					unitId);
+				return;
+			}
+		}
+
+		CheckEditability(_units, _result);
 	}
 
 	private void ValidateMoveUnitsToNewSubgroup(
@@ -853,6 +906,10 @@ public sealed class SquadCommandService
 
 			case SquadOperationKind.MoveUnits:
 				ExecuteMoveUnits(_repository, _request, _units, _report);
+				break;
+
+			case SquadOperationKind.SwapUnits:
+				ExecuteSwapUnits(_repository, _units, _report);
 				break;
 
 			case SquadOperationKind.MoveUnitsToNewSubgroup:
@@ -1325,6 +1382,54 @@ public sealed class SquadCommandService
 		_report.Touch(targetSquad.Id);
 		SetActive(targetSquad);
 		CleanupSources(_repository, plan.SourceSquads, _report);
+	}
+
+	private void ExecuteSwapUnits(
+		SquadRepository _repository,
+		IReadOnlyList<UnitId> _units,
+		SquadExecutionReport _report)
+	{
+		if (_units.Count < 2)
+		{
+			_report.NoOp = true;
+			return;
+		}
+
+		if (_units.Count != 2)
+		{
+			_report.Fail(SquadValidationCode.InvalidRequest);
+			return;
+		}
+
+		UnitId unitA = _units[0];
+		UnitId unitB = _units[1];
+		if (unitA == unitB)
+		{
+			_report.NoOp = true;
+			return;
+		}
+
+		if (!_repository.TryGetMembership(unitA, out SquadMembership membershipA)
+		    || !_repository.TryGetMembership(unitB, out SquadMembership membershipB))
+		{
+			_report.Fail(SquadValidationCode.UnitNotInSquad, _unitId: unitA);
+			return;
+		}
+
+		if (!_repository.TrySwapUnits(unitA, unitB))
+		{
+			_report.Fail(
+				SquadValidationCode.InvalidRequest,
+				membershipA.SquadId,
+				membershipA.SubgroupId,
+				unitA);
+			return;
+		}
+
+		_report.Touch(membershipA.SquadId);
+		_report.Touch(membershipB.SquadId);
+		SetActive(_repository.GetSquad(membershipA.SquadId));
+		SetActive(_repository.GetSquad(membershipB.SquadId));
 	}
 
 	private void ExecuteMoveUnitsToNewSubgroup(
@@ -3102,6 +3207,7 @@ public sealed class SquadCommandService
 				return SquadChangeKind.Created;
 
 			case SquadOperationKind.MoveUnits:
+			case SquadOperationKind.SwapUnits:
 			case SquadOperationKind.MoveUnitsToNewSubgroup:
 				return SquadChangeKind.UnitsMoved;
 

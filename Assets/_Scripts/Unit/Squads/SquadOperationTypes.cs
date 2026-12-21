@@ -12,6 +12,7 @@ public enum SquadOperationKind
 	Invalid,
 	CreateSquad,
 	MoveUnits,
+	SwapUnits,
 	MoveUnitsToNewSubgroup,
 	MoveSubgroup,
 	MergeSquads,
@@ -158,6 +159,14 @@ public sealed class SquadOperationRequest
 		request.SubgroupId = _targetSubgroupId;
 		request.InsertIndex = _insertIndex;
 		AppendUnits(request.Units, _units);
+		return request;
+	}
+
+	public static SquadOperationRequest SwapUnits(UnitId _unitA, UnitId _unitB)
+	{
+		SquadOperationRequest request = new SquadOperationRequest(SquadOperationKind.SwapUnits);
+		request.Units.Add(_unitA);
+		request.Units.Add(_unitB);
 		return request;
 	}
 

@@ -1577,15 +1577,15 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		SquadContextMenuTrigger unitMenu = buttonGo.AddComponent<SquadContextMenuTrigger>();
 		unitMenu.Configure(position => ShowUnitMenu(unitId, squadId, subgroupId, position));
 
+		UnitId targetUnitId = _unitId;
 		MissionPrepSquadBoardDropZone cellZone = buttonGo.AddComponent<MissionPrepSquadBoardDropZone>();
 		cellZone.Configure(
-			_cell => TryDropCellToSubgroup(_cell, squadId, subgroupId),
-			_unitId => TryDropUnitToSubgroup(_unitId, squadId, subgroupId),
+			_cell => TryDropCellOntoUnit(_cell, squadId, subgroupId),
+			_draggedUnitId => TryDropUnitOntoUnit(_draggedUnitId, targetUnitId),
 			null,
-			_cell => PreviewCellToSubgroup(_cell, squadId, subgroupId),
-			_unitId => PreviewUnitRequest(
-				_unitId,
-				SquadOperationRequest.MoveUnits(new[] { _unitId }, squadId, subgroupId)));
+			_cell => PreviewCellOntoUnit(_cell, squadId, subgroupId),
+			_draggedUnitId => PreviewSwapUnit(_draggedUnitId, targetUnitId));
+		cellZone.SetTargetRole(SquadBoardDropTargetRole.UnitSlot);
 
 		CreateUnitNameLabel(buttonGo, unitId);
 		AddCardSelector(CardSelectorKind.Unit, squadId, subgroupId, _rowIndex, unitId, button);
@@ -2804,6 +2804,71 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 		return PreviewRequest(
 			units,
 			SquadOperationRequest.MoveUnits(units, _squadId, _subgroupId));
+	}
+
+	private bool TryDropCellOntoUnit(
+		MissionPrepUnitCellView _cell,
+		SquadId _squadId,
+		SubgroupId _subgroupId)
+	{
+		if (_cell == null || _cell.BoundVehicle != null || !IsSingleCellUnit(_cell))
+			return false;
+
+		return TryDropCellToSubgroup(_cell, _squadId, _subgroupId);
+	}
+
+	private SquadDropPreviewState PreviewCellOntoUnit(
+		MissionPrepUnitCellView _cell,
+		SquadId _squadId,
+		SubgroupId _subgroupId)
+	{
+		if (_cell == null || _cell.BoundVehicle != null || !IsSingleCellUnit(_cell))
+			return SquadDropPreviewState.Invalid;
+
+		return PreviewCellToSubgroup(_cell, _squadId, _subgroupId);
+	}
+
+	private static bool IsSingleCellUnit(MissionPrepUnitCellView _cell)
+	{
+		UnitId unitId = ResolveCellUnitId(_cell);
+		if (unitId.IsEmpty)
+			return false;
+
+		IMissionPrepUnitDragPayload payload = _cell.GetComponent<IMissionPrepUnitDragPayload>();
+		return payload == null || payload.ResolveCount(unitId) == 1;
+	}
+
+	private bool TryDropUnitOntoUnit(UnitId _draggedUnitId, UnitId _targetUnitId)
+	{
+		if (m_System == null
+		    || _draggedUnitId.IsEmpty
+		    || _targetUnitId.IsEmpty
+		    || _draggedUnitId == _targetUnitId)
+		{
+			return false;
+		}
+
+		SquadOperationResult result = m_System.Commands.Execute(
+			SquadOperationRequest.SwapUnits(_draggedUnitId, _targetUnitId));
+		ApplyResult(result);
+		return result.IsSuccess || result.Status == SquadOperationStatus.NoOp;
+	}
+
+	private SquadDropPreviewState PreviewSwapUnit(UnitId _draggedUnitId, UnitId _targetUnitId)
+	{
+		if (m_System == null
+		    || _draggedUnitId.IsEmpty
+		    || _targetUnitId.IsEmpty
+		    || _draggedUnitId == _targetUnitId
+		    || !m_System.Repository.TryGetMembership(_draggedUnitId, out _)
+		    || !m_System.Repository.TryGetMembership(_targetUnitId, out _))
+		{
+			return SquadDropPreviewState.Invalid;
+		}
+
+		return PreviewRequest(
+			new[] { _draggedUnitId },
+			SquadOperationRequest.SwapUnits(_draggedUnitId, _targetUnitId));
 	}
 
 	private SquadDropPreviewState PreviewCellToNewSubgroup(
