@@ -34,6 +34,33 @@ public sealed class SquadCommandService
 	public bool CanUndo => m_UndoHistory.Count > 0;
 	public bool CanRedo => m_RedoHistory.Count > 0;
 
+	public bool CanSwapUnits(UnitId _unitA, UnitId _unitB)
+	{
+		if (_unitA.IsEmpty || _unitB.IsEmpty || _unitA == _unitB)
+			return false;
+
+		if (Context == SquadEditingContext.Battle && !m_Rules.AllowBattleReorganization)
+			return false;
+
+		if (!m_Repository.TryGetMembership(_unitA, out SquadMembership membershipA)
+		    || !m_Repository.TryGetMembership(_unitB, out SquadMembership membershipB))
+		{
+			return false;
+		}
+
+		SquadDefinition squadA = m_Repository.GetSquad(membershipA.SquadId);
+		SquadDefinition squadB = m_Repository.GetSquad(membershipB.SquadId);
+		if (squadA == null
+		    || squadB == null
+		    || squadA.FindSubgroup(membershipA.SubgroupId) == null
+		    || squadB.FindSubgroup(membershipB.SubgroupId) == null)
+		{
+			return false;
+		}
+
+		return IsUnitEditable(_unitA) && IsUnitEditable(_unitB);
+	}
+
 	public SquadOperationPreview Preview(SquadOperationRequest _request)
 	{
 		SquadOperationPreview preview = new SquadOperationPreview();
@@ -360,7 +387,7 @@ public sealed class SquadCommandService
 				break;
 
 			case SquadOperationKind.SwapUnits:
-				ValidateSwapUnits(_repository, _normalized, result, ref _noOp);
+				ValidateSwapUnits(_repository, _request, result, ref _noOp);
 				break;
 
 			case SquadOperationKind.MoveUnitsToNewSubgroup:
@@ -583,25 +610,33 @@ public sealed class SquadCommandService
 
 	private void ValidateSwapUnits(
 		SquadRepository _repository,
-		IReadOnlyList<UnitId> _units,
+		SquadOperationRequest _request,
 		SquadValidationResult _result,
 		ref bool _noOp)
 	{
-		if (_units.Count < 2)
-		{
-			_noOp = true;
-			return;
-		}
-
-		if (_units.Count != 2)
+		if (_request.Units.Count != 2)
 		{
 			AddError(_result, SquadValidationCode.InvalidRequest);
 			return;
 		}
 
-		for (int i = 0; i < _units.Count; i++)
+		UnitId first = _request.Units[0];
+		UnitId second = _request.Units[1];
+		if (first.IsEmpty || second.IsEmpty)
 		{
-			UnitId unitId = _units[i];
+			AddError(_result, SquadValidationCode.InvalidRequest);
+			return;
+		}
+
+		if (first == second)
+		{
+			_noOp = true;
+			return;
+		}
+
+		for (int i = 0; i < 2; i++)
+		{
+			UnitId unitId = i == 0 ? first : second;
 			if (!_repository.TryGetMembership(unitId, out SquadMembership membership))
 			{
 				AddError(_result, SquadValidationCode.UnitNotInSquad, _unitId: unitId);
@@ -627,7 +662,8 @@ public sealed class SquadCommandService
 			}
 		}
 
-		CheckEditability(_units, _result);
+		CheckUnitEditability(first, _result);
+		CheckUnitEditability(second, _result);
 	}
 
 	private void ValidateMoveUnitsToNewSubgroup(
@@ -1426,10 +1462,52 @@ public sealed class SquadCommandService
 			return;
 		}
 
+		if (membershipA.SquadId != membershipB.SquadId)
+		{
+			SquadId hostA = ResolveVehicleHost(_repository, membershipA.SquadId);
+			SquadId hostB = ResolveVehicleHost(_repository, membershipB.SquadId);
+			if (!hostA.IsEmpty
+			    && !SeatUnseatedTransportUnits(_repository, _repository.GetSquad(hostA), _report))
+			{
+				return;
+			}
+
+			if (!hostB.IsEmpty
+			    && hostB != hostA
+			    && !SeatUnseatedTransportUnits(_repository, _repository.GetSquad(hostB), _report))
+			{
+				return;
+			}
+
+			if (!hostA.IsEmpty)
+				_report.Touch(hostA);
+			if (!hostB.IsEmpty)
+				_report.Touch(hostB);
+		}
+
 		_report.Touch(membershipA.SquadId);
 		_report.Touch(membershipB.SquadId);
 		SetActive(_repository.GetSquad(membershipA.SquadId));
 		SetActive(_repository.GetSquad(membershipB.SquadId));
+	}
+
+	private static SquadId ResolveVehicleHost(SquadRepository _repository, SquadId _squadId)
+	{
+		SquadDefinition squad = _repository.GetSquad(_squadId);
+		if (squad == null)
+			return default;
+
+		if (squad.AssignedVehicle.HasValue)
+			return squad.Id;
+
+		if (_repository.TryGetTransportHost(_squadId, out SquadId hostId))
+		{
+			SquadDefinition host = _repository.GetSquad(hostId);
+			if (host != null && host.AssignedVehicle.HasValue)
+				return host.Id;
+		}
+
+		return default;
 	}
 
 	private void ExecuteMoveUnitsToNewSubgroup(
@@ -3167,6 +3245,12 @@ public sealed class SquadCommandService
 				AddError(_result, SquadValidationCode.UnitUnavailable, _unitId: _unitId);
 				break;
 		}
+	}
+
+	private bool IsUnitEditable(UnitId _unitId)
+	{
+		return m_Editability == null
+		       || m_Editability.GetEditability(_unitId) == SquadUnitEditability.Editable;
 	}
 
 	private List<SquadCardProjection> ProjectRepository(SquadRepository _repository)

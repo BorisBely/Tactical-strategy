@@ -1674,6 +1674,66 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 	}
 
 	[UnityTest]
+	public IEnumerator Board_SwapUnits_WithVehicle_ReseatsIncomingUnit()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 120 && (spawner.UnitCells.Count < 2 || spawner.VehicleCells.Count < 1); i++)
+			yield return null;
+
+		List<UnitId> units = CollectReserveUnitIds(spawner, 2);
+		MissionPrepUnitCellView vehicleCell = spawner.VehicleCells[0];
+		Assert.That(vehicleCell, Is.Not.Null);
+		Assert.That(vehicleCell.BoundVehicle, Is.Not.Null);
+		VehicleId vehicleId = VehiclePersistentId.EnsureFor(vehicleCell.BoundVehicle.gameObject);
+
+		SquadSystem system = SquadSystem.Instance;
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { units[0] })).IsSuccess, Is.True);
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { units[1] })).IsSuccess, Is.True);
+		SquadId firstSquadId = system.Repository.GetSquadAt(0).Id;
+		SquadId secondSquadId = system.Repository.GetSquadAt(1).Id;
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.AssignVehicle(firstSquadId, vehicleId)).IsSuccess, Is.True);
+		yield return null;
+
+		Assert.That(system.Repository.VehicleSeats.TryGetUnitSeat(units[0], out _), Is.True);
+		Assert.That(board.TryGetCardRoot(firstSquadId, out RectTransform firstRoot), Is.True);
+		Assert.That(board.TryGetCardRoot(secondSquadId, out RectTransform secondRoot), Is.True);
+
+		DragBoardUnit(firstRoot, units[0], units[1], secondRoot);
+		yield return null;
+
+		SquadDefinition firstSquad = system.Repository.GetSquad(firstSquadId);
+		SquadDefinition secondSquad = system.Repository.GetSquad(secondSquadId);
+		Assert.That(firstSquad.Subgroups[0].UnitIds, Is.EqualTo(new[] { units[1] }));
+		Assert.That(secondSquad.Subgroups[0].UnitIds, Is.EqualTo(new[] { units[0] }));
+		Assert.That(firstSquad.AssignedVehicle, Is.EqualTo(vehicleId));
+		Assert.That(system.Repository.VehicleSeats.TryGetUnitSeat(units[1], out VehicleSeatPlacement seat), Is.True);
+		Assert.That(seat.VehicleId, Is.EqualTo(vehicleId));
+		Assert.That(system.Repository.VehicleSeats.IsSeated(units[0]), Is.False);
+		Assert.That(system.Repository.TryValidateIntegrity(out string error), Is.True, error);
+		Assert.That(system.Validation.Validate(system.Repository).HasErrors, Is.False);
+
+		Assert.That(system.Commands.Undo().IsSuccess, Is.True);
+		yield return null;
+		Assert.That(system.Repository.GetSquad(firstSquadId).Subgroups[0].UnitIds,
+			Is.EqualTo(new[] { units[0] }));
+		Assert.That(system.Repository.VehicleSeats.TryGetUnitSeat(units[0], out _), Is.True);
+	}
+
+	[UnityTest]
 	public IEnumerator Board_DragSquadUnit_OccupiedSquaresAreCompatibleSwapTargets_AndHighlightClears()
 	{
 		MissionPrepSquadBoardController board =

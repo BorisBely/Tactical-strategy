@@ -2856,19 +2856,10 @@ public sealed class MissionPrepSquadBoardController : MonoBehaviour
 
 	private SquadDropPreviewState PreviewSwapUnit(UnitId _draggedUnitId, UnitId _targetUnitId)
 	{
-		if (m_System == null
-		    || _draggedUnitId.IsEmpty
-		    || _targetUnitId.IsEmpty
-		    || _draggedUnitId == _targetUnitId
-		    || !m_System.Repository.TryGetMembership(_draggedUnitId, out _)
-		    || !m_System.Repository.TryGetMembership(_targetUnitId, out _))
-		{
+		if (m_System == null || !m_System.Commands.CanSwapUnits(_draggedUnitId, _targetUnitId))
 			return SquadDropPreviewState.Invalid;
-		}
 
-		return PreviewRequest(
-			new[] { _draggedUnitId },
-			SquadOperationRequest.SwapUnits(_draggedUnitId, _targetUnitId));
+		return SquadDropPreviewState.Valid;
 	}
 
 	private SquadDropPreviewState PreviewCellToNewSubgroup(

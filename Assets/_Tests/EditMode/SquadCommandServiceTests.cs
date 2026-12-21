@@ -6,6 +6,7 @@ public sealed class SquadCommandServiceTests
 {
 	private SquadRulesConfig m_Rules;
 	private SquadRepository m_Repository;
+	private SquadValidationService m_Validation;
 	private SquadCommandService m_Service;
 	private FakeEditabilityProvider m_Editability;
 
@@ -15,10 +16,11 @@ public sealed class SquadCommandServiceTests
 		m_Rules = ScriptableObject.CreateInstance<SquadRulesConfig>();
 		m_Repository = new SquadRepository();
 		m_Editability = new FakeEditabilityProvider();
+		m_Validation = new SquadValidationService(m_Rules, new FakeVehicleCapacityProvider(6));
 		m_Service = new SquadCommandService(
 			m_Repository,
 			m_Rules,
-			new SquadValidationService(m_Rules),
+			m_Validation,
 			m_Editability);
 	}
 
@@ -270,6 +272,18 @@ public sealed class SquadCommandServiceTests
 		Assert.That(reapplied.Subgroups[0].UnitIds[0], Is.EqualTo(last));
 		Assert.That(reapplied.Subgroups[0].UnitIds[3], Is.EqualTo(first));
 		Assert.That(m_Repository.TryValidateIntegrity(out string error), Is.True, error);
+
+		SquadOperationResult reverse = m_Service.Execute(
+			SquadOperationRequest.SwapUnits(first, last));
+		Assert.That(reverse.IsSuccess, Is.True);
+		SquadDefinition reversed = m_Repository.GetSquad(squad.Squad.Id);
+		Assert.That(reversed.Subgroups[0].UnitIds, Is.EqualTo(new[]
+		{
+			first,
+			squad.UnitsBySubgroup[0][1],
+			squad.UnitsBySubgroup[0][2],
+			last
+		}));
 	}
 
 	[Test]
@@ -296,15 +310,16 @@ public sealed class SquadCommandServiceTests
 	}
 
 	[Test]
-	public void SwapUnits_DifferentSquads_SwapsMemberships_AndClearsSeats()
+	public void SwapUnits_DifferentSquads_WithVehicle_ReseatsIncomingUnit()
 	{
 		SquadFixture firstSquad = CreateSquad(2);
 		SquadFixture secondSquad = CreateSquad(2);
 		UnitId first = firstSquad.UnitsBySubgroup[0][0];
 		UnitId second = secondSquad.UnitsBySubgroup[0][1];
 		VehicleId vehicleId = VehicleId.New();
-		Assert.That(m_Repository.TryAssignVehicle(firstSquad.Squad.Id, vehicleId), Is.True);
-		Assert.That(m_Repository.VehicleSeats.Assign(vehicleId, VehicleSeatId.Driver, first), Is.True);
+		Assert.That(m_Service.Execute(
+			SquadOperationRequest.AssignVehicle(firstSquad.Squad.Id, vehicleId)).IsSuccess, Is.True);
+		Assert.That(m_Repository.VehicleSeats.TryGetUnitSeat(first, out _), Is.True);
 		List<SquadChangedEvent> events = new List<SquadChangedEvent>();
 		m_Service.SquadChanged += events.Add;
 
@@ -323,10 +338,14 @@ public sealed class SquadCommandServiceTests
 		Assert.That(secondMembership.SquadId, Is.EqualTo(firstSquad.Squad.Id));
 		Assert.That(secondMembership.SubgroupId, Is.EqualTo(firstSquad.Subgroups[0].Id));
 		Assert.That(m_Repository.VehicleSeats.IsSeated(first), Is.False);
+		Assert.That(m_Repository.VehicleSeats.TryGetUnitSeat(second, out VehicleSeatPlacement seat), Is.True);
+		Assert.That(seat.VehicleId, Is.EqualTo(vehicleId));
+		Assert.That(m_Repository.VehicleSeats.CountVehicle(vehicleId), Is.EqualTo(2));
 		Assert.That(events.Count, Is.EqualTo(1));
 		Assert.That(events[0].AffectedSquads, Does.Contain(firstSquad.Squad.Id));
 		Assert.That(events[0].AffectedSquads, Does.Contain(secondSquad.Squad.Id));
 		Assert.That(m_Repository.TryValidateIntegrity(out string error), Is.True, error);
+		Assert.That(m_Validation.Validate(m_Repository).HasErrors, Is.False);
 
 		Assert.That(m_Service.Undo().IsSuccess, Is.True);
 		Assert.That(m_Repository.TryGetMembership(first, out SquadMembership restoredMembership), Is.True);
@@ -335,6 +354,58 @@ public sealed class SquadCommandServiceTests
 		SquadDefinition restoredSecond = m_Repository.GetSquad(secondSquad.Squad.Id);
 		Assert.That(restoredFirst.Subgroups[0].UnitIds[0], Is.EqualTo(first));
 		Assert.That(restoredSecond.Subgroups[0].UnitIds[1], Is.EqualTo(second));
+		Assert.That(m_Repository.VehicleSeats.TryGetUnitSeat(first, out _), Is.True);
+		Assert.That(m_Repository.VehicleSeats.IsSeated(second), Is.False);
+	}
+
+	[Test]
+	public void SwapUnits_DifferentSquads_SingleUnitWithVehicle_SeatsIncomingUnit()
+	{
+		SquadFixture firstSquad = CreateSquad(1);
+		SquadFixture secondSquad = CreateSquad(1);
+		UnitId first = firstSquad.Units[0];
+		UnitId second = secondSquad.Units[0];
+		VehicleId vehicleId = VehicleId.New();
+		Assert.That(m_Service.Execute(
+			SquadOperationRequest.AssignVehicle(firstSquad.Squad.Id, vehicleId)).IsSuccess, Is.True);
+
+		SquadOperationResult result = m_Service.Execute(
+			SquadOperationRequest.SwapUnits(first, second));
+
+		Assert.That(result.IsSuccess, Is.True);
+		SquadDefinition updatedFirst = m_Repository.GetSquad(firstSquad.Squad.Id);
+		Assert.That(updatedFirst.Subgroups[0].UnitIds, Is.EqualTo(new[] { second }));
+		Assert.That(m_Repository.VehicleSeats.CountVehicle(vehicleId), Is.EqualTo(1));
+		Assert.That(m_Repository.VehicleSeats.TryGetUnitSeat(second, out VehicleSeatPlacement seat), Is.True);
+		Assert.That(seat.VehicleId, Is.EqualTo(vehicleId));
+		Assert.That(m_Repository.VehicleSeats.IsSeated(first), Is.False);
+		Assert.That(m_Validation.Validate(m_Repository).HasErrors, Is.False);
+	}
+
+	[Test]
+	public void SwapUnits_HostAndPassenger_ReseatsBothUnits()
+	{
+		SquadFixture host = CreateSquad(1);
+		SquadFixture guest = CreateSquad(1);
+		VehicleId vehicleId = VehicleId.New();
+		Assert.That(m_Service.Execute(
+			SquadOperationRequest.AssignVehicle(host.Squad.Id, vehicleId)).IsSuccess, Is.True);
+		Assert.That(m_Service.Execute(
+			SquadOperationRequest.AttachTransport(host.Squad.Id, guest.Squad.Id)).IsSuccess, Is.True);
+		Assert.That(m_Repository.VehicleSeats.CountVehicle(vehicleId), Is.EqualTo(2));
+		UnitId hostUnit = host.Units[0];
+		UnitId guestUnit = guest.Units[0];
+
+		SquadOperationResult result = m_Service.Execute(
+			SquadOperationRequest.SwapUnits(hostUnit, guestUnit));
+
+		Assert.That(result.IsSuccess, Is.True);
+		Assert.That(m_Repository.GetSquad(host.Squad.Id).Subgroups[0].UnitIds, Is.EqualTo(new[] { guestUnit }));
+		Assert.That(m_Repository.GetSquad(guest.Squad.Id).Subgroups[0].UnitIds, Is.EqualTo(new[] { hostUnit }));
+		Assert.That(m_Repository.VehicleSeats.CountVehicle(vehicleId), Is.EqualTo(2));
+		Assert.That(m_Repository.VehicleSeats.TryGetUnitSeat(guestUnit, out _), Is.True);
+		Assert.That(m_Repository.VehicleSeats.TryGetUnitSeat(hostUnit, out _), Is.True);
+		Assert.That(m_Validation.Validate(m_Repository).HasErrors, Is.False);
 	}
 
 	[Test]
@@ -347,6 +418,11 @@ public sealed class SquadCommandServiceTests
 			SquadOperationRequest.SwapUnits(first, first));
 		Assert.That(same.Status, Is.EqualTo(SquadOperationStatus.NoOp));
 		Assert.That(m_Service.CanUndo, Is.False);
+
+		SquadOperationResult empty = m_Service.Execute(
+			SquadOperationRequest.SwapUnits(UnitId.Empty, first));
+		Assert.That(empty.Status, Is.EqualTo(SquadOperationStatus.Rejected));
+		Assert.That(empty.Validation.HasCode(SquadValidationCode.InvalidRequest), Is.True);
 
 		UnitId freeUnit = UnitId.New();
 		SquadOperationResult missing = m_Service.Execute(
@@ -944,6 +1020,22 @@ public sealed class SquadCommandServiceTests
 		public readonly List<SubgroupDefinition> Subgroups = new List<SubgroupDefinition>();
 		public readonly List<UnitId> Units = new List<UnitId>();
 		public List<UnitId>[] UnitsBySubgroup;
+	}
+
+	private sealed class FakeVehicleCapacityProvider : IVehicleCapacityProvider
+	{
+		private readonly int m_Capacity;
+
+		public FakeVehicleCapacityProvider(int _capacity)
+		{
+			m_Capacity = _capacity;
+		}
+
+		public bool TryGetCapacity(VehicleId _vehicleId, out int _capacity)
+		{
+			_capacity = _vehicleId.IsEmpty ? 0 : m_Capacity;
+			return !_vehicleId.IsEmpty;
+		}
 	}
 
 	private sealed class FakeEditabilityProvider : ISquadUnitEditabilityProvider

@@ -97,9 +97,6 @@ public sealed class SquadDragHintController : MonoBehaviour
 
 				return $"Бойцов: {units}";
 
-			case SquadOperationKind.SwapUnits:
-				return "Поменять местами";
-
 			case SquadOperationKind.MoveUnitsToNewSubgroup:
 				return $"Новая подгруппа: {units}";
 
