@@ -74,11 +74,10 @@ public static class CoverTestArenaBuilder
 		Material groundMat = EnsureMaterial("CoverArena_Ground", new Color(0.35f, 0.37f, 0.32f, 1f), false);
 		Material wallMat = EnsureMaterial("CoverArena_Wall", new Color(0.55f, 0.52f, 0.47f, 1f), false);
 		Material fenceMat = EnsureMaterial("CoverArena_Fence", new Color(0.45f, 0.32f, 0.2f, 1f), false);
-		Material glassMat = EnsureMaterial("CoverArena_Glass", new Color(0.55f, 0.8f, 0.95f, 0.35f), true);
 
 		GameObject arenaRoot = new GameObject("CoverTestArena");
 
-		BuildGeometry(arenaRoot.transform, groundMat, wallMat, fenceMat, glassMat);
+		BuildGeometry(arenaRoot.transform, groundMat, wallMat, fenceMat);
 		BuildSpawnMarkers(arenaRoot.transform);
 
 		GameObject systemsRoot = new GameObject("GameSystems");
@@ -133,7 +132,7 @@ public static class CoverTestArenaBuilder
 	#endregion
 
 	#region Geometry
-	private static void BuildGeometry(Transform _root, Material _groundMat, Material _wallMat, Material _fenceMat, Material _glassMat)
+	private static void BuildGeometry(Transform _root, Material _groundMat, Material _wallMat, Material _fenceMat)
 	{
 		GameObject geometry = new GameObject("CoverGeometry");
 		geometry.transform.SetParent(_root, false);
@@ -157,8 +156,8 @@ public static class CoverTestArenaBuilder
 			new Vector3(perimeterThickness, perimeterHeight, c_ArenaHalfZ * 2f), _wallMat, ArenaCoverPiece.Kind.Perimeter, perimeterHeight, c_ArenaHalfZ * 2f, perimeterThickness);
 
 		// Tall wall modules (door + window) on the enemy side.
-		CreateWallModule(geometry.transform, "Wall_Door", new Vector3(-10f, 0f, 10f), 0f, false, _wallMat, _glassMat);
-		CreateWallModule(geometry.transform, "Wall_Window", new Vector3(10f, 0f, 10f), 0f, true, _wallMat, _glassMat);
+		CreateWallModule(geometry.transform, "Wall_Door", new Vector3(-10f, 0f, 10f), 0f, false, _wallMat);
+		CreateWallModule(geometry.transform, "Wall_Window", new Vector3(10f, 0f, 10f), 0f, true, _wallMat);
 
 		// Standing fences: fully hide standing, support standing overhead fire.
 		CreateFence(geometry.transform, "Fence_Standing_W", new Vector3(-8f, 0f, 0f), 90f, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
@@ -180,7 +179,7 @@ public static class CoverTestArenaBuilder
 			throw new System.InvalidOperationException("[CoverTestArena] Failed to create ground primitives.");
 	}
 
-	private static void CreateWallModule(Transform _parent, string _name, Vector3 _position, float _yaw, bool _window, Material _wallMat, Material _glassMat)
+	private static void CreateWallModule(Transform _parent, string _name, Vector3 _position, float _yaw, bool _window, Material _wallMat)
 	{
 		GameObject root = new GameObject(_name);
 		root.transform.SetParent(_parent, false);
@@ -213,9 +212,6 @@ public static class CoverTestArenaBuilder
 			float lintelHeight = height - top;
 			CreateBox(root.transform, "Window_Lintel", new Vector3(0f, top + lintelHeight * 0.5f, 0f),
 				new Vector3(openingWidth, lintelHeight, thickness), _wallMat);
-			GameObject pane = CreateBox(root.transform, "Window_Pane", new Vector3(0f, (sill + top) * 0.5f, 0f),
-				new Vector3(openingWidth, top - sill, ArenaCoverSpec.WindowPaneThickness), _glassMat);
-			pane.AddComponent<TacticalTransparent>();
 		}
 		else
 		{

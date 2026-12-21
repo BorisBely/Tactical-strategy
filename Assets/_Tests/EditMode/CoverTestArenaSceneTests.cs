@@ -104,23 +104,31 @@ public sealed class CoverTestArenaSceneTests
 			Assert.That(world.EnableZoneTacticalIntegration, Is.True);
 			Assert.That(world.Zones.Count, Is.GreaterThan(0), "TacticalWorld has no baked zones");
 			bool hasWall = false;
-			bool hasOpening = false;
-			bool hasWindow = false;
 			bool hasCorner = false;
+			bool hasObstacle = false;
+			int openingZones = 0;
+			int windowZones = 0;
+			int lowFenceZones = 0;
 			for (int i = 0; i < world.Zones.Count; i++)
 			{
 				BakedProtectionZoneRecord zone = world.Zones[i];
 				if (zone.GeometryType == ProtectionZoneType.Wall) hasWall = true;
-				if (zone.GeometryType == ProtectionZoneType.Opening) hasOpening = true;
-				if (zone.GeometryType == ProtectionZoneType.Window) hasWindow = true;
+				if (zone.GeometryType == ProtectionZoneType.Opening) openingZones++;
+				if (zone.GeometryType == ProtectionZoneType.Window) windowZones++;
 				if (zone.GeometryType == ProtectionZoneType.Corner) hasCorner = true;
+				if (zone.GeometryType == ProtectionZoneType.Obstacle) hasObstacle = true;
+				if (zone.GeometryType == ProtectionZoneType.Wall &&
+				    Mathf.Abs(zone.ProtectionHeight - ArenaCoverSpec.LowFenceHeight) <= 0.01f)
+					lowFenceZones++;
 				Assert.That(zone.Center.z, Is.GreaterThan(-50f), "staging platform must not be in cover bake");
 			}
 
 			Assert.That(hasWall, Is.True, "no Wall zones baked");
-			Assert.That(hasOpening, Is.True, "no Opening zones baked (door expected)");
-			Assert.That(hasWindow, Is.True, "no Window zones baked (window expected)");
+			Assert.That(openingZones, Is.EqualTo(2), "door and empty window openings must bake two Opening zones");
+			Assert.That(windowZones, Is.EqualTo(0), "empty window has no glass pane, so no Window zones expected");
 			Assert.That(hasCorner, Is.True, "no Corner zones baked");
+			Assert.That(hasObstacle, Is.True, "window sill obstacle zone expected");
+			Assert.That(lowFenceZones, Is.EqualTo(8), "each of the 4 crouch-high low fences must bake 2 wall zones");
 			Assert.That(world.ResolveWorldBakeBounds().Contains(new Vector3(0f, 0f, -800f)), Is.False);
 
 			// Primitive cover pieces and spec values.
@@ -180,9 +188,9 @@ public sealed class CoverTestArenaSceneTests
 			Assert.That(wallWindows, Is.EqualTo(1));
 			Assert.That(corners, Is.EqualTo(2));
 			Assert.That(perimeter, Is.EqualTo(4));
-			Assert.That(transparentPanes, Is.EqualTo(1), "window pane must carry TacticalTransparent");
+			Assert.That(transparentPanes, Is.EqualTo(0), "window must be an empty opening without glass pane");
 
-			Assert.That(meshFilters.Count, Is.GreaterThanOrEqualTo(26));
+			Assert.That(meshFilters.Count, Is.GreaterThanOrEqualTo(25));
 			for (int i = 0; i < meshFilters.Count; i++)
 			{
 				MeshFilter filter = meshFilters[i];
@@ -259,6 +267,77 @@ public sealed class CoverTestArenaSceneTests
 			if (opened)
 				EditorSceneManager.CloseScene(scene, true);
 		}
+	}
+
+	[Test]
+	public void WindowOpening_AllowsStandingFire_ThroughEmptyOpening()
+	{
+		bool opened = false;
+		Scene scene = SceneManager.GetSceneByPath(c_ScenePath);
+		if (!scene.IsValid() || !scene.isLoaded)
+		{
+			scene = EditorSceneManager.OpenScene(c_ScenePath, OpenSceneMode.Additive);
+			opened = true;
+		}
+
+		try
+		{
+			GameObject[] roots = scene.GetRootGameObjects();
+			Transform wallWindow = FindTransformNamed(scene, "Wall_Window");
+			Assert.That(wallWindow, Is.Not.Null, "Wall_Window missing");
+			Assert.That(wallWindow.position.x, Is.EqualTo(10f).Within(0.01f));
+			Assert.That(wallWindow.position.z, Is.EqualTo(10f).Within(0.01f));
+			Assert.That(FindTransformNamed(scene, "Window_Pane"), Is.Null, "window must have no glass pane");
+			for (int i = 0; i < roots.Length; i++)
+			{
+				Assert.That(roots[i].GetComponentsInChildren<TacticalTransparent>(true).Length, Is.EqualTo(0),
+					"no TacticalTransparent glass pane expected in the arena");
+			}
+
+			Physics.SyncTransforms();
+			// Standing Aiming muzzle/sight and standing eye pass through the 1.2 m wide x 0.75..1.95 m opening.
+			AssertOpeningClear(ArenaCoverSpec.StandAimingMuzzleHeight, "standing aim muzzle");
+			AssertOpeningClear(ArenaCoverSpec.StandAimingSightHeight, "standing aim sight");
+			AssertOpeningClear(ArenaCoverSpec.ObservationEyeHeight, "standing eye");
+			AssertOpeningBlockedBy(0.5f, "Window_Sill");
+			AssertOpeningBlockedBy(2.2f, "Window_Lintel");
+		}
+		finally
+		{
+			if (opened)
+				EditorSceneManager.CloseScene(scene, true);
+		}
+	}
+
+	private static void AssertOpeningClear(float _height, string _label)
+	{
+		Vector3 origin = new Vector3(10f, _height, 8.6f);
+		RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.forward, 2.8f, ~0, QueryTriggerInteraction.Ignore);
+		for (int i = 0; i < hits.Length; i++)
+		{
+			Collider collider = hits[i].collider;
+			if (collider == null || collider.GetComponentInParent<ArenaCoverPiece>() == null)
+				continue;
+			Assert.Fail($"window opening blocked at y={_height:F3} ({_label}) by {collider.name} at z={hits[i].point.z:F2}");
+		}
+	}
+
+	private static void AssertOpeningBlockedBy(float _height, string _expectedCollider)
+	{
+		Vector3 origin = new Vector3(10f, _height, 8.6f);
+		RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.forward, 2.8f, ~0, QueryTriggerInteraction.Ignore);
+		string found = null;
+		for (int i = 0; i < hits.Length; i++)
+		{
+			Collider collider = hits[i].collider;
+			if (collider == null || collider.GetComponentInParent<ArenaCoverPiece>() == null)
+				continue;
+			found = collider.name;
+			break;
+		}
+
+		Assert.That(found, Is.EqualTo(_expectedCollider),
+			$"expected {_expectedCollider} to block the window at y={_height:F3}");
 	}
 
 	private static void AssertNoMissingScripts(Scene _scene)
