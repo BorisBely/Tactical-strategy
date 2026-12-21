@@ -1546,6 +1546,326 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 	}
 
 	[UnityTest]
+	public IEnumerator Board_SwapUnits_OccupiedSquares_SwapsWithinAndAcrossSubgroups_AndUndoRestores()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 120 && spawner.UnitCells.Count < 5; i++)
+			yield return null;
+
+		List<UnitId> units = CollectReserveUnitIds(spawner, 5);
+		SquadSystem system = SquadSystem.Instance;
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(units)).IsSuccess, Is.True);
+		yield return null;
+
+		SquadId squadId = system.Repository.GetSquadAt(0).Id;
+		Assert.That(board.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
+		SquadDefinition squad = system.Repository.GetSquad(squadId);
+		Assert.That(squad.Subgroups.Count, Is.EqualTo(2));
+		Assert.That(squad.Subgroups[0].UnitIds, Is.EqualTo(new[]
+		{
+			units[0], units[1], units[2], units[3]
+		}));
+		Assert.That(squad.Subgroups[1].UnitIds, Is.EqualTo(new[] { units[4] }));
+
+		DragBoardUnit(cardRoot, units[0], units[2]);
+		yield return null;
+
+		squad = system.Repository.GetSquad(squadId);
+		Assert.That(squad.Subgroups[0].UnitIds, Is.EqualTo(new[]
+		{
+			units[2], units[1], units[0], units[3]
+		}));
+		Assert.That(squad.Subgroups[1].UnitIds, Is.EqualTo(new[] { units[4] }));
+		Assert.That(squad.UnitCount, Is.EqualTo(5));
+		Assert.That(system.Repository.TryValidateIntegrity(out string error), Is.True, error);
+
+		Assert.That(system.Commands.Undo().IsSuccess, Is.True);
+		yield return null;
+		squad = system.Repository.GetSquad(squadId);
+		Assert.That(squad.Subgroups[0].UnitIds, Is.EqualTo(new[]
+		{
+			units[0], units[1], units[2], units[3]
+		}));
+
+		Assert.That(board.TryGetCardRoot(squadId, out cardRoot), Is.True);
+		DragBoardUnit(cardRoot, units[0], units[4]);
+		yield return null;
+
+		squad = system.Repository.GetSquad(squadId);
+		Assert.That(squad.Subgroups[0].UnitIds, Is.EqualTo(new[]
+		{
+			units[4], units[1], units[2], units[3]
+		}));
+		Assert.That(squad.Subgroups[1].UnitIds, Is.EqualTo(new[] { units[0] }));
+		Assert.That(squad.Subgroups[0].UnitCount, Is.EqualTo(4));
+		Assert.That(squad.Subgroups[1].UnitCount, Is.EqualTo(1));
+		Assert.That(system.Repository.TryValidateIntegrity(out error), Is.True, error);
+
+		Assert.That(system.Commands.Undo().IsSuccess, Is.True);
+		yield return null;
+		squad = system.Repository.GetSquad(squadId);
+		Assert.That(squad.Subgroups[0].UnitIds, Is.EqualTo(new[]
+		{
+			units[0], units[1], units[2], units[3]
+		}));
+		Assert.That(squad.Subgroups[1].UnitIds, Is.EqualTo(new[] { units[4] }));
+	}
+
+	[UnityTest]
+	public IEnumerator Board_SwapUnits_DifferentSquads_SwapsUnitsAcrossCards()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 120 && spawner.UnitCells.Count < 4; i++)
+			yield return null;
+
+		List<UnitId> units = CollectReserveUnitIds(spawner, 4);
+		SquadSystem system = SquadSystem.Instance;
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { units[0], units[1] })).IsSuccess, Is.True);
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { units[2], units[3] })).IsSuccess, Is.True);
+		yield return null;
+
+		SquadId firstSquadId = system.Repository.GetSquadAt(0).Id;
+		SquadId secondSquadId = system.Repository.GetSquadAt(1).Id;
+		Assert.That(board.TryGetCardRoot(firstSquadId, out RectTransform firstRoot), Is.True);
+		Assert.That(board.TryGetCardRoot(secondSquadId, out RectTransform secondRoot), Is.True);
+
+		DragBoardUnit(firstRoot, units[0], units[2], secondRoot);
+		yield return null;
+
+		SquadDefinition firstSquad = system.Repository.GetSquad(firstSquadId);
+		SquadDefinition secondSquad = system.Repository.GetSquad(secondSquadId);
+		Assert.That(firstSquad.Subgroups[0].UnitIds, Is.EqualTo(new[] { units[2], units[1] }));
+		Assert.That(secondSquad.Subgroups[0].UnitIds, Is.EqualTo(new[] { units[0], units[3] }));
+		Assert.That(firstSquad.UnitCount, Is.EqualTo(2));
+		Assert.That(secondSquad.UnitCount, Is.EqualTo(2));
+		Assert.That(system.Repository.TryValidateIntegrity(out string error), Is.True, error);
+
+		Assert.That(system.Commands.Undo().IsSuccess, Is.True);
+		yield return null;
+		firstSquad = system.Repository.GetSquad(firstSquadId);
+		secondSquad = system.Repository.GetSquad(secondSquadId);
+		Assert.That(firstSquad.Subgroups[0].UnitIds, Is.EqualTo(new[] { units[0], units[1] }));
+		Assert.That(secondSquad.Subgroups[0].UnitIds, Is.EqualTo(new[] { units[2], units[3] }));
+	}
+
+	[UnityTest]
+	public IEnumerator Board_SwapUnits_WithVehicle_ReseatsIncomingUnit()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 120 && (spawner.UnitCells.Count < 2 || spawner.VehicleCells.Count < 1); i++)
+			yield return null;
+
+		List<UnitId> units = CollectReserveUnitIds(spawner, 2);
+		MissionPrepUnitCellView vehicleCell = spawner.VehicleCells[0];
+		Assert.That(vehicleCell, Is.Not.Null);
+		Assert.That(vehicleCell.BoundVehicle, Is.Not.Null);
+		VehicleId vehicleId = VehiclePersistentId.EnsureFor(vehicleCell.BoundVehicle.gameObject);
+
+		SquadSystem system = SquadSystem.Instance;
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { units[0] })).IsSuccess, Is.True);
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { units[1] })).IsSuccess, Is.True);
+		SquadId firstSquadId = system.Repository.GetSquadAt(0).Id;
+		SquadId secondSquadId = system.Repository.GetSquadAt(1).Id;
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.AssignVehicle(firstSquadId, vehicleId)).IsSuccess, Is.True);
+		yield return null;
+
+		Assert.That(system.Repository.VehicleSeats.TryGetUnitSeat(units[0], out _), Is.True);
+		Assert.That(board.TryGetCardRoot(firstSquadId, out RectTransform firstRoot), Is.True);
+		Assert.That(board.TryGetCardRoot(secondSquadId, out RectTransform secondRoot), Is.True);
+
+		DragBoardUnit(firstRoot, units[0], units[1], secondRoot);
+		yield return null;
+
+		SquadDefinition firstSquad = system.Repository.GetSquad(firstSquadId);
+		SquadDefinition secondSquad = system.Repository.GetSquad(secondSquadId);
+		Assert.That(firstSquad.Subgroups[0].UnitIds, Is.EqualTo(new[] { units[1] }));
+		Assert.That(secondSquad.Subgroups[0].UnitIds, Is.EqualTo(new[] { units[0] }));
+		Assert.That(firstSquad.AssignedVehicle, Is.EqualTo(vehicleId));
+		Assert.That(system.Repository.VehicleSeats.TryGetUnitSeat(units[1], out VehicleSeatPlacement seat), Is.True);
+		Assert.That(seat.VehicleId, Is.EqualTo(vehicleId));
+		Assert.That(system.Repository.VehicleSeats.IsSeated(units[0]), Is.False);
+		Assert.That(system.Repository.TryValidateIntegrity(out string error), Is.True, error);
+		Assert.That(system.Validation.Validate(system.Repository).HasErrors, Is.False);
+
+		Assert.That(system.Commands.Undo().IsSuccess, Is.True);
+		yield return null;
+		Assert.That(system.Repository.GetSquad(firstSquadId).Subgroups[0].UnitIds,
+			Is.EqualTo(new[] { units[0] }));
+		Assert.That(system.Repository.VehicleSeats.TryGetUnitSeat(units[0], out _), Is.True);
+	}
+
+	[UnityTest]
+	public IEnumerator Board_DragSquadUnit_OccupiedSquaresAreCompatibleSwapTargets_AndHighlightClears()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 120 && spawner.UnitCells.Count < 3; i++)
+			yield return null;
+
+		List<UnitId> units = CollectReserveUnitIds(spawner, 3);
+		SquadSystem system = SquadSystem.Instance;
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(units)).IsSuccess, Is.True);
+		yield return null;
+
+		SquadId squadId = system.Repository.GetSquadAt(0).Id;
+		Assert.That(board.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
+		SquadBoardUnitDrag source = FindUnitDrag(cardRoot, units[0]);
+		MissionPrepSquadBoardDropZone firstTarget = FindUnitDropZone(cardRoot, units[1]);
+		MissionPrepSquadBoardDropZone secondTarget = FindUnitDropZone(cardRoot, units[2]);
+		MissionPrepSquadBoardDropZone sourceZone = FindUnitDropZone(cardRoot, units[0]);
+		Assert.That(source, Is.Not.Null);
+		Assert.That(firstTarget, Is.Not.Null);
+		Assert.That(secondTarget, Is.Not.Null);
+		Assert.That(sourceZone, Is.Not.Null);
+
+		PointerEventData data = new PointerEventData(EventSystem.current)
+		{
+			button = PointerEventData.InputButton.Left,
+			pointerDrag = source.gameObject,
+			position = ScreenPoint(source.transform as RectTransform)
+		};
+		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.beginDragHandler);
+		data.dragging = true;
+
+		Assert.That(HasActiveCompatibleOverlay(firstTarget.transform), Is.True);
+		Assert.That(HasActiveCompatibleOverlay(secondTarget.transform), Is.True);
+		Assert.That(HasActiveCompatibleOverlay(sourceZone.transform), Is.False);
+
+		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.endDragHandler);
+		yield return null;
+		Assert.That(FindActiveCompatibleOverlays(board.transform).Count, Is.EqualTo(0));
+		Assert.That(system.Repository.GetSquad(squadId).Subgroups[0].UnitIds,
+			Is.EqualTo(units));
+	}
+
+	[UnityTest]
+	public IEnumerator Board_ReserveDrag_OnOccupiedUnitSquare_SingleMoves_MultiRejected()
+	{
+		MissionPrepSquadBoardController board =
+			Object.FindAnyObjectByType<MissionPrepSquadBoardController>(FindObjectsInactive.Include);
+		Assert.That(board, Is.Not.Null);
+
+		for (int i = 0; i < 60 && !board.IsInitialized; i++)
+			yield return null;
+		Assert.That(board.IsInitialized, Is.True);
+
+		MissionPrepSquadSpawner spawner =
+			Object.FindAnyObjectByType<MissionPrepSquadSpawner>(FindObjectsInactive.Include);
+		Assert.That(spawner, Is.Not.Null);
+
+		for (int i = 0; i < 120 && spawner.UnitCells.Count < 4; i++)
+			yield return null;
+
+		List<MissionPrepUnitCellView> cells = CollectReserveUnitCells(spawner, 4);
+		List<UnitId> units = new List<UnitId>(4);
+		for (int i = 0; i < cells.Count; i++)
+			units.Add(UnitPersistentId.EnsureFor(cells[i].BoundUnitRoot));
+
+		SquadSystem system = SquadSystem.Instance;
+		Assert.That(system.Commands.Execute(
+			SquadOperationRequest.CreateSquad(new[] { units[0] })).IsSuccess, Is.True);
+		yield return null;
+
+		SquadId squadId = system.Repository.GetSquadAt(0).Id;
+		Assert.That(board.TryGetCardRoot(squadId, out RectTransform cardRoot), Is.True);
+
+		MissionPrepSquadBoardDropZone target = FindUnitDropZone(cardRoot, units[0]);
+		Assert.That(target, Is.Not.Null);
+		Assert.That(target.TargetRole, Is.EqualTo(SquadBoardDropTargetRole.UnitSlot));
+
+		PointerEventData singleData = BeginCellDrag(cells[1]);
+		Assert.That(HasActiveCompatibleOverlay(target.transform), Is.True);
+		MissionPrepUnitCellDrag singleSource =
+			cells[1].GetComponentInChildren<MissionPrepUnitCellDrag>(true);
+		Assert.That(singleSource, Is.Not.Null);
+		singleData.position = ScreenPoint(target.transform as RectTransform);
+		ExecuteEvents.Execute(target.gameObject, singleData, ExecuteEvents.dropHandler);
+		ExecuteEvents.Execute(singleSource.gameObject, singleData, ExecuteEvents.endDragHandler);
+		yield return null;
+
+		SquadDefinition squad = system.Repository.GetSquad(squadId);
+		Assert.That(squad.Subgroups[0].UnitIds, Is.EqualTo(new[] { units[0], units[1] }));
+		Assert.That(FindActiveCompatibleOverlays(board.transform).Count, Is.EqualTo(0));
+
+		Assert.That(board.TryGetCardRoot(squadId, out cardRoot), Is.True);
+		target = FindUnitDropZone(cardRoot, units[0]);
+		Assert.That(target, Is.Not.Null);
+
+		MissionPrepSquadReserveDragPayload payload =
+			cells[2].GetComponent<MissionPrepSquadReserveDragPayload>();
+		if (payload == null)
+			payload = cells[2].gameObject.AddComponent<MissionPrepSquadReserveDragPayload>();
+		payload.SetSelection(new[] { units[2], units[3] });
+
+		PointerEventData multiData = BeginCellDrag(cells[2]);
+		Assert.That(HasActiveCompatibleOverlay(target.transform), Is.False);
+		MissionPrepUnitCellDrag multiSource =
+			cells[2].GetComponentInChildren<MissionPrepUnitCellDrag>(true);
+		Assert.That(multiSource, Is.Not.Null);
+		multiData.position = ScreenPoint(target.transform as RectTransform);
+		ExecuteEvents.Execute(target.gameObject, multiData, ExecuteEvents.dropHandler);
+		ExecuteEvents.Execute(multiSource.gameObject, multiData, ExecuteEvents.endDragHandler);
+		yield return null;
+
+		squad = system.Repository.GetSquad(squadId);
+		Assert.That(squad.UnitCount, Is.EqualTo(2));
+		Assert.That(squad.Subgroups[0].UnitIds, Is.EqualTo(new[] { units[0], units[1] }));
+		Assert.That(cells[2].gameObject.activeSelf, Is.True);
+		Assert.That(cells[3].gameObject.activeSelf, Is.True);
+		Assert.That(FindActiveCompatibleOverlays(board.transform).Count, Is.EqualTo(0));
+	}
+
+	[UnityTest]
 	public IEnumerator Board_DragWholeSubgroup_MovesToAnotherSquad()
 	{
 		MissionPrepSquadBoardController board =
@@ -2768,10 +3088,11 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 		Assert.That(source, Is.Not.Null);
 
 		List<Transform> overlays = FindActiveCompatibleOverlays(board.transform);
-		Assert.That(overlays.Count, Is.EqualTo(3));
+		Assert.That(overlays.Count, Is.EqualTo(4));
 		bool hasSlot = false;
 		bool hasPlus = false;
 		bool hasCreate = false;
+		bool hasOccupiedUnit = false;
 		for (int i = 0; i < overlays.Count; i++)
 		{
 			Image overlayImage = overlays[i].GetComponent<Image>();
@@ -2785,11 +3106,14 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 				hasPlus = true;
 			else if (parent.name == "CreateSquadCard")
 				hasCreate = true;
+			else if (parent.GetComponent<SquadBoardUnitDrag>() != null)
+				hasOccupiedUnit = true;
 		}
 
 		Assert.That(hasSlot, Is.True);
 		Assert.That(hasPlus, Is.True);
 		Assert.That(hasCreate, Is.True);
+		Assert.That(hasOccupiedUnit, Is.True);
 		Assert.That(FindActiveDropOverlays(board.transform).Count, Is.EqualTo(0));
 		Assert.That(SquadDragHintController.IsVisible, Is.False);
 
@@ -3410,6 +3734,91 @@ public sealed class MissionPrepSquadBoardPlayModeTests
 
 		Assert.That(button, Is.Not.Null);
 		button.onClick.Invoke();
+	}
+
+	private static List<MissionPrepUnitCellView> CollectReserveUnitCells(
+		MissionPrepSquadSpawner _spawner,
+		int _count)
+	{
+		List<MissionPrepUnitCellView> cells = new List<MissionPrepUnitCellView>(_count);
+		for (int i = 0; i < _spawner.UnitCells.Count && cells.Count < _count; i++)
+		{
+			MissionPrepUnitCellView cell = _spawner.UnitCells[i];
+			if (cell != null && cell.BoundUnitRoot != null && !cell.IsVehicleCell)
+				cells.Add(cell);
+		}
+
+		Assert.That(cells.Count, Is.EqualTo(_count));
+		return cells;
+	}
+
+	private static List<UnitId> CollectReserveUnitIds(MissionPrepSquadSpawner _spawner, int _count)
+	{
+		List<MissionPrepUnitCellView> cells = CollectReserveUnitCells(_spawner, _count);
+		List<UnitId> units = new List<UnitId>(cells.Count);
+		for (int i = 0; i < cells.Count; i++)
+			units.Add(UnitPersistentId.EnsureFor(cells[i].BoundUnitRoot));
+		return units;
+	}
+
+	private static SquadBoardUnitDrag FindUnitDrag(RectTransform _cardRoot, UnitId _unitId)
+	{
+		if (_cardRoot == null || _unitId.IsEmpty)
+			return null;
+
+		SquadBoardUnitDrag[] drags =
+			_cardRoot.GetComponentsInChildren<SquadBoardUnitDrag>(true);
+		for (int i = 0; i < drags.Length; i++)
+		{
+			SquadBoardUnitDrag drag = drags[i];
+			if (drag != null && drag.UnitId == _unitId)
+				return drag;
+		}
+
+		return null;
+	}
+
+	private static MissionPrepSquadBoardDropZone FindUnitDropZone(
+		RectTransform _cardRoot,
+		UnitId _unitId)
+	{
+		SquadBoardUnitDrag drag = FindUnitDrag(_cardRoot, _unitId);
+		return drag != null ? drag.GetComponent<MissionPrepSquadBoardDropZone>() : null;
+	}
+
+	private static bool HasActiveCompatibleOverlay(Transform _host)
+	{
+		if (_host == null)
+			return false;
+
+		Transform overlay = _host.Find("SquadCompatibleHighlightOverlay");
+		return overlay != null && overlay.gameObject.activeSelf;
+	}
+
+	private static void DragBoardUnit(
+		RectTransform _sourceCardRoot,
+		UnitId _draggedUnitId,
+		UnitId _targetUnitId,
+		RectTransform _targetCardRoot = null)
+	{
+		SquadBoardUnitDrag source = FindUnitDrag(_sourceCardRoot, _draggedUnitId);
+		MissionPrepSquadBoardDropZone target = FindUnitDropZone(
+			_targetCardRoot != null ? _targetCardRoot : _sourceCardRoot,
+			_targetUnitId);
+		Assert.That(source, Is.Not.Null);
+		Assert.That(target, Is.Not.Null);
+
+		PointerEventData data = new PointerEventData(EventSystem.current)
+		{
+			button = PointerEventData.InputButton.Left,
+			pointerDrag = source.gameObject,
+			position = ScreenPoint(source.transform as RectTransform)
+		};
+		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.beginDragHandler);
+		data.dragging = true;
+		data.position = ScreenPoint(target.transform as RectTransform);
+		ExecuteEvents.Execute(target.gameObject, data, ExecuteEvents.dropHandler);
+		ExecuteEvents.Execute(source.gameObject, data, ExecuteEvents.endDragHandler);
 	}
 
 	private static Button FindSquadCardUnitButton(Transform _cardRoot, GameObject _unitRoot)
