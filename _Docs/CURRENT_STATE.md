@@ -1,5 +1,5 @@
 **Обновлено:** 2026-12-21
-**Ветка / HEAD:** `main` / `19ebdb6a` (пакет `SwapUnits`; поверх — review-fix, см. `SESSION_LOG.md`); untracked `Tools/_tmp_*` — не трогать.
+**Ветка / HEAD:** `main` / `93464eb6` (review-fix `SwapUnits`; базовый коммит пакета — `19ebdb6a`); untracked `Tools/_tmp_*` — не трогать.
 **Фокус:** обмен юнитов местами перетаскиванием в U-редакторе (`SwapUnits`): атомарная команда модели + UI занятых квадратов; `ADR-0016`. Независимое ревью `NEEDS_WORK` (blocker: обмен между отрядами с машиной/транспортом не пересевал юнитов; major: тесты без capacity-провайдера; minors: hint/preview/empty UnitId/обратный порядок индексов/устаревшие доки) — замечания исправлены в review-fix. Targeted-проверки после фикса: EditMode `20261221-203256` (`SquadCommandServiceTests` 46/46), PlayMode `20261221-203424` (`MissionPrepSquadBoardPlayModeTests` 55/55, long=55), EditMode `20261221-204706` (`Squad*` 162/162), 0 failed/skipped; полный gate и ручная приёмка U не запускались. Далее — ручная приёмка swap владельцем, затем блок 4 «Ведение стрелкового боя» (`_Docs/design/Infantry_Fire_Control_Concept.md`).
 
 ## Сделано и проверено
