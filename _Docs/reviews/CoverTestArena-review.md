@@ -1,11 +1,19 @@
 # Ревью: CoverTestArena
 
-- **Статус:** `NEEDS_WORK` (блокер — детерминированно красный тест пакета; остальное — major/minor)
+- **Статус:** `NEEDS_WORK` → review-fix `2026-12-21`: blocker #1 и major #2/#3 исправлены, повторный targeted `20261221-211827` зелёный (EditMode 36/36, PlayMode 6/6, long=6); minor #4–#15 остаются открытыми (см. `Review-fix` ниже и `_Docs/OPEN_ITEMS.md` `D-16`).
 - **Область:** коммит `610e5235` (`feat(arena): add CoverTestArena with primitive cover and controller`), база `28dff8e7`; зависимость — `87a1409b` (`WeaponHold_Overhead.anim` подключён, `WeaponHold_R(L).anim` намеренно не подключён). HEAD = `610e5235`.
 - **Контракт/документы:** `_Docs/reports/CoverArena-Report.md`, `_Docs/Metrics/CoverArena/CoverArena-measurements-pose-heights.md`, `_Docs/CURRENT_STATE.md`, `_Docs/OPEN_ITEMS.md` (`D-14`, `D-15`), `AGENTS.md`.
 - **Доказательства:** targeted gate `TestResults/gate/20261221-203855` — EditMode 36/36 passed; PlayMode 5/6 passed, 1 failed (`SpawnButtons_SpawnTenPerClick_SelectAndOrderArenaUnits`); повтор только этого теста `TestResults/gate/20261221-204007` — 0/1 failed (воспроизводимо). Прогоны из отчёта (`20261221-170950`, `20261221-182945`, `20261221-183404`) в `TestResults/gate/` отсутствуют. Полный gate (`-Tier full`) не запускался. Ручная приёмка `CoverTestArena` подтверждена владельцем устно (2026-12-21).
 
-## Замечания по существу ревью
+## Review-fix (2026-12-21)
+
+- **Blocker #1 исправлен:** `CoverTestArenaPlayModeTests.SpawnButtons_SpawnTenPerClick_SelectAndOrderArenaUnits` ждёт `driver.HasMoveIntent` по realtime-дедлайну 2 с (`WaitUntilRealtime`), а не 2 кадра — учитывает задержку реакции `RtsUnitMember.ScheduleRtsCommand` (0.32–0.5 с); ожидания не ослаблены.
+- **Major #3 исправлен:** `Objective_IsSinglePersistentMarker_EnemiesApproachThenDefendCover` ставит точку `(0,0,0)` — все 10 врагов спавнятся в 12+ м (с учётом ±1.5 м jitter) и обязаны реально дойти: проверяются `Approaching==10/Defending==0` на старте, `Defending>=3` после подхода (тест идёт ~11 с вместо 0.7 с), зонный gate (`ZoneTacticalCoverEnabled`: false у подходящих, true у защитников), переназначение точки → все 10 снова в подходе с выключенным gate. Нестабильная проверка `AnyDefenderHasZoneDestination` заменена: в обороне без враждебной угрозы (`ThreatDirection` пуст) зонное резервирование в арене нестабильно (наблюдение: 1 из 10 защитников за ~17 с) — это существующая система `ZoneTacticalIntegrationDriver` (вне объёма пакета), заведено `D-16`.
+- **Major #2 исправлен:** `_Docs/reports/CoverArena-Report.md` обновлён (фактические артефакты `20261221-211827`/`211740`, пометка об отсутствующих `170950/182945/183404`, актуальные тайминги и `test-tiers.json`), `_Docs/CURRENT_STATE.md`/`_Docs/SESSION_LOG.md` синхронизированы.
+- **Проверка после фикса:** `TestResults/gate/20261221-211827`: EditMode 36/36 passed, PlayMode 6/6 passed (long=6, 0 failed/skipped); `TestResults/gate/20261221-211740`: `CoverTestArenaPlayModeTests` 5/5 (19.28 с; `Objective` 11.09 с, `SpawnButtons` 1.69 с). Полный gate не запускался.
+- **Не входило в review-fix (остаётся):** minor #4–#15 (модель обновления/`OnGUI` контроллера, `ClearObjective`/`OnDisable`, волновой разнос, `StandOverheadTopHeight` 1.999 vs замер 1.975, `[Category("Long")]` без переобоснования, `ignoreFailingMessages`, builder, scene-тест, регрессия `CombatArena` и др.).
+
+## Замечания по существу ревью (исходные, на `610e5235`)
 
 ### blocker
 
