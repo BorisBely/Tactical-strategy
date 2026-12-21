@@ -57,6 +57,8 @@ public sealed class UnitAnimatorStance : MonoBehaviour
 	private int[] m_BlockStanceStateHashes;
 	private int m_LastPushedStance = int.MinValue;
 	private bool m_HasPushedStance;
+	private LocomotionStance m_LastNotifiedStance = LocomotionStance.Standing;
+	private bool m_HasNotifiedStance;
 
 	#region Prone Ready Hack
 	[Header("Hack: Z from low ready → first Ready → then Prone")]
@@ -73,6 +75,9 @@ public sealed class UnitAnimatorStance : MonoBehaviour
 	#endregion
 
 	public LocomotionStance CurrentStance => m_Stance;
+
+	/// <summary>Raised when the resolved stance changes (used for vision body/observer versions).</summary>
+	public event System.Action<LocomotionStance> StanceChanged;
 	public bool IsKeyboardInputEnabled => m_EnableKeyboardInput;
 
 	/// <summary>Встать из приседа/лёжа без ожидания C/Z (например, заказ бега/спринта).</summary>
@@ -599,6 +604,17 @@ public sealed class UnitAnimatorStance : MonoBehaviour
 
 	private void PushStance()
 	{
+		if (!m_HasNotifiedStance)
+		{
+			m_HasNotifiedStance = true;
+			m_LastNotifiedStance = m_Stance;
+		}
+		else if (m_LastNotifiedStance != m_Stance)
+		{
+			m_LastNotifiedStance = m_Stance;
+			StanceChanged?.Invoke(m_Stance);
+		}
+
 		if (m_Animator == null)
 			return;
 

@@ -116,10 +116,25 @@ public sealed class UnitBodyHitZone : MonoBehaviour
 
 	#region Private Fields
 	private DamageableTarget m_OwnerTarget;
+	private Collider m_VisionCollider;
+	private bool m_VisionColliderResolved;
 	#endregion
 
 	#region Public Properties
 	public BodyPartType BodyPart => m_BodyPart;
+	public Collider VisionCollider
+	{
+		get
+		{
+			if (!m_VisionColliderResolved)
+			{
+				TryGetComponent(out m_VisionCollider);
+				m_VisionColliderResolved = true;
+			}
+
+			return m_VisionCollider;
+		}
+	}
 	public CombatBodyZone Zone => m_BodyPart != BodyPartType.Unknown
 		? BodyPartTypeUtility.ToCombatBodyZone(m_BodyPart)
 		: m_LegacyZone;

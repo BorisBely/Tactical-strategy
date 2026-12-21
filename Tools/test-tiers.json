@@ -12,7 +12,8 @@
     "CombatReactionMeasurementPlayModeTests",
     "RocketLauncherAnimationDiagnosticsPlayModeTests",
     "SquadHudPerfPlayModeTests",
-    "CampSquadStagingPreviewPlayModeTests"
+    "CampSquadStagingPreviewPlayModeTests",
+    "VisionServicePerfPlayModeTests"
   ],
   "longTests": [
     "SampleSceneSmokeTest.SampleScene_Runs300Frames_WithoutErrors",
@@ -25,9 +26,9 @@
     "VisionPerceptionTests.PeripheralZone_61Degrees_RespectsRangeBoundary"
   ],
   "expectedCounts": {
-    "full": { "editmode": 865, "playmode": 367 },
-    "quick": { "editmode": 865, "playmode": 216 },
-    "long": { "editmode": 0, "playmode": 151 }
+    "full": { "editmode": 903, "playmode": 377 },
+    "quick": { "editmode": 903, "playmode": 223 },
+    "long": { "editmode": 0, "playmode": 154 }
   },
   "areas": [
     {
@@ -69,7 +70,8 @@
         "GroupFormationPlayModeTests.Wall_GroupReachesTargetAndStaysOnNavMesh",
         "VisionPerceptionTests.PeripheralZone_61Degrees_RespectsRangeBoundary",
         "RocketLauncherAnimationDiagnosticsPlayModeTests",
-        "CampSquadStagingPreviewPlayModeTests"
+        "CampSquadStagingPreviewPlayModeTests",
+        "VisionServicePerfPlayModeTests"
       ]
     },
     {

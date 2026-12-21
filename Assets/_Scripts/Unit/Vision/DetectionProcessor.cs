@@ -204,6 +204,8 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 	private int m_PerceptionRevision;
 	private bool m_HasRecentlyLostContact;
 	private bool m_HasAcquiringObservedContact;
+	private bool m_HasObservedHostileContact;
+	private int m_HostileContactCount;
 	#endregion
 
 	#region Public Properties
@@ -234,6 +236,8 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 	/// frames must keep applying so event acquire receives the real observer dt.
 	/// </summary>
 	public bool HasAcquiringObservedContact => m_HasAcquiringObservedContact;
+	public bool HasObservedHostileContact => m_HasObservedHostileContact;
+	public int HostileContactCount => m_HostileContactCount;
 	#endregion
 
 	#region Unity Lifecycle
@@ -315,6 +319,8 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 		m_DebugFocus = null;
 		m_HasRecentlyLostContact = false;
 		m_HasAcquiringObservedContact = false;
+		m_HasObservedHostileContact = false;
+		m_HostileContactCount = 0;
 		m_ContactsDirty = false;
 		RaiseContactsChanged();
 	}
@@ -563,9 +569,11 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			return;
 
 		m_Perception.PerceptionFrameApplied -= OnPerceptionFrameApplied;
+		m_Perception.VisionDeltaApplied -= OnVisionDeltaApplied;
 		m_Perception.SoundEventsApplied -= OnSoundEventsApplied;
 		m_Perception.SharedEventsApplied -= OnSharedEventsApplied;
 		m_Perception.PerceptionFrameApplied += OnPerceptionFrameApplied;
+		m_Perception.VisionDeltaApplied += OnVisionDeltaApplied;
 		m_Perception.SoundEventsApplied += OnSoundEventsApplied;
 		m_Perception.SharedEventsApplied += OnSharedEventsApplied;
 		m_PerceptionEventsBound = true;
@@ -576,6 +584,7 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 		if (m_Perception != null)
 		{
 			m_Perception.PerceptionFrameApplied -= OnPerceptionFrameApplied;
+			m_Perception.VisionDeltaApplied -= OnVisionDeltaApplied;
 			m_Perception.SoundEventsApplied -= OnSoundEventsApplied;
 			m_Perception.SharedEventsApplied -= OnSharedEventsApplied;
 		}
@@ -795,55 +804,8 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			VisionObservation obs = observations[i];
 			if (obs.Target == null || !obs.IsVisible)
 				continue;
-
-			DetectionEvaluation eval = BuildEvaluation(obs);
 			m_ObservedThisScan.Add(obs.Target);
-
-			bool created = !m_Contacts.TryGetValue(obs.Target, out PerceivedContact contact) ||
-			               contact == null;
-			if (created)
-			{
-				contact = EnsureContact(obs.Target);
-				ResolveScanStats()?.NotifyContactCreated();
-				changed = true;
-			}
-
-			ObservationState prevObservation = contact.ObservationState;
-			DetectionState prevState = contact.State;
-			PerceivedIdentity prevIdentity = contact.Identity;
-			PerceivedRelationship prevRelationship = contact.Relationship;
-			ThreatLevel prevThreat = contact.Threat;
-			bool hadKnowledge = contact.HasKnowledge;
-			Vector3 prevLastSeenPosition = contact.LastSeenPosition;
-			VisionObservation prevLastObservation = contact.LastObservation;
-
-			ApplyVisualObservation(contact, obs, eval, now);
-
-			bool justDetected = prevState != DetectionState.Detected &&
-			                    contact.State == DetectionState.Detected;
-			if (justDetected || prevRelationship != contact.Relationship)
-				critical = true;
-
-			if (HasObservableContactChange(
-				    prevObservation,
-				    prevState,
-				    prevIdentity,
-				    prevRelationship,
-				    prevThreat,
-				    hadKnowledge,
-				    contact) ||
-			    (!created && PositionMovedSignificantly(prevLastSeenPosition, contact.LastSeenPosition)) ||
-			    (!created && AimPointMovedSignificantly(prevLastObservation, contact.LastObservation)))
-			{
-				changed = true;
-			}
-
-			if (m_LogFactorBreakdown)
-			{
-				Debug.Log(
-					$"[DetectionProcessor] {obs.Target.name} Q={eval.VisibilityQuality:F3}",
-					this);
-			}
+			ProcessVisibleObservation(obs, now, ref changed, ref critical);
 		}
 
 		// Missing from scan: freeze LastSeen, clear Q, enter RecentlyLost if was Observed.
@@ -856,25 +818,122 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			Transform key = m_ScratchKeys[i];
 			if (key == null || m_ObservedThisScan.Contains(key))
 				continue;
-
-			PerceivedContact contact = m_Contacts[key];
-			contact.CurrentEvaluation = DetectionEvaluation.ClearedIdleMovement();
-			if (contact.ObservationState == ObservationState.Observed)
-			{
-				contact.ObservationState = ResolveUnobservedState(key);
-				if (contact.ObservationState == ObservationState.RecentlyLost)
-					m_LostSinceTime[key] = now;
-				changed = true;
-				critical = true;
-			}
-
-			m_Contacts[key] = contact;
+			ApplyLostTarget(key, now, ref changed, ref critical);
 		}
 
 		if (changed)
 			MarkContactsChanged(critical);
 		RefreshContactStateCaches();
 		RaiseContactsChangedIfDirty();
+	}
+
+	private void OnVisionDeltaApplied()
+	{
+		if (PerformanceIsolation.DisableDetection)
+			return;
+		if (!UnitLifeStateMath.AllowsPerception(UnitLifeStateMath.Resolve(this)))
+			return;
+		if (m_Perception == null)
+			return;
+
+		float now = NowTime;
+		bool changed = false;
+		bool critical = false;
+
+		IReadOnlyList<VisionObservation> visible = m_Perception.LastDeltaVisible;
+		for (int i = 0; i < visible.Count; i++)
+		{
+			VisionObservation obs = visible[i];
+			if (obs.Target == null || !obs.IsVisible)
+				continue;
+			ProcessVisibleObservation(obs, now, ref changed, ref critical);
+		}
+
+		IReadOnlyList<Transform> lost = m_Perception.LastDeltaLost;
+		for (int i = 0; i < lost.Count; i++)
+		{
+			Transform key = lost[i];
+			if (key == null)
+				continue;
+			ApplyLostTarget(key, now, ref changed, ref critical);
+		}
+
+		if (changed)
+			MarkContactsChanged(critical);
+		RefreshContactStateCaches();
+		RaiseContactsChangedIfDirty();
+	}
+
+	private void ProcessVisibleObservation(
+		VisionObservation _obs,
+		float _now,
+		ref bool _changed,
+		ref bool _critical)
+	{
+		DetectionEvaluation eval = BuildEvaluation(_obs);
+		bool created = !m_Contacts.TryGetValue(_obs.Target, out PerceivedContact contact) ||
+		               contact == null;
+		if (created)
+		{
+			contact = EnsureContact(_obs.Target);
+			ResolveScanStats()?.NotifyContactCreated();
+			_changed = true;
+		}
+
+		ObservationState prevObservation = contact.ObservationState;
+		DetectionState prevState = contact.State;
+		PerceivedIdentity prevIdentity = contact.Identity;
+		PerceivedRelationship prevRelationship = contact.Relationship;
+		ThreatLevel prevThreat = contact.Threat;
+		bool hadKnowledge = contact.HasKnowledge;
+		Vector3 prevLastSeenPosition = contact.LastSeenPosition;
+		VisionObservation prevLastObservation = contact.LastObservation;
+
+		ApplyVisualObservation(contact, _obs, eval, _now);
+
+		bool justDetected = prevState != DetectionState.Detected &&
+		                    contact.State == DetectionState.Detected;
+		if (justDetected || prevRelationship != contact.Relationship)
+			_critical = true;
+
+		if (HasObservableContactChange(
+			    prevObservation,
+			    prevState,
+			    prevIdentity,
+			    prevRelationship,
+			    prevThreat,
+			    hadKnowledge,
+			    contact) ||
+		    (!created && PositionMovedSignificantly(prevLastSeenPosition, contact.LastSeenPosition)) ||
+		    (!created && AimPointMovedSignificantly(prevLastObservation, contact.LastObservation)))
+		{
+			_changed = true;
+		}
+
+		if (m_LogFactorBreakdown)
+		{
+			Debug.Log(
+				$"[DetectionProcessor] {_obs.Target.name} Q={eval.VisibilityQuality:F3}",
+				this);
+		}
+	}
+
+	private void ApplyLostTarget(Transform _key, float _now, ref bool _changed, ref bool _critical)
+	{
+		if (!m_Contacts.TryGetValue(_key, out PerceivedContact contact) || contact == null)
+			return;
+
+		contact.CurrentEvaluation = DetectionEvaluation.ClearedIdleMovement();
+		if (contact.ObservationState == ObservationState.Observed)
+		{
+			contact.ObservationState = ResolveUnobservedState(_key);
+			if (contact.ObservationState == ObservationState.RecentlyLost)
+				m_LostSinceTime[_key] = _now;
+			_changed = true;
+			_critical = true;
+		}
+
+		m_Contacts[_key] = contact;
 	}
 
 	private void ApplyVisualObservation(
@@ -1672,6 +1731,8 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 	{
 		m_HasRecentlyLostContact = false;
 		m_HasAcquiringObservedContact = false;
+		m_HasObservedHostileContact = false;
+		m_HostileContactCount = 0;
 		foreach (KeyValuePair<Transform, PerceivedContact> pair in m_Contacts)
 		{
 			PerceivedContact contact = pair.Value;
@@ -1684,6 +1745,14 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 			    !contact.HasDetectionHistory)
 			{
 				m_HasAcquiringObservedContact = true;
+			}
+
+			if (contact.Relationship == PerceivedRelationship.Hostile &&
+			    (contact.ObservationState == ObservationState.Observed ||
+			     contact.ObservationState == ObservationState.RecentlyLost))
+			{
+				m_HostileContactCount++;
+				m_HasObservedHostileContact = true;
 			}
 		}
 	}
@@ -1704,6 +1773,9 @@ public sealed class DetectionProcessor : MonoBehaviour, IPerceivedContactRegistr
 	private void RefreshDebugFocus()
 	{
 		m_DebugFocus = null;
+		if (!m_DrawDebugHud || PerformanceIsolation.DisableDebugDraw)
+			return;
+
 		float bestProgress = -1f;
 		foreach (KeyValuePair<Transform, PerceivedContact> pair in m_Contacts)
 		{

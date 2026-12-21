@@ -47,7 +47,8 @@ public static class UnitBodyHitZoneVisionUtility
 		_collider = null;
 		if (_zone == null || !_zone.IncludeInVision || !_zone.gameObject.activeInHierarchy)
 			return false;
-		if (!_zone.TryGetComponent(out _collider) || _collider == null || !_collider.enabled)
+		_collider = _zone.VisionCollider;
+		if (_collider == null || !_collider.enabled)
 			return false;
 		return true;
 	}

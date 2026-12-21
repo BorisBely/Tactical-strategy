@@ -33,6 +33,8 @@ public sealed class UnitObservationSource : MonoBehaviour, IObservationSource
 	private Transform m_CachedSightFromWeapon;
 	private ItemDefinition m_CachedSightWeaponDef;
 	private Transform m_MountOriginOverride;
+	private UnitRocketLauncherOrderController m_RocketOrder;
+	private bool m_RocketOrderResolved;
 	#endregion
 
 	#region Public Properties
@@ -112,7 +114,13 @@ public sealed class UnitObservationSource : MonoBehaviour, IObservationSource
 		if (m_ReadyHands == null || m_Equipment == null)
 			return false;
 
-		UnitRocketLauncherOrderController rocketOrder = GetComponent<UnitRocketLauncherOrderController>();
+		if (!m_RocketOrderResolved)
+		{
+			TryGetComponent(out m_RocketOrder);
+			m_RocketOrderResolved = true;
+		}
+
+		UnitRocketLauncherOrderController rocketOrder = m_RocketOrder;
 		if (rocketOrder != null &&
 		    rocketOrder.IsBusy &&
 		    (rocketOrder.CurrentPhase == RocketLauncherOrderPhase.Aiming ||

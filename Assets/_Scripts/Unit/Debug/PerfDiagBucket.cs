@@ -43,7 +43,11 @@ public static class PerfDiagBucket
 	public const int NavFacingApply = 37;
 	public const int NavFacingRotationWrite = 38;
 	public const int NavFacingTargetAim = 39;
-	public const int Count = 40;
+	public const int VisionLinkValidate = 40;
+	public const int VisionProbe = 41;
+	public const int VisionOccluderTrack = 42;
+	public const int VisionDeltaApply = 43;
+	public const int Count = 44;
 
 	public static readonly string[] Names =
 	{
@@ -86,6 +90,10 @@ public static class PerfDiagBucket
 		"navFacingFingerprint",
 		"navFacingApply",
 		"navFacingRotationWrite",
-		"navFacingTargetAim"
+		"navFacingTargetAim",
+		"visionLinkValidate",
+		"visionProbe",
+		"visionOccluderTrack",
+		"visionDeltaApply"
 	};
 }

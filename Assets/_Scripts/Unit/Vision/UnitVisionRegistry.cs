@@ -61,6 +61,7 @@ public sealed class UnitVisionRegistry : MonoBehaviour
 		_unit.TryGetComponent(out refs.Consciousness);
 		m_Refs[_unit] = refs;
 		UnitActionLogSession.EnsureBinder(_unit.gameObject);
+		VisionService.NotifyUnitRegistered(this, _unit, team.Team);
 	}
 
 	public void Unregister(UnitVision _unit)
@@ -72,6 +73,7 @@ public sealed class UnitVisionRegistry : MonoBehaviour
 		m_EnemyUnits.Remove(_unit);
 		m_NeutralUnits.Remove(_unit);
 		m_Refs.Remove(_unit);
+		VisionService.NotifyUnitUnregistered(_unit);
 	}
 
 	/// <summary>Cached refs for the candidate pass. False when the unit was never registered.</summary>

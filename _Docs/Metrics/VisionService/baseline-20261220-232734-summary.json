@@ -1,0 +1,182 @@
+{
+    "timestamp":  "2026-12-20T23:27:34.0437843+03:00",
+    "tier":  "targeted",
+    "requestedTier":  "quick",
+    "partial":  true,
+    "excludedCategory":  "",
+    "projectPath":  "D:\\Unity project\\My project 001",
+    "unityPath":  "D:\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe",
+    "unityVersion":  "6000.5.7f1",
+    "headCommit":  "87a1409b",
+    "dirty":  true,
+    "filter":  "VisionServicePerfPlayModeTests",
+    "baseRef":  "",
+    "changedFiles":  [
+                         ".opencode/agents/reviewer.md",
+                         ".opencode/commands/audit.md",
+                         ".opencode/commands/gate.md",
+                         ".opencode/commands/handoff.md",
+                         ".opencode/commands/review.md",
+                         ".opencode/commands/start.md",
+                         "_Docs/CURRENT_STATE.md",
+                         "_Docs/DECISIONS.md",
+                         "_Docs/GLOSSARY.md",
+                         "_Docs/ideas/ideas.md",
+                         "_Docs/Metrics/README.md",
+                         "_Docs/OPEN_ITEMS.md",
+                         "_Docs/process/Navigation.md",
+                         "_Docs/process/PerformancePolicy.md",
+                         "_Docs/process/PlanExecutionPolicy.md",
+                         "_Docs/process/ProjectCoordination.md",
+                         "_Docs/process/TestTierPolicy.md",
+                         "_Docs/README.md",
+                         "_Docs/SESSION_LOG.md",
+                         "AGENTS.md",
+                         "Assets/_Tests/PlayMode/VisionPlayModeTestKit.cs",
+                         "Assets/_Tests/PlayMode/VisionPlayModeTestKit.cs.meta",
+                         "Assets/_Tests/PlayMode/VisionServiceAimCachePlayModeTests.cs",
+                         "Assets/_Tests/PlayMode/VisionServiceAimCachePlayModeTests.cs.meta",
+                         "Assets/_Tests/PlayMode/VisionServiceBudgetPlayModeTests.cs",
+                         "Assets/_Tests/PlayMode/VisionServiceBudgetPlayModeTests.cs.meta",
+                         "Assets/_Tests/PlayMode/VisionServicePerfPlayModeTests.cs",
+                         "Assets/_Tests/PlayMode/VisionServicePerfPlayModeTests.cs.meta",
+                         "Assets/GameData/Profile/CampAccent.mat",
+                         "Assets/GameData/Profile/CampBarrier.mat",
+                         "Assets/GameData/Profile/CampCrate.mat",
+                         "Assets/GameData/Profile/CampGround.mat",
+                         "Assets/GameData/Profile/CampParadePad.mat",
+                         "Assets/GameData/Profile/CampPath.mat",
+                         "Assets/GameData/Profile/CampStructure.mat",
+                         "Assets/GameData/Profile/CampTent.mat",
+                         "Assets/GameData/Profile/CampTentRoof.mat",
+                         "Assets/GameData/Profile/CampVehiclePad.mat",
+                         "Assets/Prefabs/Characters/Unit.prefab",
+                         "README.md",
+                         "Tools/check-docs.ps1",
+                         "Tools/gate.ps1",
+                         "Tools/test-tiers.json"
+                     ],
+    "changedTestFiles":  [
+                             "Assets/_Tests/PlayMode/VisionPlayModeTestKit.cs",
+                             "Assets/_Tests/PlayMode/VisionPlayModeTestKit.cs.meta",
+                             "Assets/_Tests/PlayMode/VisionServiceAimCachePlayModeTests.cs",
+                             "Assets/_Tests/PlayMode/VisionServiceAimCachePlayModeTests.cs.meta",
+                             "Assets/_Tests/PlayMode/VisionServiceBudgetPlayModeTests.cs",
+                             "Assets/_Tests/PlayMode/VisionServiceBudgetPlayModeTests.cs.meta",
+                             "Assets/_Tests/PlayMode/VisionServicePerfPlayModeTests.cs",
+                             "Assets/_Tests/PlayMode/VisionServicePerfPlayModeTests.cs.meta"
+                         ],
+    "outputDir":  "D:\\Unity project\\My project 001\\TestResults\\gate\\20261220-232734",
+    "durationSeconds":  122.035,
+    "testsDurationSeconds":  104.766,
+    "platforms":  {
+                      "editmode":  {
+                                       "platform":  "editmode",
+                                       "ran":  false,
+                                       "success":  true,
+                                       "total":  0,
+                                       "longTestCount":  0,
+                                       "slowestUnmarkedTests":  [
+
+                                                                ],
+                                       "unmarkedOverThreshold":  [
+
+                                                                 ]
+                                   },
+                      "playmode":  {
+                                       "platform":  "playmode",
+                                       "ran":  true,
+                                       "command":  "D:\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe -batchmode -force-d3d11 -projectPath D:\\Unity project\\My project 001 -runTests -testPlatform PlayMode -testResults D:\\Unity project\\My project 001\\TestResults\\gate\\20261220-232734\\playmode.xml -logFile D:\\Unity project\\My project 001\\TestResults\\gate\\20261220-232734\\playmode.log -testFilter VisionServicePerfPlayModeTests",
+                                       "exitCode":  0,
+                                       "xml":  "D:\\Unity project\\My project 001\\TestResults\\gate\\20261220-232734\\playmode.xml",
+                                       "log":  "D:\\Unity project\\My project 001\\TestResults\\gate\\20261220-232734\\playmode.log",
+                                       "exists":  true,
+                                       "parseError":  "",
+                                       "total":  3,
+                                       "passed":  3,
+                                       "failed":  0,
+                                       "skipped":  0,
+                                       "inconclusive":  0,
+                                       "result":  "Passed",
+                                       "durationSeconds":  104.766,
+                                       "longTestCount":  3,
+                                       "failedTests":  [
+
+                                                       ],
+                                       "skippedTests":  [
+
+                                                        ],
+                                       "slowestUnmarkedTests":  [
+
+                                                                ],
+                                       "unmarkedOverThreshold":  [
+
+                                                                 ],
+                                       "success":  true,
+                                       "previousTotal":  null
+                                   }
+                  },
+    "autoTargeted":  {
+                         "required":  false,
+                         "reasons":  [
+
+                                     ],
+                         "targets":  [
+
+                                     ],
+                         "ran":  false,
+                         "filter":  "",
+                         "success":  true,
+                         "total":  0,
+                         "passed":  0,
+                         "failed":  0,
+                         "skipped":  0,
+                         "durationSeconds":  0,
+                         "xml":  "",
+                         "log":  "",
+                         "note":  ""
+                     },
+    "tierIntegrity":  {
+                          "applicable":  false,
+                          "verified":  false,
+                          "quickPlusLongEqualsFull":  false,
+                          "checks":  {
+
+                                     },
+                          "note":  "targeted run (-Filter) does not verify tier counts"
+                      },
+    "expectedCounts":  {
+                           "full":  {
+                                        "editmode":  865,
+                                        "playmode":  372
+                                    },
+                           "quick":  {
+                                         "editmode":  865,
+                                         "playmode":  218
+                                     },
+                           "long":  {
+                                        "editmode":  0,
+                                        "playmode":  154
+                                    }
+                       },
+    "unmarkedThresholdSeconds":  15,
+    "slowestUnmarkedTests":  [
+
+                             ],
+    "unmarkedOverThreshold":  [
+
+                              ],
+    "lastFullGate":  {
+                         "date":  "2026-12-19T01:47:22.6648601+03:00",
+                         "commit":  "210281db",
+                         "artifact":  "D:\\Unity project\\My project 001\\TestResults\\gate\\20261219-014722\\summary.json",
+                         "editmodeTotal":  842,
+                         "playmodeTotal":  360,
+                         "success":  true
+                     },
+    "commitsSinceLastFull":  7,
+    "fullGateDue":  true,
+    "previousSummary":  null,
+    "testsDecreased":  false,
+    "success":  true
+}

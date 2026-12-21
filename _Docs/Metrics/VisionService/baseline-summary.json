@@ -1,0 +1,2464 @@
+{
+    "package":  "VisionService",
+    "stage":  "baseline (before implementation)",
+    "date":  "2026-12-20",
+    "head":  "87a1409b",
+    "unity":  "6000.5.7f1",
+    "machine":  "DESKTOP-8340BTF / AMD Ryzen 5 5600 6-Core",
+    "scene":  "Assets/Scenes/Tests/TestArena.unity (scene roots disabled; fresh UnitVisionRegistry; 50x50 / 24x24 / 12x12 formation)",
+    "method":  "PlayMode batchmode -force-d3d11, Tools/gate.ps1 -PlayModeOnly -Filter VisionServicePerfPlayModeTests; 1.5 s warmup, 2 s window per scenario; PerfDiagCpu (CpuSampler=true) inclusive VisionUpdate + VisionLateDetail per frame; stats deltas per observer; VisionRayBudget denied; allocations via GC.GetTotalMemory(false) around synchronous RequestImmediateScan (3 runs); heap delta over window is reference only (includes non-vision components)",
+    "runs":  [
+                 "20261220-232511",
+                 "20261220-232734",
+                 "20261220-232942"
+             ],
+    "test":  "VisionServicePerfPlayModeTests",
+    "resultsSummary":  "3/3 passed in each run (long=3)",
+    "scenarios":  [
+                      {
+                          "scenario":  "AimSweep",
+                          "units":  24,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  780,
+                                         "statsScans":  155,
+                                         "statsHitZoneChecks":  1840,
+                                         "statsLosChecks":  1860,
+                                         "statsCacheHits":  0,
+                                         "statsCandidates":  1860,
+                                         "statsScopeSweeps":  0,
+                                         "statsScopeLiveLos":  0,
+                                         "scans":  170,
+                                         "immediate":  80,
+                                         "deferred":  13,
+                                         "schedulerSkip":  0,
+                                         "raysDenied":  20,
+                                         "visionCpuMsPerFrame":  0.6193,
+                                         "visionUpdateMsPerFrame":  0.5573,
+                                         "visionLateMsPerFrame":  0.0581,
+                                         "scheduledScanMsPerFrame":  0.0566,
+                                         "applyFrameMsPerFrame":  0.0351,
+                                         "detectionTickMsPerFrame":  0.0358,
+                                         "cpuP50Ms":  0.4962,
+                                         "cpuP95Ms":  1.2648,
+                                         "cpuP99Ms":  1.8808,
+                                         "cpuMaxMs":  7.4314,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  39485440
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        779,
+                                                        780,
+                                                        801
+                                                    ],
+                                         "statsScans":  [
+                                                            155,
+                                                            155,
+                                                            157
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    1816,
+                                                                    1840,
+                                                                    1860
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                1860,
+                                                                1860,
+                                                                1884
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                0,
+                                                                0,
+                                                                0
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 1860,
+                                                                 1860,
+                                                                 1884
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  0,
+                                                                  0,
+                                                                  0
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   0,
+                                                                   0,
+                                                                   0
+                                                               ],
+                                         "scans":  [
+                                                       166,
+                                                       170,
+                                                       176
+                                                   ],
+                                         "immediate":  [
+                                                           80,
+                                                           80,
+                                                           91
+                                                       ],
+                                         "deferred":  [
+                                                          10,
+                                                          13,
+                                                          15
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               0,
+                                                               0,
+                                                               0
+                                                           ],
+                                         "raysDenied":  [
+                                                            0,
+                                                            20,
+                                                            68
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     0.6119,
+                                                                     0.6193,
+                                                                     0.6222
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        0.5538,
+                                                                        0.5573,
+                                                                        0.5642
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      0.058,
+                                                                      0.0581,
+                                                                      0.062
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         0.0562,
+                                                                         0.0566,
+                                                                         0.0667
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      0.0337,
+                                                                      0.0351,
+                                                                      0.0416
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         0.0326,
+                                                                         0.0358,
+                                                                         0.0367
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          0.4958,
+                                                          0.4962,
+                                                          0.5016
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          1.229,
+                                                          1.2648,
+                                                          1.2714
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          1.8709,
+                                                          1.8808,
+                                                          1.9632
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          6.3606,
+                                                          7.4314,
+                                                          9.0478
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    0
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           38490112,
+                                                                           39485440,
+                                                                           41197568
+                                                                       ]
+                                     }
+                      },
+                      {
+                          "scenario":  "CombatCover",
+                          "units":  24,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  854,
+                                         "statsScans":  116,
+                                         "statsHitZoneChecks":  3558,
+                                         "statsLosChecks":  3558,
+                                         "statsCacheHits":  0,
+                                         "statsCandidates":  1392,
+                                         "statsScopeSweeps":  0,
+                                         "statsScopeLiveLos":  0,
+                                         "scans":  138,
+                                         "immediate":  4,
+                                         "deferred":  18,
+                                         "schedulerSkip":  0,
+                                         "raysDenied":  0,
+                                         "visionCpuMsPerFrame":  0.6839,
+                                         "visionUpdateMsPerFrame":  0.5983,
+                                         "visionLateMsPerFrame":  0.0856,
+                                         "scheduledScanMsPerFrame":  0.0061,
+                                         "applyFrameMsPerFrame":  0.0003,
+                                         "detectionTickMsPerFrame":  0.0271,
+                                         "cpuP50Ms":  0.567,
+                                         "cpuP95Ms":  1.244,
+                                         "cpuP99Ms":  1.6543,
+                                         "cpuMaxMs":  2.1298,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  50839552
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        845,
+                                                        854,
+                                                        865
+                                                    ],
+                                         "statsScans":  [
+                                                            116,
+                                                            116,
+                                                            117
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    3556,
+                                                                    3558,
+                                                                    3588
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                3556,
+                                                                3558,
+                                                                3588
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                0,
+                                                                0,
+                                                                0
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 1392,
+                                                                 1392,
+                                                                 1404
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  0,
+                                                                  0,
+                                                                  0
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   0,
+                                                                   0,
+                                                                   0
+                                                               ],
+                                         "scans":  [
+                                                       138,
+                                                       138,
+                                                       138
+                                                   ],
+                                         "immediate":  [
+                                                           4,
+                                                           4,
+                                                           4
+                                                       ],
+                                         "deferred":  [
+                                                          17,
+                                                          18,
+                                                          18
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               0,
+                                                               0,
+                                                               0
+                                                           ],
+                                         "raysDenied":  [
+                                                            0,
+                                                            0,
+                                                            0
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     0.6781,
+                                                                     0.6839,
+                                                                     0.69
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        0.5945,
+                                                                        0.5983,
+                                                                        0.6017
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      0.0836,
+                                                                      0.0856,
+                                                                      0.0883
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         0.0061,
+                                                                         0.0061,
+                                                                         0.0063
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      0.0003,
+                                                                      0.0003,
+                                                                      0.0003
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         0.0253,
+                                                                         0.0271,
+                                                                         0.0288
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          0.5654,
+                                                          0.567,
+                                                          0.5672
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          1.2363,
+                                                          1.244,
+                                                          1.2466
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          1.5798,
+                                                          1.6543,
+                                                          1.8584
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          1.816,
+                                                          2.1298,
+                                                          3.2029
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    0
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           50814976,
+                                                                           50839552,
+                                                                           52846592
+                                                                       ]
+                                     }
+                      },
+                      {
+                          "scenario":  "Idle",
+                          "units":  24,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  857,
+                                         "statsScans":  116,
+                                         "statsHitZoneChecks":  1392,
+                                         "statsLosChecks":  1392,
+                                         "statsCacheHits":  0,
+                                         "statsCandidates":  1392,
+                                         "statsScopeSweeps":  0,
+                                         "statsScopeLiveLos":  0,
+                                         "scans":  137,
+                                         "immediate":  4,
+                                         "deferred":  17,
+                                         "schedulerSkip":  0,
+                                         "raysDenied":  0,
+                                         "visionCpuMsPerFrame":  0.6649,
+                                         "visionUpdateMsPerFrame":  0.6016,
+                                         "visionLateMsPerFrame":  0.0615,
+                                         "scheduledScanMsPerFrame":  0.0054,
+                                         "applyFrameMsPerFrame":  0.0008,
+                                         "detectionTickMsPerFrame":  0.032,
+                                         "cpuP50Ms":  0.5569,
+                                         "cpuP95Ms":  1.0917,
+                                         "cpuP99Ms":  1.3865,
+                                         "cpuMaxMs":  2.1394,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  51507200
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        829,
+                                                        857,
+                                                        886
+                                                    ],
+                                         "statsScans":  [
+                                                            115,
+                                                            116,
+                                                            117
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    1380,
+                                                                    1392,
+                                                                    1404
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                1380,
+                                                                1392,
+                                                                1404
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                0,
+                                                                0,
+                                                                0
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 1380,
+                                                                 1392,
+                                                                 1404
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  0,
+                                                                  0,
+                                                                  0
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   0,
+                                                                   0,
+                                                                   0
+                                                               ],
+                                         "scans":  [
+                                                       131,
+                                                       137,
+                                                       138
+                                                   ],
+                                         "immediate":  [
+                                                           4,
+                                                           4,
+                                                           4
+                                                       ],
+                                         "deferred":  [
+                                                          12,
+                                                          17,
+                                                          17
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               0,
+                                                               0,
+                                                               0
+                                                           ],
+                                         "raysDenied":  [
+                                                            0,
+                                                            0,
+                                                            0
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     0.6476,
+                                                                     0.6649,
+                                                                     0.6675
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        0.5884,
+                                                                        0.6016,
+                                                                        0.6034
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      0.0592,
+                                                                      0.0615,
+                                                                      0.0659
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         0.0051,
+                                                                         0.0054,
+                                                                         0.0056
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      0.0007,
+                                                                      0.0008,
+                                                                      0.0008
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         0.0315,
+                                                                         0.032,
+                                                                         0.0346
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          0.5526,
+                                                          0.5569,
+                                                          0.565
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          1.0612,
+                                                          1.0917,
+                                                          1.1093
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          1.3516,
+                                                          1.3865,
+                                                          1.4611
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          1.8265,
+                                                          2.1394,
+                                                          2.1854
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    0
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           50388992,
+                                                                           51507200,
+                                                                           54784000
+                                                                       ]
+                                     }
+                      },
+                      {
+                          "scenario":  "Move",
+                          "units":  24,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  814,
+                                         "statsScans":  135,
+                                         "statsHitZoneChecks":  1620,
+                                         "statsLosChecks":  1620,
+                                         "statsCacheHits":  0,
+                                         "statsCandidates":  1620,
+                                         "statsScopeSweeps":  0,
+                                         "statsScopeLiveLos":  0,
+                                         "scans":  157,
+                                         "immediate":  29,
+                                         "deferred":  16,
+                                         "schedulerSkip":  0,
+                                         "raysDenied":  0,
+                                         "visionCpuMsPerFrame":  0.7274,
+                                         "visionUpdateMsPerFrame":  0.6169,
+                                         "visionLateMsPerFrame":  0.1105,
+                                         "scheduledScanMsPerFrame":  0.0286,
+                                         "applyFrameMsPerFrame":  0.0511,
+                                         "detectionTickMsPerFrame":  0.033,
+                                         "cpuP50Ms":  0.6032,
+                                         "cpuP95Ms":  1.445,
+                                         "cpuP99Ms":  1.9985,
+                                         "cpuMaxMs":  3.5381,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  49954816
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        769,
+                                                        814,
+                                                        845
+                                                    ],
+                                         "statsScans":  [
+                                                            133,
+                                                            135,
+                                                            144
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    1596,
+                                                                    1620,
+                                                                    1656
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                1596,
+                                                                1620,
+                                                                1656
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                0,
+                                                                0,
+                                                                0
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 1596,
+                                                                 1620,
+                                                                 1728
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  0,
+                                                                  0,
+                                                                  0
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   0,
+                                                                   0,
+                                                                   0
+                                                               ],
+                                         "scans":  [
+                                                       154,
+                                                       157,
+                                                       160
+                                                   ],
+                                         "immediate":  [
+                                                           28,
+                                                           29,
+                                                           31
+                                                       ],
+                                         "deferred":  [
+                                                          15,
+                                                          16,
+                                                          21
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               0,
+                                                               0,
+                                                               1
+                                                           ],
+                                         "raysDenied":  [
+                                                            0,
+                                                            0,
+                                                            0
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     0.7122,
+                                                                     0.7274,
+                                                                     0.7544
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        0.605,
+                                                                        0.6169,
+                                                                        0.6301
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      0.1072,
+                                                                      0.1105,
+                                                                      0.1243
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         0.0283,
+                                                                         0.0286,
+                                                                         0.0303
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      0.05,
+                                                                      0.0511,
+                                                                      0.0556
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         0.0317,
+                                                                         0.033,
+                                                                         0.0378
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          0.5938,
+                                                          0.6032,
+                                                          0.6196
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          1.4224,
+                                                          1.445,
+                                                          1.4872
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          1.9858,
+                                                          1.9985,
+                                                          2.0752
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          3.0633,
+                                                          3.5381,
+                                                          5.0952
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    0
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           47738880,
+                                                                           49954816,
+                                                                           53370880
+                                                                       ]
+                                     }
+                      },
+                      {
+                          "scenario":  "Scope",
+                          "units":  24,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  848,
+                                         "statsScans":  658,
+                                         "statsHitZoneChecks":  1404,
+                                         "statsLosChecks":  1404,
+                                         "statsCacheHits":  0,
+                                         "statsCandidates":  7896,
+                                         "statsScopeSweeps":  541,
+                                         "statsScopeLiveLos":  0,
+                                         "scans":  668,
+                                         "immediate":  4,
+                                         "deferred":  16,
+                                         "schedulerSkip":  0,
+                                         "raysDenied":  0,
+                                         "visionCpuMsPerFrame":  0.68,
+                                         "visionUpdateMsPerFrame":  0.6191,
+                                         "visionLateMsPerFrame":  0.0611,
+                                         "scheduledScanMsPerFrame":  0.0058,
+                                         "applyFrameMsPerFrame":  0.0008,
+                                         "detectionTickMsPerFrame":  0.0314,
+                                         "cpuP50Ms":  0.599,
+                                         "cpuP95Ms":  1.1107,
+                                         "cpuP99Ms":  1.5828,
+                                         "cpuMaxMs":  1.9305,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  52011008
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        787,
+                                                        848,
+                                                        861
+                                                    ],
+                                         "statsScans":  [
+                                                            654,
+                                                            658,
+                                                            663
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    1404,
+                                                                    1404,
+                                                                    1404
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                1404,
+                                                                1404,
+                                                                1404
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                0,
+                                                                0,
+                                                                0
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 7848,
+                                                                 7896,
+                                                                 7956
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  537,
+                                                                  541,
+                                                                  546
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   0,
+                                                                   0,
+                                                                   0
+                                                               ],
+                                         "scans":  [
+                                                       666,
+                                                       668,
+                                                       677
+                                                   ],
+                                         "immediate":  [
+                                                           4,
+                                                           4,
+                                                           6
+                                                       ],
+                                         "deferred":  [
+                                                          15,
+                                                          16,
+                                                          17
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               0,
+                                                               0,
+                                                               0
+                                                           ],
+                                         "raysDenied":  [
+                                                            0,
+                                                            0,
+                                                            0
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     0.675,
+                                                                     0.68,
+                                                                     0.7204
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        0.6139,
+                                                                        0.6191,
+                                                                        0.6494
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      0.061,
+                                                                      0.0611,
+                                                                      0.071
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         0.0056,
+                                                                         0.0058,
+                                                                         0.0064
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      0.0008,
+                                                                      0.0008,
+                                                                      0.0024
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         0.0304,
+                                                                         0.0314,
+                                                                         0.0361
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          0.5836,
+                                                          0.599,
+                                                          0.6258
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          1.0614,
+                                                          1.1107,
+                                                          1.1762
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          1.4855,
+                                                          1.5828,
+                                                          1.6016
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          1.7249,
+                                                          1.9305,
+                                                          2.8298
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    0
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           48746496,
+                                                                           52011008,
+                                                                           52248576
+                                                                       ]
+                                     }
+                      },
+                      {
+                          "scenario":  "AimSweep",
+                          "units":  48,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  266,
+                                         "statsScans":  375,
+                                         "statsHitZoneChecks":  7240,
+                                         "statsLosChecks":  9000,
+                                         "statsCacheHits":  0,
+                                         "statsCandidates":  9000,
+                                         "statsScopeSweeps":  0,
+                                         "statsScopeLiveLos":  0,
+                                         "scans":  387,
+                                         "immediate":  237,
+                                         "deferred":  22,
+                                         "schedulerSkip":  0,
+                                         "raysDenied":  1792,
+                                         "visionCpuMsPerFrame":  2.507,
+                                         "visionUpdateMsPerFrame":  1.8477,
+                                         "visionLateMsPerFrame":  0.6593,
+                                         "scheduledScanMsPerFrame":  1.0316,
+                                         "applyFrameMsPerFrame":  0.7621,
+                                         "detectionTickMsPerFrame":  0.4601,
+                                         "cpuP50Ms":  1.2375,
+                                         "cpuP95Ms":  7.5928,
+                                         "cpuP99Ms":  13.4955,
+                                         "cpuMaxMs":  34.5829,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  35278848
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        221,
+                                                        266,
+                                                        274
+                                                    ],
+                                         "statsScans":  [
+                                                            370,
+                                                            375,
+                                                            384
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    6920,
+                                                                    7240,
+                                                                    7504
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                8880,
+                                                                9000,
+                                                                9216
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                0,
+                                                                0,
+                                                                0
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 8880,
+                                                                 9000,
+                                                                 9216
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  0,
+                                                                  0,
+                                                                  0
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   0,
+                                                                   0,
+                                                                   0
+                                                               ],
+                                         "scans":  [
+                                                       381,
+                                                       387,
+                                                       393
+                                                   ],
+                                         "immediate":  [
+                                                           220,
+                                                           237,
+                                                           243
+                                                       ],
+                                         "deferred":  [
+                                                          21,
+                                                          22,
+                                                          29
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               0,
+                                                               0,
+                                                               7
+                                                           ],
+                                         "raysDenied":  [
+                                                            1296,
+                                                            1792,
+                                                            1816
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     2.38,
+                                                                     2.507,
+                                                                     3.1044
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        1.7442,
+                                                                        1.8477,
+                                                                        2.3416
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      0.6358,
+                                                                      0.6593,
+                                                                      0.7628
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         0.8852,
+                                                                         1.0316,
+                                                                         1.6283
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      0.6412,
+                                                                      0.7621,
+                                                                      1.1647
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         0.4194,
+                                                                         0.4601,
+                                                                         0.609
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          1.1566,
+                                                          1.2375,
+                                                          1.2409
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          7.345,
+                                                          7.5928,
+                                                          11.6495
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          11.9568,
+                                                          13.4955,
+                                                          24.2788
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          26.6313,
+                                                          34.5829,
+                                                          46.1739
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    0
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           30998528,
+                                                                           35278848,
+                                                                           36007936
+                                                                       ]
+                                     }
+                      },
+                      {
+                          "scenario":  "CombatCover",
+                          "units":  48,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  335,
+                                         "statsScans":  266,
+                                         "statsHitZoneChecks":  14262,
+                                         "statsLosChecks":  14950,
+                                         "statsCacheHits":  0,
+                                         "statsCandidates":  6384,
+                                         "statsScopeSweeps":  0,
+                                         "statsScopeLiveLos":  0,
+                                         "scans":  300,
+                                         "immediate":  45,
+                                         "deferred":  33,
+                                         "schedulerSkip":  0,
+                                         "raysDenied":  1031,
+                                         "visionCpuMsPerFrame":  2.1823,
+                                         "visionUpdateMsPerFrame":  1.2823,
+                                         "visionLateMsPerFrame":  0.892,
+                                         "scheduledScanMsPerFrame":  0.1566,
+                                         "applyFrameMsPerFrame":  0.208,
+                                         "detectionTickMsPerFrame":  0.1615,
+                                         "cpuP50Ms":  1.4738,
+                                         "cpuP95Ms":  5.1125,
+                                         "cpuP99Ms":  6.9421,
+                                         "cpuMaxMs":  8.1869,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  41381888
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        330,
+                                                        335,
+                                                        355
+                                                    ],
+                                         "statsScans":  [
+                                                            241,
+                                                            266,
+                                                            272
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    13528,
+                                                                    14262,
+                                                                    14378
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                14740,
+                                                                14950,
+                                                                15259
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                0,
+                                                                0,
+                                                                0
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 5784,
+                                                                 6384,
+                                                                 6528
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  0,
+                                                                  0,
+                                                                  0
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   0,
+                                                                   0,
+                                                                   0
+                                                               ],
+                                         "scans":  [
+                                                       275,
+                                                       300,
+                                                       320
+                                                   ],
+                                         "immediate":  [
+                                                           14,
+                                                           45,
+                                                           66
+                                                       ],
+                                         "deferred":  [
+                                                          32,
+                                                          33,
+                                                          44
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               0,
+                                                               0,
+                                                               4
+                                                           ],
+                                         "raysDenied":  [
+                                                            396,
+                                                            1031,
+                                                            1456
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     2.0806,
+                                                                     2.1823,
+                                                                     2.2006
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        1.2457,
+                                                                        1.2823,
+                                                                        1.2903
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      0.835,
+                                                                      0.892,
+                                                                      0.9183
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         0.0823,
+                                                                         0.1566,
+                                                                         0.2786
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      0.1639,
+                                                                      0.208,
+                                                                      0.306
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         0.142,
+                                                                         0.1615,
+                                                                         0.1754
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          1.421,
+                                                          1.4738,
+                                                          1.6356
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          4.6711,
+                                                          5.1125,
+                                                          5.3881
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          6.4247,
+                                                          6.9421,
+                                                          7.3967
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          6.9879,
+                                                          8.1869,
+                                                          10.3022
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    0
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           40341504,
+                                                                           41381888,
+                                                                           42659840
+                                                                       ]
+                                     }
+                      },
+                      {
+                          "scenario":  "Idle",
+                          "units":  48,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  373,
+                                         "statsScans":  228,
+                                         "statsHitZoneChecks":  5472,
+                                         "statsLosChecks":  5472,
+                                         "statsCacheHits":  0,
+                                         "statsCandidates":  5472,
+                                         "statsScopeSweeps":  0,
+                                         "statsScopeLiveLos":  0,
+                                         "scans":  267,
+                                         "immediate":  4,
+                                         "deferred":  36,
+                                         "schedulerSkip":  1,
+                                         "raysDenied":  0,
+                                         "visionCpuMsPerFrame":  1.7481,
+                                         "visionUpdateMsPerFrame":  1.2622,
+                                         "visionLateMsPerFrame":  0.4859,
+                                         "scheduledScanMsPerFrame":  0.0233,
+                                         "applyFrameMsPerFrame":  0.0033,
+                                         "detectionTickMsPerFrame":  0.2775,
+                                         "cpuP50Ms":  1.4273,
+                                         "cpuP95Ms":  3.2667,
+                                         "cpuP99Ms":  5.0307,
+                                         "cpuMaxMs":  6.368,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  50614272
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        369,
+                                                        373,
+                                                        391
+                                                    ],
+                                         "statsScans":  [
+                                                            227,
+                                                            228,
+                                                            230
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    5448,
+                                                                    5472,
+                                                                    5520
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                5448,
+                                                                5472,
+                                                                5520
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                0,
+                                                                0,
+                                                                0
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 5448,
+                                                                 5472,
+                                                                 5520
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  0,
+                                                                  0,
+                                                                  0
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   0,
+                                                                   0,
+                                                                   0
+                                                               ],
+                                         "scans":  [
+                                                       265,
+                                                       267,
+                                                       274
+                                                   ],
+                                         "immediate":  [
+                                                           4,
+                                                           4,
+                                                           4
+                                                       ],
+                                         "deferred":  [
+                                                          34,
+                                                          36,
+                                                          40
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               0,
+                                                               1,
+                                                               1
+                                                           ],
+                                         "raysDenied":  [
+                                                            0,
+                                                            0,
+                                                            0
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     1.681,
+                                                                     1.7481,
+                                                                     1.7722
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        1.2258,
+                                                                        1.2622,
+                                                                        1.2625
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      0.4551,
+                                                                      0.4859,
+                                                                      0.5097
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         0.0218,
+                                                                         0.0233,
+                                                                         0.0251
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      0.0032,
+                                                                      0.0033,
+                                                                      0.0037
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         0.2738,
+                                                                         0.2775,
+                                                                         0.2844
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          1.3854,
+                                                          1.4273,
+                                                          1.4307
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          2.883,
+                                                          3.2667,
+                                                          3.2766
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          4.3362,
+                                                          5.0307,
+                                                          5.1666
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          5.6331,
+                                                          6.368,
+                                                          7.2357
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    0
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           49201152,
+                                                                           50614272,
+                                                                           51412992
+                                                                       ]
+                                     }
+                      },
+                      {
+                          "scenario":  "Move",
+                          "units":  48,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  271,
+                                         "statsScans":  278,
+                                         "statsHitZoneChecks":  6472,
+                                         "statsLosChecks":  6576,
+                                         "statsCacheHits":  0,
+                                         "statsCandidates":  6672,
+                                         "statsScopeSweeps":  0,
+                                         "statsScopeLiveLos":  0,
+                                         "scans":  312,
+                                         "immediate":  58,
+                                         "deferred":  35,
+                                         "schedulerSkip":  4,
+                                         "raysDenied":  8,
+                                         "visionCpuMsPerFrame":  2.4773,
+                                         "visionUpdateMsPerFrame":  1.3149,
+                                         "visionLateMsPerFrame":  1.1623,
+                                         "scheduledScanMsPerFrame":  0.298,
+                                         "applyFrameMsPerFrame":  0.5019,
+                                         "detectionTickMsPerFrame":  0.377,
+                                         "cpuP50Ms":  2.463,
+                                         "cpuP95Ms":  5.3775,
+                                         "cpuP99Ms":  8.6228,
+                                         "cpuMaxMs":  10.0445,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  41447424
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        268,
+                                                        271,
+                                                        273
+                                                    ],
+                                         "statsScans":  [
+                                                            270,
+                                                            278,
+                                                            285
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    6440,
+                                                                    6472,
+                                                                    6624
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                6480,
+                                                                6576,
+                                                                6624
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                0,
+                                                                0,
+                                                                0
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 6480,
+                                                                 6672,
+                                                                 6840
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  0,
+                                                                  0,
+                                                                  0
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   0,
+                                                                   0,
+                                                                   0
+                                                               ],
+                                         "scans":  [
+                                                       303,
+                                                       312,
+                                                       323
+                                                   ],
+                                         "immediate":  [
+                                                           56,
+                                                           58,
+                                                           66
+                                                       ],
+                                         "deferred":  [
+                                                          30,
+                                                          35,
+                                                          43
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               2,
+                                                               4,
+                                                               6
+                                                           ],
+                                         "raysDenied":  [
+                                                            0,
+                                                            8,
+                                                            136
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     2.4772,
+                                                                     2.4773,
+                                                                     2.4913
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        1.3143,
+                                                                        1.3149,
+                                                                        1.3167
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      1.1605,
+                                                                      1.1623,
+                                                                      1.177
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         0.2831,
+                                                                         0.298,
+                                                                         0.3343
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      0.4971,
+                                                                      0.5019,
+                                                                      0.5392
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         0.3755,
+                                                                         0.377,
+                                                                         0.3807
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          1.7929,
+                                                          2.463,
+                                                          2.466
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          5.3379,
+                                                          5.3775,
+                                                          5.4345
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          7.8466,
+                                                          8.6228,
+                                                          10.0669
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          9.9046,
+                                                          10.0445,
+                                                          11.4373
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    0
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           40280064,
+                                                                           41447424,
+                                                                           42598400
+                                                                       ]
+                                     }
+                      },
+                      {
+                          "scenario":  "Scope",
+                          "units":  48,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  355,
+                                         "statsScans":  1286,
+                                         "statsHitZoneChecks":  5496,
+                                         "statsLosChecks":  5496,
+                                         "statsCacheHits":  0,
+                                         "statsCandidates":  30864,
+                                         "statsScopeSweeps":  1059,
+                                         "statsScopeLiveLos":  0,
+                                         "scans":  1317,
+                                         "immediate":  7,
+                                         "deferred":  36,
+                                         "schedulerSkip":  1,
+                                         "raysDenied":  0,
+                                         "visionCpuMsPerFrame":  1.9158,
+                                         "visionUpdateMsPerFrame":  1.3869,
+                                         "visionLateMsPerFrame":  0.5289,
+                                         "scheduledScanMsPerFrame":  0.031,
+                                         "applyFrameMsPerFrame":  0.0176,
+                                         "detectionTickMsPerFrame":  0.3041,
+                                         "cpuP50Ms":  1.6138,
+                                         "cpuP95Ms":  3.63,
+                                         "cpuP99Ms":  4.4057,
+                                         "cpuMaxMs":  6.0729,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  47955968
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        342,
+                                                        355,
+                                                        379
+                                                    ],
+                                         "statsScans":  [
+                                                            1282,
+                                                            1286,
+                                                            1302
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    5352,
+                                                                    5496,
+                                                                    5544
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                5352,
+                                                                5496,
+                                                                5544
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                0,
+                                                                0,
+                                                                0
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 30768,
+                                                                 30864,
+                                                                 31248
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  1057,
+                                                                  1059,
+                                                                  1071
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   0,
+                                                                   0,
+                                                                   0
+                                                               ],
+                                         "scans":  [
+                                                       1313,
+                                                       1317,
+                                                       1321
+                                                   ],
+                                         "immediate":  [
+                                                           5,
+                                                           7,
+                                                           10
+                                                       ],
+                                         "deferred":  [
+                                                          31,
+                                                          36,
+                                                          42
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               0,
+                                                               1,
+                                                               2
+                                                           ],
+                                         "raysDenied":  [
+                                                            0,
+                                                            0,
+                                                            0
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     1.8149,
+                                                                     1.9158,
+                                                                     1.9851
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        1.3481,
+                                                                        1.3869,
+                                                                        1.4471
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      0.4669,
+                                                                      0.5289,
+                                                                      0.538
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         0.0284,
+                                                                         0.031,
+                                                                         0.0432
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      0.0085,
+                                                                      0.0176,
+                                                                      0.0276
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         0.2767,
+                                                                         0.3041,
+                                                                         0.3274
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          1.5277,
+                                                          1.6138,
+                                                          1.6357
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          3.147,
+                                                          3.63,
+                                                          3.9842
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          4.3659,
+                                                          4.4057,
+                                                          5.2676
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          5.7094,
+                                                          6.0729,
+                                                          9.8757
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    0
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           47419392,
+                                                                           47955968,
+                                                                           50663424
+                                                                       ]
+                                     }
+                      },
+                      {
+                          "scenario":  "AimSweep",
+                          "units":  100,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  41,
+                                         "statsScans":  616,
+                                         "statsHitZoneChecks":  5960,
+                                         "statsLosChecks":  30580,
+                                         "statsCacheHits":  0,
+                                         "statsCandidates":  30800,
+                                         "statsScopeSweeps":  0,
+                                         "statsScopeLiveLos":  0,
+                                         "scans":  841,
+                                         "immediate":  468,
+                                         "deferred":  223,
+                                         "schedulerSkip":  153,
+                                         "raysDenied":  24846,
+                                         "visionCpuMsPerFrame":  21.4534,
+                                         "visionUpdateMsPerFrame":  16.6278,
+                                         "visionLateMsPerFrame":  4.8256,
+                                         "scheduledScanMsPerFrame":  20.6222,
+                                         "applyFrameMsPerFrame":  10.547,
+                                         "detectionTickMsPerFrame":  7.64,
+                                         "cpuP50Ms":  16.2546,
+                                         "cpuP95Ms":  54.0818,
+                                         "cpuP99Ms":  77.9177,
+                                         "cpuMaxMs":  77.9177,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  23932928
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        37,
+                                                        41,
+                                                        46
+                                                    ],
+                                         "statsScans":  [
+                                                            603,
+                                                            616,
+                                                            650
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    5024,
+                                                                    5960,
+                                                                    6170
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                29922,
+                                                                30580,
+                                                                32274
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                0,
+                                                                0,
+                                                                0
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 30150,
+                                                                 30800,
+                                                                 32500
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  0,
+                                                                  0,
+                                                                  0
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   0,
+                                                                   0,
+                                                                   0
+                                                               ],
+                                         "scans":  [
+                                                       822,
+                                                       841,
+                                                       859
+                                                   ],
+                                         "immediate":  [
+                                                           468,
+                                                           468,
+                                                           499
+                                                       ],
+                                         "deferred":  [
+                                                          221,
+                                                          223,
+                                                          241
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               150,
+                                                               153,
+                                                               158
+                                                           ],
+                                         "raysDenied":  [
+                                                            23902,
+                                                            24846,
+                                                            25644
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     18.6957,
+                                                                     21.4534,
+                                                                     23.1594
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        14.1442,
+                                                                        16.6278,
+                                                                        18.1392
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      4.5515,
+                                                                      4.8256,
+                                                                      5.0202
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         17.034,
+                                                                         20.6222,
+                                                                         22.6672
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      9.0537,
+                                                                      10.547,
+                                                                      11.201599999999999
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         6.4974,
+                                                                         7.64,
+                                                                         7.797
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          11.0378,
+                                                          16.2546,
+                                                          18.693
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          53.7967,
+                                                          54.0818,
+                                                          67.3148
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          74.4105,
+                                                          77.9177,
+                                                          96.1529
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          74.4105,
+                                                          77.9177,
+                                                          96.1529
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    0
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           19943424,
+                                                                           23932928,
+                                                                           25513984
+                                                                       ]
+                                     }
+                      },
+                      {
+                          "scenario":  "CombatCover",
+                          "units":  100,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  84,
+                                         "statsScans":  445,
+                                         "statsHitZoneChecks":  11730,
+                                         "statsLosChecks":  29438,
+                                         "statsCacheHits":  0,
+                                         "statsCandidates":  22250,
+                                         "statsScopeSweeps":  0,
+                                         "statsScopeLiveLos":  0,
+                                         "scans":  663,
+                                         "immediate":  107,
+                                         "deferred":  221,
+                                         "schedulerSkip":  145,
+                                         "raysDenied":  17732,
+                                         "visionCpuMsPerFrame":  9.0763,
+                                         "visionUpdateMsPerFrame":  2.7949,
+                                         "visionLateMsPerFrame":  6.3394,
+                                         "scheduledScanMsPerFrame":  3.6529,
+                                         "applyFrameMsPerFrame":  3.4162,
+                                         "detectionTickMsPerFrame":  2.1782,
+                                         "cpuP50Ms":  9.5734,
+                                         "cpuP95Ms":  14.2828,
+                                         "cpuP99Ms":  18.7163,
+                                         "cpuMaxMs":  18.7163,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  24690688
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        76,
+                                                        84,
+                                                        85
+                                                    ],
+                                         "statsScans":  [
+                                                            434,
+                                                            445,
+                                                            477
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    11574,
+                                                                    11730,
+                                                                    12686
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                28962,
+                                                                29438,
+                                                                31715
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                0,
+                                                                0,
+                                                                0
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 21700,
+                                                                 22250,
+                                                                 23850
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  0,
+                                                                  0,
+                                                                  0
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   0,
+                                                                   0,
+                                                                   0
+                                                               ],
+                                         "scans":  [
+                                                       661,
+                                                       663,
+                                                       666
+                                                   ],
+                                         "immediate":  [
+                                                           105,
+                                                           107,
+                                                           129
+                                                       ],
+                                         "deferred":  [
+                                                          194,
+                                                          221,
+                                                          233
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               120,
+                                                               145,
+                                                               147
+                                                           ],
+                                         "raysDenied":  [
+                                                            17242,
+                                                            17732,
+                                                            18691
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     9.0578,
+                                                                     9.0763,
+                                                                     9.9797
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        2.7183,
+                                                                        2.7949,
+                                                                        2.8294
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      6.2814,
+                                                                      6.3394,
+                                                                      7.1503
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         3.3921,
+                                                                         3.6529,
+                                                                         4.0895
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      3.3862,
+                                                                      3.4162,
+                                                                      3.9129
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         1.9229,
+                                                                         2.1782,
+                                                                         2.194
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          9.3674,
+                                                          9.5734,
+                                                          9.976
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          13.6566,
+                                                          14.2828,
+                                                          18.2713
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          15.3743,
+                                                          18.7163,
+                                                          21.8492
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          15.3743,
+                                                          18.7163,
+                                                          21.8492
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    1365
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           22929408,
+                                                                           24690688,
+                                                                           25776128
+                                                                       ]
+                                     }
+                      },
+                      {
+                          "scenario":  "Idle",
+                          "units":  100,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  47,
+                                         "statsScans":  391,
+                                         "statsHitZoneChecks":  7280,
+                                         "statsLosChecks":  19550,
+                                         "statsCacheHits":  0,
+                                         "statsCandidates":  19550,
+                                         "statsScopeSweeps":  0,
+                                         "statsScopeLiveLos":  0,
+                                         "scans":  709,
+                                         "immediate":  146,
+                                         "deferred":  300,
+                                         "schedulerSkip":  228,
+                                         "raysDenied":  12090,
+                                         "visionCpuMsPerFrame":  13.6865,
+                                         "visionUpdateMsPerFrame":  2.9335,
+                                         "visionLateMsPerFrame":  10.7458,
+                                         "scheduledScanMsPerFrame":  9.1189,
+                                         "applyFrameMsPerFrame":  10.2818,
+                                         "detectionTickMsPerFrame":  5.8144,
+                                         "cpuP50Ms":  14.1661,
+                                         "cpuP95Ms":  20.9786,
+                                         "cpuP99Ms":  24.4451,
+                                         "cpuMaxMs":  24.4451,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  28086272
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        47,
+                                                        47,
+                                                        49
+                                                    ],
+                                         "statsScans":  [
+                                                            386,
+                                                            391,
+                                                            426
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    7130,
+                                                                    7280,
+                                                                    7450
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                19300,
+                                                                19550,
+                                                                21300
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                0,
+                                                                0,
+                                                                0
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 19300,
+                                                                 19550,
+                                                                 21300
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  0,
+                                                                  0,
+                                                                  0
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   0,
+                                                                   0,
+                                                                   0
+                                                               ],
+                                         "scans":  [
+                                                       679,
+                                                       709,
+                                                       717
+                                                   ],
+                                         "immediate":  [
+                                                           142,
+                                                           146,
+                                                           176
+                                                       ],
+                                         "deferred":  [
+                                                          298,
+                                                          300,
+                                                          332
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               226,
+                                                               228,
+                                                               255
+                                                           ],
+                                         "raysDenied":  [
+                                                            11670,
+                                                            12090,
+                                                            13620
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     13.6793,
+                                                                     13.6865,
+                                                                     13.777
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        2.8928,
+                                                                        2.9335,
+                                                                        3.081
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      10.696,
+                                                                      10.7458,
+                                                                      10.7937
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         9.0853,
+                                                                         9.1189,
+                                                                         10.2164
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      10.1763,
+                                                                      10.2818,
+                                                                      10.6269
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         5.4771,
+                                                                         5.8144,
+                                                                         6.8871
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          13.2734,
+                                                          14.1661,
+                                                          14.4619
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          20.7161,
+                                                          20.9786,
+                                                          22.4455
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          23.0285,
+                                                          24.4451,
+                                                          24.7687
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          23.0285,
+                                                          24.4451,
+                                                          24.7687
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    1365
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           28016640,
+                                                                           28086272,
+                                                                           28741632
+                                                                       ]
+                                     }
+                      },
+                      {
+                          "scenario":  "Move",
+                          "units":  100,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  45,
+                                         "statsScans":  327,
+                                         "statsHitZoneChecks":  7041,
+                                         "statsLosChecks":  16735,
+                                         "statsCacheHits":  0,
+                                         "statsCandidates":  16350,
+                                         "statsScopeSweeps":  0,
+                                         "statsScopeLiveLos":  0,
+                                         "scans":  647,
+                                         "immediate":  90,
+                                         "deferred":  326,
+                                         "schedulerSkip":  251,
+                                         "raysDenied":  9436,
+                                         "visionCpuMsPerFrame":  14.6312,
+                                         "visionUpdateMsPerFrame":  3.1533,
+                                         "visionLateMsPerFrame":  11.4779,
+                                         "scheduledScanMsPerFrame":  7.7228,
+                                         "applyFrameMsPerFrame":  9.1999,
+                                         "detectionTickMsPerFrame":  7.7803,
+                                         "cpuP50Ms":  14.8208,
+                                         "cpuP95Ms":  22.8332,
+                                         "cpuP99Ms":  29.089,
+                                         "cpuMaxMs":  29.089,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  26484736
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        41,
+                                                        45,
+                                                        46
+                                                    ],
+                                         "statsScans":  [
+                                                            311,
+                                                            327,
+                                                            328
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    6719,
+                                                                    7041,
+                                                                    7247
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                15919,
+                                                                16735,
+                                                                16781
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                0,
+                                                                0,
+                                                                0
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 15550,
+                                                                 16350,
+                                                                 16400
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  0,
+                                                                  0,
+                                                                  0
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   0,
+                                                                   0,
+                                                                   0
+                                                               ],
+                                         "scans":  [
+                                                       640,
+                                                       647,
+                                                       663
+                                                   ],
+                                         "immediate":  [
+                                                           89,
+                                                           90,
+                                                           96
+                                                       ],
+                                         "deferred":  [
+                                                          318,
+                                                          326,
+                                                          358
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               239,
+                                                               251,
+                                                               277
+                                                           ],
+                                         "raysDenied":  [
+                                                            9097,
+                                                            9436,
+                                                            9543
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     14.3785,
+                                                                     14.6312,
+                                                                     15.1053
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        3.0725,
+                                                                        3.1533,
+                                                                        3.2605
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      11.3059,
+                                                                      11.4779,
+                                                                      11.8448
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         7.4307,
+                                                                         7.7228,
+                                                                         9.1691
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      8.7415,
+                                                                      9.1999,
+                                                                      9.8405
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         7.2866,
+                                                                         7.7803,
+                                                                         8.7001
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          14.8033,
+                                                          14.8208,
+                                                          15.4389
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          20.9775,
+                                                          22.8332,
+                                                          24.2645
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          22.2205,
+                                                          29.089,
+                                                          34.6784
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          22.2205,
+                                                          29.089,
+                                                          34.6784
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    1365
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           25579520,
+                                                                           26484736,
+                                                                           28000256
+                                                                       ]
+                                     }
+                      },
+                      {
+                          "scenario":  "Scope",
+                          "units":  100,
+                          "runs":  [
+                                       "20261220-232511",
+                                       "20261220-232734",
+                                       "20261220-232942"
+                                   ],
+                          "median":  {
+                                         "frames":  21,
+                                         "statsScans":  1089,
+                                         "statsHitZoneChecks":  3520,
+                                         "statsLosChecks":  24430,
+                                         "statsCacheHits":  33,
+                                         "statsCandidates":  54450,
+                                         "statsScopeSweeps":  611,
+                                         "statsScopeLiveLos":  2757,
+                                         "scans":  1287,
+                                         "immediate":  330,
+                                         "deferred":  261,
+                                         "schedulerSkip":  269,
+                                         "raysDenied":  20020,
+                                         "visionCpuMsPerFrame":  30.9284,
+                                         "visionUpdateMsPerFrame":  21.5009,
+                                         "visionLateMsPerFrame":  9.5538,
+                                         "scheduledScanMsPerFrame":  32.3812,
+                                         "applyFrameMsPerFrame":  32.1468,
+                                         "detectionTickMsPerFrame":  8.5451,
+                                         "cpuP50Ms":  30.4538,
+                                         "cpuP95Ms":  43.0887,
+                                         "cpuP99Ms":  50.3991,
+                                         "cpuMaxMs":  50.3991,
+                                         "allocSyncScanBytes":  0,
+                                         "allocHeapDeltaWindowBytes":  17227776
+                                     },
+                          "values":  {
+                                         "frames":  [
+                                                        16,
+                                                        21,
+                                                        21
+                                                    ],
+                                         "statsScans":  [
+                                                            1000,
+                                                            1089,
+                                                            1114
+                                                        ],
+                                         "statsHitZoneChecks":  [
+                                                                    2720,
+                                                                    3520,
+                                                                    3520
+                                                                ],
+                                         "statsLosChecks":  [
+                                                                23607,
+                                                                24430,
+                                                                26782
+                                                            ],
+                                         "statsCacheHits":  [
+                                                                20,
+                                                                33,
+                                                                36
+                                                            ],
+                                         "statsCandidates":  [
+                                                                 50000,
+                                                                 54450,
+                                                                 55700
+                                                             ],
+                                         "statsScopeSweeps":  [
+                                                                  583,
+                                                                  611,
+                                                                  676
+                                                              ],
+                                         "statsScopeLiveLos":  [
+                                                                   2530,
+                                                                   2757,
+                                                                   2882
+                                                               ],
+                                         "scans":  [
+                                                       1215,
+                                                       1287,
+                                                       1357
+                                                   ],
+                                         "immediate":  [
+                                                           321,
+                                                           330,
+                                                           352
+                                                       ],
+                                         "deferred":  [
+                                                          258,
+                                                          261,
+                                                          286
+                                                      ],
+                                         "schedulerSkip":  [
+                                                               266,
+                                                               269,
+                                                               276
+                                                           ],
+                                         "raysDenied":  [
+                                                            19785,
+                                                            20020,
+                                                            21444
+                                                        ],
+                                         "visionCpuMsPerFrame":  [
+                                                                     29.9901,
+                                                                     30.9284,
+                                                                     33.7615
+                                                                 ],
+                                         "visionUpdateMsPerFrame":  [
+                                                                        20.4363,
+                                                                        21.5009,
+                                                                        23.5048
+                                                                    ],
+                                         "visionLateMsPerFrame":  [
+                                                                      9.4275,
+                                                                      9.5538,
+                                                                      10.2567
+                                                                  ],
+                                         "scheduledScanMsPerFrame":  [
+                                                                         28.7431,
+                                                                         32.3812,
+                                                                         44.933
+                                                                     ],
+                                         "applyFrameMsPerFrame":  [
+                                                                      32.1097,
+                                                                      32.1468,
+                                                                      41.1351
+                                                                  ],
+                                         "detectionTickMsPerFrame":  [
+                                                                         7.4986,
+                                                                         8.5451,
+                                                                         8.7503
+                                                                     ],
+                                         "cpuP50Ms":  [
+                                                          29.3843,
+                                                          30.4538,
+                                                          30.8461
+                                                      ],
+                                         "cpuP95Ms":  [
+                                                          42.9355,
+                                                          43.0887,
+                                                          50.3991
+                                                      ],
+                                         "cpuP99Ms":  [
+                                                          48.2049,
+                                                          50.3991,
+                                                          58.3974
+                                                      ],
+                                         "cpuMaxMs":  [
+                                                          48.2049,
+                                                          50.3991,
+                                                          58.3974
+                                                      ],
+                                         "allocSyncScanBytes":  [
+                                                                    0,
+                                                                    0,
+                                                                    0
+                                                                ],
+                                         "allocHeapDeltaWindowBytes":  [
+                                                                           13905920,
+                                                                           17227776,
+                                                                           17719296
+                                                                       ]
+                                     }
+                      }
+                  ]
+}

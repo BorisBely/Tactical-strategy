@@ -1,0 +1,494 @@
+{
+    "timestamp":  "2026-12-21T02:41:01.4211647+03:00",
+    "tier":  "full",
+    "requestedTier":  "full",
+    "partial":  false,
+    "excludedCategory":  "",
+    "projectPath":  "D:\\Unity project\\My project 001",
+    "unityPath":  "D:\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe",
+    "unityVersion":  "6000.5.7f1",
+    "headCommit":  "87a1409b",
+    "dirty":  true,
+    "filter":  "",
+    "baseRef":  "",
+    "changedFiles":  [
+                         ".opencode/agents/reviewer.md",
+                         ".opencode/commands/audit.md",
+                         ".opencode/commands/gate.md",
+                         ".opencode/commands/handoff.md",
+                         ".opencode/commands/review.md",
+                         ".opencode/commands/start.md",
+                         "_Docs/CURRENT_STATE.md",
+                         "_Docs/DECISIONS.md",
+                         "_Docs/GLOSSARY.md",
+                         "_Docs/ideas/ideas.md",
+                         "_Docs/Metrics/README.md",
+                         "_Docs/Metrics/VisionService/after-20261221-005553-summary.json",
+                         "_Docs/Metrics/VisionService/after-20261221-005758-summary.json",
+                         "_Docs/Metrics/VisionService/after-20261221-010005-summary.json",
+                         "_Docs/Metrics/VisionService/after-final-20261221-023419-summary.json",
+                         "_Docs/Metrics/VisionService/after-final-20261221-023627-summary.json",
+                         "_Docs/Metrics/VisionService/after-final-20261221-023835-summary.json",
+                         "_Docs/Metrics/VisionService/after-final-medians.txt",
+                         "_Docs/Metrics/VisionService/after-final-playmode-perf.txt",
+                         "_Docs/Metrics/VisionService/after-final-summary.json",
+                         "_Docs/Metrics/VisionService/after-medians.txt",
+                         "_Docs/Metrics/VisionService/after-playmode-perf.txt",
+                         "_Docs/Metrics/VisionService/after-postfix-20261221-021622-summary.json",
+                         "_Docs/Metrics/VisionService/after-postfix-20261221-021833-summary.json",
+                         "_Docs/Metrics/VisionService/after-postfix-20261221-022039-summary.json",
+                         "_Docs/Metrics/VisionService/after-postfix-medians.txt",
+                         "_Docs/Metrics/VisionService/after-postfix-playmode-perf.txt",
+                         "_Docs/Metrics/VisionService/after-postfix-summary.json",
+                         "_Docs/Metrics/VisionService/after-summary.json",
+                         "_Docs/Metrics/VisionService/baseline-20261220-232511-summary.json",
+                         "_Docs/Metrics/VisionService/baseline-20261220-232734-summary.json",
+                         "_Docs/Metrics/VisionService/baseline-20261220-232942-summary.json",
+                         "_Docs/Metrics/VisionService/baseline-medians.txt",
+                         "_Docs/Metrics/VisionService/baseline-playmode-perf.txt",
+                         "_Docs/Metrics/VisionService/baseline-summary.json",
+                         "_Docs/OPEN_ITEMS.md",
+                         "_Docs/PERF_LOG.md",
+                         "_Docs/plans/VisionService_Plan_2026-12-18.md",
+                         "_Docs/process/Navigation.md",
+                         "_Docs/process/PerformancePolicy.md",
+                         "_Docs/process/PlanExecutionPolicy.md",
+                         "_Docs/process/ProjectCoordination.md",
+                         "_Docs/process/TestTierPolicy.md",
+                         "_Docs/README.md",
+                         "_Docs/reports/VisionService-Report.md",
+                         "_Docs/reviews/VisionService-review.md",
+                         "_Docs/SESSION_LOG.md",
+                         "AGENTS.md",
+                         "Assets/_Scripts/Unit/AI/Tactical/Cover/TacticalTransparent.cs",
+                         "Assets/_Scripts/Unit/Debug/PerfDiagBucket.cs",
+                         "Assets/_Scripts/Unit/UnitAnimatorStance.cs",
+                         "Assets/_Scripts/Unit/UnitBodyHitZone.cs",
+                         "Assets/_Scripts/Unit/UnitBodyHitZoneVisionUtility.cs",
+                         "Assets/_Scripts/Unit/Vision/DetectionProcessor.cs",
+                         "Assets/_Scripts/Unit/Vision/UnitObservationSource.cs",
+                         "Assets/_Scripts/Unit/Vision/UnitPerception.cs",
+                         "Assets/_Scripts/Unit/Vision/UnitVision.cs",
+                         "Assets/_Scripts/Unit/Vision/UnitVisionRegistry.cs",
+                         "Assets/_Scripts/Unit/Vision/VisionCandidate.cs",
+                         "Assets/_Scripts/Unit/Vision/VisionCandidate.cs.meta",
+                         "Assets/_Scripts/Unit/Vision/VisionCandidateProvider.cs",
+                         "Assets/_Scripts/Unit/Vision/VisionCandidateProvider.cs.meta",
+                         "Assets/_Scripts/Unit/Vision/VisionDynamicOccluder.cs",
+                         "Assets/_Scripts/Unit/Vision/VisionDynamicOccluder.cs.meta",
+                         "Assets/_Scripts/Unit/Vision/VisionLink.cs",
+                         "Assets/_Scripts/Unit/Vision/VisionLink.cs.meta",
+                         "Assets/_Scripts/Unit/Vision/VisionLosCache.cs",
+                         "Assets/_Scripts/Unit/Vision/VisionLosCache.cs.meta",
+                         "Assets/_Scripts/Unit/Vision/VisionObserverState.cs",
+                         "Assets/_Scripts/Unit/Vision/VisionObserverState.cs.meta",
+                         "Assets/_Scripts/Unit/Vision/VisionOccluderGrid.cs",
+                         "Assets/_Scripts/Unit/Vision/VisionOccluderGrid.cs.meta",
+                         "Assets/_Scripts/Unit/Vision/VisionProbeQueue.cs",
+                         "Assets/_Scripts/Unit/Vision/VisionProbeQueue.cs.meta",
+                         "Assets/_Scripts/Unit/Vision/VisionRayTake.cs",
+                         "Assets/_Scripts/Unit/Vision/VisionService.cs",
+                         "Assets/_Scripts/Unit/Vision/VisionService.cs.meta",
+                         "Assets/_Scripts/Unit/Vision/VisionServiceBudgetSettings.cs",
+                         "Assets/_Scripts/Unit/Vision/VisionServiceBudgetSettings.cs.meta",
+                         "Assets/_Scripts/Unit/Vision/VisionSpatialGrid.cs",
+                         "Assets/_Scripts/Unit/Vision/VisionSpatialGrid.cs.meta",
+                         "Assets/_Scripts/Vehicle/VehicleController.cs",
+                         "Assets/_Scripts/Vehicle/VehicleDoorController.cs",
+                         "Assets/_Tests/EditMode/UnitPerceptionDeltaTests.cs",
+                         "Assets/_Tests/EditMode/UnitPerceptionDeltaTests.cs.meta",
+                         "Assets/_Tests/EditMode/VisionDynamicOccluderGridTests.cs",
+                         "Assets/_Tests/EditMode/VisionDynamicOccluderGridTests.cs.meta",
+                         "Assets/_Tests/EditMode/VisionServiceBudgetQueueTests.cs",
+                         "Assets/_Tests/EditMode/VisionServiceBudgetQueueTests.cs.meta",
+                         "Assets/_Tests/EditMode/VisionServiceLinkTests.cs",
+                         "Assets/_Tests/EditMode/VisionServiceLinkTests.cs.meta",
+                         "Assets/_Tests/EditMode/VisionServiceSpatialGridTests.cs",
+                         "Assets/_Tests/EditMode/VisionServiceSpatialGridTests.cs.meta",
+                         "Assets/_Tests/PlayMode/VisionPlayModeTestKit.cs",
+                         "Assets/_Tests/PlayMode/VisionPlayModeTestKit.cs.meta",
+                         "Assets/_Tests/PlayMode/VisionServiceAimCachePlayModeTests.cs",
+                         "Assets/_Tests/PlayMode/VisionServiceAimCachePlayModeTests.cs.meta",
+                         "Assets/_Tests/PlayMode/VisionServiceBudgetPlayModeTests.cs",
+                         "Assets/_Tests/PlayMode/VisionServiceBudgetPlayModeTests.cs.meta",
+                         "Assets/_Tests/PlayMode/VisionServiceDynamicOccluderPlayModeTests.cs",
+                         "Assets/_Tests/PlayMode/VisionServiceDynamicOccluderPlayModeTests.cs.meta",
+                         "Assets/_Tests/PlayMode/VisionServiceIdlePlayModeTests.cs",
+                         "Assets/_Tests/PlayMode/VisionServiceIdlePlayModeTests.cs.meta",
+                         "Assets/_Tests/PlayMode/VisionServicePerfPlayModeTests.cs",
+                         "Assets/_Tests/PlayMode/VisionServicePerfPlayModeTests.cs.meta",
+                         "Assets/_Tests/PlayMode/VisionServiceStancePlayModeTests.cs",
+                         "Assets/_Tests/PlayMode/VisionServiceStancePlayModeTests.cs.meta",
+                         "Assets/GameData/Profile/CampAccent.mat",
+                         "Assets/GameData/Profile/CampBarrier.mat",
+                         "Assets/GameData/Profile/CampCrate.mat",
+                         "Assets/GameData/Profile/CampGround.mat",
+                         "Assets/GameData/Profile/CampParadePad.mat",
+                         "Assets/GameData/Profile/CampPath.mat",
+                         "Assets/GameData/Profile/CampStructure.mat",
+                         "Assets/GameData/Profile/CampTent.mat",
+                         "Assets/GameData/Profile/CampTentRoof.mat",
+                         "Assets/GameData/Profile/CampVehiclePad.mat",
+                         "Assets/Prefabs/Characters/Unit.prefab",
+                         "README.md",
+                         "Tools/check-docs.ps1",
+                         "Tools/gate.ps1",
+                         "Tools/test-tiers.json"
+                     ],
+    "changedTestFiles":  [
+                             "Assets/_Tests/EditMode/UnitPerceptionDeltaTests.cs",
+                             "Assets/_Tests/EditMode/UnitPerceptionDeltaTests.cs.meta",
+                             "Assets/_Tests/EditMode/VisionDynamicOccluderGridTests.cs",
+                             "Assets/_Tests/EditMode/VisionDynamicOccluderGridTests.cs.meta",
+                             "Assets/_Tests/EditMode/VisionServiceBudgetQueueTests.cs",
+                             "Assets/_Tests/EditMode/VisionServiceBudgetQueueTests.cs.meta",
+                             "Assets/_Tests/EditMode/VisionServiceLinkTests.cs",
+                             "Assets/_Tests/EditMode/VisionServiceLinkTests.cs.meta",
+                             "Assets/_Tests/EditMode/VisionServiceSpatialGridTests.cs",
+                             "Assets/_Tests/EditMode/VisionServiceSpatialGridTests.cs.meta",
+                             "Assets/_Tests/PlayMode/VisionPlayModeTestKit.cs",
+                             "Assets/_Tests/PlayMode/VisionPlayModeTestKit.cs.meta",
+                             "Assets/_Tests/PlayMode/VisionServiceAimCachePlayModeTests.cs",
+                             "Assets/_Tests/PlayMode/VisionServiceAimCachePlayModeTests.cs.meta",
+                             "Assets/_Tests/PlayMode/VisionServiceBudgetPlayModeTests.cs",
+                             "Assets/_Tests/PlayMode/VisionServiceBudgetPlayModeTests.cs.meta",
+                             "Assets/_Tests/PlayMode/VisionServiceDynamicOccluderPlayModeTests.cs",
+                             "Assets/_Tests/PlayMode/VisionServiceDynamicOccluderPlayModeTests.cs.meta",
+                             "Assets/_Tests/PlayMode/VisionServiceIdlePlayModeTests.cs",
+                             "Assets/_Tests/PlayMode/VisionServiceIdlePlayModeTests.cs.meta",
+                             "Assets/_Tests/PlayMode/VisionServicePerfPlayModeTests.cs",
+                             "Assets/_Tests/PlayMode/VisionServicePerfPlayModeTests.cs.meta",
+                             "Assets/_Tests/PlayMode/VisionServiceStancePlayModeTests.cs",
+                             "Assets/_Tests/PlayMode/VisionServiceStancePlayModeTests.cs.meta"
+                         ],
+    "outputDir":  "D:\\Unity project\\My project 001\\TestResults\\gate\\20261221-024101",
+    "durationSeconds":  1859.005,
+    "testsDurationSeconds":  1803.366,
+    "platforms":  {
+                      "editmode":  {
+                                       "platform":  "editmode",
+                                       "ran":  true,
+                                       "command":  "D:\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe -batchmode -nographics -projectPath D:\\Unity project\\My project 001 -runTests -testPlatform EditMode -testResults D:\\Unity project\\My project 001\\TestResults\\gate\\20261221-024101\\editmode.xml -logFile D:\\Unity project\\My project 001\\TestResults\\gate\\20261221-024101\\editmode.log",
+                                       "exitCode":  0,
+                                       "xml":  "D:\\Unity project\\My project 001\\TestResults\\gate\\20261221-024101\\editmode.xml",
+                                       "log":  "D:\\Unity project\\My project 001\\TestResults\\gate\\20261221-024101\\editmode.log",
+                                       "exists":  true,
+                                       "parseError":  "",
+                                       "total":  903,
+                                       "passed":  903,
+                                       "failed":  0,
+                                       "skipped":  0,
+                                       "inconclusive":  0,
+                                       "result":  "Passed",
+                                       "durationSeconds":  7.593,
+                                       "longTestCount":  0,
+                                       "failedTests":  [
+
+                                                       ],
+                                       "skippedTests":  [
+
+                                                        ],
+                                       "slowestUnmarkedTests":  [
+                                                                    {
+                                                                        "name":  "LoopSeam_SampledBonePoses_DoNotJump",
+                                                                        "fullname":  "RunSprintClipAuditTests.LoopSeam_SampledBonePoses_DoNotJump",
+                                                                        "classname":  "RunSprintClipAuditTests",
+                                                                        "durationSeconds":  1.624
+                                                                    },
+                                                                    {
+                                                                        "name":  "GameProfileService_SaveActiveProfileToSlot_HasNoSlotLimit_AndFailedSaveKeepsActiveSlot",
+                                                                        "fullname":  "ProfileSlotsTests.GameProfileService_SaveActiveProfileToSlot_HasNoSlotLimit_AndFailedSaveKeepsActiveSlot",
+                                                                        "classname":  "ProfileSlotsTests",
+                                                                        "durationSeconds":  1.34
+                                                                    },
+                                                                    {
+                                                                        "name":  "BaseCampScene_ContainsSquadStagingAndPreviewGeometry",
+                                                                        "fullname":  "BaseCampSceneTests.BaseCampScene_ContainsSquadStagingAndPreviewGeometry",
+                                                                        "classname":  "BaseCampSceneTests",
+                                                                        "durationSeconds":  0.793
+                                                                    },
+                                                                    {
+                                                                        "name":  "PauseMenuSessionActions_SaveLoadNewDelete_EnforceSlotRules",
+                                                                        "fullname":  "ProfileSlotsTests.PauseMenuSessionActions_SaveLoadNewDelete_EnforceSlotRules",
+                                                                        "classname":  "ProfileSlotsTests",
+                                                                        "durationSeconds":  0.391
+                                                                    },
+                                                                    {
+                                                                        "name":  "GameProfileService_SaveActiveProfileToSlot_CopiesIntoNewAndOverwritesExistingWithBackup",
+                                                                        "fullname":  "ProfileSlotsTests.GameProfileService_SaveActiveProfileToSlot_CopiesIntoNewAndOverwritesExistingWithBackup",
+                                                                        "classname":  "ProfileSlotsTests",
+                                                                        "durationSeconds":  0.362
+                                                                    },
+                                                                    {
+                                                                        "name":  "CorruptMainProfile_FallsBackToBackupAndBlocksSave",
+                                                                        "fullname":  "ProfileRecoveryTests.CorruptMainProfile_FallsBackToBackupAndBlocksSave",
+                                                                        "classname":  "ProfileRecoveryTests",
+                                                                        "durationSeconds":  0.316
+                                                                    },
+                                                                    {
+                                                                        "name":  "PauseMenuSessionActions_TrySaveToSlot_NewAndExistingTargets",
+                                                                        "fullname":  "ProfileSlotsTests.PauseMenuSessionActions_TrySaveToSlot_NewAndExistingTargets",
+                                                                        "classname":  "ProfileSlotsTests",
+                                                                        "durationSeconds":  0.303
+                                                                    },
+                                                                    {
+                                                                        "name":  "GameProfileService_CreateNewGameInExistingSlot_OverwritesSlotAndKeepsBackup",
+                                                                        "fullname":  "ProfileSlotsTests.GameProfileService_CreateNewGameInExistingSlot_OverwritesSlotAndKeepsBackup",
+                                                                        "classname":  "ProfileSlotsTests",
+                                                                        "durationSeconds":  0.286
+                                                                    },
+                                                                    {
+                                                                        "name":  "ProfileFileStorage_ListSlots_ReturnsSortedLoadableSlotsAndSkipsInvalid",
+                                                                        "fullname":  "ProfileSlotsTests.ProfileFileStorage_ListSlots_ReturnsSortedLoadableSlotsAndSkipsInvalid",
+                                                                        "classname":  "ProfileSlotsTests",
+                                                                        "durationSeconds":  0.283
+                                                                    },
+                                                                    {
+                                                                        "name":  "UnresolvedReference_CreatesPlaceholderAndBlocksSave",
+                                                                        "fullname":  "ProfileRecoveryTests.UnresolvedReference_CreatesPlaceholderAndBlocksSave",
+                                                                        "classname":  "ProfileRecoveryTests",
+                                                                        "durationSeconds":  0.233
+                                                                    }
+                                                                ],
+                                       "unmarkedOverThreshold":  [
+
+                                                                 ],
+                                       "success":  true,
+                                       "previousTotal":  842
+                                   },
+                      "playmode":  {
+                                       "platform":  "playmode",
+                                       "ran":  true,
+                                       "command":  "D:\\Unity Hub\\6000.5.7f1\\Editor\\Unity.exe -batchmode -force-d3d11 -projectPath D:\\Unity project\\My project 001 -runTests -testPlatform PlayMode -testResults D:\\Unity project\\My project 001\\TestResults\\gate\\20261221-024101\\playmode.xml -logFile D:\\Unity project\\My project 001\\TestResults\\gate\\20261221-024101\\playmode.log",
+                                       "exitCode":  0,
+                                       "xml":  "D:\\Unity project\\My project 001\\TestResults\\gate\\20261221-024101\\playmode.xml",
+                                       "log":  "D:\\Unity project\\My project 001\\TestResults\\gate\\20261221-024101\\playmode.log",
+                                       "exists":  true,
+                                       "parseError":  "",
+                                       "total":  377,
+                                       "passed":  377,
+                                       "failed":  0,
+                                       "skipped":  0,
+                                       "inconclusive":  0,
+                                       "result":  "Passed",
+                                       "durationSeconds":  1795.773,
+                                       "longTestCount":  154,
+                                       "failedTests":  [
+
+                                                       ],
+                                       "skippedTests":  [
+
+                                                        ],
+                                       "slowestUnmarkedTests":  [
+                                                                    {
+                                                                        "name":  "MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                                                        "fullname":  "SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                                                        "classname":  "SampleSceneSmokeTest",
+                                                                        "durationSeconds":  14.197
+                                                                    },
+                                                                    {
+                                                                        "name":  "SingleUnit_IssueMoveOrder_Arrives",
+                                                                        "fullname":  "SquadMoveTests.SingleUnit_IssueMoveOrder_Arrives",
+                                                                        "classname":  "SquadMoveTests",
+                                                                        "durationSeconds":  13.118
+                                                                    },
+                                                                    {
+                                                                        "name":  "ShiftAltFourthLeg_RunsWithoutWaitGroup",
+                                                                        "fullname":  "RoutePlanHoldTests.ShiftAltFourthLeg_RunsWithoutWaitGroup",
+                                                                        "classname":  "RoutePlanHoldTests",
+                                                                        "durationSeconds":  13.105
+                                                                    },
+                                                                    {
+                                                                        "name":  "WaitPoint_SettlesNavSpeedAnimatorParam",
+                                                                        "fullname":  "SquadMoveTests.WaitPoint_SettlesNavSpeedAnimatorParam",
+                                                                        "classname":  "SquadMoveTests",
+                                                                        "durationSeconds":  11.981
+                                                                    },
+                                                                    {
+                                                                        "name":  "LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-PKM\")",
+                                                                        "fullname":  "SampleSceneSmokeTest.LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-PKM\")",
+                                                                        "classname":  "SampleSceneSmokeTest",
+                                                                        "durationSeconds":  9.922
+                                                                    },
+                                                                    {
+                                                                        "name":  "LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-M249\")",
+                                                                        "fullname":  "SampleSceneSmokeTest.LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-M249\")",
+                                                                        "classname":  "SampleSceneSmokeTest",
+                                                                        "durationSeconds":  9.898
+                                                                    },
+                                                                    {
+                                                                        "name":  "ShiftQueuedGroupMove_CreatesSessionOnActivation",
+                                                                        "fullname":  "GroupFormationPlayModeTests.ShiftQueuedGroupMove_CreatesSessionOnActivation",
+                                                                        "classname":  "GroupFormationPlayModeTests",
+                                                                        "durationSeconds":  9.828
+                                                                    },
+                                                                    {
+                                                                        "name":  "NarrowPassage_GroupPassesWithoutDeadlock",
+                                                                        "fullname":  "GroupFormationPlayModeTests.NarrowPassage_GroupPassesWithoutDeadlock",
+                                                                        "classname":  "GroupFormationPlayModeTests",
+                                                                        "durationSeconds":  9.346
+                                                                    },
+                                                                    {
+                                                                        "name":  "VehicleBoarding_RemovesMemberFromGroup",
+                                                                        "fullname":  "GroupFormationPlayModeTests.VehicleBoarding_RemovesMemberFromGroup",
+                                                                        "classname":  "GroupFormationPlayModeTests",
+                                                                        "durationSeconds":  9.332
+                                                                    },
+                                                                    {
+                                                                        "name":  "Unconscious_RemovesMemberAndOthersContinue",
+                                                                        "fullname":  "GroupFormationPlayModeTests.Unconscious_RemovesMemberAndOthersContinue",
+                                                                        "classname":  "GroupFormationPlayModeTests",
+                                                                        "durationSeconds":  9.33
+                                                                    }
+                                                                ],
+                                       "unmarkedOverThreshold":  [
+
+                                                                 ],
+                                       "success":  true,
+                                       "previousTotal":  360
+                                   }
+                  },
+    "autoTargeted":  {
+                         "required":  false,
+                         "reasons":  [
+
+                                     ],
+                         "targets":  [
+
+                                     ],
+                         "ran":  false,
+                         "filter":  "",
+                         "success":  true,
+                         "total":  0,
+                         "passed":  0,
+                         "failed":  0,
+                         "skipped":  0,
+                         "durationSeconds":  0,
+                         "xml":  "",
+                         "log":  "",
+                         "note":  ""
+                     },
+    "tierIntegrity":  {
+                          "applicable":  true,
+                          "verified":  true,
+                          "quickPlusLongEqualsFull":  true,
+                          "checks":  {
+                                         "editmode":  {
+                                                          "total":  903,
+                                                          "quick":  903,
+                                                          "long":  0,
+                                                          "expectedFull":  903,
+                                                          "expectedQuick":  903,
+                                                          "expectedLong":  0,
+                                                          "quickPlusLong":  903,
+                                                          "quickPlusLongEqualsFull":  true,
+                                                          "match":  true
+                                                      },
+                                         "playmode":  {
+                                                          "total":  377,
+                                                          "quick":  223,
+                                                          "long":  154,
+                                                          "expectedFull":  377,
+                                                          "expectedQuick":  223,
+                                                          "expectedLong":  154,
+                                                          "quickPlusLong":  377,
+                                                          "quickPlusLongEqualsFull":  true,
+                                                          "match":  true
+                                                      }
+                                     }
+                      },
+    "expectedCounts":  {
+                           "full":  {
+                                        "editmode":  903,
+                                        "playmode":  377
+                                    },
+                           "quick":  {
+                                         "editmode":  903,
+                                         "playmode":  223
+                                     },
+                           "long":  {
+                                        "editmode":  0,
+                                        "playmode":  154
+                                    }
+                       },
+    "unmarkedThresholdSeconds":  15,
+    "slowestUnmarkedTests":  [
+                                 {
+                                     "name":  "MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                     "fullname":  "SampleSceneSmokeTest.MagazineAndTubeWeapons_DrainReloadAndFireAgain(\"Tune-Benelli\")",
+                                     "classname":  "SampleSceneSmokeTest",
+                                     "durationSeconds":  14.197
+                                 },
+                                 {
+                                     "name":  "SingleUnit_IssueMoveOrder_Arrives",
+                                     "fullname":  "SquadMoveTests.SingleUnit_IssueMoveOrder_Arrives",
+                                     "classname":  "SquadMoveTests",
+                                     "durationSeconds":  13.118
+                                 },
+                                 {
+                                     "name":  "ShiftAltFourthLeg_RunsWithoutWaitGroup",
+                                     "fullname":  "RoutePlanHoldTests.ShiftAltFourthLeg_RunsWithoutWaitGroup",
+                                     "classname":  "RoutePlanHoldTests",
+                                     "durationSeconds":  13.105
+                                 },
+                                 {
+                                     "name":  "WaitPoint_SettlesNavSpeedAnimatorParam",
+                                     "fullname":  "SquadMoveTests.WaitPoint_SettlesNavSpeedAnimatorParam",
+                                     "classname":  "SquadMoveTests",
+                                     "durationSeconds":  11.981
+                                 },
+                                 {
+                                     "name":  "LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-PKM\")",
+                                     "fullname":  "SampleSceneSmokeTest.LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-PKM\")",
+                                     "classname":  "SampleSceneSmokeTest",
+                                     "durationSeconds":  9.922
+                                 },
+                                 {
+                                     "name":  "LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-M249\")",
+                                     "fullname":  "SampleSceneSmokeTest.LmgWithoutSpareBox_LoadsCurrentBoxFromAmmoThenFires(\"Tune-M249\")",
+                                     "classname":  "SampleSceneSmokeTest",
+                                     "durationSeconds":  9.898
+                                 },
+                                 {
+                                     "name":  "ShiftQueuedGroupMove_CreatesSessionOnActivation",
+                                     "fullname":  "GroupFormationPlayModeTests.ShiftQueuedGroupMove_CreatesSessionOnActivation",
+                                     "classname":  "GroupFormationPlayModeTests",
+                                     "durationSeconds":  9.828
+                                 },
+                                 {
+                                     "name":  "NarrowPassage_GroupPassesWithoutDeadlock",
+                                     "fullname":  "GroupFormationPlayModeTests.NarrowPassage_GroupPassesWithoutDeadlock",
+                                     "classname":  "GroupFormationPlayModeTests",
+                                     "durationSeconds":  9.346
+                                 },
+                                 {
+                                     "name":  "VehicleBoarding_RemovesMemberFromGroup",
+                                     "fullname":  "GroupFormationPlayModeTests.VehicleBoarding_RemovesMemberFromGroup",
+                                     "classname":  "GroupFormationPlayModeTests",
+                                     "durationSeconds":  9.332
+                                 },
+                                 {
+                                     "name":  "Unconscious_RemovesMemberAndOthersContinue",
+                                     "fullname":  "GroupFormationPlayModeTests.Unconscious_RemovesMemberAndOthersContinue",
+                                     "classname":  "GroupFormationPlayModeTests",
+                                     "durationSeconds":  9.33
+                                 }
+                             ],
+    "unmarkedOverThreshold":  [
+
+                              ],
+    "lastFullGate":  {
+                         "date":  "2026-12-21T02:41:01.4211647+03:00",
+                         "commit":  "87a1409b",
+                         "dirty":  true,
+                         "artifact":  "D:\\Unity project\\My project 001\\TestResults\\gate\\20261221-024101\\summary.json",
+                         "editmodeTotal":  903,
+                         "playmodeTotal":  377,
+                         "success":  true
+                     },
+    "commitsSinceLastFull":  0,
+    "fullGateDue":  false,
+    "previousSummary":  "D:\\Unity project\\My project 001\\TestResults\\gate\\20261219-014722\\summary.json",
+    "testsDecreased":  false,
+    "success":  true
+}

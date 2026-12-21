@@ -46,7 +46,20 @@ public sealed class VehicleDoorController : MonoBehaviour
 		m_Doors = _doors ?? Array.Empty<DoorBinding>();
 		m_OpenT.Clear();
 		for (int i = 0; i < m_Doors.Length; i++)
+		{
 			m_OpenT[m_Doors[i].DoorId] = 0f;
+			if (m_Doors[i].Hinge != null)
+				VisionDynamicOccluder.Ensure(m_Doors[i].Hinge.gameObject);
+		}
+	}
+
+	private void Awake()
+	{
+		for (int i = 0; i < m_Doors.Length; i++)
+		{
+			if (m_Doors[i].Hinge != null)
+				VisionDynamicOccluder.Ensure(m_Doors[i].Hinge.gameObject);
+		}
 	}
 
 	public bool TryGetDoor(VehicleDoorId _doorId, out DoorBinding _binding)

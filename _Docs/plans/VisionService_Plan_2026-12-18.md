@@ -1,6 +1,6 @@
 # План пакета: `VisionService` — единый сервис зрения
 
-**Статус:** документация подготовлена 2026-12-18; реализация не начата, тесты/Unity не запускались
+**Статус:** задачи 1–5 выполнены 2026-12-20…21 (baseline/after-final ×3, ядро, `VisionLink`/сетки/очередь, `VisionOccluderGrid`/`VisionDynamicOccluder`, версии/кэши, дельта-контакты, удаление legacy `VisionCandidateProvider`/`VisionLosCache`); **full gate пройден** `TestResults/gate/20261221-024101`: EditMode 903/903, PlayMode 377/377 (long=154), skipped 0, `tierIntegrity.verified=true`, `success=true`; два прохода ревью `reviewer` — `NEEDS_WORK` (major/minor исправлены, `_Docs/reviews/VisionService-review.md`), третий проход не запускался; отчёт `_Docs/reports/VisionService-Report.md`, `ADR-0015`, `M-03` closed; AC-8 частично (idle-тест 0/0/0/0, но на 100 юнитах TTL-driven detail-репробы); перф-разрыв в плотном бою (after-final ×3: CombatCover ×1.17, Move ×1.39, AimSweep ×1.29, Scope ×1.09, Idle ×1.07) вынесен в `D-13`, бюджеты — `D-10`
 **Дата:** 2026-12-18
 **База:** `main` / `1ecc35d8` (рабочее дерево содержит посторонние изменения TMP fallback и `ProjectSettings/EditorBuildSettings.asset` — не трогать и не коммитить)
 **Область:** `Assets/_Scripts/Unit/Vision/`, `Assets/_Scripts/Unit/UnitBodyHitZone.cs`, `Assets/_Scripts/Unit/UnitBodyHitZoneVisionUtility.cs`, `Assets/_Scripts/Unit/UnitObservationSource.cs`, `Assets/_Scripts/Unit/UnitAnimatorStance.cs`, `Assets/_Scripts/Unit/RtsUnitMember.cs`, `Assets/_Scripts/Vehicle/VehicleDoorController.cs`, новые тесты, `_Docs/`

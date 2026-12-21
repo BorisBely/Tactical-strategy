@@ -13,6 +13,9 @@ public sealed class UnitPerception : MonoBehaviour
 {
 	#region Private Fields
 	private readonly List<VisionObservation> m_Observations = new List<VisionObservation>(32);
+	private readonly List<VisionObservation> m_MergedScratch = new List<VisionObservation>(32);
+	private readonly List<VisionObservation> m_DeltaVisibleState = new List<VisionObservation>(32);
+	private readonly List<Transform> m_DeltaLostState = new List<Transform>(8);
 	private readonly List<SoundObservation> m_SoundEvents = new List<SoundObservation>(8);
 	private readonly List<SharedObservation> m_SharedEvents = new List<SharedObservation>(8);
 	private VisionFrameApplyPolicy.State m_VisionFrameApplyState;
@@ -22,6 +25,8 @@ public sealed class UnitPerception : MonoBehaviour
 
 	#region Public Properties
 	public IReadOnlyList<VisionObservation> Observations => m_Observations;
+	public IReadOnlyList<VisionObservation> LastDeltaVisible => m_DeltaVisibleState;
+	public IReadOnlyList<Transform> LastDeltaLost => m_DeltaLostState;
 
 	public IReadOnlyList<SoundObservation> SoundEvents => m_SoundEvents;
 
@@ -38,6 +43,9 @@ public sealed class UnitPerception : MonoBehaviour
 
 	/// <summary>Fired on every <see cref="ApplyVisionFrame"/> call (even if content unchanged).</summary>
 	public event Action PerceptionFrameApplied;
+
+	/// <summary>Fired when a delta of visible observations and explicit losses was applied.</summary>
+	public event Action VisionDeltaApplied;
 
 	public event Action SoundEventsApplied;
 
@@ -117,6 +125,135 @@ public sealed class UnitPerception : MonoBehaviour
 	public void ForceNextVisionFrameApply()
 	{
 		m_ForceApplyVisionFrame = true;
+	}
+
+	/// <summary>
+	/// Delta update for the service path: visible entries update/add, lost targets are removed
+	/// and reported; observations not mentioned stay in force (e.g. budget-deferred pairs).
+	/// </summary>
+	public void ApplyVisionDelta(IReadOnlyList<VisionObservation> _visible, IReadOnlyList<Transform> _lost)
+	{
+		if (PerformanceIsolation.SkipApplyVisionFrame)
+			return;
+
+		bool hasVisible = _visible != null && _visible.Count > 0;
+		bool hasLost = _lost != null && _lost.Count > 0;
+		if (!hasVisible && !hasLost)
+			return;
+
+		m_MergedScratch.Clear();
+		for (int i = 0; i < m_Observations.Count; i++)
+		{
+			VisionObservation existing = m_Observations[i];
+			if (existing.Target == null)
+				continue;
+			if (ContainsLostTarget(_lost, existing.Target))
+				continue;
+			if (ContainsVisibleTarget(_visible, existing.Target))
+				continue;
+			m_MergedScratch.Add(existing);
+		}
+
+		if (hasVisible)
+		{
+			for (int i = 0; i < _visible.Count; i++)
+				m_MergedScratch.Add(_visible[i]);
+		}
+
+		int fingerprint = VisionObservationFrameSemantic.ComputeFingerprint(m_MergedScratch);
+		bool forceApply = m_ForceApplyVisionFrame;
+		if (m_Detection == null)
+			TryGetComponent(out m_Detection);
+		bool needsAcquireEvidence = m_Detection != null &&
+		                            m_Detection.HasAcquiringObservedContact;
+		if (!VisionFrameApplyPolicy.ShouldApply(
+			    m_VisionFrameApplyState,
+			    fingerprint,
+			    forceApply || needsAcquireEvidence,
+			    PerformanceIsolation.BypassApplyVisionFrameCache))
+		{
+			PerfDiagWork.VisionFrameApplySkipped++;
+			return;
+		}
+
+		using (InfantryProfilerMarkers.VisionApplyFrame.Auto())
+		{
+			PerfDiagCpu.Begin(PerfDiagBucket.VisionApplyFrame);
+			PerfDiagAlloc.Begin(PerfDiagBucket.VisionApplyFrame);
+			try
+			{
+				if (forceApply)
+					PerfDiagWork.VisionFrameApplyForced++;
+
+				PerfDiagWork.VisionFrameApplyCalls++;
+				PerfDiagWork.VisionFramesApplied++;
+				bool changed = !VisionObservationFrameSemantic.FramesEqual(m_Observations, m_MergedScratch);
+
+				m_DeltaVisibleState.Clear();
+				if (_visible != null)
+				{
+					for (int i = 0; i < _visible.Count; i++)
+						m_DeltaVisibleState.Add(_visible[i]);
+				}
+
+				m_DeltaLostState.Clear();
+				if (_lost != null)
+				{
+					for (int i = 0; i < _lost.Count; i++)
+					{
+						Transform lost = _lost[i];
+						if (lost == null || ContainsVisibleTarget(_visible, lost))
+							continue;
+						m_DeltaLostState.Add(lost);
+					}
+				}
+
+				m_Observations.Clear();
+				for (int i = 0; i < m_MergedScratch.Count; i++)
+					m_Observations.Add(m_MergedScratch[i]);
+
+				if (changed)
+				{
+					PerfDiagWork.PerceptionChanged++;
+					PerceptionChanged?.Invoke();
+				}
+
+				VisionDeltaApplied?.Invoke();
+				m_VisionFrameApplyState = VisionFrameApplyPolicy.RecordApply(fingerprint);
+				m_ForceApplyVisionFrame = false;
+			}
+			finally
+			{
+				PerfDiagAlloc.End();
+				PerfDiagCpu.End();
+			}
+		}
+	}
+
+	private static bool ContainsLostTarget(IReadOnlyList<Transform> _lost, Transform _target)
+	{
+		if (_lost == null || _target == null)
+			return false;
+		for (int i = 0; i < _lost.Count; i++)
+		{
+			if (_lost[i] == _target)
+				return true;
+		}
+
+		return false;
+	}
+
+	private static bool ContainsVisibleTarget(IReadOnlyList<VisionObservation> _visible, Transform _target)
+	{
+		if (_visible == null || _target == null)
+			return false;
+		for (int i = 0; i < _visible.Count; i++)
+		{
+			if (_visible[i].Target == _target)
+				return true;
+		}
+
+		return false;
 	}
 
 	public void ApplySoundEvents(IReadOnlyList<SoundObservation> _events)
