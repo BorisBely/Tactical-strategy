@@ -8305,6 +8305,7 @@ MonoBehaviour:
         m_CurrentMagazineDefinition: {fileID: 0}
         m_CurrentMagazineDisplayName: 
         m_CurrentMagazineLocalizationKey: 
+        m_CurrentMagazineItemInstanceId: 
         m_CurrentMagazineRuntimeState:
           m_Definition: {fileID: 0}
           m_LoadedAmmoDefinition: {fileID: 0}
@@ -8312,6 +8313,7 @@ MonoBehaviour:
         m_CurrentSecondaryMagazineDefinition: {fileID: 0}
         m_CurrentSecondaryMagazineDisplayName: 
         m_CurrentSecondaryMagazineLocalizationKey: 
+        m_CurrentSecondaryMagazineItemInstanceId: 
         m_CurrentSecondaryMagazineRuntimeState:
           m_Definition: {fileID: 0}
           m_LoadedAmmoDefinition: {fileID: 0}
@@ -8338,6 +8340,8 @@ MonoBehaviour:
         m_LoadedRocketDefinition: {fileID: 0}
         m_LoadedRocketDisplayName: 
         m_LoadedRocketLocalizationKey: 
+    ItemInstanceId: 
+    OriginTemplateEntryId: 
     WorldSource: {fileID: 0}
   m_HeadEquipment:
     DisplayName: 
@@ -8350,6 +8354,7 @@ MonoBehaviour:
         m_CurrentMagazineDefinition: {fileID: 0}
         m_CurrentMagazineDisplayName: 
         m_CurrentMagazineLocalizationKey: 
+        m_CurrentMagazineItemInstanceId: 
         m_CurrentMagazineRuntimeState:
           m_Definition: {fileID: 0}
           m_LoadedAmmoDefinition: {fileID: 0}
@@ -8357,6 +8362,7 @@ MonoBehaviour:
         m_CurrentSecondaryMagazineDefinition: {fileID: 0}
         m_CurrentSecondaryMagazineDisplayName: 
         m_CurrentSecondaryMagazineLocalizationKey: 
+        m_CurrentSecondaryMagazineItemInstanceId: 
         m_CurrentSecondaryMagazineRuntimeState:
           m_Definition: {fileID: 0}
           m_LoadedAmmoDefinition: {fileID: 0}
@@ -8383,6 +8389,8 @@ MonoBehaviour:
         m_LoadedRocketDefinition: {fileID: 0}
         m_LoadedRocketDisplayName: 
         m_LoadedRocketLocalizationKey: 
+    ItemInstanceId: 
+    OriginTemplateEntryId: 
     WorldSource: {fileID: 0}
   m_BackEquipment:
     DisplayName: 
@@ -8395,6 +8403,7 @@ MonoBehaviour:
         m_CurrentMagazineDefinition: {fileID: 0}
         m_CurrentMagazineDisplayName: 
         m_CurrentMagazineLocalizationKey: 
+        m_CurrentMagazineItemInstanceId: 
         m_CurrentMagazineRuntimeState:
           m_Definition: {fileID: 0}
           m_LoadedAmmoDefinition: {fileID: 0}
@@ -8402,6 +8411,7 @@ MonoBehaviour:
         m_CurrentSecondaryMagazineDefinition: {fileID: 0}
         m_CurrentSecondaryMagazineDisplayName: 
         m_CurrentSecondaryMagazineLocalizationKey: 
+        m_CurrentSecondaryMagazineItemInstanceId: 
         m_CurrentSecondaryMagazineRuntimeState:
           m_Definition: {fileID: 0}
           m_LoadedAmmoDefinition: {fileID: 0}
@@ -8428,6 +8438,8 @@ MonoBehaviour:
         m_LoadedRocketDefinition: {fileID: 0}
         m_LoadedRocketDisplayName: 
         m_LoadedRocketLocalizationKey: 
+    ItemInstanceId: 
+    OriginTemplateEntryId: 
     WorldSource: {fileID: 0}
   m_BagItems: []
 --- !u!114 &5322687323565292150
