@@ -42,8 +42,6 @@ public static class ArenaCoverSpec
 	public const float StandingOverheadFireMaxHeight = StandOverheadMuzzleHeight - FireClearanceMeters;
 	public const float CrouchOverheadFireMaxHeight = CrouchOverheadMuzzleHeight - FireClearanceMeters;
 	public const float CrouchHideMinHeight = CrouchBodyTopHeight + HideMarginMeters;
-	/// <summary>Conservative full-cover minimum: 1.771 + 0.20 margin over standing Overhead.</summary>
-	public const float TallWallMinHeight = StandingOverheadFireMaxHeight + 0.20f;
 	#endregion
 
 	#region Cover Classes
@@ -55,10 +53,10 @@ public static class ArenaCoverSpec
 
 	// Class A - full protection: hides standing fully; nothing fires over it; fire only from
 	// corners, doors and windows. Standing Overhead is not used in the calculation.
-	public const float FullCoverHideMinHeight = StandingHideMinHeight;        // 1.719 - practical minimum (no standing Overhead)
-	public const float FullCoverPracticalMinHeight = 1.72f;
-	public const float FullCoverFenceHeight = 1.75f;                          // practical minimum fence
-	public const float FullCoverMinHeight = TallWallMinHeight;                // 1.971 - conservative minimum for walls
+	// Unified minimum for every class A piece (walls, corners, perimeter, fences): 2.0 m.
+	public const float FullCoverHideMinHeight = StandingHideMinHeight;        // 1.719 - measured hide bound (reference only)
+	public const float FullCoverMinHeight = 2.00f;
+	public const float FullCoverFenceHeight = FullCoverMinHeight;
 	public const float FullCoverRecommendedHeight = 2.50f;
 	#endregion
 
@@ -121,13 +119,7 @@ public static class ArenaCoverSpec
 		return _height >= CrouchCoverMinHeight && _height <= CrouchCoverMaxHeight;
 	}
 
-	/// <summary>Practical full cover: hides standing and blocks all over-fire modes used by cover classes.</summary>
-	public static bool IsPracticalFullCover(float _height)
-	{
-		return _height >= FullCoverHideMinHeight;
-	}
-
-	/// <summary>Conservative full cover for solid walls (margin over the reference standing Overhead limit).</summary>
+	/// <summary>Full cover for every class A piece (walls, corners, perimeter, fences): at least 2.0 m.</summary>
 	public static bool IsFullCover(float _height)
 	{
 		return _height >= FullCoverMinHeight;
@@ -135,9 +127,9 @@ public static class ArenaCoverSpec
 
 	/// <summary>
 	/// Gaps where a solid standalone cover gives no usable class: can neither crouch-fire,
-	/// nor hide crouch while allowing standing aimed fire, nor hide standing.
+	/// nor hide crouch while allowing standing aimed fire, nor reach the full cover minimum.
 	/// Forbidden bands: (CrouchFireCoverMaxHeight; CrouchHideMinHeight) and
-	/// (StandingAimFireCoverMaxHeight; StandingHideMinHeight).
+	/// (StandingAimFireCoverMaxHeight; FullCoverMinHeight).
 	/// </summary>
 	public static bool IsStandaloneSolidForbiddenBand(float _height)
 	{
@@ -147,7 +139,7 @@ public static class ArenaCoverSpec
 			return false;
 		if (IsCrouchCover(_height))
 			return false;
-		if (IsPracticalFullCover(_height))
+		if (IsFullCover(_height))
 			return false;
 		return true;
 	}

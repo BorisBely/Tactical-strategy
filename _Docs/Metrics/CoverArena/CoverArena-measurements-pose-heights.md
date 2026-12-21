@@ -26,18 +26,18 @@
 - `StandingOverheadFireMaxHeight = 1.851 − 0.08 = 1.771 м` — **справочно**: поза стоячий Overhead остаётся, но укрытия под неё не рассчитываются (классов «стоя + Overhead» нет).
 - `CrouchOverheadFireMaxHeight = 1.422 − 0.08 = 1.342 м` — присед+overhead стреляет поверх укрытия до 1.342 м (было 0.768 м до фикса `D-14`).
 - `CrouchHideMinHeight = 1.102 + 0.02 = 1.122 м`.
-- `TallWallMinHeight = 1.771 + 0.20 = 1.971 м` (`FullCoverMinHeight`) — консервативный минимум класса A для капитальных стен/углов/периметра.
-- Классы: **B (для стрельбы)** = `CrouchCoverMinHeight` 1.122 … `CrouchCoverMaxHeight` 1.313 (оптимум 1.25); **A (полная защита)** = практический минимум `FullCoverHideMinHeight` 1.719 (забор 1.75), капитальные стены ≥ 1.971 (оптимум 2.5).
-- Запретная зона сплошных укрытий: `(0.755; 1.122)` (не присед-огонь и не скрывает присед) и `(1.313; 1.719)` (не стоя Aiming / сидя Overhead поверх и не скрывает стоя). Полная спека классов и минимумов — `_Docs/design/Cover_Map_Instruction.md`.
+- `FullCoverMinHeight = 2.00 м` — единый минимум класса A для всех элементов (стены, углы, периметр, заборы); выше справочного предела стоячего Overhead (1.771) и `StandingHideMinHeight` (1.719).
+- Классы: **B (для стрельбы)** = `CrouchCoverMinHeight` 1.122 … `CrouchCoverMaxHeight` 1.313 (оптимум 1.25); **A (полная защита)** = ≥ 2.00 (оптимум 2.5; периметр 3.0; забор 2.0).
+- Запретная зона сплошных укрытий: `(0.755; 1.122)` (не присед-огонь и не скрывает присед) и `(1.313; 2.00)` (не стоя Aiming / сидя Overhead поверх и ниже минимума полной защиты). Полная спека классов и минимумов — `_Docs/design/Cover_Map_Instruction.md`.
 
 ## Прототипы укрытий
 
 | Тип | Класс | Высота | Ширина / длина | Толщина | Правило |
 |---|---|---|---|---|---|
 | `Fence_Crouch_*` (`CrouchCover`) | B (оптимум) | 1.25 | 3.0 | 0.25 | присед скрыт (≥1.122), стоя Aiming и сидя Overhead стреляют поверх (≤1.313 / ≤1.342), обычный присед-огонь нет; стоя не скрыт; 2 Wall-зоны на забор |
-| `Fence_Full_*` (`FullCoverFence`) | A (практический минимум) | 1.75 | 3.0 | 0.25 | полностью скрывает стоя (≥1.719), поверх не стреляют (стоя Aiming и сидя Overhead не проходят); 2 Wall-зоны на забор |
-| `TallWall` (`Wall_Door` / `Wall_Window` / `Corner` / периметр) | A (оптимум/капитальные) | 2.50 (периметр 3.0) | модуль 6.0 (2.4 + 1.2 + 2.4); угол 3.0×3.0 | 0.40 (периметр 0.5) | ≥ `FullCoverMinHeight` 1.971; только проёмы/окна/углы |
+| `Fence_Full_*` (`FullCoverFence`) | A (минимум) | 2.00 | 3.0 | 0.25 | полностью скрывает стоя (≥1.719), поверх не стреляют (стоя Aiming и сидя Overhead не проходят); 2 Wall-зоны на забор |
+| `TallWall` (`Wall_Door` / `Wall_Window` / `Corner` / периметр) | A (оптимум/капитальные) | 2.50 (периметр 3.0) | модуль 6.0 (2.4 + 1.2 + 2.4); угол 3.0×3.0 | 0.40 (периметр 0.5) | ≥ `FullCoverMinHeight` 2.00; только проёмы/окна/углы |
 | `Door` | проём в классе A | 2.10 (мин 1.90) | 1.20 (мин 1.00) | 0.40 | > верх стоя 1.699 + 0.2 |
 | `Window` | пустой проём в классе A | проём 0.75…1.95 (мин: sill ≤1.31, верх ≥1.68) | 1.20 (мин 0.70) | рама 0.40, без стекла | подоконник 0.75 ≤ CrouchFireCoverMaxHeight (0.755); стоя ствол 1.393/прицел 1.434/глаз 1.60 проходят в проём |
 
-Проверки: EditMode `ArenaCoverSpecTests` (12 тестов: замеры, границы, два класса, мин/опт проёмов и угла, запретные зоны) + `CoverTestArenaSceneTests` (2 теста, включая `WindowOpening_AllowsStandingFire_ThroughEmptyOpening`) + PlayMode `CoverPoseMeasurementPlayModeTests` (сверка с замером, допуск 0.03 м); targeted `TestResults/gate/20261222-000108` (EditMode 40/40, PlayMode 6/6, long=6); спека — `_Docs/design/Cover_Map_Instruction.md`.
+Проверки: EditMode `ArenaCoverSpecTests` (12 тестов: замеры, границы, два класса, мин/опт проёмов и угла, запретные зоны) + `CoverTestArenaSceneTests` (2 теста, включая `WindowOpening_AllowsStandingFire_ThroughEmptyOpening`) + PlayMode `CoverPoseMeasurementPlayModeTests` (сверка с замером, допуск 0.03 м); targeted `TestResults/gate/20261222-003520` (EditMode 40/40, PlayMode 6/6, long=6; минимум класса A 2.00 м); спека — `_Docs/design/Cover_Map_Instruction.md`.

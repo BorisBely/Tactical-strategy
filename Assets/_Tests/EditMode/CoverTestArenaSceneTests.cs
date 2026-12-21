@@ -163,8 +163,8 @@ public sealed class CoverTestArenaSceneTests
 					case ArenaCoverPiece.Kind.FullCoverFence:
 						fullCoverFences++;
 						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.FullCoverFenceHeight).Within(0.001f));
-						Assert.That(ArenaCoverSpec.IsPracticalFullCover(piece.Height), Is.True,
-							"full cover fence must hide standing and block over-fire");
+						Assert.That(ArenaCoverSpec.IsFullCover(piece.Height), Is.True,
+							"full cover fence must meet the unified 2.0 m full cover minimum");
 						break;
 					case ArenaCoverPiece.Kind.TallWall:
 						Assert.That(ArenaCoverSpec.IsFullCover(piece.Height), Is.True);
@@ -197,7 +197,7 @@ public sealed class CoverTestArenaSceneTests
 				{
 					Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(piece.Height), Is.False,
 						$"{piece.name}: solid cover height {piece.Height:F2} m is in a forbidden band");
-					Assert.That(ArenaCoverSpec.IsCrouchCover(piece.Height) || ArenaCoverSpec.IsPracticalFullCover(piece.Height),
+					Assert.That(ArenaCoverSpec.IsCrouchCover(piece.Height) || ArenaCoverSpec.IsFullCover(piece.Height),
 						Is.True, $"{piece.name}: solid cover height {piece.Height:F2} m is not in a cover class");
 				}
 
