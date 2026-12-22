@@ -12,6 +12,7 @@
 | Оружие, дальности, урон, баланс | `_Docs/plans/Weapon_Range_Report_System_Plan_2026-12-14.md`; `Tools/*combat*balance*.py`, `Tools/weapon_range_catalog.py`; код `Assets/_Scripts/Shooting/`, `Combat/`, `Unit/` |
 | Здоровье, взрывы, техника, аудио (история и контракты) | `_Docs/plans/archive/Health_Damage_Rework_Plan_2026-12-13.md`, `_Docs/plans/archive/Combat_Audio_Silence_Fix_Plan_2026-12-13.md`, `_Docs/plans/archive/AI_Weapon_Choice_Grenades_TestArena_Plan_2026-12-13.md`; код `Health/`, `Vehicle/`, `VehiclePhysics/`, `Audio/` |
 | Проверки, gate, лок, производительность | `AGENTS.md` §3–§4; `_Docs/process/TestTierPolicy.md`; `_Docs/process/ProjectCoordination.md`; `_Docs/process/PerformancePolicy.md`; `_Docs/Metrics/README.md` |
+| Аудит механик, замеры, узкие места, `PerfBench` | `_Docs/PERFORMANCE_AUDIT.md`; `_Docs/plans/PerformanceAudit_Plan_2026-12-22.md`; `_Docs/process/PerformancePolicy.md`; `Tools/perf-audit.ps1` (`-Check`); код `Assets/_Scripts/Perf/PerfBenchRunner.cs`, `Assets/_Scripts/Unit/Debug/PerfDiag*` |
 | Новая идея/механика | `_Docs/ideas/ideas.md` → после обсуждения переносится в `_Docs/plans/` или контракт в `_Docs/design/` |
 | История, доказательства, факты | `_Docs/plans/archive/`, `_Docs/reports/`, `_Docs/reviews/`, `_Docs/Metrics/` |
 | Открытые вопросы, долги, замеры | `_Docs/OPEN_ITEMS.md`; текущий снимок — `_Docs/CURRENT_STATE.md` |

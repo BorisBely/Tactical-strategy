@@ -52,6 +52,7 @@ $requiredFiles = @(
     "_Docs\process\PlanExecutionPolicy.md",
     "_Docs\process\TestTierPolicy.md",
     "_Docs\process\PerformancePolicy.md",
+    "_Docs\PERFORMANCE_AUDIT.md",
     "_Docs\process\ProjectCoordination.md",
     "_Docs\process\Navigation.md",
     "_Docs\ideas\ideas.md",
