@@ -649,7 +649,7 @@ function Parse-IntList {
 
 function Parse-ScenarioList {
     param([string]$Text)
-    $valid = @("Idle", "Move", "Combat", "AiCombat")
+    $valid = @("Idle", "Move", "Combat", "AiCombat", "FullFrameCombat")
     if (-not $Text -or $Text -eq "All") { return $valid }
     $list = New-Object System.Collections.Generic.List[string]
     foreach ($part in ($Text -split "[,\s]+")) {
@@ -753,8 +753,11 @@ function Get-RunSpecs {
             $r = if ($repeats -gt 0) { $repeats } else { 3 }
             $w = if ($warmup -ge 0) { $warmup } else { 5 }
             $m = if ($measure -ge 0) { $measure } else { 20 }
+            $fullFrame = @("FullFrameCombat")
             $specs.Add((New-RunSpec -Scenarios $sc -UnitCounts $un -RepeatCount $r -Warmup $w -Measure $m -Cpu $true -Alloc $false)) | Out-Null
-            $specs.Add((New-RunSpec -Scenarios $sc -UnitCounts @(100, 144) -RepeatCount $r -Warmup $w -Measure $m -Cpu $false -Alloc $false)) | Out-Null
+            $specs.Add((New-RunSpec -Scenarios $fullFrame -UnitCounts @(100, 144) -RepeatCount $r -Warmup $w -Measure $m -Cpu $true -Alloc $false)) | Out-Null
+            $cleanScenarios = @($sc + $fullFrame | Select-Object -Unique)
+            $specs.Add((New-RunSpec -Scenarios $cleanScenarios -UnitCounts @(100, 144) -RepeatCount $r -Warmup $w -Measure $m -Cpu $false -Alloc $false)) | Out-Null
         }
         "Alloc" {
             $sc = if ($scenariosOverride) { $scenariosOverride } else { @("Idle", "Combat", "AiCombat") }
@@ -843,17 +846,29 @@ function Test-RunJson {
     if ([int]$Json.aliveUnitsAfter -ne [int]$Json.unitsSpawned) {
         $errors.Add("aliveUnitsAfter=$($Json.aliveUnitsAfter), unitsSpawned=$($Json.unitsSpawned)") | Out-Null
     }
-    if ($ScenarioName -eq "AiCombat" -and [int]$Json.invulnerableUnitsBefore -ne [int]$Json.unitsSpawned) {
-        $errors.Add("invulnerableUnitsBefore=$($Json.invulnerableUnitsBefore), unitsSpawned=$($Json.unitsSpawned)") | Out-Null
+    if ($ScenarioName -eq "AiCombat" -or $ScenarioName -eq "FullFrameCombat") {
+        if ([int]$Json.invulnerableUnitsBefore -ne [int]$Json.unitsSpawned) {
+            $errors.Add("invulnerableUnitsBefore=$($Json.invulnerableUnitsBefore), unitsSpawned=$($Json.unitsSpawned)") | Out-Null
+        }
+    }
+    if ($ScenarioName -eq "FullFrameCombat") {
+        if ([int]$Json.hudEnabled -ne 1) { $errors.Add("hudEnabled=$($Json.hudEnabled), expected 1") | Out-Null }
+        if ([int]$Json.squadCount -le 0) { $errors.Add("squadCount=$($Json.squadCount), expected >0") | Out-Null }
+        if ([int]$Json.squadOverlayInitialized -ne 1) { $errors.Add("squadOverlayInitialized=$($Json.squadOverlayInitialized)") | Out-Null }
+        if ([int]$Json.overlayCards -le 0) { $errors.Add("overlayCards=$($Json.overlayCards), expected >0") | Out-Null }
+    }
+    else {
+        if ([int]$Json.hudEnabled -ne 0) { $errors.Add("hudEnabled=$($Json.hudEnabled), expected 0 for $ScenarioName") | Out-Null }
+        if ([int]$Json.squadCount -ne 0) { $errors.Add("squadCount=$($Json.squadCount), expected 0 for $ScenarioName") | Out-Null }
     }
     if ([int]$Json.shotsFired -lt 0) { $errors.Add("shotsFired=$($Json.shotsFired)") | Out-Null }
-    if ($ScenarioName -eq "Combat" -or $ScenarioName -eq "AiCombat") {
+    if ($ScenarioName -eq "Combat" -or $ScenarioName -eq "AiCombat" -or $ScenarioName -eq "FullFrameCombat") {
         if ([int]$Json.shotsFired -le 0) { $errors.Add("shotsFired=$($Json.shotsFired) for $ScenarioName") | Out-Null }
     }
     if ($ScenarioName -eq "Idle" -or $ScenarioName -eq "Move") {
         if ([int]$Json.shotsFired -gt 0) { $errors.Add("shotsFired=$($Json.shotsFired) for $ScenarioName") | Out-Null }
     }
-    if ($ScenarioName -eq "AiCombat") {
+    if ($ScenarioName -eq "AiCombat" -or $ScenarioName -eq "FullFrameCombat") {
         $aiTicks = 0
         $schedTicks = 0
         if ($Json.work) {

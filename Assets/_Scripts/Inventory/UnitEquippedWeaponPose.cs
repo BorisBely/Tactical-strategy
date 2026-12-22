@@ -172,6 +172,19 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 
 	private void Update()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.EquippedWeaponPose);
+		try
+		{
+			UpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void UpdateUnguarded()
+	{
 		if (PerformanceIsolation.DisableAnimationIk)
 			return;
 		if (IsBlockedByRagdoll())

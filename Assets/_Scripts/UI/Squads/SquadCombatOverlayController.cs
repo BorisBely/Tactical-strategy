@@ -93,6 +93,19 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 
 	private void Update()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.SquadHud);
+		try
+		{
+			UpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void UpdateUnguarded()
+	{
 		if (!m_Initialized || m_CanvasRoot == null)
 			return;
 
@@ -112,6 +125,19 @@ public sealed class SquadCombatOverlayController : MonoBehaviour
 	}
 
 	private void LateUpdate()
+	{
+		PerfDiagCpu.Begin(PerfDiagBucket.SquadHud);
+		try
+		{
+			LateUpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void LateUpdateUnguarded()
 	{
 		if (!m_Initialized || m_CanvasRoot == null || !m_CanvasRoot.activeSelf)
 			return;

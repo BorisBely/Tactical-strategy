@@ -47,6 +47,19 @@ public sealed class UnitPerformanceLodScheduler : MonoBehaviour
 
 	private void Update()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.LodScheduler);
+		try
+		{
+			UpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void UpdateUnguarded()
+	{
 		bool distancePass = Time.time - m_LastDistancePassTime >= DistanceEvalIntervalSeconds;
 		if (distancePass)
 			m_LastDistancePassTime = Time.time;

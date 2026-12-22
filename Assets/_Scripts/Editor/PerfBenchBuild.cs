@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 public static class PerfBenchBuild
@@ -41,6 +42,32 @@ public static class PerfBenchBuild
 
 		Debug.Log(
 			$"[PerfBenchBuild] ok: {outputPath}, size={summary.totalSize} bytes, time={summary.totalTime}");
+	}
+
+	[MenuItem("Tools/Perf Bench/Ensure TestArena SquadSystem")]
+	public static void EnsureTestArenaSquadSystem()
+	{
+		var scene = EditorSceneManager.OpenScene(c_ScenePath, OpenSceneMode.Single);
+		if (!scene.IsValid())
+		{
+			Debug.LogError("[PerfBenchBuild] TestArena scene could not be opened: " + c_ScenePath);
+			if (Application.isBatchMode)
+				EditorApplication.Exit(1);
+			return;
+		}
+
+		SquadSystem existing = UnityEngine.Object.FindAnyObjectByType<SquadSystem>(
+			FindObjectsInactive.Include);
+		if (existing == null)
+		{
+			GameObject root = new GameObject("SquadSystem");
+			root.AddComponent<SquadSystem>();
+		}
+
+		bool saved = EditorSceneManager.SaveScene(scene);
+		Debug.Log("[PerfBenchBuild] TestArena SquadSystem ensured, saved=" + saved);
+		if (!saved && Application.isBatchMode)
+			EditorApplication.Exit(1);
 	}
 
 	private static void EnableFrameTimingStats()

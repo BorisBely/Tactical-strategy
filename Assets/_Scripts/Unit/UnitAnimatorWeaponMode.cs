@@ -133,6 +133,19 @@ public sealed class UnitAnimatorWeaponMode : MonoBehaviour
 
 	private void LateUpdate()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.AnimatorWeaponMode);
+		try
+		{
+			LateUpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void LateUpdateUnguarded()
+	{
 		ApplyResolvedBaseLayer(null);
 		TickCrouchTransitionLog();
 	}

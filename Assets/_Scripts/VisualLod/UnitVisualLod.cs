@@ -75,6 +75,19 @@ public sealed class UnitVisualLod : MonoBehaviour
 
 	private void LateUpdate()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.VisualLod);
+		try
+		{
+			LateUpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void LateUpdateUnguarded()
+	{
 		float interval = m_Policy != null
 			? m_Policy.CheckIntervalSeconds
 			: VisualLodPolicy.DefaultCheckIntervalSeconds;

@@ -437,6 +437,19 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 	private void Update()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.RtsSelection);
+		try
+		{
+			UpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void UpdateUnguarded()
+	{
 		if (PauseMenuController.IsPaused)
 			return;
 

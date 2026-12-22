@@ -44,7 +44,8 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		Idle,
 		Move,
 		Combat,
-		AiCombat
+		AiCombat,
+		FullFrameCombat
 	}
 
 	private sealed class RunConfig
@@ -58,6 +59,7 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		public bool AllocSampler;
 		public string Commit;
 		public string BuildId;
+		public int Hud = -1;
 	}
 
 	private sealed class FrameMetrics
@@ -82,6 +84,11 @@ public sealed class PerfBenchRunner : MonoBehaviour
 	private int m_AliveUnitsAfter;
 	private int m_InvulnerableUnitsBefore;
 	private int m_InvulnerableUnitsAfter;
+	private bool m_HudEnabled;
+	private int m_SpawnMs;
+	private int m_SquadCount;
+	private int m_OverlayCards;
+	private bool m_OverlayInitialized;
 
 	private RunConfig m_Config;
 	private FrameMetrics m_Metrics;
@@ -137,11 +144,17 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		PerformanceIsolation.DisableRuntimeImgui = true;
 		PerformanceIsolation.CpuSampler = m_Config.CpuSampler;
 		PerformanceIsolation.AllocSampler = m_Config.AllocSampler;
+		m_HudEnabled = m_Config.Hud >= 0
+			? m_Config.Hud != 0
+			: m_Config.Mode == BenchMode.FullFrameCombat;
+		SetupSquadHud(m_HudEnabled);
 
 		yield return null;
 		yield return null;
 
+		float spawnStart = Time.realtimeSinceStartup;
 		bool spawned = SpawnUnits();
+		m_SpawnMs = Mathf.RoundToInt((Time.realtimeSinceStartup - spawnStart) * 1000f);
 		if (!spawned)
 		{
 			Debug.LogError("[PerfBench] spawn failed; see previous errors");
@@ -174,7 +187,7 @@ public sealed class PerfBenchRunner : MonoBehaviour
 				ReapplyCombatTargets();
 				m_NextCombatReapplyTime = Time.realtimeSinceStartup + 2f;
 			}
-			else if (m_Config.Mode == BenchMode.AiCombat && Time.realtimeSinceStartup >= m_NextCombatReapplyTime)
+			else if (IsAiCombatMode() && Time.realtimeSinceStartup >= m_NextCombatReapplyTime)
 			{
 				ReapplyAiTargets();
 				m_NextCombatReapplyTime = Time.realtimeSinceStartup + 2f;
@@ -211,6 +224,7 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		int legacySamplers = GetIntArg("-perfBenchSamplers", 0);
 		config.CpuSampler = GetIntArg("-perfBenchCpuSampler", legacySamplers) != 0;
 		config.AllocSampler = GetIntArg("-perfBenchAllocSampler", legacySamplers) != 0;
+		config.Hud = GetIntArg("-perfBenchHud", -1);
 		string commit = GetArgValue("-perfBenchCommit");
 		config.Commit = commit != null ? commit.Trim().Trim('"') : string.Empty;
 		string buildId = GetArgValue("-perfBenchBuildId");
@@ -232,7 +246,7 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		if (!m_LoadoutHasWeapon)
 			Debug.LogWarning("[PerfBench] template starter loadout has no weapon; units will be unarmed");
 
-		bool aiCombat = m_Config.Mode == BenchMode.AiCombat;
+		bool aiCombat = IsAiCombatMode();
 		bool combat = m_Config.Mode == BenchMode.Combat;
 		int shooters = combat
 			? Mathf.Max(1, m_Config.Units / 2)
@@ -364,9 +378,80 @@ public sealed class PerfBenchRunner : MonoBehaviour
 
 		if (aiCombat)
 			PrepareAiCombat();
+		if (m_HudEnabled)
+			CreateHudSquads();
 
 		Debug.Log($"[PerfBench] spawned={m_Spawned.Count} mode={m_Config.Mode} units={m_Config.Units} shooters={m_Shooters.Count} targets={m_Targets.Count}");
 		return true;
+	}
+
+	private bool IsAiCombatMode()
+	{
+		return m_Config.Mode == BenchMode.AiCombat || m_Config.Mode == BenchMode.FullFrameCombat;
+	}
+
+	private void SetupSquadHud(bool _enabled)
+	{
+		SquadSystem system = SquadSystem.Instance;
+		if (system == null && _enabled)
+			system = SquadSystem.EnsureExists();
+		if (system == null)
+			return;
+
+		if (_enabled)
+		{
+			SquadCombatOverlayController.EnsureExists();
+			return;
+		}
+
+		SquadCombatOverlayController overlay =
+			system.GetComponentInChildren<SquadCombatOverlayController>(true);
+		if (overlay != null)
+			Destroy(overlay.gameObject);
+		SquadAvailabilityWatcher watcher = system.GetComponent<SquadAvailabilityWatcher>();
+		if (watcher != null)
+			watcher.enabled = false;
+	}
+
+	private void CreateHudSquads()
+	{
+		SquadSystem system = SquadSystem.Instance;
+		if (system == null || system.Commands == null)
+			return;
+		int maxUnits = system.Rules != null ? Mathf.Max(1, system.Rules.MaxUnitsPerSquad) : 9;
+		List<UnitId> ids = new List<UnitId>(maxUnits);
+		for (int i = 0; i < m_Spawned.Count; i++)
+		{
+			GameObject unit = m_Spawned[i];
+			if (unit == null)
+				continue;
+			UnitTeam team = unit.GetComponentInChildren<UnitTeam>(true);
+			if (team == null || team.Team != UnitTeamId.Player)
+				continue;
+			RtsUnitMember member = unit.GetComponentInChildren<RtsUnitMember>(true);
+			if (member == null)
+				continue;
+			ids.Add(system.EnsureUnitId(member));
+			if (ids.Count >= maxUnits)
+			{
+				ExecuteCreateSquad(system, ids);
+				ids.Clear();
+			}
+		}
+		if (ids.Count > 0)
+			ExecuteCreateSquad(system, ids);
+	}
+
+	private void ExecuteCreateSquad(SquadSystem _system, List<UnitId> _ids)
+	{
+		SquadOperationResult result = _system.Commands.Execute(SquadOperationRequest.CreateSquad(_ids));
+		if (result.IsSuccess)
+		{
+			m_SquadCount++;
+			return;
+		}
+		Debug.LogWarning("[PerfBench] CreateSquad failed: status=" + result.Status +
+			" issues=" + (result.Validation != null ? result.Validation.IssueCount : 0));
 	}
 
 	private void PrepareAiCombat()
@@ -582,7 +667,7 @@ public sealed class PerfBenchRunner : MonoBehaviour
 			ReapplyCombatTargets();
 			m_NextCombatReapplyTime = Time.realtimeSinceStartup + 2f;
 		}
-		else if (m_Config.Mode == BenchMode.AiCombat)
+		else if (IsAiCombatMode())
 		{
 			ReapplyAiTargets();
 			m_NextCombatReapplyTime = Time.realtimeSinceStartup + 2f;
@@ -596,6 +681,7 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		m_ArmedUnitsAfter = CountArmedUnits();
 		m_AliveUnitsAfter = CountAliveUnits();
 		m_InvulnerableUnitsAfter = CountInvulnerableUnits();
+		CaptureHudStats();
 		m_GcAfter = GC.GetTotalMemory(false);
 		m_MemAfter = Profiler.GetTotalAllocatedMemoryLong();
 		CollectRendererStats(
@@ -710,6 +796,21 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		}
 
 		return active;
+	}
+
+	private void CaptureHudStats()
+	{
+		m_OverlayInitialized = false;
+		m_OverlayCards = 0;
+		SquadSystem system = SquadSystem.Instance;
+		if (system == null)
+			return;
+		SquadCombatOverlayController overlay =
+			system.GetComponentInChildren<SquadCombatOverlayController>(true);
+		if (overlay == null)
+			return;
+		m_OverlayInitialized = overlay.IsInitialized;
+		m_OverlayCards = overlay.BuiltCardCount;
 	}
 
 	private int CountAliveUnits()
@@ -829,6 +930,11 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		AppendNumber("aliveUnitsAfter", m_AliveUnitsAfter);
 		AppendNumber("invulnerableUnitsBefore", m_InvulnerableUnitsBefore);
 		AppendNumber("invulnerableUnitsAfter", m_InvulnerableUnitsAfter);
+		AppendNumber("hudEnabled", m_HudEnabled ? 1 : 0);
+		AppendNumber("squadCount", m_SquadCount);
+		AppendNumber("squadOverlayInitialized", m_OverlayInitialized ? 1 : 0);
+		AppendNumber("overlayCards", m_OverlayCards);
+		AppendNumber("spawnMs", m_SpawnMs);
 		AppendNumber("shotsBefore", m_ShotsBefore);
 		AppendNumber("shotsAfter", m_ShotsAfter);
 		AppendNumber("shotsFired", m_ShotsAfter - m_ShotsBefore);

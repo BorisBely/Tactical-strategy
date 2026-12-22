@@ -47,7 +47,17 @@ public static class PerfDiagBucket
 	public const int VisionProbe = 41;
 	public const int VisionOccluderTrack = 42;
 	public const int VisionDeltaApply = 43;
-	public const int Count = 44;
+	public const int SquadHud = 44;
+	public const int PresentationScheduler = 45;
+	public const int LodScheduler = 46;
+	public const int CombatLifecycleScheduler = 47;
+	public const int RtsSelection = 48;
+	public const int AnimatorWeaponMode = 49;
+	public const int AnimatorStance = 50;
+	public const int EquippedWeaponPose = 51;
+	public const int WeaponReadyHands = 52;
+	public const int VisualLod = 53;
+	public const int Count = 54;
 
 	public static readonly string[] Names =
 	{
@@ -94,6 +104,16 @@ public static class PerfDiagBucket
 		"visionLinkValidate",
 		"visionProbe",
 		"visionOccluderTrack",
-		"visionDeltaApply"
+		"visionDeltaApply",
+		"squadHud",
+		"presentationScheduler",
+		"lodScheduler",
+		"combatLifecycleScheduler",
+		"rtsSelection",
+		"animatorWeaponMode",
+		"animatorStance",
+		"equippedWeaponPose",
+		"weaponReadyHands",
+		"visualLod"
 	};
 }

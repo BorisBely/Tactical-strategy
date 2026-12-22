@@ -71,6 +71,16 @@ public sealed class PerfDiagBucketTests
 		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.NavFacingApply], Is.EqualTo("navFacingApply"));
 		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.NavFacingRotationWrite], Is.EqualTo("navFacingRotationWrite"));
 		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.NavFacingTargetAim], Is.EqualTo("navFacingTargetAim"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.SquadHud], Is.EqualTo("squadHud"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.PresentationScheduler], Is.EqualTo("presentationScheduler"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.LodScheduler], Is.EqualTo("lodScheduler"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.CombatLifecycleScheduler], Is.EqualTo("combatLifecycleScheduler"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.RtsSelection], Is.EqualTo("rtsSelection"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.AnimatorWeaponMode], Is.EqualTo("animatorWeaponMode"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.AnimatorStance], Is.EqualTo("animatorStance"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.EquippedWeaponPose], Is.EqualTo("equippedWeaponPose"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.WeaponReadyHands], Is.EqualTo("weaponReadyHands"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.VisualLod], Is.EqualTo("visualLod"));
 	}
 
 	[Test]

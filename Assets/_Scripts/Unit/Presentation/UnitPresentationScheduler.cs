@@ -46,6 +46,19 @@ public sealed class UnitPresentationScheduler : MonoBehaviour
 
 	private void Update()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.PresentationScheduler);
+		try
+		{
+			UpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void UpdateUnguarded()
+	{
 		if (PerformanceIsolation.DisableAnimationIk && PerformanceIsolation.DisableNavAnimatorPush)
 			return;
 

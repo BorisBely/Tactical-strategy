@@ -242,6 +242,19 @@ public sealed class UnitAnimatorStance : MonoBehaviour
 
 	private void Update()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.AnimatorStance);
+		try
+		{
+			UpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void UpdateUnguarded()
+	{
 		if (m_Agent == null)
 			m_Agent = GetComponent<NavMeshAgent>();
 

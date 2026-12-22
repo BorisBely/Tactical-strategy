@@ -63,6 +63,19 @@ public sealed class UnitCombatLifecycleScheduler : MonoBehaviour
 	#region Unity Lifecycle
 	private void LateUpdate()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.CombatLifecycleScheduler);
+		try
+		{
+			LateUpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void LateUpdateUnguarded()
+	{
 		// Stage 1.2: scaled time — combat decisions must freeze on tactical/menu
 		// pause (timeScale=0). Unscaled time kept ticking them while paused.
 		float now = Time.time;

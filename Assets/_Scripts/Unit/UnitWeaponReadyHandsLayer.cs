@@ -776,6 +776,19 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 
 	private void Update()
 	{
+		PerfDiagCpu.Begin(PerfDiagBucket.WeaponReadyHands);
+		try
+		{
+			UpdateUnguarded();
+		}
+		finally
+		{
+			PerfDiagCpu.End();
+		}
+	}
+
+	private void UpdateUnguarded()
+	{
 		if (PerformanceIsolation.DisableAnimationIk)
 			return;
 		ItemDefinition current = m_Equipment != null ? m_Equipment.EquippedDefinition : null;
