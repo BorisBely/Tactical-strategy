@@ -1148,6 +1148,7 @@ function Write-Outputs {
         }) | Out-Null
     }
 
+    $dirtyArray = @($DirtyFiles | Where-Object { $_ })
     $summary = [ordered]@{
         tool = "perf-audit"
         schema = 1
@@ -1156,7 +1157,7 @@ function Write-Outputs {
         profile = $ProfileName
         commit = $Commit
         buildId = $BuildId
-        dirtyContentFiles = @($DirtyFiles)
+        dirtyContentFiles = $dirtyArray
         environment = [ordered]@{
             scene = [string]$first.scene
             unityVersion = [string]$first.unityVersion
@@ -1195,7 +1196,7 @@ function Write-Outputs {
     [void]$md.AppendLine("# PerformanceAudit summary: $TagResolved")
     [void]$md.AppendLine("")
     [void]$md.AppendLine(("- generatedAt: {0}" -f $summary.generatedAt))
-    [void]$md.AppendLine(("- profile: {0}; commit: {1}; buildId: {2}; dirtyContentFiles: {3}" -f $ProfileName, $Commit, $BuildId, @($DirtyFiles).Count))
+    [void]$md.AppendLine(("- profile: {0}; commit: {1}; buildId: {2}; dirtyContentFiles: {3}" -f $ProfileName, $Commit, $BuildId, $dirtyArray.Count))
     [void]$md.AppendLine(("- stand: {0}; unity {1}; build {2}" -f $first.scene, $first.unityVersion, $first.buildGuid))
     [void]$md.AppendLine(("- machine: {0}; {1} cores; RAM {2} MB; GPU {3} ({4} MB); OS {5}" -f $first.processor, $first.processorCount, $first.systemMemoryMB, $first.deviceName, $first.graphicsMemoryMB, $first.operatingSystem))
     [void]$md.AppendLine(("- screen: {0}x{1}; quality {2} ({3}); vSync {4}; targetFrameRate {5}" -f $first.screenWidth, $first.screenHeight, $first.qualityLevel, $first.qualityName, $first.vSyncCount, $first.targetFrameRate))
@@ -1285,7 +1286,7 @@ try {
 
     $specs = @(Get-RunSpecs)
     $commit = Get-GitText -GitArgs @("rev-parse", "HEAD")
-    $dirtyFiles = Get-GitDirtyFiles
+    $dirtyFiles = @(Get-GitDirtyFiles | Where-Object { $_ })
     if ($dirtyFiles.Count -gt 0) {
         Write-Host ("[perf-audit] note: worktree content dirty ({0} file(s)); recorded in metadata" -f $dirtyFiles.Count)
         $dirtyFiles | Select-Object -First 20 | ForEach-Object { Write-Host ("  dirty: " + $_) }

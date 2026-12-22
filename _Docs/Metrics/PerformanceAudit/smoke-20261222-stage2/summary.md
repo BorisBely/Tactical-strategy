@@ -1,7 +1,7 @@
 # PerformanceAudit summary: smoke-20261222-stage2
 
 - generatedAt: 2026-12-22T22:46:43.8579808+03:00
-- profile: Smoke; commit: edde8846d7521eaf2c227cdcfd85a47931129a39; buildId: 20261222-224146; dirtyContentFiles: 1
+- profile: Smoke; commit: edde8846d7521eaf2c227cdcfd85a47931129a39; buildId: 20261222-224146; dirtyContentFiles: 0
 - stand: Assets/Scenes/Tests/TestArena.unity; unity 6000.5.7f1; build db77e3f88bd04fad881a5e2b3d412e73
 - machine: AMD Ryzen 5 5600 6-Core Processor ; 12 cores; RAM 32693 MB; GPU NVIDIA GeForce RTX 4060 (7957 MB); OS Windows 11  (10.0.26300)
 - screen: 1024x768; quality 0 (PC); vSync 0; targetFrameRate 0
