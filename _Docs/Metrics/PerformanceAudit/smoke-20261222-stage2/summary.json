@@ -1,0 +1,1816 @@
+{
+    "tool":  "perf-audit",
+    "schema":  1,
+    "generatedAt":  "2026-12-22T22:46:43.8579808+03:00",
+    "tag":  "smoke-20261222-stage2",
+    "profile":  "Smoke",
+    "commit":  "edde8846d7521eaf2c227cdcfd85a47931129a39",
+    "buildId":  "20261222-224146",
+    "dirtyContentFiles":  [
+                              null
+                          ],
+    "environment":  {
+                        "scene":  "Assets/Scenes/Tests/TestArena.unity",
+                        "unityVersion":  "6000.5.7f1",
+                        "applicationVersion":  "0.1.0",
+                        "buildGuid":  "db77e3f88bd04fad881a5e2b3d412e73",
+                        "deviceName":  "NVIDIA GeForce RTX 4060",
+                        "deviceType":  "Direct3D12",
+                        "processor":  "AMD Ryzen 5 5600 6-Core Processor ",
+                        "processorCount":  12,
+                        "systemMemoryMB":  32693,
+                        "graphicsMemoryMB":  7957,
+                        "operatingSystem":  "Windows 11  (10.0.26300)",
+                        "screenWidth":  1024,
+                        "screenHeight":  768,
+                        "qualityLevel":  0,
+                        "qualityName":  "PC",
+                        "vSyncCount":  0,
+                        "targetFrameRate":  0
+                    },
+    "parameters":  {
+                       "scenarios":  [
+                                         "Idle",
+                                         "Move",
+                                         "Combat",
+                                         "AiCombat"
+                                     ],
+                       "units":  24,
+                       "repeats":  1,
+                       "warmupSeconds":  3,
+                       "measureSeconds":  10
+                   },
+    "validation":  {
+                       "failedRuns":  0,
+                       "warnings":  [
+
+                                    ]
+                   },
+    "groups":  [
+                   {
+                       "scenario":  "AiCombat",
+                       "units":  24,
+                       "pass":  "cpu",
+                       "repeats":  1,
+                       "frames":  {
+                                      "p50":  1188
+                                  },
+                       "frameMs":  {
+                                       "p50":  8.542,
+                                       "p95":  11.738,
+                                       "p99":  13.256,
+                                       "max":  19.134,
+                                       "avg":  8.427,
+                                       "perUnitP50":  0.35591666666666666
+                                   },
+                       "cpuMs":  {
+                                     "p50":  8.554,
+                                     "p95":  11.735,
+                                     "p99":  13.253,
+                                     "max":  19.13,
+                                     "avg":  8.441
+                                 },
+                       "gpuMs":  {
+                                     "p50":  1.566,
+                                     "p95":  2.602,
+                                     "p99":  3.022,
+                                     "max":  3.545,
+                                     "avg":  1.719
+                                 },
+                       "mainThreadMs":  {
+                                            "p50":  8.54,
+                                            "p95":  11.722,
+                                            "p99":  13.241,
+                                            "max":  19.118,
+                                            "avg":  8.428
+                                        },
+                       "renderThreadMs":  {
+                                              "p50":  0.666,
+                                              "p95":  0.896,
+                                              "p99":  1.099,
+                                              "max":  1.551,
+                                              "avg":  0.683
+                                          },
+                       "presentWaitMs":  {
+                                             "p50":  0.005,
+                                             "p95":  0.006,
+                                             "p99":  0.007,
+                                             "max":  0.053,
+                                             "avg":  0.005
+                                         },
+                       "gcDeltaPerFrame":  -96.539,
+                       "shotsFired":  866,
+                       "activeShootersAfter":  0,
+                       "screenWidth":  1024,
+                       "screenHeight":  768,
+                       "qualityLevel":  0,
+                       "vSyncCount":  0,
+                       "targetFrameRate":  0,
+                       "render":  {
+                                      "skinnedRenderersBefore":  24,
+                                      "skinnedRenderersAfter":  24,
+                                      "materialsBefore":  24,
+                                      "materialsAfter":  24,
+                                      "verticesBefore":  104454,
+                                      "verticesAfter":  104454,
+                                      "shadowCastersBefore":  24,
+                                      "shadowCastersAfter":  24
+                                  },
+                       "cpuBuckets":  {
+                                          "aiTick":  {
+                                                         "msPerFrame":  0.609,
+                                                         "calls":  1188,
+                                                         "msPerCall":  0.609
+                                                     },
+                                          "audioEmit":  {
+                                                            "msPerFrame":  0.017,
+                                                            "calls":  938,
+                                                            "msPerCall":  0.022
+                                                        },
+                                          "detectionAllyReports":  {
+                                                                       "msPerFrame":  0.006,
+                                                                       "calls":  936,
+                                                                       "msPerCall":  0.007
+                                                                   },
+                                          "detectionRecentlyLost":  {
+                                                                        "msPerFrame":  0,
+                                                                        "calls":  936,
+                                                                        "msPerCall":  0.001
+                                                                    },
+                                          "detectionTick":  {
+                                                                "msPerFrame":  0.109,
+                                                                "calls":  936,
+                                                                "msPerCall":  0.139
+                                                            },
+                                          "engageDecide":  {
+                                                               "msPerFrame":  0.021,
+                                                               "calls":  2143,
+                                                               "msPerCall":  0.012
+                                                           },
+                                          "fireControl":  {
+                                                              "msPerFrame":  0.374,
+                                                              "calls":  28512,
+                                                              "msPerCall":  0.016
+                                                          },
+                                          "handIk":  {
+                                                         "msPerFrame":  0.092,
+                                                         "calls":  28512,
+                                                         "msPerCall":  0.004
+                                                     },
+                                          "navAnimatorPush":  {
+                                                                  "msPerFrame":  0.124,
+                                                                  "calls":  24638,
+                                                                  "msPerCall":  0.006
+                                                              },
+                                          "navDriver":  {
+                                                            "msPerFrame":  0.183,
+                                                            "calls":  28512,
+                                                            "msPerCall":  0.008
+                                                        },
+                                          "raiseContacts":  {
+                                                                "msPerFrame":  0.013,
+                                                                "calls":  936,
+                                                                "msPerCall":  0.016
+                                                            },
+                                          "routeMaintain":  {
+                                                                "msPerFrame":  0.004,
+                                                                "calls":  1237,
+                                                                "msPerCall":  0.004
+                                                            },
+                                          "scheduledScan":  {
+                                                                "msPerFrame":  0.036,
+                                                                "calls":  608,
+                                                                "msPerCall":  0.07
+                                                            },
+                                          "targetSelect":  {
+                                                               "msPerFrame":  0.062,
+                                                               "calls":  717,
+                                                               "msPerCall":  0.103
+                                                           },
+                                          "tickContacts":  {
+                                                               "msPerFrame":  0.09,
+                                                               "calls":  936,
+                                                               "msPerCall":  0.114
+                                                           },
+                                          "vfxSpawn":  {
+                                                           "msPerFrame":  0.009,
+                                                           "calls":  2598,
+                                                           "msPerCall":  0.004
+                                                       },
+                                          "visionApplyFrame":  {
+                                                                   "msPerFrame":  0.142,
+                                                                   "calls":  553,
+                                                                   "msPerCall":  0.306
+                                                               },
+                                          "visionDeltaApply":  {
+                                                                   "msPerFrame":  0.144,
+                                                                   "calls":  553,
+                                                                   "msPerCall":  0.31
+                                                               },
+                                          "visionLateDetail":  {
+                                                                   "msPerFrame":  0.354,
+                                                                   "calls":  1188,
+                                                                   "msPerCall":  0.354
+                                                               },
+                                          "visionLinkValidate":  {
+                                                                     "msPerFrame":  0.001,
+                                                                     "calls":  6281,
+                                                                     "msPerCall":  0
+                                                                 },
+                                          "visionOccluderTrack":  {
+                                                                      "msPerFrame":  0.05,
+                                                                      "calls":  1188,
+                                                                      "msPerCall":  0.05
+                                                                  },
+                                          "visionProbe":  {
+                                                              "msPerFrame":  0.054,
+                                                              "calls":  7155,
+                                                              "msPerCall":  0.009
+                                                          },
+                                          "visionScheduleDecision":  {
+                                                                         "msPerFrame":  0.174,
+                                                                         "calls":  28512,
+                                                                         "msPerCall":  0.007
+                                                                     },
+                                          "visionScopeScanTick":  {
+                                                                      "msPerFrame":  0.004,
+                                                                      "calls":  28512,
+                                                                      "msPerCall":  0
+                                                                  },
+                                          "visionSmoothForward":  {
+                                                                      "msPerFrame":  0.001,
+                                                                      "calls":  716,
+                                                                      "msPerCall":  0.001
+                                                                  },
+                                          "visionUpdate":  {
+                                                               "msPerFrame":  0.545,
+                                                               "calls":  1188,
+                                                               "msPerCall":  0.545
+                                                           },
+                                          "weaponAim":  {
+                                                            "msPerFrame":  0.306,
+                                                            "calls":  57024,
+                                                            "msPerCall":  0.006
+                                                        }
+                                      },
+                       "allocBuckets":  {
+
+                                        },
+                       "work":  {
+                                    "AiCoalescedDirtyEvents":  {
+                                                                   "total":  29,
+                                                                   "perFrame":  0.024,
+                                                                   "perSec":  2.9
+                                                               },
+                                    "AiCoalescedEvaluations":  {
+                                                                   "total":  29,
+                                                                   "perFrame":  0.024,
+                                                                   "perSec":  2.9
+                                                               },
+                                    "AiCombatIntentIssued":  {
+                                                                 "total":  2033,
+                                                                 "perFrame":  1.711,
+                                                                 "perSec":  203.3
+                                                             },
+                                    "AiCommandIssued":  {
+                                                            "total":  23,
+                                                            "perFrame":  0.019,
+                                                            "perSec":  2.3
+                                                        },
+                                    "AiDirtyEvents":  {
+                                                          "total":  1131,
+                                                          "perFrame":  0.952,
+                                                          "perSec":  113.1
+                                                      },
+                                    "AiHandlerEventDriven":  {
+                                                                 "total":  21,
+                                                                 "perFrame":  0.018,
+                                                                 "perSec":  2.1
+                                                             },
+                                    "AiHandlerScheduled":  {
+                                                               "total":  1111,
+                                                               "perFrame":  0.935,
+                                                               "perSec":  111.1
+                                                           },
+                                    "AiHandlerTicks":  {
+                                                           "total":  1132,
+                                                           "perFrame":  0.953,
+                                                           "perSec":  113.2
+                                                       },
+                                    "AiImmediateEventEvaluations":  {
+                                                                        "total":  149,
+                                                                        "perFrame":  0.125,
+                                                                        "perSec":  14.9
+                                                                    },
+                                    "AiPerceptionReads":  {
+                                                              "total":  789,
+                                                              "perFrame":  0.664,
+                                                              "perSec":  78.9
+                                                          },
+                                    "AiResolveActionCalls":  {
+                                                                 "total":  2371,
+                                                                 "perFrame":  1.996,
+                                                                 "perSec":  237.1
+                                                             },
+                                    "AiScheduledEvaluations":  {
+                                                                   "total":  2222,
+                                                                   "perFrame":  1.87,
+                                                                   "perSec":  222.2
+                                                               },
+                                    "AiSchedulerDue":  {
+                                                           "total":  2222,
+                                                           "perFrame":  1.87,
+                                                           "perSec":  222.2
+                                                       },
+                                    "AiSchedulerTicks":  {
+                                                             "total":  19008,
+                                                             "perFrame":  16,
+                                                             "perSec":  1900.8
+                                                         },
+                                    "AiTicks":  {
+                                                    "total":  19008,
+                                                    "perFrame":  16,
+                                                    "perSec":  1900.8
+                                                },
+                                    "AllyReportDeliveries":  {
+                                                                 "total":  93,
+                                                                 "perFrame":  0.078,
+                                                                 "perSec":  9.3
+                                                             },
+                                    "AllyReports":  {
+                                                        "total":  279,
+                                                        "perFrame":  0.235,
+                                                        "perSec":  27.9
+                                                    },
+                                    "AnimEvaluations":  {
+                                                            "total":  28512,
+                                                            "perFrame":  24,
+                                                            "perSec":  2851.2
+                                                        },
+                                    "ContactsChanged":  {
+                                                            "total":  883,
+                                                            "perFrame":  0.743,
+                                                            "perSec":  88.3
+                                                        },
+                                    "ContactsProcessed":  {
+                                                              "total":  11232,
+                                                              "perFrame":  9.455,
+                                                              "perSec":  1123.2
+                                                          },
+                                    "ContactTickSkipped":  {
+                                                               "total":  827,
+                                                               "perFrame":  0.696,
+                                                               "perSec":  82.7
+                                                           },
+                                    "DetectionSchedulerExecuted":  {
+                                                                       "total":  936,
+                                                                       "perFrame":  0.788,
+                                                                       "perSec":  93.6
+                                                                   },
+                                    "DetectionSchedulerTicks":  {
+                                                                    "total":  1188,
+                                                                    "perFrame":  1,
+                                                                    "perSec":  118.8
+                                                                },
+                                    "DetectionTicks":  {
+                                                           "total":  936,
+                                                           "perFrame":  0.788,
+                                                           "perSec":  93.6
+                                                       },
+                                    "EngageDecideSkipped":  {
+                                                                "total":  198,
+                                                                "perFrame":  0.167,
+                                                                "perSec":  19.8
+                                                            },
+                                    "IkByLodNear":  {
+                                                        "total":  28512,
+                                                        "perFrame":  24,
+                                                        "perSec":  2851.2
+                                                    },
+                                    "IkEvaluations":  {
+                                                          "total":  28512,
+                                                          "perFrame":  24,
+                                                          "perSec":  2851.2
+                                                      },
+                                    "IkLateUpdates":  {
+                                                          "total":  28512,
+                                                          "perFrame":  24,
+                                                          "perSec":  2851.2
+                                                      },
+                                    "LineOfFireChecks":  {
+                                                             "total":  8051,
+                                                             "perFrame":  6.777,
+                                                             "perSec":  805.1
+                                                         },
+                                    "NavAgentSnapshots":  {
+                                                              "total":  28535,
+                                                              "perFrame":  24.019,
+                                                              "perSec":  2853.5
+                                                          },
+                                    "NavAnimatorEarlySkips":  {
+                                                                  "total":  3874,
+                                                                  "perFrame":  3.261,
+                                                                  "perSec":  387.4
+                                                              },
+                                    "NavAnimatorPushes":  {
+                                                              "total":  3750,
+                                                              "perFrame":  3.157,
+                                                              "perSec":  375
+                                                          },
+                                    "NavAnimatorPushEvaluations":  {
+                                                                       "total":  24638,
+                                                                       "perFrame":  20.739,
+                                                                       "perSec":  2463.8
+                                                                   },
+                                    "NavAnimatorPushForced":  {
+                                                                  "total":  23,
+                                                                  "perFrame":  0.019,
+                                                                  "perSec":  2.3
+                                                              },
+                                    "NavAnimatorPushSkips":  {
+                                                                 "total":  20888,
+                                                                 "perFrame":  17.582,
+                                                                 "perSec":  2088.8
+                                                             },
+                                    "NavClickToMoveEarlyReturns":  {
+                                                                       "total":  14256,
+                                                                       "perFrame":  12,
+                                                                       "perSec":  1425.6
+                                                                   },
+                                    "NavDriverUpdates":  {
+                                                             "total":  28512,
+                                                             "perFrame":  24,
+                                                             "perSec":  2851.2
+                                                         },
+                                    "PerceptionChanged":  {
+                                                              "total":  553,
+                                                              "perFrame":  0.465,
+                                                              "perSec":  55.3
+                                                          },
+                                    "PresentationCoalesced":  {
+                                                                  "total":  72,
+                                                                  "perFrame":  0.061,
+                                                                  "perSec":  7.2
+                                                              },
+                                    "PresentationDirtyEvents":  {
+                                                                    "total":  72,
+                                                                    "perFrame":  0.061,
+                                                                    "perSec":  7.2
+                                                                },
+                                    "PresentationSchedulerExecuted":  {
+                                                                          "total":  28512,
+                                                                          "perFrame":  24,
+                                                                          "perSec":  2851.2
+                                                                      },
+                                    "PresentationSchedulerTicks":  {
+                                                                       "total":  1188,
+                                                                       "perFrame":  1,
+                                                                       "perSec":  118.8
+                                                                   },
+                                    "RtsPresentationUpdates":  {
+                                                                   "total":  1188,
+                                                                   "perFrame":  1,
+                                                                   "perSec":  118.8
+                                                               },
+                                    "RtsSchedulerPresentationExecuted":  {
+                                                                             "total":  1188,
+                                                                             "perFrame":  1,
+                                                                             "perSec":  118.8
+                                                                         },
+                                    "RtsSchedulerTicks":  {
+                                                              "total":  49,
+                                                              "perFrame":  0.041,
+                                                              "perSec":  4.9
+                                                          },
+                                    "TargetSelectionSwitches":  {
+                                                                    "total":  4,
+                                                                    "perFrame":  0.003,
+                                                                    "perSec":  0.4
+                                                                },
+                                    "TargetSelects":  {
+                                                          "total":  717,
+                                                          "perFrame":  0.604,
+                                                          "perSec":  71.7
+                                                      },
+                                    "TargetSelectSkipped":  {
+                                                                "total":  166,
+                                                                "perFrame":  0.14,
+                                                                "perSec":  16.6
+                                                            },
+                                    "ThreatSchedulerExecuted":  {
+                                                                    "total":  936,
+                                                                    "perFrame":  0.788,
+                                                                    "perSec":  93.6
+                                                                },
+                                    "ThreatSchedulerTicks":  {
+                                                                 "total":  39,
+                                                                 "perFrame":  0.033,
+                                                                 "perSec":  3.9
+                                                             },
+                                    "UnitLodEvaluations":  {
+                                                               "total":  1176,
+                                                               "perFrame":  0.99,
+                                                               "perSec":  117.6
+                                                           },
+                                    "VisionCandidatesAfter":  {
+                                                                  "total":  7155,
+                                                                  "perFrame":  6.023,
+                                                                  "perSec":  715.5
+                                                              },
+                                    "VisionCandidatesBefore":  {
+                                                                   "total":  7308,
+                                                                   "perFrame":  6.152,
+                                                                   "perSec":  730.8
+                                                               },
+                                    "VisionFrameApplyCalls":  {
+                                                                  "total":  553,
+                                                                  "perFrame":  0.465,
+                                                                  "perSec":  55.3
+                                                              },
+                                    "VisionFrameApplyForced":  {
+                                                                   "total":  73,
+                                                                   "perFrame":  0.061,
+                                                                   "perSec":  7.3
+                                                               },
+                                    "VisionFramesApplied":  {
+                                                                "total":  553,
+                                                                "perFrame":  0.465,
+                                                                "perSec":  55.3
+                                                            },
+                                    "VisionImmediateScans":  {
+                                                                 "total":  73,
+                                                                 "perFrame":  0.061,
+                                                                 "perSec":  7.3
+                                                             },
+                                    "VisionLosChecks":  {
+                                                            "total":  10696,
+                                                            "perFrame":  9.003,
+                                                            "perSec":  1069.6
+                                                        },
+                                    "VisionScans":  {
+                                                        "total":  609,
+                                                        "perFrame":  0.513,
+                                                        "perSec":  60.9
+                                                    },
+                                    "VisionScansCritical":  {
+                                                                "total":  609,
+                                                                "perFrame":  0.513,
+                                                                "perSec":  60.9
+                                                            },
+                                    "VisionScansDetail":  {
+                                                              "total":  609,
+                                                              "perFrame":  0.513,
+                                                              "perSec":  60.9
+                                                          },
+                                    "VisionSchedulerEmergency":  {
+                                                                     "total":  73,
+                                                                     "perFrame":  0.061,
+                                                                     "perSec":  7.3
+                                                                 },
+                                    "VisionSchedulerExecuted":  {
+                                                                    "total":  536,
+                                                                    "perFrame":  0.451,
+                                                                    "perSec":  53.6
+                                                                },
+                                    "VisionSchedulerRegistered":  {
+                                                                      "total":  535,
+                                                                      "perFrame":  0.45,
+                                                                      "perSec":  53.5
+                                                                  },
+                                    "VisionSmoothForwardCalls":  {
+                                                                     "total":  716,
+                                                                     "perFrame":  0.603,
+                                                                     "perSec":  71.6
+                                                                 },
+                                    "VisionWakeEvents":  {
+                                                             "total":  77,
+                                                             "perFrame":  0.065,
+                                                             "perSec":  7.7
+                                                         },
+                                    "WeaponSchedulerExecuted":  {
+                                                                    "total":  14214,
+                                                                    "perFrame":  11.965,
+                                                                    "perSec":  1421.4
+                                                                },
+                                    "WeaponSchedulerRegistered":  {
+                                                                      "total":  24,
+                                                                      "perFrame":  0.02,
+                                                                      "perSec":  2.4
+                                                                  },
+                                    "WeaponSchedulerTicks":  {
+                                                                 "total":  14214,
+                                                                 "perFrame":  11.965,
+                                                                 "perSec":  1421.4
+                                                             },
+                                    "WeaponSchedulerUnregistered":  {
+                                                                        "total":  24,
+                                                                        "perFrame":  0.02,
+                                                                        "perSec":  2.4
+                                                                    }
+                                }
+                   },
+                   {
+                       "scenario":  "Combat",
+                       "units":  24,
+                       "pass":  "cpu",
+                       "repeats":  1,
+                       "frames":  {
+                                      "p50":  1615
+                                  },
+                       "frameMs":  {
+                                       "p50":  6.12,
+                                       "p95":  7.623,
+                                       "p99":  8.657,
+                                       "max":  12.205,
+                                       "avg":  6.197,
+                                       "perUnitP50":  0.255
+                                   },
+                       "cpuMs":  {
+                                     "p50":  6.123,
+                                     "p95":  7.62,
+                                     "p99":  8.659,
+                                     "max":  12.202,
+                                     "avg":  6.197
+                                 },
+                       "gpuMs":  {
+                                     "p50":  1.226,
+                                     "p95":  2.019,
+                                     "p99":  2.305,
+                                     "max":  2.504,
+                                     "avg":  1.309
+                                 },
+                       "mainThreadMs":  {
+                                            "p50":  6.108,
+                                            "p95":  7.608,
+                                            "p99":  8.643,
+                                            "max":  12.19,
+                                            "avg":  6.184
+                                        },
+                       "renderThreadMs":  {
+                                              "p50":  0.62,
+                                              "p95":  0.827,
+                                              "p99":  0.975,
+                                              "max":  1.783,
+                                              "avg":  0.631
+                                          },
+                       "presentWaitMs":  {
+                                             "p50":  0.005,
+                                             "p95":  0.006,
+                                             "p99":  0.007,
+                                             "max":  0.053,
+                                             "avg":  0.005
+                                         },
+                       "gcDeltaPerFrame":  -136.956,
+                       "shotsFired":  478,
+                       "activeShootersAfter":  0,
+                       "screenWidth":  1024,
+                       "screenHeight":  768,
+                       "qualityLevel":  0,
+                       "vSyncCount":  0,
+                       "targetFrameRate":  0,
+                       "render":  {
+                                      "skinnedRenderersBefore":  24,
+                                      "skinnedRenderersAfter":  24,
+                                      "materialsBefore":  24,
+                                      "materialsAfter":  24,
+                                      "verticesBefore":  104276,
+                                      "verticesAfter":  104276,
+                                      "shadowCastersBefore":  24,
+                                      "shadowCastersAfter":  24
+                                  },
+                       "cpuBuckets":  {
+                                          "aiTick":  {
+                                                         "msPerFrame":  0.004,
+                                                         "calls":  1615,
+                                                         "msPerCall":  0.004
+                                                     },
+                                          "audioEmit":  {
+                                                            "msPerFrame":  0.012,
+                                                            "calls":  514,
+                                                            "msPerCall":  0.036
+                                                        },
+                                          "detectionAllyReports":  {
+                                                                       "msPerFrame":  0.001,
+                                                                       "calls":  480,
+                                                                       "msPerCall":  0.003
+                                                                   },
+                                          "detectionRecentlyLost":  {
+                                                                        "msPerFrame":  0,
+                                                                        "calls":  480,
+                                                                        "msPerCall":  0.001
+                                                                    },
+                                          "detectionTick":  {
+                                                                "msPerFrame":  0.024,
+                                                                "calls":  480,
+                                                                "msPerCall":  0.082
+                                                            },
+                                          "engageDecide":  {
+                                                               "msPerFrame":  0.247,
+                                                               "calls":  20878,
+                                                               "msPerCall":  0.019
+                                                           },
+                                          "fireControl":  {
+                                                              "msPerFrame":  0.07,
+                                                              "calls":  38760,
+                                                              "msPerCall":  0.003
+                                                          },
+                                          "handIk":  {
+                                                         "msPerFrame":  0.104,
+                                                         "calls":  38760,
+                                                         "msPerCall":  0.004
+                                                     },
+                                          "navDriver":  {
+                                                            "msPerFrame":  0.043,
+                                                            "calls":  38760,
+                                                            "msPerCall":  0.002
+                                                        },
+                                          "raiseContacts":  {
+                                                                "msPerFrame":  0,
+                                                                "calls":  480,
+                                                                "msPerCall":  0
+                                                            },
+                                          "routeMaintain":  {
+                                                                "msPerFrame":  0.004,
+                                                                "calls":  1664,
+                                                                "msPerCall":  0.004
+                                                            },
+                                          "scheduledScan":  {
+                                                                "msPerFrame":  0.033,
+                                                                "calls":  854,
+                                                                "msPerCall":  0.062
+                                                            },
+                                          "tickContacts":  {
+                                                               "msPerFrame":  0.023,
+                                                               "calls":  480,
+                                                               "msPerCall":  0.078
+                                                           },
+                                          "vfxSpawn":  {
+                                                           "msPerFrame":  0.005,
+                                                           "calls":  1434,
+                                                           "msPerCall":  0.005
+                                                       },
+                                          "visionApplyFrame":  {
+                                                                   "msPerFrame":  0.023,
+                                                                   "calls":  507,
+                                                                   "msPerCall":  0.073
+                                                               },
+                                          "visionDeltaApply":  {
+                                                                   "msPerFrame":  0.024,
+                                                                   "calls":  575,
+                                                                   "msPerCall":  0.068
+                                                               },
+                                          "visionLateDetail":  {
+                                                                   "msPerFrame":  0.201,
+                                                                   "calls":  1615,
+                                                                   "msPerCall":  0.201
+                                                               },
+                                          "visionLinkValidate":  {
+                                                                     "msPerFrame":  0.001,
+                                                                     "calls":  6612,
+                                                                     "msPerCall":  0
+                                                                 },
+                                          "visionOccluderTrack":  {
+                                                                      "msPerFrame":  0.046,
+                                                                      "calls":  1615,
+                                                                      "msPerCall":  0.046
+                                                                  },
+                                          "visionProbe":  {
+                                                              "msPerFrame":  0.023,
+                                                              "calls":  6900,
+                                                              "msPerCall":  0.005
+                                                          },
+                                          "visionScheduleDecision":  {
+                                                                         "msPerFrame":  0.167,
+                                                                         "calls":  38760,
+                                                                         "msPerCall":  0.007
+                                                                     },
+                                          "visionScopeScanTick":  {
+                                                                      "msPerFrame":  0.004,
+                                                                      "calls":  38760,
+                                                                      "msPerCall":  0
+                                                                  },
+                                          "visionSmoothForward":  {
+                                                                      "msPerFrame":  0,
+                                                                      "calls":  691,
+                                                                      "msPerCall":  0.001
+                                                                  },
+                                          "visionUpdate":  {
+                                                               "msPerFrame":  0.513,
+                                                               "calls":  1615,
+                                                               "msPerCall":  0.513
+                                                           },
+                                          "weaponAim":  {
+                                                            "msPerFrame":  0.118,
+                                                            "calls":  77520,
+                                                            "msPerCall":  0.002
+                                                        }
+                                      },
+                       "allocBuckets":  {
+
+                                        },
+                       "work":  {
+                                    "AiDirtyEvents":  {
+                                                          "total":  85,
+                                                          "perFrame":  0.053,
+                                                          "perSec":  8.5
+                                                      },
+                                    "AllyReportDeliveries":  {
+                                                                 "total":  20,
+                                                                 "perFrame":  0.012,
+                                                                 "perSec":  2
+                                                             },
+                                    "AllyReports":  {
+                                                        "total":  20,
+                                                        "perFrame":  0.012,
+                                                        "perSec":  2
+                                                    },
+                                    "AnimEarlyOuts":  {
+                                                          "total":  17932,
+                                                          "perFrame":  11.103,
+                                                          "perSec":  1793.2
+                                                      },
+                                    "AnimEvaluations":  {
+                                                            "total":  38760,
+                                                            "perFrame":  24,
+                                                            "perSec":  3876
+                                                        },
+                                    "ContactsChanged":  {
+                                                            "total":  85,
+                                                            "perFrame":  0.053,
+                                                            "perSec":  8.5
+                                                        },
+                                    "ContactsProcessed":  {
+                                                              "total":  5760,
+                                                              "perFrame":  3.567,
+                                                              "perSec":  576
+                                                          },
+                                    "ContactTickSkipped":  {
+                                                               "total":  2529,
+                                                               "perFrame":  1.566,
+                                                               "perSec":  252.9
+                                                           },
+                                    "DetectionSchedulerExecuted":  {
+                                                                       "total":  480,
+                                                                       "perFrame":  0.297,
+                                                                       "perSec":  48
+                                                                   },
+                                    "DetectionSchedulerTicks":  {
+                                                                    "total":  1615,
+                                                                    "perFrame":  1,
+                                                                    "perSec":  161.5
+                                                                },
+                                    "DetectionTicks":  {
+                                                           "total":  480,
+                                                           "perFrame":  0.297,
+                                                           "perSec":  48
+                                                       },
+                                    "IkByLodNear":  {
+                                                        "total":  19380,
+                                                        "perFrame":  12,
+                                                        "perSec":  1938
+                                                    },
+                                    "IkByLodNormal":  {
+                                                          "total":  19380,
+                                                          "perFrame":  12,
+                                                          "perSec":  1938
+                                                      },
+                                    "IkEvaluations":  {
+                                                          "total":  38760,
+                                                          "perFrame":  24,
+                                                          "perSec":  3876
+                                                      },
+                                    "IkLateUpdates":  {
+                                                          "total":  38760,
+                                                          "perFrame":  24,
+                                                          "perSec":  3876
+                                                      },
+                                    "LineOfFireChecks":  {
+                                                             "total":  18608,
+                                                             "perFrame":  11.522,
+                                                             "perSec":  1860.8
+                                                         },
+                                    "NavAgentSnapshots":  {
+                                                              "total":  38760,
+                                                              "perFrame":  24,
+                                                              "perSec":  3876
+                                                          },
+                                    "NavAnimatorEarlySkips":  {
+                                                                  "total":  38760,
+                                                                  "perFrame":  24,
+                                                                  "perSec":  3876
+                                                              },
+                                    "NavClickToMoveEarlyReturns":  {
+                                                                       "total":  19380,
+                                                                       "perFrame":  12,
+                                                                       "perSec":  1938
+                                                                   },
+                                    "NavDriverUpdates":  {
+                                                             "total":  38760,
+                                                             "perFrame":  24,
+                                                             "perSec":  3876
+                                                         },
+                                    "PerceptionChanged":  {
+                                                              "total":  507,
+                                                              "perFrame":  0.314,
+                                                              "perSec":  50.7
+                                                          },
+                                    "PresentationCoalesced":  {
+                                                                  "total":  24,
+                                                                  "perFrame":  0.015,
+                                                                  "perSec":  2.4
+                                                              },
+                                    "PresentationDirtyEvents":  {
+                                                                    "total":  24,
+                                                                    "perFrame":  0.015,
+                                                                    "perSec":  2.4
+                                                                },
+                                    "PresentationSchedulerExecuted":  {
+                                                                          "total":  38760,
+                                                                          "perFrame":  24,
+                                                                          "perSec":  3876
+                                                                      },
+                                    "PresentationSchedulerTicks":  {
+                                                                       "total":  1615,
+                                                                       "perFrame":  1,
+                                                                       "perSec":  161.5
+                                                                   },
+                                    "RtsPresentationUpdates":  {
+                                                                   "total":  1615,
+                                                                   "perFrame":  1,
+                                                                   "perSec":  161.5
+                                                               },
+                                    "RtsSchedulerPresentationExecuted":  {
+                                                                             "total":  1615,
+                                                                             "perFrame":  1,
+                                                                             "perSec":  161.5
+                                                                         },
+                                    "RtsSchedulerTicks":  {
+                                                              "total":  49,
+                                                              "perFrame":  0.03,
+                                                              "perSec":  4.9
+                                                          },
+                                    "TargetSelectSkipped":  {
+                                                                "total":  10,
+                                                                "perFrame":  0.006,
+                                                                "perSec":  1
+                                                            },
+                                    "ThreatSchedulerExecuted":  {
+                                                                    "total":  480,
+                                                                    "perFrame":  0.297,
+                                                                    "perSec":  48
+                                                                },
+                                    "ThreatSchedulerTicks":  {
+                                                                 "total":  40,
+                                                                 "perFrame":  0.025,
+                                                                 "perSec":  4
+                                                             },
+                                    "UnitLodEvaluations":  {
+                                                               "total":  1176,
+                                                               "perFrame":  0.728,
+                                                               "perSec":  117.6
+                                                           },
+                                    "VisionCandidatesAfter":  {
+                                                                  "total":  10248,
+                                                                  "perFrame":  6.346,
+                                                                  "perSec":  1024.8
+                                                              },
+                                    "VisionCandidatesBefore":  {
+                                                                   "total":  10248,
+                                                                   "perFrame":  6.346,
+                                                                   "perSec":  1024.8
+                                                               },
+                                    "VisionFrameApplyCalls":  {
+                                                                  "total":  507,
+                                                                  "perFrame":  0.314,
+                                                                  "perSec":  50.7
+                                                              },
+                                    "VisionFrameApplyForced":  {
+                                                                   "total":  24,
+                                                                   "perFrame":  0.015,
+                                                                   "perSec":  2.4
+                                                               },
+                                    "VisionFrameApplySkipped":  {
+                                                                    "total":  68,
+                                                                    "perFrame":  0.042,
+                                                                    "perSec":  6.8
+                                                                },
+                                    "VisionFramesApplied":  {
+                                                                "total":  507,
+                                                                "perFrame":  0.314,
+                                                                "perSec":  50.7
+                                                            },
+                                    "VisionImmediateScans":  {
+                                                                 "total":  24,
+                                                                 "perFrame":  0.015,
+                                                                 "perSec":  2.4
+                                                             },
+                                    "VisionLosChecks":  {
+                                                            "total":  6900,
+                                                            "perFrame":  4.272,
+                                                            "perSec":  690
+                                                        },
+                                    "VisionScans":  {
+                                                        "total":  854,
+                                                        "perFrame":  0.529,
+                                                        "perSec":  85.4
+                                                    },
+                                    "VisionScansCombat":  {
+                                                              "total":  272,
+                                                              "perFrame":  0.168,
+                                                              "perSec":  27.2
+                                                          },
+                                    "VisionScansCritical":  {
+                                                                "total":  582,
+                                                                "perFrame":  0.36,
+                                                                "perSec":  58.2
+                                                            },
+                                    "VisionScansDetail":  {
+                                                              "total":  575,
+                                                              "perFrame":  0.356,
+                                                              "perSec":  57.5
+                                                          },
+                                    "VisionScansRangeFov":  {
+                                                                "total":  279,
+                                                                "perFrame":  0.173,
+                                                                "perSec":  27.9
+                                                            },
+                                    "VisionSchedulerEmergency":  {
+                                                                     "total":  24,
+                                                                     "perFrame":  0.015,
+                                                                     "perSec":  2.4
+                                                                 },
+                                    "VisionSchedulerExecuted":  {
+                                                                    "total":  551,
+                                                                    "perFrame":  0.341,
+                                                                    "perSec":  55.1
+                                                                },
+                                    "VisionSchedulerRegistered":  {
+                                                                      "total":  551,
+                                                                      "perFrame":  0.341,
+                                                                      "perSec":  55.1
+                                                                  },
+                                    "VisionSmoothForwardCalls":  {
+                                                                     "total":  691,
+                                                                     "perFrame":  0.428,
+                                                                     "perSec":  69.1
+                                                                 },
+                                    "WeaponSchedulerExecuted":  {
+                                                                    "total":  4372,
+                                                                    "perFrame":  2.707,
+                                                                    "perSec":  437.2
+                                                                },
+                                    "WeaponSchedulerRegistered":  {
+                                                                      "total":  15,
+                                                                      "perFrame":  0.009,
+                                                                      "perSec":  1.5
+                                                                  },
+                                    "WeaponSchedulerTicks":  {
+                                                                 "total":  4372,
+                                                                 "perFrame":  2.707,
+                                                                 "perSec":  437.2
+                                                             },
+                                    "WeaponSchedulerUnregistered":  {
+                                                                        "total":  24,
+                                                                        "perFrame":  0.015,
+                                                                        "perSec":  2.4
+                                                                    }
+                                }
+                   },
+                   {
+                       "scenario":  "Idle",
+                       "units":  24,
+                       "pass":  "cpu",
+                       "repeats":  1,
+                       "frames":  {
+                                      "p50":  2421
+                                  },
+                       "frameMs":  {
+                                       "p50":  4.094,
+                                       "p95":  4.97,
+                                       "p99":  5.544,
+                                       "max":  9.902,
+                                       "avg":  4.133,
+                                       "perUnitP50":  0.17058333333333334
+                                   },
+                       "cpuMs":  {
+                                     "p50":  4.097,
+                                     "p95":  4.972,
+                                     "p99":  5.545,
+                                     "max":  9.905,
+                                     "avg":  4.133
+                                 },
+                       "gpuMs":  {
+                                     "p50":  0.907,
+                                     "p95":  1.364,
+                                     "p99":  1.775,
+                                     "max":  2.136,
+                                     "avg":  0.917
+                                 },
+                       "mainThreadMs":  {
+                                            "p50":  4.085,
+                                            "p95":  4.96,
+                                            "p99":  5.533,
+                                            "max":  9.886,
+                                            "avg":  4.121
+                                        },
+                       "renderThreadMs":  {
+                                              "p50":  0.507,
+                                              "p95":  0.679,
+                                              "p99":  0.769,
+                                              "max":  1.19,
+                                              "avg":  0.524
+                                          },
+                       "presentWaitMs":  {
+                                             "p50":  0.005,
+                                             "p95":  0.006,
+                                             "p99":  0.006,
+                                             "max":  0.13,
+                                             "avg":  0.005
+                                         },
+                       "gcDeltaPerFrame":  -91.361,
+                       "shotsFired":  0,
+                       "activeShootersAfter":  0,
+                       "screenWidth":  1024,
+                       "screenHeight":  768,
+                       "qualityLevel":  0,
+                       "vSyncCount":  0,
+                       "targetFrameRate":  0,
+                       "render":  {
+                                      "skinnedRenderersBefore":  24,
+                                      "skinnedRenderersAfter":  24,
+                                      "materialsBefore":  24,
+                                      "materialsAfter":  24,
+                                      "verticesBefore":  104276,
+                                      "verticesAfter":  104276,
+                                      "shadowCastersBefore":  24,
+                                      "shadowCastersAfter":  24
+                                  },
+                       "cpuBuckets":  {
+                                          "aiTick":  {
+                                                         "msPerFrame":  0.004,
+                                                         "calls":  2421,
+                                                         "msPerCall":  0.004
+                                                     },
+                                          "detectionAllyReports":  {
+                                                                       "msPerFrame":  0,
+                                                                       "calls":  948,
+                                                                       "msPerCall":  0
+                                                                   },
+                                          "detectionRecentlyLost":  {
+                                                                        "msPerFrame":  0,
+                                                                        "calls":  948,
+                                                                        "msPerCall":  0
+                                                                    },
+                                          "detectionTick":  {
+                                                                "msPerFrame":  0,
+                                                                "calls":  948,
+                                                                "msPerCall":  0.001
+                                                            },
+                                          "engageDecide":  {
+                                                               "msPerFrame":  0.004,
+                                                               "calls":  960,
+                                                               "msPerCall":  0.011
+                                                           },
+                                          "fireControl":  {
+                                                              "msPerFrame":  0.001,
+                                                              "calls":  58104,
+                                                              "msPerCall":  0
+                                                          },
+                                          "handIk":  {
+                                                         "msPerFrame":  0.116,
+                                                         "calls":  58104,
+                                                         "msPerCall":  0.005
+                                                     },
+                                          "navDriver":  {
+                                                            "msPerFrame":  0.042,
+                                                            "calls":  58104,
+                                                            "msPerCall":  0.002
+                                                        },
+                                          "raiseContacts":  {
+                                                                "msPerFrame":  0,
+                                                                "calls":  948,
+                                                                "msPerCall":  0
+                                                            },
+                                          "routeMaintain":  {
+                                                                "msPerFrame":  0.004,
+                                                                "calls":  2471,
+                                                                "msPerCall":  0.004
+                                                            },
+                                          "scheduledScan":  {
+                                                                "msPerFrame":  0.001,
+                                                                "calls":  256,
+                                                                "msPerCall":  0.013
+                                                            },
+                                          "tickContacts":  {
+                                                               "msPerFrame":  0,
+                                                               "calls":  948,
+                                                               "msPerCall":  0
+                                                           },
+                                          "visionLateDetail":  {
+                                                                   "msPerFrame":  0.1,
+                                                                   "calls":  2421,
+                                                                   "msPerCall":  0.1
+                                                               },
+                                          "visionOccluderTrack":  {
+                                                                      "msPerFrame":  0.047,
+                                                                      "calls":  2421,
+                                                                      "msPerCall":  0.047
+                                                                  },
+                                          "visionScheduleDecision":  {
+                                                                         "msPerFrame":  0.099,
+                                                                         "calls":  58104,
+                                                                         "msPerCall":  0.004
+                                                                     },
+                                          "visionScopeScanTick":  {
+                                                                      "msPerFrame":  0.004,
+                                                                      "calls":  58104,
+                                                                      "msPerCall":  0
+                                                                  },
+                                          "visionSmoothForward":  {
+                                                                      "msPerFrame":  0,
+                                                                      "calls":  672,
+                                                                      "msPerCall":  0.001
+                                                                  },
+                                          "visionUpdate":  {
+                                                               "msPerFrame":  0.411,
+                                                               "calls":  2421,
+                                                               "msPerCall":  0.411
+                                                           },
+                                          "weaponAim":  {
+                                                            "msPerFrame":  0.016,
+                                                            "calls":  116208,
+                                                            "msPerCall":  0
+                                                        }
+                                      },
+                       "allocBuckets":  {
+
+                                        },
+                       "work":  {
+                                    "AnimEarlyOuts":  {
+                                                          "total":  57144,
+                                                          "perFrame":  23.603,
+                                                          "perSec":  5714.4
+                                                      },
+                                    "AnimEvaluations":  {
+                                                            "total":  58104,
+                                                            "perFrame":  24,
+                                                            "perSec":  5810.4
+                                                        },
+                                    "DetectionSchedulerExecuted":  {
+                                                                       "total":  948,
+                                                                       "perFrame":  0.392,
+                                                                       "perSec":  94.8
+                                                                   },
+                                    "DetectionSchedulerTicks":  {
+                                                                    "total":  2421,
+                                                                    "perFrame":  1,
+                                                                    "perSec":  242.1
+                                                                },
+                                    "DetectionTicks":  {
+                                                           "total":  948,
+                                                           "perFrame":  0.392,
+                                                           "perSec":  94.8
+                                                       },
+                                    "IkByLodFar":  {
+                                                       "total":  58104,
+                                                       "perFrame":  24,
+                                                       "perSec":  5810.4
+                                                   },
+                                    "IkEvaluations":  {
+                                                          "total":  58104,
+                                                          "perFrame":  24,
+                                                          "perSec":  5810.4
+                                                      },
+                                    "IkLateUpdates":  {
+                                                          "total":  58104,
+                                                          "perFrame":  24,
+                                                          "perSec":  5810.4
+                                                      },
+                                    "NavAgentSnapshots":  {
+                                                              "total":  58104,
+                                                              "perFrame":  24,
+                                                              "perSec":  5810.4
+                                                          },
+                                    "NavAnimatorEarlySkips":  {
+                                                                  "total":  58104,
+                                                                  "perFrame":  24,
+                                                                  "perSec":  5810.4
+                                                              },
+                                    "NavClickToMoveEarlyReturns":  {
+                                                                       "total":  58104,
+                                                                       "perFrame":  24,
+                                                                       "perSec":  5810.4
+                                                                   },
+                                    "NavDriverUpdates":  {
+                                                             "total":  58104,
+                                                             "perFrame":  24,
+                                                             "perSec":  5810.4
+                                                         },
+                                    "PresentationSchedulerExecuted":  {
+                                                                          "total":  58104,
+                                                                          "perFrame":  24,
+                                                                          "perSec":  5810.4
+                                                                      },
+                                    "PresentationSchedulerTicks":  {
+                                                                       "total":  2421,
+                                                                       "perFrame":  1,
+                                                                       "perSec":  242.1
+                                                                   },
+                                    "RtsPresentationUpdates":  {
+                                                                   "total":  2421,
+                                                                   "perFrame":  1,
+                                                                   "perSec":  242.1
+                                                               },
+                                    "RtsSchedulerPresentationExecuted":  {
+                                                                             "total":  2421,
+                                                                             "perFrame":  1,
+                                                                             "perSec":  242.1
+                                                                         },
+                                    "RtsSchedulerTicks":  {
+                                                              "total":  50,
+                                                              "perFrame":  0.021,
+                                                              "perSec":  5
+                                                          },
+                                    "UnitLodEvaluations":  {
+                                                               "total":  1200,
+                                                               "perFrame":  0.496,
+                                                               "perSec":  120
+                                                           },
+                                    "VisionScans":  {
+                                                        "total":  256,
+                                                        "perFrame":  0.106,
+                                                        "perSec":  25.6
+                                                    },
+                                    "VisionScansFar":  {
+                                                           "total":  256,
+                                                           "perFrame":  0.106,
+                                                           "perSec":  25.6
+                                                       },
+                                    "VisionScansRangeFov":  {
+                                                                "total":  256,
+                                                                "perFrame":  0.106,
+                                                                "perSec":  25.6
+                                                            },
+                                    "VisionSmoothForwardCalls":  {
+                                                                     "total":  672,
+                                                                     "perFrame":  0.278,
+                                                                     "perSec":  67.2
+                                                                 }
+                                }
+                   },
+                   {
+                       "scenario":  "Move",
+                       "units":  24,
+                       "pass":  "cpu",
+                       "repeats":  1,
+                       "frames":  {
+                                      "p50":  2183
+                                  },
+                       "frameMs":  {
+                                       "p50":  4.546,
+                                       "p95":  5.424,
+                                       "p99":  5.949,
+                                       "max":  14.157,
+                                       "avg":  4.582,
+                                       "perUnitP50":  0.18941666666666668
+                                   },
+                       "cpuMs":  {
+                                     "p50":  4.542,
+                                     "p95":  5.424,
+                                     "p99":  5.95,
+                                     "max":  14.157,
+                                     "avg":  4.582
+                                 },
+                       "gpuMs":  {
+                                     "p50":  0.889,
+                                     "p95":  1.776,
+                                     "p99":  2.029,
+                                     "max":  2.292,
+                                     "avg":  0.971
+                                 },
+                       "mainThreadMs":  {
+                                            "p50":  4.531,
+                                            "p95":  5.411,
+                                            "p99":  5.937,
+                                            "max":  14.145,
+                                            "avg":  4.569
+                                        },
+                       "renderThreadMs":  {
+                                              "p50":  0.518,
+                                              "p95":  0.699,
+                                              "p99":  0.808,
+                                              "max":  1.459,
+                                              "avg":  0.538
+                                          },
+                       "presentWaitMs":  {
+                                             "p50":  0.005,
+                                             "p95":  0.006,
+                                             "p99":  0.006,
+                                             "max":  0.176,
+                                             "avg":  0.005
+                                         },
+                       "gcDeltaPerFrame":  -234.54,
+                       "shotsFired":  0,
+                       "activeShootersAfter":  0,
+                       "screenWidth":  1024,
+                       "screenHeight":  768,
+                       "qualityLevel":  0,
+                       "vSyncCount":  0,
+                       "targetFrameRate":  0,
+                       "render":  {
+                                      "skinnedRenderersBefore":  24,
+                                      "skinnedRenderersAfter":  24,
+                                      "materialsBefore":  24,
+                                      "materialsAfter":  24,
+                                      "verticesBefore":  104721,
+                                      "verticesAfter":  104721,
+                                      "shadowCastersBefore":  24,
+                                      "shadowCastersAfter":  24
+                                  },
+                       "cpuBuckets":  {
+                                          "aiTick":  {
+                                                         "msPerFrame":  0.004,
+                                                         "calls":  2183,
+                                                         "msPerCall":  0.004
+                                                     },
+                                          "audioEmit":  {
+                                                            "msPerFrame":  0,
+                                                            "calls":  32,
+                                                            "msPerCall":  0.011
+                                                        },
+                                          "detectionAllyReports":  {
+                                                                       "msPerFrame":  0,
+                                                                       "calls":  948,
+                                                                       "msPerCall":  0
+                                                                   },
+                                          "detectionRecentlyLost":  {
+                                                                        "msPerFrame":  0,
+                                                                        "calls":  948,
+                                                                        "msPerCall":  0
+                                                                    },
+                                          "detectionTick":  {
+                                                                "msPerFrame":  0,
+                                                                "calls":  948,
+                                                                "msPerCall":  0.001
+                                                            },
+                                          "engageDecide":  {
+                                                               "msPerFrame":  0.005,
+                                                               "calls":  960,
+                                                               "msPerCall":  0.011
+                                                           },
+                                          "fireControl":  {
+                                                              "msPerFrame":  0.001,
+                                                              "calls":  52392,
+                                                              "msPerCall":  0
+                                                          },
+                                          "handIk":  {
+                                                         "msPerFrame":  0.118,
+                                                         "calls":  52392,
+                                                         "msPerCall":  0.005
+                                                     },
+                                          "navAnimatorPush":  {
+                                                                  "msPerFrame":  0.053,
+                                                                  "calls":  49680,
+                                                                  "msPerCall":  0.002
+                                                              },
+                                          "navDriver":  {
+                                                            "msPerFrame":  0.11,
+                                                            "calls":  52392,
+                                                            "msPerCall":  0.005
+                                                        },
+                                          "navPathQuery":  {
+                                                               "msPerFrame":  0,
+                                                               "calls":  1200,
+                                                               "msPerCall":  0
+                                                           },
+                                          "navRtsMember":  {
+                                                               "msPerFrame":  0.001,
+                                                               "calls":  1200,
+                                                               "msPerCall":  0.002
+                                                           },
+                                          "raiseContacts":  {
+                                                                "msPerFrame":  0,
+                                                                "calls":  948,
+                                                                "msPerCall":  0
+                                                            },
+                                          "routeMaintain":  {
+                                                                "msPerFrame":  0.006,
+                                                                "calls":  2233,
+                                                                "msPerCall":  0.006
+                                                            },
+                                          "scheduledScan":  {
+                                                                "msPerFrame":  0.002,
+                                                                "calls":  435,
+                                                                "msPerCall":  0.012
+                                                            },
+                                          "tickContacts":  {
+                                                               "msPerFrame":  0,
+                                                               "calls":  948,
+                                                               "msPerCall":  0
+                                                           },
+                                          "visionLateDetail":  {
+                                                                   "msPerFrame":  0.1,
+                                                                   "calls":  2183,
+                                                                   "msPerCall":  0.1
+                                                               },
+                                          "visionOccluderTrack":  {
+                                                                      "msPerFrame":  0.06,
+                                                                      "calls":  2183,
+                                                                      "msPerCall":  0.06
+                                                                  },
+                                          "visionScheduleDecision":  {
+                                                                         "msPerFrame":  0.095,
+                                                                         "calls":  52392,
+                                                                         "msPerCall":  0.004
+                                                                     },
+                                          "visionScopeScanTick":  {
+                                                                      "msPerFrame":  0.004,
+                                                                      "calls":  52392,
+                                                                      "msPerCall":  0
+                                                                  },
+                                          "visionSmoothForward":  {
+                                                                      "msPerFrame":  0,
+                                                                      "calls":  701,
+                                                                      "msPerCall":  0.001
+                                                                  },
+                                          "visionUpdate":  {
+                                                               "msPerFrame":  0.401,
+                                                               "calls":  2183,
+                                                               "msPerCall":  0.401
+                                                           },
+                                          "weaponAim":  {
+                                                            "msPerFrame":  0.011,
+                                                            "calls":  104784,
+                                                            "msPerCall":  0
+                                                        }
+                                      },
+                       "allocBuckets":  {
+
+                                        },
+                       "work":  {
+                                    "AnimEarlyOuts":  {
+                                                          "total":  51415,
+                                                          "perFrame":  23.552,
+                                                          "perSec":  5141.5
+                                                      },
+                                    "AnimEvaluations":  {
+                                                            "total":  52392,
+                                                            "perFrame":  24,
+                                                            "perSec":  5239.2
+                                                        },
+                                    "DetectionSchedulerExecuted":  {
+                                                                       "total":  948,
+                                                                       "perFrame":  0.434,
+                                                                       "perSec":  94.8
+                                                                   },
+                                    "DetectionSchedulerTicks":  {
+                                                                    "total":  2183,
+                                                                    "perFrame":  1,
+                                                                    "perSec":  218.3
+                                                                },
+                                    "DetectionTicks":  {
+                                                           "total":  948,
+                                                           "perFrame":  0.434,
+                                                           "perSec":  94.8
+                                                       },
+                                    "IkByLodFar":  {
+                                                       "total":  52392,
+                                                       "perFrame":  24,
+                                                       "perSec":  5239.2
+                                                   },
+                                    "IkEvaluations":  {
+                                                          "total":  52392,
+                                                          "perFrame":  24,
+                                                          "perSec":  5239.2
+                                                      },
+                                    "IkLateUpdates":  {
+                                                          "total":  52392,
+                                                          "perFrame":  24,
+                                                          "perSec":  5239.2
+                                                      },
+                                    "NavAgentSnapshots":  {
+                                                              "total":  52490,
+                                                              "perFrame":  24.045,
+                                                              "perSec":  5249
+                                                          },
+                                    "NavAnimatorEarlySkips":  {
+                                                                  "total":  2712,
+                                                                  "perFrame":  1.242,
+                                                                  "perSec":  271.2
+                                                              },
+                                    "NavAnimatorPushes":  {
+                                                              "total":  16168,
+                                                              "perFrame":  7.406,
+                                                              "perSec":  1616.8
+                                                          },
+                                    "NavAnimatorPushEvaluations":  {
+                                                                       "total":  49680,
+                                                                       "perFrame":  22.758,
+                                                                       "perSec":  4968
+                                                                   },
+                                    "NavAnimatorPushForced":  {
+                                                                  "total":  50,
+                                                                  "perFrame":  0.023,
+                                                                  "perSec":  5
+                                                              },
+                                    "NavAnimatorPushSkips":  {
+                                                                 "total":  33512,
+                                                                 "perFrame":  15.351,
+                                                                 "perSec":  3351.2
+                                                             },
+                                    "NavClickToMoveEarlyReturns":  {
+                                                                       "total":  52392,
+                                                                       "perFrame":  24,
+                                                                       "perSec":  5239.2
+                                                                   },
+                                    "NavDriverUpdates":  {
+                                                             "total":  52392,
+                                                             "perFrame":  24,
+                                                             "perSec":  5239.2
+                                                         },
+                                    "NavEarlyArrival":  {
+                                                            "total":  2,
+                                                            "perFrame":  0.001,
+                                                            "perSec":  0.2
+                                                        },
+                                    "NavResetPath":  {
+                                                         "total":  48,
+                                                         "perFrame":  0.022,
+                                                         "perSec":  4.8
+                                                     },
+                                    "NavSetDestination":  {
+                                                              "total":  48,
+                                                              "perFrame":  0.022,
+                                                              "perSec":  4.8
+                                                          },
+                                    "PresentationCoalesced":  {
+                                                                  "total":  32,
+                                                                  "perFrame":  0.015,
+                                                                  "perSec":  3.2
+                                                              },
+                                    "PresentationDirtyEvents":  {
+                                                                    "total":  64,
+                                                                    "perFrame":  0.029,
+                                                                    "perSec":  6.4
+                                                                },
+                                    "PresentationSchedulerExecuted":  {
+                                                                          "total":  52392,
+                                                                          "perFrame":  24,
+                                                                          "perSec":  5239.2
+                                                                      },
+                                    "PresentationSchedulerTicks":  {
+                                                                       "total":  2183,
+                                                                       "perFrame":  1,
+                                                                       "perSec":  218.3
+                                                                   },
+                                    "RtsPresentationUpdates":  {
+                                                                   "total":  2183,
+                                                                   "perFrame":  1,
+                                                                   "perSec":  218.3
+                                                               },
+                                    "RtsRouteEvaluations":  {
+                                                                "total":  1200,
+                                                                "perFrame":  0.55,
+                                                                "perSec":  120
+                                                            },
+                                    "RtsSchedulerExecuted":  {
+                                                                 "total":  1200,
+                                                                 "perFrame":  0.55,
+                                                                 "perSec":  120
+                                                             },
+                                    "RtsSchedulerPresentationExecuted":  {
+                                                                             "total":  2183,
+                                                                             "perFrame":  1,
+                                                                             "perSec":  218.3
+                                                                         },
+                                    "RtsSchedulerRegistered":  {
+                                                                   "total":  24,
+                                                                   "perFrame":  0.011,
+                                                                   "perSec":  2.4
+                                                               },
+                                    "RtsSchedulerTicks":  {
+                                                              "total":  50,
+                                                              "perFrame":  0.023,
+                                                              "perSec":  5
+                                                          },
+                                    "RtsWaypointTicks":  {
+                                                             "total":  1200,
+                                                             "perFrame":  0.55,
+                                                             "perSec":  120
+                                                         },
+                                    "UnitLodEvaluations":  {
+                                                               "total":  1200,
+                                                               "perFrame":  0.55,
+                                                               "perSec":  120
+                                                           },
+                                    "VisionImmediateScans":  {
+                                                                 "total":  32,
+                                                                 "perFrame":  0.015,
+                                                                 "perSec":  3.2
+                                                             },
+                                    "VisionScans":  {
+                                                        "total":  358,
+                                                        "perFrame":  0.164,
+                                                        "perSec":  35.8
+                                                    },
+                                    "VisionScansCritical":  {
+                                                                "total":  32,
+                                                                "perFrame":  0.015,
+                                                                "perSec":  3.2
+                                                            },
+                                    "VisionScansDetail":  {
+                                                              "total":  32,
+                                                              "perFrame":  0.015,
+                                                              "perSec":  3.2
+                                                          },
+                                    "VisionScansFar":  {
+                                                           "total":  326,
+                                                           "perFrame":  0.149,
+                                                           "perSec":  32.6
+                                                       },
+                                    "VisionScansRangeFov":  {
+                                                                "total":  326,
+                                                                "perFrame":  0.149,
+                                                                "perSec":  32.6
+                                                            },
+                                    "VisionSchedulerEmergency":  {
+                                                                     "total":  32,
+                                                                     "perFrame":  0.015,
+                                                                     "perSec":  3.2
+                                                                 },
+                                    "VisionSmoothForwardCalls":  {
+                                                                     "total":  701,
+                                                                     "perFrame":  0.321,
+                                                                     "perSec":  70.1
+                                                                 },
+                                    "VisionWakeEvents":  {
+                                                             "total":  343,
+                                                             "perFrame":  0.157,
+                                                             "perSec":  34.3
+                                                         }
+                                }
+                   }
+               ],
+    "runs":  [
+                 {
+                     "runId":  "Idle_n24_cpu_r1",
+                     "scenario":  "Idle",
+                     "units":  24,
+                     "pass":  "cpu",
+                     "repeat":  1,
+                     "json":  "TestResults/perf-audit/20261222-224529/Smoke/runs/Idle_n24_cpu_r1.json",
+                     "log":  "TestResults/perf-audit/20261222-224529/Smoke/runs/Idle_n24_cpu_r1.log",
+                     "frameP50":  4.094,
+                     "frameP95":  4.97,
+                     "gcDeltaPerFrame":  -91.361,
+                     "shotsFired":  0,
+                     "armedUnitsBefore":  24,
+                     "armedUnitsAfter":  24
+                 },
+                 {
+                     "runId":  "Move_n24_cpu_r1",
+                     "scenario":  "Move",
+                     "units":  24,
+                     "pass":  "cpu",
+                     "repeat":  1,
+                     "json":  "TestResults/perf-audit/20261222-224529/Smoke/runs/Move_n24_cpu_r1.json",
+                     "log":  "TestResults/perf-audit/20261222-224529/Smoke/runs/Move_n24_cpu_r1.log",
+                     "frameP50":  4.546,
+                     "frameP95":  5.424,
+                     "gcDeltaPerFrame":  -234.54,
+                     "shotsFired":  0,
+                     "armedUnitsBefore":  24,
+                     "armedUnitsAfter":  24
+                 },
+                 {
+                     "runId":  "Combat_n24_cpu_r1",
+                     "scenario":  "Combat",
+                     "units":  24,
+                     "pass":  "cpu",
+                     "repeat":  1,
+                     "json":  "TestResults/perf-audit/20261222-224529/Smoke/runs/Combat_n24_cpu_r1.json",
+                     "log":  "TestResults/perf-audit/20261222-224529/Smoke/runs/Combat_n24_cpu_r1.log",
+                     "frameP50":  6.12,
+                     "frameP95":  7.623,
+                     "gcDeltaPerFrame":  -136.956,
+                     "shotsFired":  478,
+                     "armedUnitsBefore":  24,
+                     "armedUnitsAfter":  24
+                 },
+                 {
+                     "runId":  "AiCombat_n24_cpu_r1",
+                     "scenario":  "AiCombat",
+                     "units":  24,
+                     "pass":  "cpu",
+                     "repeat":  1,
+                     "json":  "TestResults/perf-audit/20261222-224529/Smoke/runs/AiCombat_n24_cpu_r1.json",
+                     "log":  "TestResults/perf-audit/20261222-224529/Smoke/runs/AiCombat_n24_cpu_r1.log",
+                     "frameP50":  8.542,
+                     "frameP95":  11.738,
+                     "gcDeltaPerFrame":  -96.539,
+                     "shotsFired":  866,
+                     "armedUnitsBefore":  24,
+                     "armedUnitsAfter":  24
+                 }
+             ]
+}
