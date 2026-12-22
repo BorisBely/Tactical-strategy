@@ -837,6 +837,15 @@ function Test-RunJson {
     if ([int]$Json.armedUnitsBefore -ne [int]$Json.unitsSpawned) {
         $errors.Add("armedUnitsBefore=$($Json.armedUnitsBefore), unitsSpawned=$($Json.unitsSpawned)") | Out-Null
     }
+    if ([int]$Json.aliveUnitsBefore -ne [int]$Json.unitsSpawned) {
+        $errors.Add("aliveUnitsBefore=$($Json.aliveUnitsBefore), unitsSpawned=$($Json.unitsSpawned)") | Out-Null
+    }
+    if ([int]$Json.aliveUnitsAfter -ne [int]$Json.unitsSpawned) {
+        $errors.Add("aliveUnitsAfter=$($Json.aliveUnitsAfter), unitsSpawned=$($Json.unitsSpawned)") | Out-Null
+    }
+    if ($ScenarioName -eq "AiCombat" -and [int]$Json.invulnerableUnitsBefore -ne [int]$Json.unitsSpawned) {
+        $errors.Add("invulnerableUnitsBefore=$($Json.invulnerableUnitsBefore), unitsSpawned=$($Json.unitsSpawned)") | Out-Null
+    }
     if ([int]$Json.shotsFired -lt 0) { $errors.Add("shotsFired=$($Json.shotsFired)") | Out-Null }
     if ($ScenarioName -eq "Combat" -or $ScenarioName -eq "AiCombat") {
         if ([int]$Json.shotsFired -le 0) { $errors.Add("shotsFired=$($Json.shotsFired) for $ScenarioName") | Out-Null }

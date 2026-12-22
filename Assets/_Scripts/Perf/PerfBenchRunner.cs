@@ -78,6 +78,10 @@ public sealed class PerfBenchRunner : MonoBehaviour
 	private bool m_LoadoutHasWeapon;
 	private int m_ArmedUnitsBefore;
 	private int m_ArmedUnitsAfter;
+	private int m_AliveUnitsBefore;
+	private int m_AliveUnitsAfter;
+	private int m_InvulnerableUnitsBefore;
+	private int m_InvulnerableUnitsAfter;
 
 	private RunConfig m_Config;
 	private FrameMetrics m_Metrics;
@@ -323,9 +327,10 @@ public sealed class PerfBenchRunner : MonoBehaviour
 				{
 					UnitWeaponRuntime weaponRuntime = unit.GetComponentInChildren<UnitWeaponRuntime>(true);
 					weaponRuntime?.SetSelectedFireMode(WeaponFireMode.FullAuto);
-					// Harness seam: measure sustained fire, not visual barrel convergence.
+					// Harness seam: measure sustained fire, not visual barrel convergence or weapon ready pose.
 					fire.RequireBarrelAlignedToFire = false;
 					fire.RequireVisibleTarget = false;
+					fire.RequireReady = false;
 					selector.SetSelectedTargetForDiagnostics(target, target.position + Vector3.up * 1.2f);
 					m_Shooters.Add(new ShooterPair
 					{
@@ -374,6 +379,9 @@ public sealed class PerfBenchRunner : MonoBehaviour
 			UnitAIController ai = unit.GetComponentInChildren<UnitAIController>(true);
 			if (ai == null)
 				continue;
+			// Measurement-only: keep the autonomous firefight alive for the whole
+			// measurement window (no deaths) while perception/AI/fire stay real.
+			MakeUnitInvulnerable(unit);
 			// Бенчмарк намеренно нагружает полный автономный AI обеими сторонами.
 			ai.ConfigureControlMode(UnitAIControlMode.Enemy);
 			ai.enabled = true;
@@ -509,6 +517,10 @@ public sealed class PerfBenchRunner : MonoBehaviour
 
 	private static void MakeTargetInvulnerable(GameObject _target)
 	{
+		DamageableTarget[] damageables = _target.GetComponentsInChildren<DamageableTarget>(true);
+		for (int i = 0; i < damageables.Length; i++)
+			damageables[i].SetInvulnerable(true);
+
 		InjuryResolver[] resolvers = _target.GetComponentsInChildren<InjuryResolver>(true);
 		for (int i = 0; i < resolvers.Length; i++)
 			resolvers[i].enabled = false;
@@ -516,6 +528,13 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		DetectionProcessor[] processors = _target.GetComponentsInChildren<DetectionProcessor>(true);
 		for (int i = 0; i < processors.Length; i++)
 			processors[i].enabled = false;
+	}
+
+	private static void MakeUnitInvulnerable(GameObject _unit)
+	{
+		DamageableTarget[] damageables = _unit.GetComponentsInChildren<DamageableTarget>(true);
+		for (int i = 0; i < damageables.Length; i++)
+			damageables[i].SetInvulnerable(true);
 	}
 
 	private void FrameCamera()
@@ -541,6 +560,8 @@ public sealed class PerfBenchRunner : MonoBehaviour
 
 		m_Metrics = new FrameMetrics();
 		m_ArmedUnitsBefore = CountArmedUnits();
+		m_AliveUnitsBefore = CountAliveUnits();
+		m_InvulnerableUnitsBefore = CountInvulnerableUnits();
 		Array.Clear(m_ShotAttemptCounts, 0, m_ShotAttemptCounts.Length);
 		m_ShotsBefore = SumShots();
 		m_GcBefore = GC.GetTotalMemory(false);
@@ -573,6 +594,8 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		m_ShotsAfter = SumShots();
 		m_ActiveShootersAfter = CountActiveShooters();
 		m_ArmedUnitsAfter = CountArmedUnits();
+		m_AliveUnitsAfter = CountAliveUnits();
+		m_InvulnerableUnitsAfter = CountInvulnerableUnits();
 		m_GcAfter = GC.GetTotalMemory(false);
 		m_MemAfter = Profiler.GetTotalAllocatedMemoryLong();
 		CollectRendererStats(
@@ -689,6 +712,44 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		return active;
 	}
 
+	private int CountAliveUnits()
+	{
+		int alive = 0;
+		for (int i = 0; i < m_Spawned.Count; i++)
+		{
+			GameObject unit = m_Spawned[i];
+			if (unit == null)
+				continue;
+			UnitHealth health = unit.GetComponentInChildren<UnitHealth>(true);
+			if (health != null && !health.IsDead)
+				alive++;
+		}
+
+		return alive;
+	}
+
+	private int CountInvulnerableUnits()
+	{
+		int invulnerable = 0;
+		for (int i = 0; i < m_Spawned.Count; i++)
+		{
+			GameObject unit = m_Spawned[i];
+			if (unit == null)
+				continue;
+			DamageableTarget[] targets = unit.GetComponentsInChildren<DamageableTarget>(true);
+			for (int t = 0; t < targets.Length; t++)
+			{
+				if (targets[t] != null && targets[t].IsInvulnerable)
+				{
+					invulnerable++;
+					break;
+				}
+			}
+		}
+
+		return invulnerable;
+	}
+
 	private int CountArmedUnits()
 	{
 		int armed = 0;
@@ -764,6 +825,10 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		AppendNumber("loadoutHasWeapon", m_LoadoutHasWeapon ? 1 : 0);
 		AppendNumber("armedUnitsBefore", m_ArmedUnitsBefore);
 		AppendNumber("armedUnitsAfter", m_ArmedUnitsAfter);
+		AppendNumber("aliveUnitsBefore", m_AliveUnitsBefore);
+		AppendNumber("aliveUnitsAfter", m_AliveUnitsAfter);
+		AppendNumber("invulnerableUnitsBefore", m_InvulnerableUnitsBefore);
+		AppendNumber("invulnerableUnitsAfter", m_InvulnerableUnitsAfter);
 		AppendNumber("shotsBefore", m_ShotsBefore);
 		AppendNumber("shotsAfter", m_ShotsAfter);
 		AppendNumber("shotsFired", m_ShotsAfter - m_ShotsBefore);
