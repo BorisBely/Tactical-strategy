@@ -9,7 +9,7 @@ using UnityEngine;
 public static class PerfBenchBuild
 {
 	private const string c_ScenePath = "Assets/Scenes/Tests/TestArena.unity";
-	private const string c_OutputDirectory = "Builds/PerfBench";
+	private const string c_OutputDirectory = "TestResults/perf-audit/build";
 	private const string c_OutputExecutable = "PerfBench.exe";
 
 	[MenuItem("Tools/Perf Bench/Build Windows Player")]

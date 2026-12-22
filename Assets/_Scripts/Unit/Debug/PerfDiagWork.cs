@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Reflection;
 using System.Text;
 using UnityEngine;
 
@@ -356,6 +358,32 @@ public static class PerfDiagWork
 		UnitLodByLowFar = 0;
 		UnitLodOverrides = 0;
 		UnitLodThrashSuppressed = 0;
+	}
+
+	public static void AppendJson(StringBuilder _sb, int _frames, float _windowSec)
+	{
+		if (_sb == null)
+			return;
+		float frames = _frames > 0 ? _frames : 1f;
+		float sec = _windowSec > 0.001f ? _windowSec : 1f;
+		FieldInfo[] fields = typeof(PerfDiagWork).GetFields(BindingFlags.Public | BindingFlags.Static);
+		_sb.Append("{");
+		bool first = true;
+		for (int i = 0; i < fields.Length; i++)
+		{
+			FieldInfo field = fields[i];
+			if (field.FieldType != typeof(int) || field.IsLiteral || field.IsInitOnly)
+				continue;
+			int value = (int)field.GetValue(null);
+			if (!first)
+				_sb.Append(",");
+			first = false;
+			_sb.Append("\"").Append(field.Name).Append("\":{\"total\":").Append(value);
+			_sb.Append(",\"perFrame\":").Append((value / frames).ToString("F3", CultureInfo.InvariantCulture));
+			_sb.Append(",\"perSec\":").Append((value / sec).ToString("F3", CultureInfo.InvariantCulture));
+			_sb.Append("}");
+		}
+		_sb.Append("}");
 	}
 
 	public static void AppendRates(StringBuilder _sb, float _windowSec)

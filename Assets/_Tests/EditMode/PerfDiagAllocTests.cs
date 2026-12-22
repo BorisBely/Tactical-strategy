@@ -84,5 +84,21 @@ public sealed class PerfDiagAllocTests
 
 		System.GC.KeepAlive(payload);
 		Assert.That(PerfDiagAlloc.GetBytes(k_Bucket), Is.EqualTo(0L));
+		Assert.That(PerfDiagAlloc.GetCalls(k_Bucket), Is.EqualTo(0));
+	}
+
+	[Test]
+	public void Calls_CountBeginScopesPerBucket()
+	{
+		PerformanceIsolation.AllocSampler = true;
+		PerfDiagAlloc.Reset();
+
+		PerfDiagAlloc.Begin(k_Bucket);
+		PerfDiagAlloc.End();
+		PerfDiagAlloc.Begin(PerfDiagBucket.NavFacingApply);
+		PerfDiagAlloc.End();
+
+		Assert.That(PerfDiagAlloc.GetCalls(k_Bucket), Is.EqualTo(1));
+		Assert.That(PerfDiagAlloc.GetCalls(PerfDiagBucket.NavFacingApply), Is.EqualTo(1));
 	}
 }

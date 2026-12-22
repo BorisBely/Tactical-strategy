@@ -54,7 +54,10 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		public float WarmupSeconds = 3f;
 		public float MeasureSeconds = 20f;
 		public string OutputPath;
-		public bool Samplers;
+		public bool CpuSampler;
+		public bool AllocSampler;
+		public string Commit;
+		public string BuildId;
 	}
 
 	private sealed class FrameMetrics
@@ -71,8 +74,10 @@ public sealed class PerfBenchRunner : MonoBehaviour
 	private readonly List<GameObject> m_Spawned = new List<GameObject>(128);
 	private readonly List<ShooterPair> m_Shooters = new List<ShooterPair>(64);
 	private readonly List<GameObject> m_Targets = new List<GameObject>(64);
-	private readonly StringBuilder m_Json = new StringBuilder(8192);
-	private readonly StringBuilder m_PerfDiag = new StringBuilder(4096);
+	private readonly StringBuilder m_Json = new StringBuilder(16384);
+	private bool m_LoadoutHasWeapon;
+	private int m_ArmedUnitsBefore;
+	private int m_ArmedUnitsAfter;
 
 	private RunConfig m_Config;
 	private FrameMetrics m_Metrics;
@@ -126,8 +131,8 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		PerformanceIsolation.DisableActionLog = true;
 		PerformanceIsolation.DisableDebugDraw = true;
 		PerformanceIsolation.DisableRuntimeImgui = true;
-		PerformanceIsolation.CpuSampler = m_Config.Samplers;
-		PerformanceIsolation.AllocSampler = m_Config.Samplers;
+		PerformanceIsolation.CpuSampler = m_Config.CpuSampler;
+		PerformanceIsolation.AllocSampler = m_Config.AllocSampler;
 
 		yield return null;
 		yield return null;
@@ -199,7 +204,13 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		if (string.IsNullOrEmpty(config.OutputPath))
 			config.OutputPath = Path.Combine(Directory.GetCurrentDirectory(), "perf_bench_result.json");
 		config.OutputPath = config.OutputPath.Trim('"');
-		config.Samplers = GetIntArg("-perfBenchSamplers", 0) != 0;
+		int legacySamplers = GetIntArg("-perfBenchSamplers", 0);
+		config.CpuSampler = GetIntArg("-perfBenchCpuSampler", legacySamplers) != 0;
+		config.AllocSampler = GetIntArg("-perfBenchAllocSampler", legacySamplers) != 0;
+		string commit = GetArgValue("-perfBenchCommit");
+		config.Commit = commit != null ? commit.Trim().Trim('"') : string.Empty;
+		string buildId = GetArgValue("-perfBenchBuildId");
+		config.BuildId = buildId != null ? buildId.Trim().Trim('"') : string.Empty;
 		return config;
 	}
 
@@ -213,7 +224,8 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		}
 
 		UnitSpawnLoadout loadout = BuildStarterLoadout(template);
-		if (loadout.MainHandWeapon == null)
+		m_LoadoutHasWeapon = loadout.MainHandWeapon != null;
+		if (!m_LoadoutHasWeapon)
 			Debug.LogWarning("[PerfBench] template starter loadout has no weapon; units will be unarmed");
 
 		bool aiCombat = m_Config.Mode == BenchMode.AiCombat;
@@ -522,13 +534,13 @@ public sealed class PerfBenchRunner : MonoBehaviour
 	private void BeginMeasurement()
 	{
 		PerfDiagWork.Reset();
-		if (m_Config.Samplers)
-		{
+		if (m_Config.CpuSampler)
 			PerfDiagCpu.Reset();
+		if (m_Config.AllocSampler)
 			PerfDiagAlloc.Reset();
-		}
 
 		m_Metrics = new FrameMetrics();
+		m_ArmedUnitsBefore = CountArmedUnits();
 		Array.Clear(m_ShotAttemptCounts, 0, m_ShotAttemptCounts.Length);
 		m_ShotsBefore = SumShots();
 		m_GcBefore = GC.GetTotalMemory(false);
@@ -560,6 +572,7 @@ public sealed class PerfBenchRunner : MonoBehaviour
 	{
 		m_ShotsAfter = SumShots();
 		m_ActiveShootersAfter = CountActiveShooters();
+		m_ArmedUnitsAfter = CountArmedUnits();
 		m_GcAfter = GC.GetTotalMemory(false);
 		m_MemAfter = Profiler.GetTotalAllocatedMemoryLong();
 		CollectRendererStats(
@@ -567,12 +580,6 @@ public sealed class PerfBenchRunner : MonoBehaviour
 			out m_ActiveMaterialsAfter,
 			out m_ActiveVerticesAfter,
 			out m_ShadowCastersAfter);
-		PerfDiagWork.AppendRates(m_PerfDiag, m_Config.MeasureSeconds);
-		if (m_Config.Samplers)
-		{
-			PerfDiagCpu.Append(m_PerfDiag, m_Metrics.FrameMs.Count, m_Config.MeasureSeconds);
-			PerfDiagAlloc.Append(m_PerfDiag, m_Metrics.FrameMs.Count, m_Config.MeasureSeconds);
-		}
 	}
 
 	private void SampleFrame()
@@ -682,6 +689,22 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		return active;
 	}
 
+	private int CountArmedUnits()
+	{
+		int armed = 0;
+		for (int i = 0; i < m_Spawned.Count; i++)
+		{
+			GameObject unit = m_Spawned[i];
+			if (unit == null)
+				continue;
+			UnitEquipment equipment = unit.GetComponentInChildren<UnitEquipment>(true);
+			if (equipment != null && equipment.EquippedDefinition != null)
+				armed++;
+		}
+
+		return armed;
+	}
+
 	private static void CollectRendererStats(
 		out int _skinnedRenderers,
 		out int _materials,
@@ -723,12 +746,24 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		AppendString("deviceName", SystemInfo.graphicsDeviceName);
 		AppendString("deviceType", SystemInfo.graphicsDeviceType.ToString());
 		AppendString("processor", SystemInfo.processorType);
+		AppendNumber("processorCount", SystemInfo.processorCount);
+		AppendNumber("systemMemoryMB", SystemInfo.systemMemorySize);
+		AppendNumber("graphicsMemoryMB", SystemInfo.graphicsMemorySize);
+		AppendString("operatingSystem", SystemInfo.operatingSystem);
+		AppendString("applicationVersion", Application.version);
+		AppendString("buildGuid", Application.buildGUID);
+		AppendNumber("isEditor", Application.isEditor ? 1 : 0);
+		AppendString("commit", m_Config.Commit);
+		AppendString("buildId", m_Config.BuildId);
 		AppendString("scene", SceneManager.GetActiveScene().path);
 		AppendString("mode", m_Config.Mode.ToString());
 		AppendNumber("unitsRequested", m_Config.Units);
 		AppendNumber("unitsSpawned", m_Spawned.Count);
 		AppendNumber("shooters", m_Shooters.Count);
 		AppendNumber("targets", m_Targets.Count);
+		AppendNumber("loadoutHasWeapon", m_LoadoutHasWeapon ? 1 : 0);
+		AppendNumber("armedUnitsBefore", m_ArmedUnitsBefore);
+		AppendNumber("armedUnitsAfter", m_ArmedUnitsAfter);
 		AppendNumber("shotsBefore", m_ShotsBefore);
 		AppendNumber("shotsAfter", m_ShotsAfter);
 		AppendNumber("shotsFired", m_ShotsAfter - m_ShotsBefore);
@@ -737,7 +772,9 @@ public sealed class PerfBenchRunner : MonoBehaviour
 			AppendNumber("attempt_" + (WeaponShotAttemptResult)i, m_ShotAttemptCounts[i]);
 		AppendNumber("warmupSec", m_Config.WarmupSeconds);
 		AppendNumber("measureSec", m_Config.MeasureSeconds);
-		AppendNumber("samplers", m_Config.Samplers ? 1 : 0);
+		AppendNumber("samplers", (m_Config.CpuSampler || m_Config.AllocSampler) ? 1 : 0);
+		AppendNumber("cpuSampler", m_Config.CpuSampler ? 1 : 0);
+		AppendNumber("allocSampler", m_Config.AllocSampler ? 1 : 0);
 		AppendNumber("screenWidth", Screen.width);
 		AppendNumber("screenHeight", Screen.height);
 		int qualityLevel = QualitySettings.GetQualityLevel();
@@ -773,8 +810,9 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		AppendNumber("activeShadowCastersBefore", m_ShadowCastersBefore);
 		AppendNumber("activeShadowCastersAfter", m_ShadowCastersAfter);
 
-		string perfDiag = JsonEscape(m_PerfDiag.ToString());
-		m_Json.Append("  \"perfDiag\": \"").Append(perfDiag).Append("\"\n");
+		AppendBucketObjects();
+		AppendWorkObject();
+		m_Json.Append("  \"schemaVersion\": 2\n");
 		m_Json.Append("}\n");
 
 		try
@@ -788,6 +826,70 @@ public sealed class PerfBenchRunner : MonoBehaviour
 		{
 			Debug.LogError("[PerfBench] failed to write " + m_Config.OutputPath + ": " + exception);
 		}
+	}
+
+	private void AppendBucketObjects()
+	{
+		int frames = m_Metrics.FrameMs.Count > 0 ? m_Metrics.FrameMs.Count : 1;
+		m_Json.Append("  \"cpuBuckets\": {");
+		if (m_Config.CpuSampler)
+		{
+			bool first = true;
+			for (int i = 0; i < PerfDiagBucket.Count; i++)
+			{
+				int calls = PerfDiagCpu.GetCalls(i);
+				double ms = PerfDiagCpu.GetMs(i);
+				if (calls <= 0 && ms <= 0d)
+					continue;
+				if (!first)
+					m_Json.Append(",");
+				first = false;
+				m_Json.Append("\"").Append(PerfDiagBucket.Names[i]).Append("\":{");
+				m_Json.Append("\"calls\":").Append(calls);
+				m_Json.Append(",\"msTotal\":").Append(FormatDouble(ms));
+				m_Json.Append(",\"msPerFrame\":").Append(FormatDouble(ms / frames));
+				m_Json.Append(",\"msPerCall\":").Append(FormatDouble(calls > 0 ? ms / calls : 0d));
+				m_Json.Append("}");
+			}
+		}
+		m_Json.Append("},\n");
+
+		m_Json.Append("  \"allocBuckets\": {");
+		if (m_Config.AllocSampler)
+		{
+			bool first = true;
+			for (int i = 0; i < PerfDiagBucket.Count; i++)
+			{
+				int calls = PerfDiagAlloc.GetCalls(i);
+				long bytes = PerfDiagAlloc.GetBytes(i);
+				int events = PerfDiagAlloc.GetEvents(i);
+				if (calls <= 0 && bytes <= 0 && events <= 0)
+					continue;
+				if (!first)
+					m_Json.Append(",");
+				first = false;
+				m_Json.Append("\"").Append(PerfDiagBucket.Names[i]).Append("\":{");
+				m_Json.Append("\"calls\":").Append(calls);
+				m_Json.Append(",\"bytesTotal\":").Append(bytes);
+				m_Json.Append(",\"bytesPerFrame\":").Append(FormatDouble((double)bytes / frames));
+				m_Json.Append(",\"events\":").Append(events);
+				m_Json.Append(",\"eventsPerFrame\":").Append(FormatDouble((double)events / frames));
+				m_Json.Append("}");
+			}
+		}
+		m_Json.Append("},\n");
+	}
+
+	private void AppendWorkObject()
+	{
+		m_Json.Append("  \"work\": ");
+		PerfDiagWork.AppendJson(m_Json, m_Metrics.FrameMs.Count, m_Config.MeasureSeconds);
+		m_Json.Append(",\n");
+	}
+
+	private static string FormatDouble(double _value)
+	{
+		return _value.ToString("F3", CultureInfo.InvariantCulture);
 	}
 
 	private void AppendStats(string _name, List<float> _values)

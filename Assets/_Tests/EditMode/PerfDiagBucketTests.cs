@@ -74,6 +74,28 @@ public sealed class PerfDiagBucketTests
 	}
 
 	[Test]
+	public void WorkJson_ExportsIntCountersOnly()
+	{
+		try
+		{
+			PerfDiagWork.Reset();
+			PerfDiagWork.AiTicks = 20;
+			PerfDiagWork.VisionScans = 5;
+
+			var sb = new System.Text.StringBuilder();
+			PerfDiagWork.AppendJson(sb, 10, 2f);
+			string json = sb.ToString();
+
+			Assert.That(json, Does.Contain("\"AiTicks\":{\"total\":20,\"perFrame\":2.000,\"perSec\":10.000}"));
+			Assert.That(json, Does.Contain("\"VisionScans\":{\"total\":5,\"perFrame\":0.500,\"perSec\":2.500}"));
+		}
+		finally
+		{
+			PerfDiagWork.Reset();
+		}
+	}
+
+	[Test]
 	public void BeginEnd_WithSamplerOff_AreNoOps()
 	{
 		bool sampler = PerformanceIsolation.CpuSampler;

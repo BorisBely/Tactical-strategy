@@ -157,6 +157,11 @@ public static class PerfDiagAlloc
 	{
 		return _bucket >= 0 && _bucket < BucketCount ? s_Events[_bucket] : 0;
 	}
+
+	public static int GetCalls(int _bucket)
+	{
+		return _bucket >= 0 && _bucket < BucketCount ? s_Calls[_bucket] : 0;
+	}
 	#endregion
 
 	#region Private Methods
