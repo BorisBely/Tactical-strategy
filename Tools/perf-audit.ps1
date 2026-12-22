@@ -749,13 +749,25 @@ function Get-RunSpecs {
         }
         "Full" {
             $sc = if ($scenariosOverride) { $scenariosOverride } else { $core }
-            $un = if ($unitsOverride) { $unitsOverride } else { @(1, 24, 48, 100, 144) }
+            $un = if ($unitsOverride) { $unitsOverride } else { $null }
             $r = if ($repeats -gt 0) { $repeats } else { 3 }
             $w = if ($warmup -ge 0) { $warmup } else { 5 }
             $m = if ($measure -ge 0) { $measure } else { 20 }
             $fullFrame = @("FullFrameCombat")
-            $specs.Add((New-RunSpec -Scenarios $sc -UnitCounts $un -RepeatCount $r -Warmup $w -Measure $m -Cpu $true -Alloc $false)) | Out-Null
-            $specs.Add((New-RunSpec -Scenarios $fullFrame -UnitCounts @(100, 144) -RepeatCount $r -Warmup $w -Measure $m -Cpu $true -Alloc $false)) | Out-Null
+            if ($null -ne $un) {
+                $specs.Add((New-RunSpec -Scenarios $sc -UnitCounts $un -RepeatCount $r -Warmup $w -Measure $m -Cpu $true -Alloc $false)) | Out-Null
+            }
+            else {
+                $nonCombat = @($sc | Where-Object { $_ -eq "Idle" -or $_ -eq "Move" })
+                $combatScenarios = @($sc | Where-Object { $_ -eq "Combat" -or $_ -eq "AiCombat" })
+                if ($nonCombat.Count -gt 0) {
+                    $specs.Add((New-RunSpec -Scenarios $nonCombat -UnitCounts @(1, 24, 48, 100, 144) -RepeatCount $r -Warmup $w -Measure $m -Cpu $true -Alloc $false)) | Out-Null
+                }
+                if ($combatScenarios.Count -gt 0) {
+                    $specs.Add((New-RunSpec -Scenarios $combatScenarios -UnitCounts @(2, 24, 48, 100, 144) -RepeatCount $r -Warmup $w -Measure $m -Cpu $true -Alloc $false)) | Out-Null
+                }
+                $specs.Add((New-RunSpec -Scenarios $fullFrame -UnitCounts @(100, 144) -RepeatCount $r -Warmup $w -Measure $m -Cpu $true -Alloc $false)) | Out-Null
+            }
             $cleanScenarios = @($sc + $fullFrame | Select-Object -Unique)
             $specs.Add((New-RunSpec -Scenarios $cleanScenarios -UnitCounts @(100, 144) -RepeatCount $r -Warmup $w -Measure $m -Cpu $false -Alloc $false)) | Out-Null
         }
