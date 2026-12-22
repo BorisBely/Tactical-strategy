@@ -74,10 +74,11 @@ public static class CoverTestArenaBuilder
 		Material groundMat = EnsureMaterial("CoverArena_Ground", new Color(0.35f, 0.37f, 0.32f, 1f), false);
 		Material wallMat = EnsureMaterial("CoverArena_Wall", new Color(0.55f, 0.52f, 0.47f, 1f), false);
 		Material fenceMat = EnsureMaterial("CoverArena_Fence", new Color(0.45f, 0.32f, 0.2f, 1f), false);
+		Material glassMat = EnsureMaterial("CoverArena_Glass", new Color(0.55f, 0.8f, 0.95f, 0.35f), true);
 
 		GameObject arenaRoot = new GameObject("CoverTestArena");
 
-		BuildGeometry(arenaRoot.transform, groundMat, wallMat, fenceMat);
+		BuildGeometry(arenaRoot.transform, groundMat, wallMat, fenceMat, glassMat);
 		BuildSpawnMarkers(arenaRoot.transform);
 
 		GameObject systemsRoot = new GameObject("GameSystems");
@@ -132,7 +133,7 @@ public static class CoverTestArenaBuilder
 	#endregion
 
 	#region Geometry
-	private static void BuildGeometry(Transform _root, Material _groundMat, Material _wallMat, Material _fenceMat)
+	private static void BuildGeometry(Transform _root, Material _groundMat, Material _wallMat, Material _fenceMat, Material _glassMat)
 	{
 		GameObject geometry = new GameObject("CoverGeometry");
 		geometry.transform.SetParent(_root, false);
@@ -156,22 +157,20 @@ public static class CoverTestArenaBuilder
 			new Vector3(perimeterThickness, perimeterHeight, c_ArenaHalfZ * 2f), _wallMat, ArenaCoverPiece.Kind.Perimeter, perimeterHeight, c_ArenaHalfZ * 2f, perimeterThickness);
 
 		// Tall wall modules (door + window) on the enemy side.
-		CreateWallModule(geometry.transform, "Wall_Door", new Vector3(-10f, 0f, 10f), 0f, false, _wallMat);
-		CreateWallModule(geometry.transform, "Wall_Window", new Vector3(10f, 0f, 10f), 0f, true, _wallMat);
+		CreateWallModule(geometry.transform, "Wall_Door", new Vector3(-10f, 0f, 10f), 0f, false, _wallMat, _glassMat);
+		CreateWallModule(geometry.transform, "Wall_Window", new Vector3(10f, 0f, 10f), 0f, true, _wallMat, _glassMat);
 
 		// Standing fences: fully hide standing, support standing overhead fire.
-		// Class A practical minimum fences: hide standing, no fire over the top.
-		CreateFence(geometry.transform, "Fence_Full_W", new Vector3(-8f, 0f, 0f), 90f, ArenaCoverSpec.FullCoverFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Full_E", new Vector3(8f, 0f, 0f), 90f, ArenaCoverSpec.FullCoverFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Full_S", new Vector3(0f, 0f, -6f), 0f, ArenaCoverSpec.FullCoverFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Full_N", new Vector3(0f, 0f, 6f), 0f, ArenaCoverSpec.FullCoverFenceHeight, _fenceMat);
+		CreateFence(geometry.transform, "Fence_Standing_W", new Vector3(-8f, 0f, 0f), 90f, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
+		CreateFence(geometry.transform, "Fence_Standing_E", new Vector3(8f, 0f, 0f), 90f, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
+		CreateFence(geometry.transform, "Fence_Standing_S", new Vector3(0f, 0f, -6f), 0f, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
+		CreateFence(geometry.transform, "Fence_Standing_N", new Vector3(0f, 0f, 6f), 0f, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
 
 		// Low fences: crouch and standing can fire over them.
-		// Class B firing / crouch cover: hide crouch, standing Aiming and crouch Overhead fire over.
-		CreateFence(geometry.transform, "Fence_Crouch_SW", new Vector3(-6f, 0f, -10f), 0f, ArenaCoverSpec.CrouchCoverHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Crouch_SE", new Vector3(6f, 0f, -10f), 0f, ArenaCoverSpec.CrouchCoverHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Crouch_NW", new Vector3(-14f, 0f, 5f), 0f, ArenaCoverSpec.CrouchCoverHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Crouch_NE", new Vector3(14f, 0f, 5f), 0f, ArenaCoverSpec.CrouchCoverHeight, _fenceMat);
+		CreateFence(geometry.transform, "Fence_Low_SW", new Vector3(-6f, 0f, -10f), 0f, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateFence(geometry.transform, "Fence_Low_SE", new Vector3(6f, 0f, -10f), 0f, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateFence(geometry.transform, "Fence_Low_NW", new Vector3(-14f, 0f, 5f), 0f, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateFence(geometry.transform, "Fence_Low_NE", new Vector3(14f, 0f, 5f), 0f, ArenaCoverSpec.LowFenceHeight, _fenceMat);
 
 		// Tall corner pockets on both flanks.
 		CreateCorner(geometry.transform, "Corner_W", new Vector3(-16f, 0f, -3f), 0f, _wallMat);
@@ -181,7 +180,7 @@ public static class CoverTestArenaBuilder
 			throw new System.InvalidOperationException("[CoverTestArena] Failed to create ground primitives.");
 	}
 
-	private static void CreateWallModule(Transform _parent, string _name, Vector3 _position, float _yaw, bool _window, Material _wallMat)
+	private static void CreateWallModule(Transform _parent, string _name, Vector3 _position, float _yaw, bool _window, Material _wallMat, Material _glassMat)
 	{
 		GameObject root = new GameObject(_name);
 		root.transform.SetParent(_parent, false);
@@ -214,6 +213,9 @@ public static class CoverTestArenaBuilder
 			float lintelHeight = height - top;
 			CreateBox(root.transform, "Window_Lintel", new Vector3(0f, top + lintelHeight * 0.5f, 0f),
 				new Vector3(openingWidth, lintelHeight, thickness), _wallMat);
+			GameObject pane = CreateBox(root.transform, "Window_Pane", new Vector3(0f, (sill + top) * 0.5f, 0f),
+				new Vector3(openingWidth, top - sill, ArenaCoverSpec.WindowPaneThickness), _glassMat);
+			pane.AddComponent<TacticalTransparent>();
 		}
 		else
 		{
@@ -231,9 +233,9 @@ public static class CoverTestArenaBuilder
 		root.transform.localRotation = Quaternion.Euler(0f, _yaw, 0f);
 		ArenaCoverPiece piece = root.AddComponent<ArenaCoverPiece>();
 		piece.Configure(
-			Mathf.Approximately(_height, ArenaCoverSpec.CrouchCoverHeight)
-				? ArenaCoverPiece.Kind.CrouchCover
-				: ArenaCoverPiece.Kind.FullCoverFence,
+			Mathf.Approximately(_height, ArenaCoverSpec.LowFenceHeight)
+				? ArenaCoverPiece.Kind.LowFence
+				: ArenaCoverPiece.Kind.StandingFence,
 			_height,
 			ArenaCoverSpec.FenceSegmentLength,
 			ArenaCoverSpec.FenceThickness);

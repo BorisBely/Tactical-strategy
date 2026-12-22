@@ -17,7 +17,6 @@ public static class UnitAnimControllerWeaponHoldSetup
 	private const string c_ControllerPath = "Assets/Animations/UnitAnimController.controller";
 	private const string c_ClipFolder = "Assets/Animations/WeaponHold";
 	private const string c_OverheadClipPath = "Assets/Animations/New/WeaponHold_Overhead.anim";
-	private const string c_CrouchOverheadClipPath = "Assets/Animations/New/WeaponHold_CrouchOverhead.anim";
 	private const string c_MaskPath = "Assets/Animations/WeaponHold/WeaponHold_HandsMask.mask";
 	private const string c_LayerName = UnitEquippedWeaponPose.WeaponHoldLayerName;
 
@@ -44,7 +43,7 @@ public static class UnitAnimControllerWeaponHoldSetup
 		new StateBinding(UnitEquippedWeaponPose.CrouchAimingStateName, $"{c_ClipFolder}/Crouch_WeaponHold_Aiming.anim"),
 		new StateBinding(UnitEquippedWeaponPose.CrouchHipFireStateName, $"{c_ClipFolder}/Crouch_WeaponHold_HipFire.anim"),
 		new StateBinding(UnitEquippedWeaponPose.OverheadStateName, c_OverheadClipPath),
-		new StateBinding(UnitEquippedWeaponPose.CrouchOverheadStateName, c_CrouchOverheadClipPath),
+		new StateBinding(UnitEquippedWeaponPose.CrouchOverheadStateName, c_OverheadClipPath),
 	};
 
 	[MenuItem("Polygone/Weapons/Poses/Setup WeaponHold Animator Layer")]

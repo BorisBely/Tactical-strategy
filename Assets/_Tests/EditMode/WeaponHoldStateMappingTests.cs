@@ -5,7 +5,7 @@ using UnityEditor.Animations;
 using UnityEngine;
 
 /// <summary>
-/// Contract tests for the weapon hold poses and the WeaponHold animator layer.
+/// Contract tests for the five-state weapon hold model and the WeaponHold animator layer.
 /// The weapon is attached directly to Hand_R; the layer masks the right arm/hand.
 /// </summary>
 public sealed class WeaponHoldStateMappingTests
@@ -38,7 +38,7 @@ public sealed class WeaponHoldStateMappingTests
 		{ "Crouch_Aiming", "Crouch_WeaponHold_Aiming" },
 		{ "Crouch_HipFire", "Crouch_WeaponHold_HipFire" },
 		{ "Overhead", "WeaponHold_Overhead" },
-		{ "Crouch_Overhead", "WeaponHold_CrouchOverhead" },
+		{ "Crouch_Overhead", "WeaponHold_Overhead" },
 	};
 
 	[Test]

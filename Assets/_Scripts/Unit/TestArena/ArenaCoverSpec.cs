@@ -1,8 +1,8 @@
 /// <summary>
-/// Fixed reference values for cover configurations of the test arena and future maps.
+/// Fixed reference values for the primitive cover test arena.
 /// Pose heights were measured from the Unit animator (M4_ModA_1, idle Aiming/HipFire/Overhead,
-/// stand and crouch) by CoverPoseMeasurementPlayModeTests; cover classes and sizes are derived
-/// from them. Contract: _Docs/design/Cover_Map_Instruction.md.
+/// stand and crouch) by CoverPoseMeasurementPlayModeTests; cover heights are derived from them.
+/// Do not add solid cover heights inside (CrouchFireCoverMaxHeight, StandingHideMinHeight).
 /// </summary>
 public static class ArenaCoverSpec
 {
@@ -13,7 +13,6 @@ public static class ArenaCoverSpec
 	public const float StandAimingSightHeight = 1.434f;
 	public const float StandHipFireMuzzleHeight = 1.239f;
 	public const float StandHipFireSightHeight = 1.291f;
-	/// <summary>Reference only: cover classes are not designed for standing Overhead.</summary>
 	public const float StandOverheadMuzzleHeight = 1.851f;
 	public const float StandOverheadSightHeight = 1.895f;
 	public const float StandBodyTopHeight = 1.699f;
@@ -24,10 +23,10 @@ public static class ArenaCoverSpec
 	public const float CrouchAimingSightHeight = 0.870f;
 	public const float CrouchHipFireMuzzleHeight = 0.647f;
 	public const float CrouchHipFireSightHeight = 0.697f;
-	public const float CrouchOverheadMuzzleHeight = 1.422f;
-	public const float CrouchOverheadSightHeight = 1.466f;
+	public const float CrouchOverheadMuzzleHeight = 0.848f;
+	public const float CrouchOverheadSightHeight = 1.143f;
 	public const float CrouchBodyTopHeight = 1.102f;
-	public const float CrouchOverheadTopHeight = 1.622f;
+	public const float CrouchOverheadTopHeight = 1.302f;
 	#endregion
 
 	#region Derived Fire And Hide Bands
@@ -38,31 +37,16 @@ public static class ArenaCoverSpec
 	public const float StandingAimFireCoverMaxHeight = StandAimingMuzzleHeight - FireClearanceMeters;
 	public const float StandingHipFireCoverMaxHeight = StandHipFireMuzzleHeight - FireClearanceMeters;
 	public const float StandingHideMinHeight = StandBodyTopHeight + HideMarginMeters;
-	/// <summary>Reference only: standing Overhead fire is not used to calculate cover.</summary>
 	public const float StandingOverheadFireMaxHeight = StandOverheadMuzzleHeight - FireClearanceMeters;
 	public const float CrouchOverheadFireMaxHeight = CrouchOverheadMuzzleHeight - FireClearanceMeters;
 	public const float CrouchHideMinHeight = CrouchBodyTopHeight + HideMarginMeters;
-	#endregion
-
-	#region Cover Classes
-	// Class B - firing / crouch cover: crouch is fully hidden and cannot fire normally;
-	// standing Aiming and crouch Overhead fire over it; corners/openings are always allowed.
-	public const float CrouchCoverMinHeight = CrouchHideMinHeight;            // 1.122
-	public const float CrouchCoverMaxHeight = StandingAimFireCoverMaxHeight;  // 1.313
-	public const float CrouchCoverRecommendedHeight = 1.25f;
-
-	// Class A - full protection: hides standing fully; nothing fires over it; fire only from
-	// corners, doors and windows. Standing Overhead is not used in the calculation.
-	// Unified minimum for every class A piece (walls, corners, perimeter, fences): 2.0 m.
-	public const float FullCoverHideMinHeight = StandingHideMinHeight;        // 1.719 - measured hide bound (reference only)
-	public const float FullCoverMinHeight = 2.00f;
-	public const float FullCoverFenceHeight = FullCoverMinHeight;
-	public const float FullCoverRecommendedHeight = 2.50f;
+	public const float TallWallMinHeight = StandingOverheadFireMaxHeight + 0.20f;
 	#endregion
 
 	#region Prototype Cover Dimensions
-	public const float CrouchCoverHeight = CrouchCoverRecommendedHeight;
-	public const float TallWallHeight = FullCoverRecommendedHeight;
+	public const float LowFenceHeight = 0.75f;
+	public const float StandingFenceHeight = 1.75f;
+	public const float TallWallHeight = 2.50f;
 	public const float FenceThickness = 0.25f;
 	public const float WallThickness = 0.40f;
 	public const float FenceSegmentLength = 3.00f;
@@ -70,17 +54,12 @@ public static class ArenaCoverSpec
 	public const float WallOpeningSideLength = 2.40f;
 	public const float DoorWidth = 1.20f;
 	public const float DoorHeight = 2.10f;
-	public const float DoorMinWidth = 1.00f;
-	public const float DoorMinHeight = 1.90f;
-	public const float WindowSillHeight = 0.75f;
+	public const float WindowSillHeight = LowFenceHeight;
 	public const float WindowOpeningTopHeight = 1.95f;
 	public const float WindowOpeningWidth = 1.20f;
-	public const float WindowMinWidth = 0.70f;
-	public const float WindowSillMaxHeight = StandingAimFireCoverMaxHeight;          // 1.313
-	public const float WindowTopMinHeight = ObservationEyeHeight + FireClearanceMeters; // 1.68
+	public const float WindowPaneThickness = 0.06f;
 	public const float CornerWallLength = 3.00f;
-	public const float CornerMinArmLength = 1.20f;
-	public const float CornerHeight = FullCoverRecommendedHeight;
+	public const float CornerHeight = TallWallHeight;
 	#endregion
 
 	#region Rules
@@ -99,11 +78,6 @@ public static class ArenaCoverSpec
 		return _height >= StandingHideMinHeight;
 	}
 
-	public static bool HidesCrouchFully(float _height)
-	{
-		return _height >= CrouchHideMinHeight;
-	}
-
 	public static bool IsStandingOverheadFireable(float _height)
 	{
 		return _height > 0f && _height <= StandingOverheadFireMaxHeight;
@@ -114,53 +88,14 @@ public static class ArenaCoverSpec
 		return _height > 0f && _height <= CrouchOverheadFireMaxHeight;
 	}
 
-	public static bool IsCrouchCover(float _height)
-	{
-		return _height >= CrouchCoverMinHeight && _height <= CrouchCoverMaxHeight;
-	}
-
-	/// <summary>Full cover for every class A piece (walls, corners, perimeter, fences): at least 2.0 m.</summary>
-	public static bool IsFullCover(float _height)
-	{
-		return _height >= FullCoverMinHeight;
-	}
-
-	/// <summary>
-	/// Gaps where a solid standalone cover gives no usable class: can neither crouch-fire,
-	/// nor hide crouch while allowing standing aimed fire, nor reach the full cover minimum.
-	/// Forbidden bands: (CrouchFireCoverMaxHeight; CrouchHideMinHeight) and
-	/// (StandingAimFireCoverMaxHeight; FullCoverMinHeight).
-	/// </summary>
 	public static bool IsStandaloneSolidForbiddenBand(float _height)
 	{
-		if (_height <= 0f)
-			return false;
-		if (IsCrouchFireable(_height))
-			return false;
-		if (IsCrouchCover(_height))
-			return false;
-		if (IsFullCover(_height))
-			return false;
-		return true;
-	}
-
-	public static bool IsDoorOpeningValid(float _width, float _height)
-	{
-		return _width >= DoorMinWidth && _height >= DoorMinHeight;
-	}
-
-	public static bool IsWindowOpeningValid(float _width, float _sill, float _top)
-	{
-		return _width >= WindowMinWidth &&
-		       _sill > 0f &&
-		       _sill <= WindowSillMaxHeight &&
-		       _top >= WindowTopMinHeight &&
-		       _top > _sill;
+		return _height > CrouchFireCoverMaxHeight && _height < StandingHideMinHeight;
 	}
 
 	public static bool IsTallWall(float _height)
 	{
-		return IsFullCover(_height);
+		return _height >= TallWallMinHeight;
 	}
 	#endregion
 }

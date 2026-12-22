@@ -8,10 +8,8 @@ public sealed class ArenaCoverPiece : MonoBehaviour
 {
 	public enum Kind
 	{
-		/// <summary>Class B: crouch cover that supports standing Aiming and crouch Overhead fire.</summary>
-		CrouchCover = 0,
-		/// <summary>Class A practical minimum fence: hides standing, no fire over the top.</summary>
-		FullCoverFence = 1,
+		LowFence = 0,
+		StandingFence = 1,
 		TallWall = 2,
 		WallDoor = 3,
 		WallWindow = 4,

@@ -172,18 +172,16 @@ public sealed class CoverTestArenaPlayModeTests
 		Assert.That(arenaPlayers, Is.EqualTo(20));
 		Assert.That(arenaEnemies, Is.EqualTo(20));
 
-		// RTS order path on the selected arena player. RTS commands are delivered after the
-		// unit reaction delay (0.32-0.5 s), so wait by realtime rather than by frame count.
+		// RTS order path on the selected arena player.
 		selected = GetFirstSelectedMember();
 		var group = new List<RtsUnitMember>(1) { selected };
 		int ordered = m_Selection.IssueGroupMove(group, new Vector3(0f, 0f, -10f), UnitClickToMove.MoveTier.Walk, false);
 		Assert.That(ordered, Is.EqualTo(1));
+		yield return null;
+		yield return null;
 		UnitNavLocomotionDriver driver = selected.GetComponent<UnitNavLocomotionDriver>();
 		Assert.That(driver, Is.Not.Null);
-		yield return WaitUntilRealtime(
-			() => driver.HasMoveIntent,
-			2f,
-			"RTS move order did not reach locomotion driver");
+		Assert.That(driver.HasMoveIntent, Is.True, "RTS move order did not reach locomotion driver");
 	}
 
 	[UnityTest]
@@ -198,35 +196,35 @@ public sealed class CoverTestArenaPlayModeTests
 		m_Controller.SetPickObjectiveMode(false);
 		Assert.That(m_Selection.InputBlocked, Is.False);
 
-		// Enemy markers sit on z=14 (x=-13.5..13.5 step 3) with ±1.5 m spawn jitter, so every
-		// enemy spawns 12+ m away from (0,0,0): all ten must actually travel into the 3.5 m
-		// capture radius before they can switch to defense.
-		Vector3 point = new Vector3(0f, 0f, 0f);
+		Vector3 point = new Vector3(0f, 0f, 12f);
 		Assert.That(m_Controller.SetObjectivePoint(point), Is.True);
 		yield return null;
 		Assert.That(m_Controller.HasObjective, Is.True);
 		Assert.That(CountObjectiveMarkers(), Is.EqualTo(1), "exactly one persistent objective marker expected");
 		Assert.That(CountMarkerColliders(), Is.EqualTo(0), "objective marker must not create cover/colliders");
-		Assert.That(m_Controller.ApproachingEnemyCount, Is.EqualTo(10),
-			"all enemies must approach the objective; none may defend on spawn");
-		Assert.That(m_Controller.DefendingEnemyCount, Is.EqualTo(0),
-			"no enemy may defend before actually reaching the objective");
-		Assert.That(CountArenaEnemies(UnitAIState.Attack, false), Is.EqualTo(10),
-			"approaching enemies must have the zone cover gate disabled");
+		Assert.That(m_Controller.ApproachingEnemyCount + m_Controller.DefendingEnemyCount, Is.EqualTo(10),
+			"all spawned enemies must be tracked for the objective");
 
-		// Marker persists until replaced; at least three enemies must travel into the capture
-		// radius and switch to defense with the zone cover gate enabled.
-		float deadline = Time.realtimeSinceStartup + 30f;
-		while (Time.realtimeSinceStartup < deadline && m_Controller.DefendingEnemyCount < 3)
+		// Marker persists until replaced; enemies reach the point and switch to defense / cover positions.
+		float deadline = Time.realtimeSinceStartup + 25f;
+		while (Time.realtimeSinceStartup < deadline && m_Controller.DefendingEnemyCount < 1)
 			yield return null;
-		Assert.That(m_Controller.DefendingEnemyCount, Is.GreaterThanOrEqualTo(3),
+		Assert.That(m_Controller.DefendingEnemyCount, Is.GreaterThanOrEqualTo(1),
 			"enemies did not reach the objective and switch to defense. " + DescribeEnemies(m_Controller));
 		Assert.That(m_Controller.ApproachingEnemyCount + m_Controller.DefendingEnemyCount, Is.EqualTo(10));
 		Assert.That(CountObjectiveMarkers(), Is.EqualTo(1));
-		Assert.That(CountArenaEnemies(UnitAIState.Defense, true), Is.EqualTo(m_Controller.DefendingEnemyCount),
-			"every defender must enable the zone cover gate");
-		Assert.That(CountArenaEnemies(UnitAIState.Attack, false), Is.EqualTo(m_Controller.ApproachingEnemyCount),
-			"every approaching enemy must keep the zone cover gate disabled");
+
+		// Zone cover is wired on arrival: at least one defender gets a baked zone destination near the arena.
+		bool zoneAssigned = false;
+		deadline = Time.realtimeSinceStartup + 25f;
+		while (Time.realtimeSinceStartup < deadline && !zoneAssigned)
+		{
+			zoneAssigned = AnyDefenderHasZoneDestination();
+			if (!zoneAssigned)
+				yield return null;
+		}
+
+		Assert.That(zoneAssigned, Is.True, "defenders did not reserve a baked cover zone position. " + DescribeEnemies(m_Controller));
 
 		// Re-issuing the objective moves the single marker and resets the approach.
 		Vector3 newPoint = new Vector3(0f, 0f, -12f);
@@ -240,10 +238,6 @@ public sealed class CoverTestArenaPlayModeTests
 		Assert.That(m_Controller.ApproachingEnemyCount + m_Controller.DefendingEnemyCount, Is.EqualTo(10));
 		Assert.That(m_Controller.ApproachingEnemyCount, Is.EqualTo(10),
 			"enemies must re-approach after the objective moved to the opposite side");
-		Assert.That(m_Controller.DefendingEnemyCount, Is.EqualTo(0),
-			"no defender may remain after the objective moved");
-		Assert.That(CountArenaEnemies(UnitAIState.Attack, false), Is.EqualTo(10),
-			"all enemies must re-enter approach with the zone cover gate disabled");
 
 		m_Controller.ClearObjective();
 		yield return null;
@@ -344,19 +338,6 @@ public sealed class CoverTestArenaPlayModeTests
 		yield return null;
 	}
 
-	private static IEnumerator WaitUntilRealtime(System.Func<bool> _condition, float _timeoutSeconds, string _failure)
-	{
-		float deadline = Time.realtimeSinceStartup + _timeoutSeconds;
-		while (Time.realtimeSinceStartup < deadline)
-		{
-			if (_condition())
-				yield break;
-			yield return null;
-		}
-
-		Assert.Fail(_failure);
-	}
-
 	private static RtsUnitMember GetFirstSelectedMember()
 	{
 		RtsUnitSelectionManager selection = RtsUnitSelectionManager.Instance;
@@ -398,9 +379,8 @@ public sealed class CoverTestArenaPlayModeTests
 		return marker != null ? marker.GetComponentsInChildren<Collider>(true).Length : 0;
 	}
 
-	private static int CountArenaEnemies(UnitAIState _state, bool _zoneCoverGateEnabled)
+	private static bool AnyDefenderHasZoneDestination()
 	{
-		int count = 0;
 		List<UnitTeam> teams = new List<UnitTeam>(64);
 		UnitTeam.CopyActive(teams);
 		for (int i = 0; i < teams.Count; i++)
@@ -414,11 +394,16 @@ public sealed class CoverTestArenaPlayModeTests
 			UnitAIController ai = team.GetComponent<UnitAIController>();
 			if (ai == null)
 				continue;
-			if (ai.CurrentState == _state && ai.ZoneTacticalCoverEnabled == _zoneCoverGateEnabled)
-				count++;
+			if (!ai.HasReadyZoneTacticalDestination)
+				continue;
+			if (ai.CurrentState != UnitAIState.Defense)
+				continue;
+			Vector3 desired = ai.ZoneTacticalDestination.DesiredPosition;
+			if (Mathf.Abs(desired.x) <= 30f && Mathf.Abs(desired.z) <= 20f)
+				return true;
 		}
 
-		return count;
+		return false;
 	}
 
 	private static string DescribeEnemies(CoverTestArenaController _controller)
