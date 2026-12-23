@@ -2,7 +2,7 @@
 
 **Дата:** 2026-12-23
 **Ревьюер:** субагент `reviewer` (read-only, свежий контекст)
-**Предмет:** рабочее дерево без коммита (HEAD `ebd99cc6`): `CoverTestArenaBuilder`, `ArenaCoverSpec`, `ArenaCoverPiece`, `CoverTestArenaController`, тесты арены, `Tools/test-tiers.json`, пересобранные сцена/NavMesh/материал, план/док/отчёт.
+**Предмет:** этап 1 блока 3.2 (коммит `3d32deca`): `CoverTestArenaBuilder`, `ArenaCoverSpec`, `ArenaCoverPiece`, `CoverTestArenaController`, тесты арены, `Tools/test-tiers.json`, пересобранные сцена/NavMesh/материал, план/док/отчёт.
 **Вердикт первого прохода:** `NEEDS_WORK` (блокеров нет; 2 major, 5 minor).
 
 ## Находки первого прохода и статус
