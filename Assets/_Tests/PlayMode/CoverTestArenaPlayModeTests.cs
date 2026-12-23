@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -151,7 +152,7 @@ public sealed class CoverTestArenaPlayModeTests
 			if (team == null)
 				continue;
 			Vector3 position = team.transform.position;
-			if (Mathf.Abs(position.x) > 31f || Mathf.Abs(position.z) > 21f)
+			if (Mathf.Abs(position.x) > ArenaCoverSpec.ArenaPlayableHalfX || Mathf.Abs(position.z) > ArenaCoverSpec.ArenaPlayableHalfZ)
 				continue;
 			UnitAIController ai = team.GetComponent<UnitAIController>();
 			Assert.That(ai, Is.Not.Null, "spawned unit has no AI controller");
@@ -329,6 +330,131 @@ public sealed class CoverTestArenaPlayModeTests
 		Assert.That(m_MissionBindings.IsMissionPrepOpen, Is.False, "U must close the mission prep/preset window");
 	}
 
+	[UnityTest]
+	public IEnumerator NavMesh_ConnectsPlazasRoomsAndEveryDoor()
+	{
+		yield return null;
+		yield return null;
+
+		CombatTestSpawnMarker[] spawnMarkers = Object.FindObjectsByType<CombatTestSpawnMarker>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+		Assert.That(spawnMarkers.Length, Is.EqualTo(40), "10 player + 10 enemy + 20 neutral markers expected");
+		for (int i = 0; i < spawnMarkers.Length; i++)
+		{
+			Vector3 markerPosition = spawnMarkers[i].transform.position;
+			Assert.That(NavMesh.SamplePosition(markerPosition, out _, 1.5f, NavMesh.AllAreas), Is.True,
+				"spawn marker is not on NavMesh: " + spawnMarkers[i].name + " at " + markerPosition);
+		}
+
+		Vector3 south = new Vector3(0f, 0f, -28f);
+		Vector3 north = new Vector3(0f, 0f, 28f);
+		Vector3 hall = new Vector3(0f, 0f, 0f);
+		AssertReachable(south, north, "south plaza -> north plaza");
+		AssertReachable(south, hall, "south plaza -> central hall");
+		AssertReachable(north, hall, "north plaza -> central hall");
+
+		Vector3[] roomCenters =
+		{
+			new Vector3(-17f, 0f, -17.5f),
+			new Vector3(17f, 0f, -17f),
+			new Vector3(-20f, 0f, -5f),
+			new Vector3(20f, 0f, -3f),
+			new Vector3(-17f, 0f, 20f),
+			new Vector3(17f, 0f, 17f)
+		};
+		string[] roomNames = { "Room_W_S", "Room_E_S", "Room_W_M", "Room_E_M", "Room_W_N", "Room_E_N" };
+		for (int i = 0; i < roomCenters.Length; i++)
+		{
+			AssertReachable(south, roomCenters[i], "south plaza -> " + roomNames[i]);
+			AssertReachable(north, roomCenters[i], "north plaza -> " + roomNames[i]);
+		}
+
+		DoorCheck[] doors =
+		{
+			new DoorCheck(new Vector3(0f, 0f, -8.2f), new Vector3(-1.7f, 0f, -11.8f), false, -10f, 0f, 1.2f, "Hall S"),
+			new DoorCheck(new Vector3(0f, 0f, 8.2f), new Vector3(0f, 0f, 11.8f), false, 10f, 0f, 1.2f, "Hall N"),
+			new DoorCheck(new Vector3(-28.3f, 0f, -17.5f), new Vector3(-32.3f, 0f, -17.5f), true, -30.5f, -17.5f, 0.8f, "W_S west"),
+			new DoorCheck(new Vector3(-5f, 0f, -13.5f), new Vector3(-1.7f, 0f, -13.5f), true, -3f, -13.5f, 0.8f, "W_S center"),
+			new DoorCheck(new Vector3(5f, 0f, -16.5f), new Vector3(1f, 0f, -16.5f), true, 3f, -16.5f, 0.8f, "E_S center"),
+			new DoorCheck(new Vector3(28.3f, 0f, -17f), new Vector3(32.3f, 0f, -17f), true, 30.5f, -17f, 0.8f, "E_S east"),
+			new DoorCheck(new Vector3(-27f, 0f, 4f), new Vector3(-31.2f, 0f, 4f), true, -29f, 4f, 0.8f, "W_M west"),
+			new DoorCheck(new Vector3(-14.5f, 0f, -4f), new Vector3(-10.5f, 0f, -4f), true, -12.5f, -4f, 0.8f, "W_M hall"),
+			new DoorCheck(new Vector3(27f, 0f, -4f), new Vector3(31.2f, 0f, -4f), true, 29f, -4f, 0.8f, "E_M east"),
+			new DoorCheck(new Vector3(14.5f, 0f, 4f), new Vector3(10.5f, 0f, 4f), true, 12.5f, 4f, 0.8f, "E_M hall"),
+			new DoorCheck(new Vector3(-28.3f, 0f, 18f), new Vector3(-32.3f, 0f, 18f), true, -30.5f, 18f, 0.8f, "W_N west"),
+			new DoorCheck(new Vector3(28.3f, 0f, 20f), new Vector3(32.3f, 0f, 20f), true, 30.5f, 20f, 0.8f, "E_N east"),
+			new DoorCheck(new Vector3(5f, 0f, 14f), new Vector3(1f, 0f, 14f), true, 3f, 14f, 0.8f, "E_N center")
+		};
+		for (int i = 0; i < doors.Length; i++)
+			AssertDoorCrossed(doors[i]);
+	}
+
+	private readonly struct DoorCheck
+	{
+		public readonly Vector3 From;
+		public readonly Vector3 To;
+		public readonly bool VerticalWall;
+		public readonly float WallCoord;
+		public readonly float SpanCenter;
+		public readonly float SpanHalfWidth;
+		public readonly string Label;
+
+		public DoorCheck(Vector3 _from, Vector3 _to, bool _verticalWall, float _wallCoord, float _spanCenter, float _spanHalfWidth, string _label)
+		{
+			From = _from;
+			To = _to;
+			VerticalWall = _verticalWall;
+			WallCoord = _wallCoord;
+			SpanCenter = _spanCenter;
+			SpanHalfWidth = _spanHalfWidth;
+			Label = _label;
+		}
+	}
+
+	private static void AssertDoorCrossed(in DoorCheck _door)
+	{
+		Vector3 from = SampleOnNavMesh(_door.From, _door.Label + ": start");
+		Vector3 to = SampleOnNavMesh(_door.To, _door.Label + ": target");
+		NavMeshPath path = new NavMeshPath();
+		bool found = NavMesh.CalculatePath(from, to, NavMesh.AllAreas, path);
+		Assert.That(found && path.status == NavMeshPathStatus.PathComplete, Is.True,
+			_door.Label + ": no complete NavMesh path (" + path.status + ")");
+		Vector3[] corners = path.corners;
+		for (int i = 0; i + 1 < corners.Length; i++)
+		{
+			Vector3 a = corners[i];
+			Vector3 b = corners[i + 1];
+			float coordA = _door.VerticalWall ? a.x : a.z;
+			float coordB = _door.VerticalWall ? b.x : b.z;
+			float da = coordA - _door.WallCoord;
+			float db = coordB - _door.WallCoord;
+			if (!((da > 0f && db < 0f) || (da < 0f && db > 0f)))
+				continue;
+			float t = da / (da - db);
+			float span = Mathf.Lerp(_door.VerticalWall ? a.z : a.x, _door.VerticalWall ? b.z : b.x, t);
+			if (Mathf.Abs(span - _door.SpanCenter) <= _door.SpanHalfWidth)
+				return;
+		}
+
+		Assert.Fail(_door.Label + ": path detours around the door opening");
+	}
+
+	private static void AssertReachable(Vector3 _from, Vector3 _to, string _label)
+	{
+		Vector3 from = SampleOnNavMesh(_from, _label + ": start");
+		Vector3 to = SampleOnNavMesh(_to, _label + ": target");
+		NavMeshPath path = new NavMeshPath();
+		bool found = NavMesh.CalculatePath(from, to, NavMesh.AllAreas, path);
+		Assert.That(found && path.status == NavMeshPathStatus.PathComplete, Is.True,
+			_label + ": no complete NavMesh path (" + path.status + ")");
+	}
+
+	private static Vector3 SampleOnNavMesh(Vector3 _point, string _label)
+	{
+		bool sampled = NavMesh.SamplePosition(_point, out NavMeshHit hit, 1.5f, NavMesh.AllAreas);
+		Assert.That(sampled, Is.True, _label + " is not on NavMesh: " + _point);
+		return hit.position;
+	}
+
 	private IEnumerator TapKey(UnityEngine.InputSystem.Controls.ButtonControl _key)
 	{
 		m_Input.Press(_key);
@@ -389,7 +515,7 @@ public sealed class CoverTestArenaPlayModeTests
 			if (team == null || team.Team != UnitTeamId.Enemy)
 				continue;
 			Vector3 position = team.transform.position;
-			if (Mathf.Abs(position.x) > 31f || Mathf.Abs(position.z) > 21f)
+			if (Mathf.Abs(position.x) > ArenaCoverSpec.ArenaPlayableHalfX || Mathf.Abs(position.z) > ArenaCoverSpec.ArenaPlayableHalfZ)
 				continue;
 			UnitAIController ai = team.GetComponent<UnitAIController>();
 			if (ai == null)
@@ -417,7 +543,7 @@ public sealed class CoverTestArenaPlayModeTests
 			if (team == null || team.Team != UnitTeamId.Enemy)
 				continue;
 			Vector3 position = team.transform.position;
-			if (Mathf.Abs(position.x) > 31f || Mathf.Abs(position.z) > 21f)
+			if (Mathf.Abs(position.x) > ArenaCoverSpec.ArenaPlayableHalfX || Mathf.Abs(position.z) > ArenaCoverSpec.ArenaPlayableHalfZ)
 				continue;
 			UnitAIController ai = team.GetComponent<UnitAIController>();
 			if (ai == null)

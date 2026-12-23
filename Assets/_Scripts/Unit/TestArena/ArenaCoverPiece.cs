@@ -14,7 +14,11 @@ public sealed class ArenaCoverPiece : MonoBehaviour
 		WallDoor = 3,
 		WallWindow = 4,
 		Corner = 5,
-		Perimeter = 6
+		Perimeter = 6,
+		Obstacle = 7,
+		Vehicle = 8,
+		Partial = 9,
+		Column = 10
 	}
 
 	[SerializeField] private Kind m_Kind;

@@ -122,4 +122,30 @@ public sealed class ArenaCoverSpecTests
 		Assert.That(ArenaCoverSpec.TallWallHeight, Is.GreaterThan(settings.StandingHeadMeters));
 		Assert.That(ArenaCoverSpec.StandingFenceHeight, Is.GreaterThan(ArenaCoverSpec.CrouchHideMinHeight));
 	}
+
+	[Test]
+	public void ExpandedArena_Constants_FitLayoutAndBakeRules()
+	{
+		Assert.That(ArenaCoverSpec.ArenaHalfX, Is.EqualTo(36f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.ArenaHalfZ, Is.EqualTo(32f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.ArenaGroundWidth, Is.EqualTo(72f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.ArenaGroundDepth, Is.EqualTo(64f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.ArenaPlayableHalfX, Is.EqualTo(35f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.ArenaPlayableHalfZ, Is.EqualTo(31f).Within(0.001f));
+
+		var bake = new CoverGenerationSettings();
+		Assert.That(ArenaCoverSpec.RoomDoorWidth, Is.EqualTo(1.60f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.HallOpeningWidth, Is.EqualTo(2.40f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.RoomDoorWidth, Is.InRange(bake.MinOpeningWidthMeters, bake.MaxOpeningWidthMeters));
+		Assert.That(ArenaCoverSpec.HallOpeningWidth, Is.InRange(bake.MinOpeningWidthMeters, bake.MaxOpeningWidthMeters));
+		Assert.That(ArenaCoverSpec.RoomDoorWidth, Is.GreaterThan(ArenaCoverSpec.DoorWidth));
+		Assert.That(ArenaCoverSpec.HallOpeningWidth, Is.GreaterThan(ArenaCoverSpec.RoomDoorWidth));
+		Assert.That(ArenaCoverSpec.RoomDoorHeight, Is.EqualTo(2.30f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.HallOpeningHeight, Is.EqualTo(2.30f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.RoomDoorHeight, Is.GreaterThan(ArenaCoverSpec.StandBodyTopHeight + 0.2f));
+		Assert.That(ArenaCoverSpec.HallOpeningHeight, Is.GreaterThan(ArenaCoverSpec.DoorHeight));
+		Assert.That(ArenaCoverSpec.CorridorPinchWidth, Is.EqualTo(2.20f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(ArenaCoverSpec.VehicleSilhouetteHeight), Is.False);
+		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(ArenaCoverSpec.ColumnHeight), Is.False);
+	}
 }

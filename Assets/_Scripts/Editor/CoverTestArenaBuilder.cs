@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System;
 using System.Collections.Generic;
 using System.IO;
 using Unity.AI.Navigation;
@@ -10,8 +11,9 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Builds Assets/Scenes/Tests/CoverTestArena.unity:
-/// - primitive-only arena, cover pieces and isolated mission-prep staging platform;
-/// - NavMesh + TacticalWorld cover zones baked from those primitives;
+/// - expanded 72x64 primitive-only level polygon: three corridor routes, six rooms,
+///   a large central hall, two plazas, doors/windows, diverse cover and static vehicle silhouettes;
+/// - NavMesh + TacticalWorld cover zones baked from those primitives in the editor only;
 /// - copied SampleScene UI canvas with all windows (inventory I, mission prep/preset U);
 /// - RTS selection manager, RTS fly camera, manual spawner and cover arena controller.
 /// Does not copy any 3D models/environment from SampleScene.
@@ -26,22 +28,36 @@ public static class CoverTestArenaBuilder
 	private const string c_WorldProfilePath = "Assets/_Data/Tactical/CombatArenaWorldProfile.asset";
 	private const string c_MaterialFolder = "Assets/GameData/CoverArena";
 
-	private const float c_ArenaHalfX = 30f;
-	private const float c_ArenaHalfZ = 20f;
 	private const float c_StagingZ = -800f;
 	private const float c_StagingWidth = 80f;
 	private const float c_StagingDepth = 40f;
-	private const float c_PlayerSpawnZ = -14f;
-	private const float c_EnemySpawnZ = 14f;
+	private const float c_PlayerSpawnZ = -28f;
+	private const float c_EnemySpawnZ = 28f;
 	private const float c_SpawnXStart = -13.5f;
 	private const float c_SpawnXStep = 3f;
-	private const float c_NeutralX = 24.5f;
-	private const float c_NeutralZStart = -9f;
-	private const float c_NeutralZStep = 2f;
+	private const float c_NeutralLeftXStart = -29f;
+	private const float c_NeutralRightXStart = 19f;
+	private const float c_NeutralColumnStep = 2.5f;
+	private const float c_NeutralRowZStart = -28.5f;
+	private const float c_NeutralRowStep = 2f;
 	private const int c_PlayerSpawnCount = 10;
 	private const int c_EnemySpawnCount = 10;
 	private const int c_NeutralSpawnCount = 20;
 	private const int c_GroundLayer = 6;
+	private const float c_WallHeight = ArenaCoverSpec.TallWallHeight;
+	private const float c_WallThickness = ArenaCoverSpec.WallThickness;
+	#endregion
+
+	#region Nested Types
+	private struct WallOpening
+	{
+		public float Center;
+		public float Width;
+		public float Bottom;
+		public float Top;
+		public bool IsWindow;
+		public string Label;
+	}
 	#endregion
 
 	#region Menu / Batch
@@ -74,11 +90,12 @@ public static class CoverTestArenaBuilder
 		Material groundMat = EnsureMaterial("CoverArena_Ground", new Color(0.35f, 0.37f, 0.32f, 1f), false);
 		Material wallMat = EnsureMaterial("CoverArena_Wall", new Color(0.55f, 0.52f, 0.47f, 1f), false);
 		Material fenceMat = EnsureMaterial("CoverArena_Fence", new Color(0.45f, 0.32f, 0.2f, 1f), false);
+		Material vehicleMat = EnsureMaterial("CoverArena_Vehicle", new Color(0.24f, 0.29f, 0.23f, 1f), false);
 		Material glassMat = EnsureMaterial("CoverArena_Glass", new Color(0.55f, 0.8f, 0.95f, 0.35f), true);
 
 		GameObject arenaRoot = new GameObject("CoverTestArena");
 
-		BuildGeometry(arenaRoot.transform, groundMat, wallMat, fenceMat, glassMat);
+		BuildGeometry(arenaRoot.transform, groundMat, wallMat, fenceMat, vehicleMat, glassMat);
 		BuildSpawnMarkers(arenaRoot.transform);
 
 		GameObject systemsRoot = new GameObject("GameSystems");
@@ -121,126 +138,445 @@ public static class CoverTestArenaBuilder
 		if (unitSpawner != null)
 			unitSpawner.position = new Vector3(-10f, 0f, c_StagingZ);
 
-		BuildNavMeshAndTacticalWorld(arenaRoot);
+		int zones = BuildNavMeshAndTacticalWorld(arenaRoot);
 
 		EditorSceneManager.MarkSceneDirty(target);
 		EditorSceneManager.SaveScene(target, c_TargetScenePath);
 		AssetDatabase.SaveAssets();
 		AssetDatabase.Refresh();
 		EnsureBuildSettingsScene();
-		Debug.Log("[CoverTestArena] scene built: " + c_TargetScenePath);
+		Debug.Log("[CoverTestArena] scene built: " + c_TargetScenePath + " zones=" + zones);
 	}
 	#endregion
 
 	#region Geometry
-	private static void BuildGeometry(Transform _root, Material _groundMat, Material _wallMat, Material _fenceMat, Material _glassMat)
+	private static void BuildGeometry(Transform _root, Material _groundMat, Material _wallMat, Material _fenceMat, Material _vehicleMat, Material _glassMat)
 	{
 		GameObject geometry = new GameObject("CoverGeometry");
 		geometry.transform.SetParent(_root, false);
 
 		GameObject ground = CreateBox(geometry.transform, "Ground",
-			new Vector3(0f, -0.1f, 0f), new Vector3(c_ArenaHalfX * 2f, 0.2f, c_ArenaHalfZ * 2f), _groundMat, c_GroundLayer);
+			new Vector3(0f, -0.1f, 0f),
+			new Vector3(ArenaCoverSpec.ArenaGroundWidth, 0.2f, ArenaCoverSpec.ArenaGroundDepth),
+			_groundMat, c_GroundLayer);
 
 		GameObject staging = CreateBox(geometry.transform, "StagingPlatform",
 			new Vector3(0f, -0.1f, c_StagingZ), new Vector3(c_StagingWidth, 0.2f, c_StagingDepth), _groundMat, c_GroundLayer);
 
-		// Perimeter keeps units inside the arena and creates boundary cover zones.
-		float perimeterHeight = 3f;
-		float perimeterThickness = 0.5f;
-		CreateCoverCube(geometry.transform, "Perimeter_North", new Vector3(0f, perimeterHeight * 0.5f, c_ArenaHalfZ + perimeterThickness * 0.5f),
-			new Vector3(c_ArenaHalfX * 2f + perimeterThickness * 2f, perimeterHeight, perimeterThickness), _wallMat, ArenaCoverPiece.Kind.Perimeter, perimeterHeight, c_ArenaHalfX * 2f, perimeterThickness);
-		CreateCoverCube(geometry.transform, "Perimeter_South", new Vector3(0f, perimeterHeight * 0.5f, -c_ArenaHalfZ - perimeterThickness * 0.5f),
-			new Vector3(c_ArenaHalfX * 2f + perimeterThickness * 2f, perimeterHeight, perimeterThickness), _wallMat, ArenaCoverPiece.Kind.Perimeter, perimeterHeight, c_ArenaHalfX * 2f, perimeterThickness);
-		CreateCoverCube(geometry.transform, "Perimeter_East", new Vector3(c_ArenaHalfX + perimeterThickness * 0.5f, perimeterHeight * 0.5f, 0f),
-			new Vector3(perimeterThickness, perimeterHeight, c_ArenaHalfZ * 2f), _wallMat, ArenaCoverPiece.Kind.Perimeter, perimeterHeight, c_ArenaHalfZ * 2f, perimeterThickness);
-		CreateCoverCube(geometry.transform, "Perimeter_West", new Vector3(-c_ArenaHalfX - perimeterThickness * 0.5f, perimeterHeight * 0.5f, 0f),
-			new Vector3(perimeterThickness, perimeterHeight, c_ArenaHalfZ * 2f), _wallMat, ArenaCoverPiece.Kind.Perimeter, perimeterHeight, c_ArenaHalfZ * 2f, perimeterThickness);
+		BuildPerimeter(geometry.transform, _wallMat);
 
-		// Tall wall modules (door + window) on the enemy side.
-		CreateWallModule(geometry.transform, "Wall_Door", new Vector3(-10f, 0f, 10f), 0f, false, _wallMat, _glassMat);
-		CreateWallModule(geometry.transform, "Wall_Window", new Vector3(10f, 0f, 10f), 0f, true, _wallMat, _glassMat);
+		Transform walls = CreateGroup(geometry.transform, "Walls");
+		BuildWalls(walls, _wallMat, _glassMat);
 
-		// Standing fences: fully hide standing, support standing overhead fire.
-		CreateFence(geometry.transform, "Fence_Standing_W", new Vector3(-8f, 0f, 0f), 90f, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Standing_E", new Vector3(8f, 0f, 0f), 90f, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Standing_S", new Vector3(0f, 0f, -6f), 0f, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Standing_N", new Vector3(0f, 0f, 6f), 0f, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
+		Transform rooms = CreateGroup(geometry.transform, "Rooms");
+		BuildRooms(rooms, _fenceMat, _wallMat, _vehicleMat);
 
-		// Low fences: crouch and standing can fire over them.
-		CreateFence(geometry.transform, "Fence_Low_SW", new Vector3(-6f, 0f, -10f), 0f, ArenaCoverSpec.LowFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Low_SE", new Vector3(6f, 0f, -10f), 0f, ArenaCoverSpec.LowFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Low_NW", new Vector3(-14f, 0f, 5f), 0f, ArenaCoverSpec.LowFenceHeight, _fenceMat);
-		CreateFence(geometry.transform, "Fence_Low_NE", new Vector3(14f, 0f, 5f), 0f, ArenaCoverSpec.LowFenceHeight, _fenceMat);
-
-		// Tall corner pockets on both flanks.
-		CreateCorner(geometry.transform, "Corner_W", new Vector3(-16f, 0f, -3f), 0f, _wallMat);
-		CreateCorner(geometry.transform, "Corner_E", new Vector3(16f, 0f, 3f), 180f, _wallMat);
+		Transform corridors = CreateGroup(geometry.transform, "Corridors");
+		BuildCorridors(corridors, _fenceMat, _wallMat);
 
 		if (ground == null || staging == null)
-			throw new System.InvalidOperationException("[CoverTestArena] Failed to create ground primitives.");
+			throw new InvalidOperationException("[CoverTestArena] Failed to create ground primitives.");
 	}
 
-	private static void CreateWallModule(Transform _parent, string _name, Vector3 _position, float _yaw, bool _window, Material _wallMat, Material _glassMat)
+	private static Transform CreateGroup(Transform _parent, string _name)
+	{
+		GameObject group = new GameObject(_name);
+		group.transform.SetParent(_parent, false);
+		return group.transform;
+	}
+
+	private static void BuildPerimeter(Transform _geometry, Material _wallMat)
+	{
+		Transform perimeter = CreateGroup(_geometry, "Perimeter");
+		float halfX = ArenaCoverSpec.ArenaHalfX;
+		float halfZ = ArenaCoverSpec.ArenaHalfZ;
+		float height = ArenaCoverSpec.PerimeterHeight;
+		float thickness = ArenaCoverSpec.PerimeterThickness;
+		float width = ArenaCoverSpec.ArenaGroundWidth;
+		float depth = ArenaCoverSpec.ArenaGroundDepth;
+
+		CreateCoverCube(perimeter, "Perimeter_North", new Vector3(0f, height * 0.5f, halfZ + thickness * 0.5f),
+			new Vector3(width + thickness * 2f, height, thickness), _wallMat, ArenaCoverPiece.Kind.Perimeter, height, width, thickness);
+		CreateCoverCube(perimeter, "Perimeter_South", new Vector3(0f, height * 0.5f, -halfZ - thickness * 0.5f),
+			new Vector3(width + thickness * 2f, height, thickness), _wallMat, ArenaCoverPiece.Kind.Perimeter, height, width, thickness);
+		CreateCoverCube(perimeter, "Perimeter_East", new Vector3(halfX + thickness * 0.5f, height * 0.5f, 0f),
+			new Vector3(thickness, height, depth), _wallMat, ArenaCoverPiece.Kind.Perimeter, height, depth, thickness);
+		CreateCoverCube(perimeter, "Perimeter_West", new Vector3(-halfX - thickness * 0.5f, height * 0.5f, 0f),
+			new Vector3(thickness, height, depth), _wallMat, ArenaCoverPiece.Kind.Perimeter, height, depth, thickness);
+	}
+
+	private static void BuildWalls(Transform _walls, Material _wallMat, Material _glassMat)
+	{
+		// Horizontal walls along X (fixed Z).
+		BuildHorizontalWall(_walls, "Z_SouthRoomLine", -10f, -30.5f, 30.5f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			HallDoor("Door_Hall_S", 0f));
+		BuildHorizontalWall(_walls, "Z_NorthRoomLine", 10f, -30.5f, 30.5f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			HallDoor("Door_Hall_N", 0f));
+		BuildHorizontalWall(_walls, "Z_South_W", -25f, -30.5f, -3f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			WindowOpening("Window_W_S", -24f));
+		BuildHorizontalWall(_walls, "Z_South_E", -25f, 3f, 30.5f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			WindowOpening("Window_E_S", 24f));
+		BuildHorizontalWall(_walls, "Z_North_W", 25f, -30.5f, -3f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			WindowOpening("Window_W_N", -24f));
+		BuildHorizontalWall(_walls, "Z_North_E", 25f, 3f, 30.5f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			WindowOpening("Window_E_N", 24f));
+
+		// Vertical walls along Z (fixed X).
+		BuildVerticalWall(_walls, "X_W_S_West", -30.5f, -25f, -10f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			Door("Door_W_S_West", -17.5f, ArenaCoverSpec.RoomDoorWidth));
+		BuildVerticalWall(_walls, "X_W_N_West", -30.5f, 10f, 25f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			Door("Door_W_N_West", 18f, ArenaCoverSpec.RoomDoorWidth));
+		BuildVerticalWall(_walls, "X_E_S_East", 30.5f, -25f, -10f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			Door("Door_E_S_East", -17f, ArenaCoverSpec.RoomDoorWidth));
+		BuildVerticalWall(_walls, "X_E_N_East", 30.5f, 10f, 25f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			Door("Door_E_N_East", 20f, ArenaCoverSpec.RoomDoorWidth));
+		BuildVerticalWall(_walls, "X_W_M_West", -29f, -10f, 10f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			Door("Door_W_M_West", 4f, ArenaCoverSpec.RoomDoorWidth),
+			WindowOpening("Window_W_M_West", -4f));
+		BuildVerticalWall(_walls, "X_E_M_East", 29f, -10f, 10f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			WindowOpening("Window_E_M_East", 4f),
+			Door("Door_E_M_East", -4f, ArenaCoverSpec.RoomDoorWidth));
+		BuildVerticalWall(_walls, "X_C_S_West", -3f, -25f, -10f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			Door("Door_W_S_Center", -13.5f, ArenaCoverSpec.RoomDoorWidth));
+		BuildVerticalWall(_walls, "X_C_S_East", 3f, -25f, -10f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			Door("Door_E_S_Center", -16.5f, ArenaCoverSpec.RoomDoorWidth));
+		BuildVerticalWall(_walls, "X_C_N_West", -3f, 10f, 25f, c_WallThickness, c_WallHeight, _wallMat, _glassMat);
+		BuildVerticalWall(_walls, "X_C_N_East", 3f, 10f, 25f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			Door("Door_E_N_Center", 14f, ArenaCoverSpec.RoomDoorWidth));
+		BuildVerticalWall(_walls, "X_Hall_West", -12.5f, -10f, 10f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			Door("Door_W_M_Hall", -4f, ArenaCoverSpec.RoomDoorWidth),
+			WindowOpening("Window_W_M_Hall", 4f));
+		BuildVerticalWall(_walls, "X_Hall_East", 12.5f, -10f, 10f, c_WallThickness, c_WallHeight, _wallMat, _glassMat,
+			WindowOpening("Window_E_M_Hall", -4f),
+			Door("Door_E_M_Hall", 4f, ArenaCoverSpec.RoomDoorWidth));
+	}
+
+	private static void BuildHorizontalWall(
+		Transform _parent,
+		string _name,
+		float _z,
+		float _xMin,
+		float _xMax,
+		float _thickness,
+		float _height,
+		Material _wallMat,
+		Material _glassMat,
+		params WallOpening[] _openings)
+	{
+		GameObject root = new GameObject("Wall_" + _name);
+		root.transform.SetParent(_parent, false);
+		WallOpening[] sorted = SortOpenings(_openings);
+		float cursor = _xMin;
+		for (int i = 0; i < sorted.Length; i++)
+		{
+			WallOpening opening = sorted[i];
+			float spanMin = opening.Center - opening.Width * 0.5f;
+			float spanMax = opening.Center + opening.Width * 0.5f;
+			if (spanMin < _xMin - 0.001f || spanMax > _xMax + 0.001f)
+				throw new InvalidOperationException("[CoverTestArena] Opening outside wall " + _name + ": " + opening.Label);
+			if (spanMin < cursor - 0.001f)
+				throw new InvalidOperationException("[CoverTestArena] Overlapping openings in wall " + _name + ": " + opening.Label);
+			if (spanMin - cursor > 0.01f)
+				CreateBox(root.transform, "Segment", new Vector3((cursor + spanMin) * 0.5f, _height * 0.5f, _z),
+					new Vector3(spanMin - cursor, _height, _thickness), _wallMat);
+			CreateWallModule(root.transform, opening, true, opening.Center, _z, _thickness, _height, _wallMat, _glassMat);
+			cursor = spanMax;
+		}
+
+		if (_xMax - cursor > 0.01f)
+			CreateBox(root.transform, "Segment", new Vector3((cursor + _xMax) * 0.5f, _height * 0.5f, _z),
+				new Vector3(_xMax - cursor, _height, _thickness), _wallMat);
+	}
+
+	private static void BuildVerticalWall(
+		Transform _parent,
+		string _name,
+		float _x,
+		float _zMin,
+		float _zMax,
+		float _thickness,
+		float _height,
+		Material _wallMat,
+		Material _glassMat,
+		params WallOpening[] _openings)
+	{
+		GameObject root = new GameObject("Wall_" + _name);
+		root.transform.SetParent(_parent, false);
+		WallOpening[] sorted = SortOpenings(_openings);
+		float cursor = _zMin;
+		for (int i = 0; i < sorted.Length; i++)
+		{
+			WallOpening opening = sorted[i];
+			float spanMin = opening.Center - opening.Width * 0.5f;
+			float spanMax = opening.Center + opening.Width * 0.5f;
+			if (spanMin < _zMin - 0.001f || spanMax > _zMax + 0.001f)
+				throw new InvalidOperationException("[CoverTestArena] Opening outside wall " + _name + ": " + opening.Label);
+			if (spanMin < cursor - 0.001f)
+				throw new InvalidOperationException("[CoverTestArena] Overlapping openings in wall " + _name + ": " + opening.Label);
+			if (spanMin - cursor > 0.01f)
+				CreateBox(root.transform, "Segment", new Vector3(_x, _height * 0.5f, (cursor + spanMin) * 0.5f),
+					new Vector3(_thickness, _height, spanMin - cursor), _wallMat);
+			CreateWallModule(root.transform, opening, false, _x, opening.Center, _thickness, _height, _wallMat, _glassMat);
+			cursor = spanMax;
+		}
+
+		if (_zMax - cursor > 0.01f)
+			CreateBox(root.transform, "Segment", new Vector3(_x, _height * 0.5f, (cursor + _zMax) * 0.5f),
+				new Vector3(_thickness, _height, _zMax - cursor), _wallMat);
+	}
+
+	private static WallOpening[] SortOpenings(WallOpening[] _openings)
+	{
+		if (_openings == null || _openings.Length == 0)
+			return Array.Empty<WallOpening>();
+		WallOpening[] copy = new WallOpening[_openings.Length];
+		Array.Copy(_openings, copy, _openings.Length);
+		Array.Sort(copy, (a, b) => a.Center.CompareTo(b.Center));
+		return copy;
+	}
+
+	private static void CreateWallModule(
+		Transform _wallRoot,
+		WallOpening _opening,
+		bool _horizontal,
+		float _x,
+		float _z,
+		float _thickness,
+		float _height,
+		Material _wallMat,
+		Material _glassMat)
+	{
+		GameObject root = new GameObject(_opening.Label);
+		root.transform.SetParent(_wallRoot, false);
+		root.transform.localPosition = new Vector3(_x, 0f, _z);
+		ArenaCoverPiece piece = root.AddComponent<ArenaCoverPiece>();
+		piece.Configure(_opening.IsWindow ? ArenaCoverPiece.Kind.WallWindow : ArenaCoverPiece.Kind.WallDoor,
+			_height, _opening.Width, _thickness);
+
+		float openingHeight = _opening.Top - _opening.Bottom;
+		float lintelHeight = _height - _opening.Top;
+		if (_opening.IsWindow && _opening.Bottom > 0.01f)
+		{
+			float sillY = _opening.Bottom * 0.5f;
+			Vector3 sillScale = _horizontal
+				? new Vector3(_opening.Width, _opening.Bottom, _thickness)
+				: new Vector3(_thickness, _opening.Bottom, _opening.Width);
+			CreateBox(root.transform, "Sill", new Vector3(0f, sillY, 0f), sillScale, _wallMat);
+		}
+
+		if (lintelHeight > 0.01f)
+		{
+			float lintelY = _opening.Top + lintelHeight * 0.5f;
+			Vector3 lintelScale = _horizontal
+				? new Vector3(_opening.Width, lintelHeight, _thickness)
+				: new Vector3(_thickness, lintelHeight, _opening.Width);
+			CreateBox(root.transform, "Lintel", new Vector3(0f, lintelY, 0f), lintelScale, _wallMat);
+		}
+
+		if (!_opening.IsWindow)
+			return;
+
+		Vector3 paneScale = _horizontal
+			? new Vector3(_opening.Width, openingHeight, ArenaCoverSpec.WindowPaneThickness)
+			: new Vector3(ArenaCoverSpec.WindowPaneThickness, openingHeight, _opening.Width);
+		GameObject pane = CreateBox(root.transform, "Pane",
+			new Vector3(0f, _opening.Bottom + openingHeight * 0.5f, 0f), paneScale, _glassMat);
+		pane.AddComponent<TacticalTransparent>();
+	}
+
+	private static WallOpening Door(string _label, float _center, float _width)
+	{
+		return new WallOpening
+		{
+			Center = _center,
+			Width = _width,
+			Bottom = 0f,
+			Top = ArenaCoverSpec.RoomDoorHeight,
+			IsWindow = false,
+			Label = _label
+		};
+	}
+
+	private static WallOpening HallDoor(string _label, float _center)
+	{
+		return new WallOpening
+		{
+			Center = _center,
+			Width = ArenaCoverSpec.HallOpeningWidth,
+			Bottom = 0f,
+			Top = ArenaCoverSpec.HallOpeningHeight,
+			IsWindow = false,
+			Label = _label
+		};
+	}
+
+	private static WallOpening WindowOpening(string _label, float _center)
+	{
+		return new WallOpening
+		{
+			Center = _center,
+			Width = ArenaCoverSpec.WindowOpeningWidth,
+			Bottom = ArenaCoverSpec.WindowSillHeight,
+			Top = ArenaCoverSpec.WindowOpeningTopHeight,
+			IsWindow = true,
+			Label = _label
+		};
+	}
+
+	private static void BuildRooms(Transform _rooms, Material _fenceMat, Material _wallMat, Material _vehicleMat)
+	{
+		Transform wS = CreateGroup(_rooms, "Room_W_S");
+		CreateFence(wS, "Low_W_S_1", new Vector3(-26f, 0f, -12f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(wS, "Low_W_S_2", new Vector3(-20f, 0f, -21f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(wS, "Standing_W_S_1", new Vector3(-25.5f, 0f, -21.5f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateFence(wS, "Standing_W_S_2", new Vector3(-28.2f, 0f, -15.8f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateCorner(wS, "Corner_W_S", new Vector3(-29.5f, 0f, -23.8f), 0f, _wallMat);
+		CreateCrate(wS, "CrateLow_W_S", new Vector3(-10f, 0f, -21f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(wS, "CrateTall_W_S", new Vector3(-5.5f, 0f, -12f), ArenaCoverSpec.CrateTallSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
+
+		Transform eS = CreateGroup(_rooms, "Room_E_S");
+		CreateFence(eS, "Low_E_S_1", new Vector3(26f, 0f, -12f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(eS, "Standing_E_S_1", new Vector3(28f, 0f, -19f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateFence(eS, "Standing_E_S_2", new Vector3(17f, 0f, -14f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateCorner(eS, "Corner_E_S", new Vector3(29.5f, 0f, -23.8f), 270f, _wallMat);
+		CreateCrate(eS, "CrateLow_E_S", new Vector3(10f, 0f, -21f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(eS, "CrateTall_E_S", new Vector3(5.3f, 0f, -14.9f), ArenaCoverSpec.CrateTallSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
+		CreateVehicle(eS, "Vehicle_E_S", new Vector3(22.5f, 0f, -17f), 15f, _vehicleMat);
+
+		Transform wM = CreateGroup(_rooms, "Room_W_M");
+		CreateFence(wM, "Low_W_M", new Vector3(-26.6f, 0f, 5.8f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(wM, "Standing_W_M_1", new Vector3(-14.4f, 0f, -6.2f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateFence(wM, "Standing_W_M_2", new Vector3(-16.5f, 0f, 5.5f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateCorner(wM, "Corner_W_M", new Vector3(-13.6f, 0f, 9f), 180f, _wallMat);
+		CreateCrate(wM, "CrateLow_W_M", new Vector3(-24.5f, 0f, -8f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(wM, "CrateTall_W_M", new Vector3(-15.5f, 0f, -8f), ArenaCoverSpec.CrateTallSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
+		CreateVehicle(wM, "Vehicle_W_M", new Vector3(-24f, 0f, -3f), 90f, _vehicleMat);
+
+		Transform eM = CreateGroup(_rooms, "Room_E_M");
+		CreateFence(eM, "Low_E_M_1", new Vector3(24f, 0f, 8.2f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(eM, "Low_E_M_2", new Vector3(24f, 0f, -8.2f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(eM, "Standing_E_M", new Vector3(14.5f, 0f, 1.6f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateCorner(eM, "Corner_E_M", new Vector3(13.4f, 0f, -8.9f), 0f, _wallMat);
+		CreateCrate(eM, "CrateLow_E_M", new Vector3(26.6f, 0f, -2f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(eM, "CrateTall_E_M", new Vector3(15.5f, 0f, 7.5f), ArenaCoverSpec.CrateTallSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
+		CreatePartial(eM, "Partial_E_M", new Vector3(21.5f, 0f, 5f), 0f, _fenceMat);
+
+		Transform wN = CreateGroup(_rooms, "Room_W_N");
+		CreateFence(wN, "Low_W_N", new Vector3(-28f, 0f, 16f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(wN, "Standing_W_N_1", new Vector3(-25.5f, 0f, 21.5f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateFence(wN, "Standing_W_N_2", new Vector3(-15.5f, 0f, 16.5f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateCorner(wN, "Corner_W_N", new Vector3(-4.2f, 0f, 23.8f), 180f, _wallMat);
+		CreateCrate(wN, "CrateLow_W_N", new Vector3(-20f, 0f, 23f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(wN, "CrateTall_W_N", new Vector3(-10f, 0f, 12.5f), ArenaCoverSpec.CrateTallSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
+		CreatePartial(wN, "Partial_W_N", new Vector3(-22f, 0f, 16f), 0f, _fenceMat);
+
+		Transform eN = CreateGroup(_rooms, "Room_E_N");
+		CreateFence(eN, "Low_E_N_1", new Vector3(26f, 0f, 12f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(eN, "Low_E_N_2", new Vector3(19.5f, 0f, 21f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(eN, "Standing_E_N", new Vector3(28.1f, 0f, 21.8f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateCorner(eN, "Corner_E_N", new Vector3(7f, 0f, 23.8f), 180f, _wallMat);
+		CreateCrate(eN, "CrateLow_E_N", new Vector3(13f, 0f, 22f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(eN, "CrateTall_E_N", new Vector3(5.5f, 0f, 15.6f), ArenaCoverSpec.CrateTallSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
+		CreateVehicle(eN, "Vehicle_E_N", new Vector3(23f, 0f, 16.5f), 0f, _vehicleMat);
+
+		Transform hall = CreateGroup(_rooms, "Room_CentralHall");
+		CreateFence(hall, "Low_Hall_1", new Vector3(-2.5f, 0f, -8.1f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(hall, "Low_Hall_2", new Vector3(7f, 0f, 5f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(hall, "Standing_Hall_1", new Vector3(-10.5f, 0f, -1.5f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateFence(hall, "Standing_Hall_2", new Vector3(11f, 0f, 1.3f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateTallWall(hall, "TallWall_Hall_1", new Vector3(7f, 0f, -8f), 0f, 3f, _wallMat);
+		CreateTallWall(hall, "TallWall_Hall_2", new Vector3(-7f, 0f, 8f), 0f, 3f, _wallMat);
+		CreateCorner(hall, "Corner_Hall_SW", new Vector3(-11f, 0f, -8.6f), 0f, _wallMat);
+		CreateCorner(hall, "Corner_Hall_NE", new Vector3(11f, 0f, 8.6f), 180f, _wallMat);
+		CreateColumn(hall, "Column_Hall_W", new Vector3(-9f, 0f, 0f), _wallMat);
+		CreateColumn(hall, "Column_Hall_E", new Vector3(9f, 0f, 0f), _wallMat);
+		CreateCrate(hall, "CrateLow_Hall", new Vector3(3.5f, 0f, -7.8f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(hall, "CrateTall_Hall", new Vector3(-2.6f, 0f, 8.4f), ArenaCoverSpec.CrateTallSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
+		CreatePartial(hall, "Partial_Hall", new Vector3(-3.8f, 0f, 6f), 0f, _fenceMat);
+		CreateVehicle(hall, "Vehicle_Hall", new Vector3(-4.5f, 0f, 0f), 15f, _vehicleMat);
+
+		Transform southPlaza = CreateGroup(_rooms, "Plaza_South");
+		CreateFence(southPlaza, "Low_Plaza_SW", new Vector3(-33.5f, 0f, -30.4f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(southPlaza, "Standing_Plaza_SE", new Vector3(33.5f, 0f, -30.4f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+
+		Transform northPlaza = CreateGroup(_rooms, "Plaza_North");
+		CreateFence(northPlaza, "Low_Plaza_NW", new Vector3(-33.5f, 0f, 30.4f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(northPlaza, "Standing_Plaza_NE", new Vector3(33.5f, 0f, 30.4f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+	}
+
+	private static void BuildCorridors(Transform _corridors, Material _fenceMat, Material _wallMat)
+	{
+		float centerHalfClear = 3f - c_WallThickness * 0.5f;
+		float centerBaffleWidth = centerHalfClear * 2f - ArenaCoverSpec.CorridorPinchWidth;
+		float centerBaffleOffset = centerHalfClear - centerBaffleWidth * 0.5f;
+
+		Transform corrW = CreateGroup(_corridors, "Corr_W");
+		CreateCoverCube(corrW, "Baffle_W_S", new Vector3(-32f, c_WallHeight * 0.5f, -13f),
+			new Vector3(3f, c_WallHeight, 3f), _wallMat, ArenaCoverPiece.Kind.TallWall, c_WallHeight, 3f, 3f);
+		CreateCoverCube(corrW, "Baffle_W_N", new Vector3(-34.6f, c_WallHeight * 0.5f, 13f),
+			new Vector3(2.8f, c_WallHeight, 3f), _wallMat, ArenaCoverPiece.Kind.TallWall, c_WallHeight, 3f, 2.8f);
+		CreateFence(corrW, "Low_W_Bay", new Vector3(-29.325f, 0f, -7.6f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(corrW, "Standing_W_Bay", new Vector3(-29.325f, 0f, 6.6f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateFence(corrW, "Low_W_South", new Vector3(-30.825f, 0f, -20.2f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(corrW, "Standing_W_North", new Vector3(-30.825f, 0f, 20.6f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+
+		Transform corrE = CreateGroup(_corridors, "Corr_E");
+		CreateCoverCube(corrE, "Baffle_E_S", new Vector3(32f, c_WallHeight * 0.5f, -13f),
+			new Vector3(3f, c_WallHeight, 3f), _wallMat, ArenaCoverPiece.Kind.TallWall, c_WallHeight, 3f, 3f);
+		CreateCoverCube(corrE, "Baffle_E_N", new Vector3(34.6f, c_WallHeight * 0.5f, 13f),
+			new Vector3(2.8f, c_WallHeight, 3f), _wallMat, ArenaCoverPiece.Kind.TallWall, c_WallHeight, 3f, 2.8f);
+		CreateFence(corrE, "Standing_E_Bay", new Vector3(29.325f, 0f, -6.6f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateFence(corrE, "Low_E_Bay", new Vector3(29.325f, 0f, 7.6f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(corrE, "Low_E_South", new Vector3(30.825f, 0f, -19.8f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(corrE, "Standing_E_North", new Vector3(30.825f, 0f, 23f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+
+		Transform corrCS = CreateGroup(_corridors, "Corr_C_S");
+		CreateCoverCube(corrCS, "Baffle_C_S_W", new Vector3(-centerBaffleOffset, c_WallHeight * 0.5f, -18.5f),
+			new Vector3(centerBaffleWidth, c_WallHeight, 3f), _wallMat, ArenaCoverPiece.Kind.TallWall, c_WallHeight, centerBaffleWidth, 3f);
+		CreateCoverCube(corrCS, "Baffle_C_S_E", new Vector3(centerBaffleOffset, c_WallHeight * 0.5f, -13f),
+			new Vector3(centerBaffleWidth, c_WallHeight, 3f), _wallMat, ArenaCoverPiece.Kind.TallWall, c_WallHeight, centerBaffleWidth, 3f);
+		CreateFence(corrCS, "Low_C_S", new Vector3(2.66f, 0f, -19.3f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.CorridorFenceLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(corrCS, "Standing_C_S", new Vector3(-2.66f, 0f, -11.4f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.CorridorFenceLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+
+		Transform corrCN = CreateGroup(_corridors, "Corr_C_N");
+		CreateCoverCube(corrCN, "Baffle_C_N_E", new Vector3(centerBaffleOffset, c_WallHeight * 0.5f, 17.5f),
+			new Vector3(centerBaffleWidth, c_WallHeight, 3f), _wallMat, ArenaCoverPiece.Kind.TallWall, c_WallHeight, centerBaffleWidth, 3f);
+		CreateCoverCube(corrCN, "Baffle_C_N_W", new Vector3(-centerBaffleOffset, c_WallHeight * 0.5f, 23.5f),
+			new Vector3(centerBaffleWidth, c_WallHeight, 3f), _wallMat, ArenaCoverPiece.Kind.TallWall, c_WallHeight, centerBaffleWidth, 3f);
+		CreateFence(corrCN, "Standing_C_N", new Vector3(-2.66f, 0f, 11.6f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.CorridorFenceLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
+		CreateFence(corrCN, "Low_C_N", new Vector3(2.66f, 0f, 11.9f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.CorridorFenceLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+	}
+
+	private static void CreateFence(
+		Transform _parent,
+		string _name,
+		Vector3 _position,
+		float _yaw,
+		float _height,
+		float _length,
+		ArenaCoverPiece.Kind _kind,
+		Material _material)
 	{
 		GameObject root = new GameObject(_name);
 		root.transform.SetParent(_parent, false);
 		root.transform.localPosition = _position;
 		root.transform.localRotation = Quaternion.Euler(0f, _yaw, 0f);
 		ArenaCoverPiece piece = root.AddComponent<ArenaCoverPiece>();
-		piece.Configure(
-			_window ? ArenaCoverPiece.Kind.WallWindow : ArenaCoverPiece.Kind.WallDoor,
-			ArenaCoverSpec.TallWallHeight,
-			ArenaCoverSpec.WallModuleLength,
-			ArenaCoverSpec.WallThickness);
-
-		float thickness = ArenaCoverSpec.WallThickness;
-		float height = ArenaCoverSpec.TallWallHeight;
-		float sideLength = ArenaCoverSpec.WallOpeningSideLength;
-		float openingWidth = _window ? ArenaCoverSpec.WindowOpeningWidth : ArenaCoverSpec.DoorWidth;
-		float sideCenter = openingWidth * 0.5f + sideLength * 0.5f;
-
-		CreateBox(root.transform, "Segment_Left", new Vector3(-sideCenter, height * 0.5f, 0f),
-			new Vector3(sideLength, height, thickness), _wallMat);
-		CreateBox(root.transform, "Segment_Right", new Vector3(sideCenter, height * 0.5f, 0f),
-			new Vector3(sideLength, height, thickness), _wallMat);
-
-		if (_window)
-		{
-			float sill = ArenaCoverSpec.WindowSillHeight;
-			float top = ArenaCoverSpec.WindowOpeningTopHeight;
-			CreateBox(root.transform, "Window_Sill", new Vector3(0f, sill * 0.5f, 0f),
-				new Vector3(openingWidth, sill, thickness), _wallMat);
-			float lintelHeight = height - top;
-			CreateBox(root.transform, "Window_Lintel", new Vector3(0f, top + lintelHeight * 0.5f, 0f),
-				new Vector3(openingWidth, lintelHeight, thickness), _wallMat);
-			GameObject pane = CreateBox(root.transform, "Window_Pane", new Vector3(0f, (sill + top) * 0.5f, 0f),
-				new Vector3(openingWidth, top - sill, ArenaCoverSpec.WindowPaneThickness), _glassMat);
-			pane.AddComponent<TacticalTransparent>();
-		}
-		else
-		{
-			float lintelHeight = height - ArenaCoverSpec.DoorHeight;
-			CreateBox(root.transform, "Door_Lintel", new Vector3(0f, ArenaCoverSpec.DoorHeight + lintelHeight * 0.5f, 0f),
-				new Vector3(openingWidth, lintelHeight, thickness), _wallMat);
-		}
-	}
-
-	private static void CreateFence(Transform _parent, string _name, Vector3 _position, float _yaw, float _height, Material _material)
-	{
-		GameObject root = new GameObject(_name);
-		root.transform.SetParent(_parent, false);
-		root.transform.localPosition = _position;
-		root.transform.localRotation = Quaternion.Euler(0f, _yaw, 0f);
-		ArenaCoverPiece piece = root.AddComponent<ArenaCoverPiece>();
-		piece.Configure(
-			Mathf.Approximately(_height, ArenaCoverSpec.LowFenceHeight)
-				? ArenaCoverPiece.Kind.LowFence
-				: ArenaCoverPiece.Kind.StandingFence,
-			_height,
-			ArenaCoverSpec.FenceSegmentLength,
-			ArenaCoverSpec.FenceThickness);
+		piece.Configure(_kind, _height, _length, ArenaCoverSpec.FenceThickness);
 		CreateBox(root.transform, "Slab", new Vector3(0f, _height * 0.5f, 0f),
-			new Vector3(ArenaCoverSpec.FenceSegmentLength, _height, ArenaCoverSpec.FenceThickness), _material);
+			new Vector3(_length, _height, ArenaCoverSpec.FenceThickness), _material);
+	}
+
+	private static void CreateTallWall(Transform _parent, string _name, Vector3 _position, float _yaw, float _length, Material _material)
+	{
+		GameObject root = new GameObject(_name);
+		root.transform.SetParent(_parent, false);
+		root.transform.localPosition = _position;
+		root.transform.localRotation = Quaternion.Euler(0f, _yaw, 0f);
+		ArenaCoverPiece piece = root.AddComponent<ArenaCoverPiece>();
+		piece.Configure(ArenaCoverPiece.Kind.TallWall, c_WallHeight, _length, c_WallThickness);
+		CreateBox(root.transform, "Slab", new Vector3(0f, c_WallHeight * 0.5f, 0f),
+			new Vector3(_length, c_WallHeight, c_WallThickness), _material);
 	}
 
 	private static void CreateCorner(Transform _parent, string _name, Vector3 _position, float _yaw, Material _material)
@@ -258,6 +594,69 @@ public static class CoverTestArenaBuilder
 			new Vector3(len, height, thickness), _material);
 		CreateBox(root.transform, "Arm_Z", new Vector3(0f, height * 0.5f, len * 0.5f),
 			new Vector3(thickness, height, len), _material);
+	}
+
+	private static void CreateCrate(Transform _parent, string _name, Vector3 _position, float _size, float _height, Material _material)
+	{
+		GameObject root = new GameObject(_name);
+		root.transform.SetParent(_parent, false);
+		root.transform.localPosition = _position;
+		ArenaCoverPiece piece = root.AddComponent<ArenaCoverPiece>();
+		piece.Configure(ArenaCoverPiece.Kind.Obstacle, _height, _size, _size);
+		CreateBox(root.transform, "Box", new Vector3(0f, _height * 0.5f, 0f),
+			new Vector3(_size, _height, _size), _material);
+	}
+
+	private static void CreateColumn(Transform _parent, string _name, Vector3 _position, Material _material)
+	{
+		GameObject root = new GameObject(_name);
+		root.transform.SetParent(_parent, false);
+		root.transform.localPosition = _position;
+		ArenaCoverPiece piece = root.AddComponent<ArenaCoverPiece>();
+		piece.Configure(ArenaCoverPiece.Kind.Column, ArenaCoverSpec.ColumnHeight, ArenaCoverSpec.ColumnWidth, ArenaCoverSpec.ColumnWidth);
+		CreateBox(root.transform, "Pillar", new Vector3(0f, ArenaCoverSpec.ColumnHeight * 0.5f, 0f),
+			new Vector3(ArenaCoverSpec.ColumnWidth, ArenaCoverSpec.ColumnHeight, ArenaCoverSpec.ColumnWidth), _material);
+	}
+
+	private static void CreatePartial(Transform _parent, string _name, Vector3 _position, float _yaw, Material _material)
+	{
+		GameObject root = new GameObject(_name);
+		root.transform.SetParent(_parent, false);
+		root.transform.localPosition = _position;
+		root.transform.localRotation = Quaternion.Euler(0f, _yaw, 0f);
+		ArenaCoverPiece piece = root.AddComponent<ArenaCoverPiece>();
+		piece.Configure(ArenaCoverPiece.Kind.Partial, ArenaCoverSpec.TallWallHeight, ArenaCoverSpec.PartialFenceLength, ArenaCoverSpec.FenceThickness);
+		CreateBox(root.transform, "LowSlab", new Vector3(0f, ArenaCoverSpec.LowFenceHeight * 0.5f, 0f),
+			new Vector3(ArenaCoverSpec.PartialFenceLength, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceThickness), _material);
+		float pierX = ArenaCoverSpec.PartialFenceLength * 0.5f - ArenaCoverSpec.PartialPierWidth * 0.5f;
+		CreateBox(root.transform, "TallPier", new Vector3(pierX, ArenaCoverSpec.TallWallHeight * 0.5f, 0f),
+			new Vector3(ArenaCoverSpec.PartialPierWidth, ArenaCoverSpec.TallWallHeight, ArenaCoverSpec.FenceThickness * 1.6f), _material);
+	}
+
+	private static void CreateVehicle(Transform _parent, string _name, Vector3 _position, float _yaw, Material _material)
+	{
+		GameObject root = new GameObject(_name);
+		root.transform.SetParent(_parent, false);
+		root.transform.localPosition = _position;
+		root.transform.localRotation = Quaternion.Euler(0f, _yaw, 0f);
+		ArenaCoverPiece piece = root.AddComponent<ArenaCoverPiece>();
+		piece.Configure(ArenaCoverPiece.Kind.Vehicle, ArenaCoverSpec.VehicleSilhouetteHeight,
+			ArenaCoverSpec.VehicleSilhouetteWidth, ArenaCoverSpec.VehicleSilhouetteLength);
+
+		float width = ArenaCoverSpec.VehicleSilhouetteWidth;
+		float length = ArenaCoverSpec.VehicleSilhouetteLength;
+		float bodyHeight = 1.05f;
+		float bodyCenterY = 0.3f + bodyHeight * 0.5f;
+		CreateBox(root.transform, "Hull", new Vector3(0f, bodyCenterY, 0f),
+			new Vector3(width, bodyHeight, length - 0.4f), _material);
+		CreateBox(root.transform, "Cabin", new Vector3(0f, 1.35f + ArenaCoverSpec.VehicleCabinHeight * 0.5f - 0.1f, -0.3f),
+			new Vector3(width - 0.3f, ArenaCoverSpec.VehicleCabinHeight - 0.1f, ArenaCoverSpec.VehicleCabinLength), _material);
+		float wheelX = width * 0.5f - 0.25f;
+		float wheelZ = length * 0.5f - 0.9f;
+		CreateBox(root.transform, "Wheel_FL", new Vector3(-wheelX, 0.3f, wheelZ), new Vector3(0.4f, 0.6f, 0.9f), _material);
+		CreateBox(root.transform, "Wheel_FR", new Vector3(wheelX, 0.3f, wheelZ), new Vector3(0.4f, 0.6f, 0.9f), _material);
+		CreateBox(root.transform, "Wheel_RL", new Vector3(-wheelX, 0.3f, -wheelZ), new Vector3(0.4f, 0.6f, 0.9f), _material);
+		CreateBox(root.transform, "Wheel_RR", new Vector3(wheelX, 0.3f, -wheelZ), new Vector3(0.4f, 0.6f, 0.9f), _material);
 	}
 
 	private static GameObject CreateCoverCube(
@@ -315,9 +714,11 @@ public static class CoverTestArenaBuilder
 		for (int i = 0; i < c_NeutralSpawnCount; i++)
 		{
 			bool leftSide = i < c_NeutralSpawnCount / 2;
-			int row = leftSide ? i : i - c_NeutralSpawnCount / 2;
-			float x = leftSide ? -c_NeutralX : c_NeutralX;
-			float z = c_NeutralZStart + row * c_NeutralZStep;
+			int index = leftSide ? i : i - c_NeutralSpawnCount / 2;
+			int column = index % 5;
+			int row = index / 5;
+			float x = (leftSide ? c_NeutralLeftXStart : c_NeutralRightXStart) + column * c_NeutralColumnStep;
+			float z = c_NeutralRowZStart + row * c_NeutralRowStep;
 			CreateSpawnMarker(markersRoot.transform, "Spawn_Neutral_" + (i + 1).ToString("00"),
 				new Vector3(x, 0f, z), Quaternion.identity,
 				CombatTestSpawnMarker.MarkerSide.Neutral);
@@ -344,8 +745,8 @@ public static class CoverTestArenaBuilder
 	{
 		GameObject cameraGo = new GameObject("Main Camera");
 		cameraGo.tag = "MainCamera";
-		cameraGo.transform.position = new Vector3(0f, 28f, -30f);
-		cameraGo.transform.rotation = Quaternion.Euler(43f, 0f, 0f);
+		cameraGo.transform.position = new Vector3(0f, 34f, -28f);
+		cameraGo.transform.rotation = Quaternion.Euler(46f, 0f, 0f);
 		Camera camera = cameraGo.AddComponent<Camera>();
 		camera.fieldOfView = 60f;
 		camera.nearClipPlane = 0.3f;
@@ -358,7 +759,7 @@ public static class CoverTestArenaBuilder
 			CopyComponentValues(sourceController, dstController);
 		SerializedObject so = new SerializedObject(dstController);
 		SetObjectReference(so, "m_Camera", camera);
-		SetBounds(so, "m_WorldBounds", new Bounds(new Vector3(0f, 0f, -5f), new Vector3(60f, 20f, 50f)));
+		SetBounds(so, "m_WorldBounds", new Bounds(new Vector3(0f, 0f, 0f), new Vector3(80f, 20f, 72f)));
 		SetFloat(so, "m_BoundsPadding", 8f);
 		SetFloat(so, "m_MinFlightY", 2f);
 		SetFloat(so, "m_MaxFlightY", 60f);
@@ -385,9 +786,9 @@ public static class CoverTestArenaBuilder
 		MissionPrepSquadSpawner missionSpawner = FindComponentInScene<MissionPrepSquadSpawner>(_sample);
 		GameObject unitSpawner = FindNamedInScene(_sample, "UnitSpawner");
 		if (canvas == null)
-			throw new System.InvalidOperationException("[CoverTestArena] SampleScene Canvas not found");
+			throw new InvalidOperationException("[CoverTestArena] SampleScene Canvas not found");
 		if (missionSpawner == null)
-			throw new System.InvalidOperationException("[CoverTestArena] SampleScene MissionPrepSquadSpawner not found");
+			throw new InvalidOperationException("[CoverTestArena] SampleScene MissionPrepSquadSpawner not found");
 
 		GameObject temp = new GameObject("__CoverArenaUiCopyRoot");
 		SceneManager.MoveGameObjectToScene(temp, _sample);
@@ -398,7 +799,7 @@ public static class CoverTestArenaBuilder
 		if (unitSpawner != null)
 			unitSpawner.transform.SetParent(temp.transform, true);
 
-		GameObject clone = Object.Instantiate(temp);
+		GameObject clone = UnityEngine.Object.Instantiate(temp);
 		clone.name = "ArenaUISystems";
 		if (clone.scene != _target)
 			SceneManager.MoveGameObjectToScene(clone, _target);
@@ -410,7 +811,7 @@ public static class CoverTestArenaBuilder
 		{
 			UnitSceneSpawner straySceneSpawner = unitSpawnerClone.GetComponent<UnitSceneSpawner>();
 			if (straySceneSpawner != null)
-				Object.DestroyImmediate(straySceneSpawner, true);
+				UnityEngine.Object.DestroyImmediate(straySceneSpawner, true);
 		}
 
 		return clone;
@@ -441,9 +842,9 @@ public static class CoverTestArenaBuilder
 		InventoryPanelView unitPanel = unitPanelTransform != null ? unitPanelTransform.GetComponent<InventoryPanelView>() : null;
 		InventoryPanelView groundPanel = groundPanelTransform != null ? groundPanelTransform.GetComponent<InventoryPanelView>() : null;
 		if (bindings == null)
-			throw new System.InvalidOperationException("[CoverTestArena] Copied InventoryScreenBindings missing");
+			throw new InvalidOperationException("[CoverTestArena] Copied InventoryScreenBindings missing");
 		if (unitPanel == null || groundPanel == null)
-			throw new System.InvalidOperationException("[CoverTestArena] Copied inventory panels missing");
+			throw new InvalidOperationException("[CoverTestArena] Copied inventory panels missing");
 
 		SerializedObject so = new SerializedObject(rts);
 		SetObjectReference(so, "m_SelectionCamera", _camera);
@@ -468,17 +869,19 @@ public static class CoverTestArenaBuilder
 	#endregion
 
 	#region NavMesh / TacticalWorld
-	private static void BuildNavMeshAndTacticalWorld(GameObject _arenaRoot)
+	private static int BuildNavMeshAndTacticalWorld(GameObject _arenaRoot)
 	{
+		var watch = System.Diagnostics.Stopwatch.StartNew();
 		NavMeshSurface surface = _arenaRoot.AddComponent<NavMeshSurface>();
 		surface.collectObjects = CollectObjects.All;
 		surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
 		surface.layerMask = ~0;
 		Physics.SyncTransforms();
 		surface.BuildNavMesh();
+		long navMeshMs = watch.ElapsedMilliseconds;
 		NavMeshData data = surface.navMeshData;
 		if (data == null)
-			throw new System.InvalidOperationException("[CoverTestArena] NavMeshSurface produced no NavMeshData");
+			throw new InvalidOperationException("[CoverTestArena] NavMeshSurface produced no NavMeshData");
 		AssetDatabase.CreateAsset(data, c_NavMeshAssetPath);
 		surface.navMeshData = AssetDatabase.LoadAssetAtPath<NavMeshData>(c_NavMeshAssetPath);
 		EditorUtility.SetDirty(surface);
@@ -488,18 +891,22 @@ public static class CoverTestArenaBuilder
 		TacticalWorld world = worldGo.AddComponent<TacticalWorld>();
 		TacticalWorldProfile profile = AssetDatabase.LoadAssetAtPath<TacticalWorldProfile>(c_WorldProfilePath);
 		if (profile == null)
-			throw new System.InvalidOperationException("[CoverTestArena] Missing world profile: " + c_WorldProfilePath);
+			throw new InvalidOperationException("[CoverTestArena] Missing world profile: " + c_WorldProfilePath);
 		world.AssignProfile(profile);
-		world.SetBakeBounds(new Bounds(new Vector3(0f, 1f, 0f), new Vector3(c_ArenaHalfX * 2f, 4f, c_ArenaHalfZ * 2f)), true);
+		world.SetBakeBounds(new Bounds(new Vector3(0f, 1f, 0f), new Vector3(ArenaCoverSpec.ArenaGroundWidth, 4f, ArenaCoverSpec.ArenaGroundDepth)), true);
 		world.SetEnableZoneTacticalIntegration(true);
 
 		GameObject occupancyHost = new GameObject("CoverOccupancyBoard");
 		occupancyHost.transform.SetParent(worldGo.transform, false);
 
+		watch.Restart();
 		int zones = TacticalWorldBaker.Bake(world);
+		long zoneBakeMs = watch.ElapsedMilliseconds;
 		EditorUtility.SetDirty(world);
 		Debug.Log("[CoverTestArena] baked zones=" + zones +
+			" navMeshMs=" + navMeshMs + " zoneBakeMs=" + zoneBakeMs +
 			" navReachable=" + TacticalWorldBaker.NavMeshReachable(world.ResolveWorldBakeBounds()));
+		return zones;
 	}
 	#endregion
 
@@ -532,7 +939,7 @@ public static class CoverTestArenaBuilder
 	{
 		string guidText = AssetDatabase.AssetPathToGUID(c_TargetScenePath);
 		if (string.IsNullOrEmpty(guidText))
-			throw new System.InvalidOperationException("[CoverTestArena] Scene GUID missing: " + c_TargetScenePath);
+			throw new InvalidOperationException("[CoverTestArena] Scene GUID missing: " + c_TargetScenePath);
 		var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
 		for (int i = 0; i < scenes.Count; i++)
 		{
@@ -616,7 +1023,7 @@ public static class CoverTestArenaBuilder
 		return null;
 	}
 
-	private static void SetObjectReference(SerializedObject _so, string _name, Object _value)
+	private static void SetObjectReference(SerializedObject _so, string _name, UnityEngine.Object _value)
 	{
 		SerializedProperty property = _so.FindProperty(_name);
 		if (property != null)

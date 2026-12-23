@@ -429,7 +429,8 @@ public sealed class CoverTestArenaController : MonoBehaviour
 			if (team == null || team.Team != _team || !team.gameObject.activeInHierarchy)
 				continue;
 			Vector3 position = team.transform.position;
-			if (Mathf.Abs(position.x) <= 31f && Mathf.Abs(position.z) <= 21f)
+			if (Mathf.Abs(position.x) <= ArenaCoverSpec.ArenaPlayableHalfX &&
+			    Mathf.Abs(position.z) <= ArenaCoverSpec.ArenaPlayableHalfZ)
 				count++;
 		}
 

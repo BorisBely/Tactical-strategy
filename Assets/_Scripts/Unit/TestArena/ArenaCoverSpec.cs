@@ -52,6 +52,7 @@ public static class ArenaCoverSpec
 	public const float FenceSegmentLength = 3.00f;
 	public const float WallModuleLength = 6.00f;
 	public const float WallOpeningSideLength = 2.40f;
+	// Legacy door prototype values; expanded arena uses RoomDoorWidth/RoomDoorHeight and HallOpening*.
 	public const float DoorWidth = 1.20f;
 	public const float DoorHeight = 2.10f;
 	public const float WindowSillHeight = LowFenceHeight;
@@ -60,6 +61,38 @@ public static class ArenaCoverSpec
 	public const float WindowPaneThickness = 0.06f;
 	public const float CornerWallLength = 3.00f;
 	public const float CornerHeight = TallWallHeight;
+	#endregion
+
+	/// <summary>Expanded layout (stage 1, 2026-12-23). Opening heights 2.3 m: NavMesh agent height 2.0
+	/// disconnects 2.1 m openings during bake (verified in PlayMode).</summary>
+	#region Expanded Arena Layout (Stage 1)
+	public const float ArenaHalfX = 36f;
+	public const float ArenaHalfZ = 32f;
+	public const float ArenaGroundWidth = ArenaHalfX * 2f;
+	public const float ArenaGroundDepth = ArenaHalfZ * 2f;
+	public const float ArenaPlayableHalfX = 35f;
+	public const float ArenaPlayableHalfZ = 31f;
+	public const float PerimeterHeight = 3f;
+	public const float PerimeterThickness = 0.5f;
+
+	public const float RoomDoorWidth = 1.60f;
+	public const float RoomDoorHeight = 2.30f;
+	public const float HallOpeningWidth = 2.40f;
+	public const float HallOpeningHeight = 2.30f;
+	public const float CorridorPinchWidth = 2.20f;
+	public const float CorridorFenceLength = 2.00f;
+
+	public const float CrateLowSize = 1.00f;
+	public const float CrateTallSize = 1.20f;
+	public const float ColumnWidth = 1.00f;
+	public const float ColumnHeight = TallWallHeight;
+	public const float VehicleSilhouetteLength = 5.00f;
+	public const float VehicleSilhouetteWidth = 2.20f;
+	public const float VehicleSilhouetteHeight = 2.05f;
+	public const float VehicleCabinLength = 2.40f;
+	public const float VehicleCabinHeight = 0.85f;
+	public const float PartialFenceLength = 3.00f;
+	public const float PartialPierWidth = 0.60f;
 	#endregion
 
 	#region Rules

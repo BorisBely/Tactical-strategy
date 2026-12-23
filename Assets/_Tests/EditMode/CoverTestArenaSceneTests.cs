@@ -107,6 +107,7 @@ public sealed class CoverTestArenaSceneTests
 			bool hasOpening = false;
 			bool hasWindow = false;
 			bool hasCorner = false;
+			bool hasObstacle = false;
 			for (int i = 0; i < world.Zones.Count; i++)
 			{
 				BakedProtectionZoneRecord zone = world.Zones[i];
@@ -114,6 +115,7 @@ public sealed class CoverTestArenaSceneTests
 				if (zone.GeometryType == ProtectionZoneType.Opening) hasOpening = true;
 				if (zone.GeometryType == ProtectionZoneType.Window) hasWindow = true;
 				if (zone.GeometryType == ProtectionZoneType.Corner) hasCorner = true;
+				if (zone.GeometryType == ProtectionZoneType.Obstacle) hasObstacle = true;
 				Assert.That(zone.Center.z, Is.GreaterThan(-50f), "staging platform must not be in cover bake");
 			}
 
@@ -121,6 +123,7 @@ public sealed class CoverTestArenaSceneTests
 			Assert.That(hasOpening, Is.True, "no Opening zones baked (door expected)");
 			Assert.That(hasWindow, Is.True, "no Window zones baked (window expected)");
 			Assert.That(hasCorner, Is.True, "no Corner zones baked");
+			Assert.That(hasObstacle, Is.True, "no Obstacle zones baked (crates expected)");
 			Assert.That(world.ResolveWorldBakeBounds().Contains(new Vector3(0f, 0f, -800f)), Is.False);
 
 			// Primitive cover pieces and spec values.
@@ -136,14 +139,23 @@ public sealed class CoverTestArenaSceneTests
 
 			int lowFences = 0;
 			int standingFences = 0;
+			int tallWalls = 0;
 			int wallDoors = 0;
 			int wallWindows = 0;
 			int corners = 0;
 			int perimeter = 0;
+			int obstacles = 0;
+			int vehicles = 0;
+			int partials = 0;
+			int columns = 0;
+			int narrowDoors = 0;
+			int hallDoors = 0;
 			int transparentPanes = 0;
 			for (int i = 0; i < pieces.Count; i++)
 			{
 				ArenaCoverPiece piece = pieces[i];
+				Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(piece.Height), Is.False,
+					"forbidden standalone cover height: " + piece.name + " h=" + piece.Height);
 				switch (piece.PieceKind)
 				{
 					case ArenaCoverPiece.Kind.LowFence:
@@ -154,13 +166,25 @@ public sealed class CoverTestArenaSceneTests
 						standingFences++;
 						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.StandingFenceHeight).Within(0.001f));
 						break;
+					case ArenaCoverPiece.Kind.TallWall:
+						tallWalls++;
+						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.TallWallHeight).Within(0.001f));
+						break;
 					case ArenaCoverPiece.Kind.WallDoor:
 						wallDoors++;
 						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.TallWallHeight).Within(0.001f));
+						if (Mathf.Abs(piece.Width - ArenaCoverSpec.HallOpeningWidth) < 0.001f)
+							hallDoors++;
+						else
+						{
+							narrowDoors++;
+							Assert.That(piece.Width, Is.EqualTo(ArenaCoverSpec.RoomDoorWidth).Within(0.001f));
+						}
 						break;
 					case ArenaCoverPiece.Kind.WallWindow:
 						wallWindows++;
 						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.TallWallHeight).Within(0.001f));
+						Assert.That(piece.Width, Is.EqualTo(ArenaCoverSpec.WindowOpeningWidth).Within(0.001f));
 						break;
 					case ArenaCoverPiece.Kind.Corner:
 						corners++;
@@ -168,21 +192,109 @@ public sealed class CoverTestArenaSceneTests
 						break;
 					case ArenaCoverPiece.Kind.Perimeter:
 						perimeter++;
+						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.PerimeterHeight).Within(0.001f));
+						break;
+					case ArenaCoverPiece.Kind.Obstacle:
+						obstacles++;
+						Assert.That(piece.Height == ArenaCoverSpec.LowFenceHeight || piece.Height == ArenaCoverSpec.StandingFenceHeight,
+							Is.True, "crate height must be a low/standing prototype height");
+						break;
+					case ArenaCoverPiece.Kind.Vehicle:
+						vehicles++;
+						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.VehicleSilhouetteHeight).Within(0.001f));
+						Assert.That(piece.Width, Is.EqualTo(ArenaCoverSpec.VehicleSilhouetteWidth).Within(0.001f));
+						Assert.That(piece.Thickness, Is.EqualTo(ArenaCoverSpec.VehicleSilhouetteLength).Within(0.001f));
+						break;
+					case ArenaCoverPiece.Kind.Partial:
+						partials++;
+						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.TallWallHeight).Within(0.001f));
+						break;
+					case ArenaCoverPiece.Kind.Column:
+						columns++;
+						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.ColumnHeight).Within(0.001f));
+						Assert.That(piece.Width, Is.EqualTo(ArenaCoverSpec.ColumnWidth).Within(0.001f));
 						break;
 				}
 
 				transparentPanes += piece.GetComponentsInChildren<TacticalTransparent>(true).Length;
 			}
 
-			Assert.That(lowFences, Is.EqualTo(4));
-			Assert.That(standingFences, Is.EqualTo(4));
-			Assert.That(wallDoors, Is.EqualTo(1));
-			Assert.That(wallWindows, Is.EqualTo(1));
-			Assert.That(corners, Is.EqualTo(2));
+			Assert.That(lowFences, Is.EqualTo(19));
+			Assert.That(standingFences, Is.EqualTo(20));
+			Assert.That(tallWalls, Is.EqualTo(10), "2 hall walls + 8 corridor baffles expected");
+			Assert.That(wallDoors, Is.EqualTo(13));
+			Assert.That(narrowDoors, Is.EqualTo(11));
+			Assert.That(hallDoors, Is.EqualTo(2));
+			Assert.That(wallWindows, Is.EqualTo(8));
+			Assert.That(corners, Is.EqualTo(8));
 			Assert.That(perimeter, Is.EqualTo(4));
-			Assert.That(transparentPanes, Is.EqualTo(1), "window pane must carry TacticalTransparent");
+			Assert.That(obstacles, Is.EqualTo(14));
+			Assert.That(vehicles, Is.EqualTo(4));
+			Assert.That(partials, Is.EqualTo(3));
+			Assert.That(columns, Is.EqualTo(2));
+			Assert.That(transparentPanes, Is.EqualTo(8), "every window pane must carry TacticalTransparent");
 
-			Assert.That(meshFilters.Count, Is.GreaterThanOrEqualTo(26));
+			// Every room and the hall has a varied cover set; the hall has the full showcase.
+			AssertRoomCover(scene, "Room_W_S", 7, false, false, false);
+			AssertRoomCover(scene, "Room_E_S", 7, true, false, false);
+			AssertRoomCover(scene, "Room_W_M", 7, true, false, false);
+			AssertRoomCover(scene, "Room_E_M", 7, false, true, false);
+			AssertRoomCover(scene, "Room_W_N", 7, false, true, false);
+			AssertRoomCover(scene, "Room_E_N", 7, true, false, false);
+			AssertRoomCover(scene, "Room_CentralHall", 14, true, true, true);
+
+			// Room_W_N has exactly one door: the solid corridor-side wall must stay unbroken.
+			Transform cNWestWall = FindTransformNamed(scene, "Wall_X_C_N_West");
+			Assert.That(cNWestWall, Is.Not.Null, "X_C_N_West wall missing");
+			Assert.That(cNWestWall.GetComponentsInChildren<ArenaCoverPiece>(true).Length, Is.EqualTo(0),
+				"Room_W_N must remain a single-door room (no door/window on its center-corridor side)");
+
+			// Corridor clearances (perimeter inner faces at +/-ArenaHalfX).
+			BoxCollider baffleWS = FindBoxCollider(scene, "Baffle_W_S");
+			BoxCollider baffleWN = FindBoxCollider(scene, "Baffle_W_N");
+			BoxCollider baffleES = FindBoxCollider(scene, "Baffle_E_S");
+			BoxCollider baffleEN = FindBoxCollider(scene, "Baffle_E_N");
+			Assert.That(baffleWS.bounds.min.x, Is.EqualTo(-ArenaCoverSpec.ArenaHalfX + 2.5f).Within(0.01f), "West south baffle clearance");
+			Assert.That(baffleES.bounds.max.x, Is.EqualTo(ArenaCoverSpec.ArenaHalfX - 2.5f).Within(0.01f), "East south baffle clearance");
+			Assert.That(baffleWN.bounds.max.x, Is.EqualTo(-30.5f - ArenaCoverSpec.WallThickness * 0.5f - 2.5f).Within(0.01f), "West north baffle clearance");
+			Assert.That(baffleEN.bounds.min.x, Is.EqualTo(30.5f + ArenaCoverSpec.WallThickness * 0.5f + 2.5f).Within(0.01f), "East north baffle clearance");
+			Transform bayDoorW = FindTransformNamed(scene, "Door_W_M_West");
+			Assert.That(bayDoorW, Is.Not.Null, "W_M bay door module missing");
+			Assert.That(bayDoorW.position.x, Is.EqualTo(-29f).Within(0.01f), "W_M bay wall position");
+			Assert.That(ArenaCoverSpec.ArenaHalfX - 29f - ArenaCoverSpec.WallThickness * 0.5f, Is.EqualTo(6.8f).Within(0.01f), "W_M/E_M bay clearance");
+			BoxCollider centerBaffle = FindBoxCollider(scene, "Baffle_C_S_E");
+			Assert.That(centerBaffle.bounds.min.x, Is.EqualTo(-3f + ArenaCoverSpec.WallThickness * 0.5f + ArenaCoverSpec.CorridorPinchWidth).Within(0.01f),
+				"Central corridor pinch clearance");
+
+			// Approved placement rule: a cover piece within 2-3 m beside every door on both sides.
+			AssertCoverNearDoor(scene, new Vector3(-30.5f, 0f, -17.5f), true, -30.5f, 1, "W_S west inside");
+			AssertCoverNearDoor(scene, new Vector3(-30.5f, 0f, -17.5f), true, -30.5f, -1, "W_S west outside");
+			AssertCoverNearDoor(scene, new Vector3(-3f, 0f, -13.5f), true, -3f, -1, "W_S center inside");
+			AssertCoverNearDoor(scene, new Vector3(-3f, 0f, -13.5f), true, -3f, 1, "W_S center outside");
+			AssertCoverNearDoor(scene, new Vector3(3f, 0f, -16.5f), true, 3f, 1, "E_S center inside");
+			AssertCoverNearDoor(scene, new Vector3(3f, 0f, -16.5f), true, 3f, -1, "E_S center outside");
+			AssertCoverNearDoor(scene, new Vector3(30.5f, 0f, -17f), true, 30.5f, -1, "E_S east inside");
+			AssertCoverNearDoor(scene, new Vector3(30.5f, 0f, -17f), true, 30.5f, 1, "E_S east outside");
+			AssertCoverNearDoor(scene, new Vector3(-29f, 0f, 4f), true, -29f, 1, "W_M west inside");
+			AssertCoverNearDoor(scene, new Vector3(-29f, 0f, 4f), true, -29f, -1, "W_M west outside");
+			AssertCoverNearDoor(scene, new Vector3(29f, 0f, -4f), true, 29f, -1, "E_M east inside");
+			AssertCoverNearDoor(scene, new Vector3(29f, 0f, -4f), true, 29f, 1, "E_M east outside");
+			AssertCoverNearDoor(scene, new Vector3(-30.5f, 0f, 18f), true, -30.5f, 1, "W_N west inside");
+			AssertCoverNearDoor(scene, new Vector3(-30.5f, 0f, 18f), true, -30.5f, -1, "W_N west outside");
+			AssertCoverNearDoor(scene, new Vector3(30.5f, 0f, 20f), true, 30.5f, -1, "E_N east inside");
+			AssertCoverNearDoor(scene, new Vector3(30.5f, 0f, 20f), true, 30.5f, 1, "E_N east outside");
+			AssertCoverNearDoor(scene, new Vector3(3f, 0f, 14f), true, 3f, 1, "E_N center inside");
+			AssertCoverNearDoor(scene, new Vector3(3f, 0f, 14f), true, 3f, -1, "E_N center outside");
+			AssertCoverNearDoor(scene, new Vector3(-12.5f, 0f, -4f), true, -12.5f, 1, "Hall W inside");
+			AssertCoverNearDoor(scene, new Vector3(-12.5f, 0f, -4f), true, -12.5f, -1, "Hall W outside");
+			AssertCoverNearDoor(scene, new Vector3(12.5f, 0f, 4f), true, 12.5f, -1, "Hall E inside");
+			AssertCoverNearDoor(scene, new Vector3(12.5f, 0f, 4f), true, 12.5f, 1, "Hall E outside");
+			AssertCoverNearDoor(scene, new Vector3(0f, 0f, -10f), false, -10f, 1, "Hall S inside");
+			AssertCoverNearDoor(scene, new Vector3(0f, 0f, -10f), false, -10f, -1, "Hall S outside");
+			AssertCoverNearDoor(scene, new Vector3(0f, 0f, 10f), false, 10f, -1, "Hall N inside");
+			AssertCoverNearDoor(scene, new Vector3(0f, 0f, 10f), false, 10f, 1, "Hall N outside");
+
+			Assert.That(meshFilters.Count, Is.GreaterThanOrEqualTo(150));
 			for (int i = 0; i < meshFilters.Count; i++)
 			{
 				MeshFilter filter = meshFilters[i];
@@ -259,6 +371,91 @@ public sealed class CoverTestArenaSceneTests
 			if (opened)
 				EditorSceneManager.CloseScene(scene, true);
 		}
+	}
+
+	private static void AssertRoomCover(Scene _scene, string _roomName, int _expectedPieces, bool _expectVehicle, bool _expectPartial, bool _expectColumn)
+	{
+		Transform room = FindTransformNamed(_scene, _roomName);
+		Assert.That(room, Is.Not.Null, "room group missing: " + _roomName);
+		ArenaCoverPiece[] roomPieces = room.GetComponentsInChildren<ArenaCoverPiece>(true);
+		Assert.That(roomPieces.Length, Is.EqualTo(_expectedPieces), _roomName + " cover piece count mismatch");
+
+		bool hasLow = false;
+		bool hasStanding = false;
+		bool hasCorner = false;
+		bool hasObstacle = false;
+		bool hasVehicle = false;
+		bool hasPartial = false;
+		bool hasColumn = false;
+		bool hasTallWall = false;
+		for (int i = 0; i < roomPieces.Length; i++)
+		{
+			switch (roomPieces[i].PieceKind)
+			{
+				case ArenaCoverPiece.Kind.LowFence: hasLow = true; break;
+				case ArenaCoverPiece.Kind.StandingFence: hasStanding = true; break;
+				case ArenaCoverPiece.Kind.Corner: hasCorner = true; break;
+				case ArenaCoverPiece.Kind.Obstacle: hasObstacle = true; break;
+				case ArenaCoverPiece.Kind.Vehicle: hasVehicle = true; break;
+				case ArenaCoverPiece.Kind.Partial: hasPartial = true; break;
+				case ArenaCoverPiece.Kind.Column: hasColumn = true; break;
+				case ArenaCoverPiece.Kind.TallWall: hasTallWall = true; break;
+			}
+		}
+
+		Assert.That(hasLow, Is.True, _roomName + " needs low cover");
+		Assert.That(hasStanding, Is.True, _roomName + " needs standing cover");
+		Assert.That(hasCorner, Is.True, _roomName + " needs a corner");
+		Assert.That(hasObstacle, Is.True, _roomName + " needs crate obstacles");
+		Assert.That(hasVehicle, Is.EqualTo(_expectVehicle), _roomName + " vehicle cover presence mismatch");
+		Assert.That(hasPartial, Is.EqualTo(_expectPartial), _roomName + " partial prototype presence mismatch");
+		Assert.That(hasColumn, Is.EqualTo(_expectColumn), _roomName + " hall column presence mismatch");
+		if (_expectColumn)
+			Assert.That(hasTallWall, Is.True, _roomName + " needs tall wall segments");
+	}
+
+	private static BoxCollider FindBoxCollider(Scene _scene, string _name)
+	{
+		Transform target = FindTransformNamed(_scene, _name);
+		Assert.That(target, Is.Not.Null, "object missing: " + _name);
+		BoxCollider collider = target.GetComponent<BoxCollider>();
+		Assert.That(collider, Is.Not.Null, "BoxCollider missing: " + _name);
+		return collider;
+	}
+
+	private static void AssertCoverNearDoor(Scene _scene, Vector3 _doorCenter, bool _verticalWall, float _wallCoord, int _side, string _label)
+	{
+		GameObject[] roots = _scene.GetRootGameObjects();
+		for (int r = 0; r < roots.Length; r++)
+		{
+			ArenaCoverPiece[] pieces = roots[r].GetComponentsInChildren<ArenaCoverPiece>(true);
+			for (int i = 0; i < pieces.Length; i++)
+			{
+				ArenaCoverPiece piece = pieces[i];
+				if (piece.PieceKind == ArenaCoverPiece.Kind.WallDoor ||
+				    piece.PieceKind == ArenaCoverPiece.Kind.WallWindow ||
+				    piece.PieceKind == ArenaCoverPiece.Kind.Perimeter)
+					continue;
+				Vector3 position = piece.transform.position;
+				float perpendicular = _verticalWall ? position.x - _wallCoord : position.z - _wallCoord;
+				if (_side > 0 ? perpendicular < 0.25f : perpendicular > -0.25f)
+					continue;
+				float absPerpendicular = Mathf.Abs(perpendicular);
+				if (absPerpendicular > 2.8f)
+					continue;
+				float lateral = _verticalWall
+					? Mathf.Abs(position.z - _doorCenter.z)
+					: Mathf.Abs(position.x - _doorCenter.x);
+				if (lateral < 0.9f || lateral > 3.0f)
+					continue;
+				float distance = Mathf.Sqrt(perpendicular * perpendicular + lateral * lateral);
+				if (distance > 3.3f)
+					continue;
+				return;
+			}
+		}
+
+		Assert.Fail("no cover piece 2-3 m beside door: " + _label);
 	}
 
 	private static void AssertNoMissingScripts(Scene _scene)
