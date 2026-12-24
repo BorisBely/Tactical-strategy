@@ -1,7 +1,7 @@
 # План блока 3.2 «Узкие места, укрытия, помещения, двери и окна»
 
 **Дата:** 2026-12-23 (пересобран 2026-12-24 по решениям владельца; правки по ревью плана `_Docs/reviews/CoverPlan-review-2026-12-24.md`)
-**Статус:** этап 1 выполнен 2026-12-24 (карта собрана, targeted-тесты зелёные; ждёт визуального утверждения карты владельцем). Этапы 2–5 пересобраны под новую систему слотов/Peek-Hide/призрака; реализация этапов 2–5 не начата.
+**Статус:** этап 1 выполнен 2026-12-24 (карта собрана, targeted-тесты зелёные; ждёт визуального утверждения карты владельцем). Этапы 2–5 пересобраны под новую систему слотов/Peek-Hide/призрака; реализация этапов 2–5 не начата. Документы/план/анимация `Crouch_Hide`: коммит `a4a8628b` (`origin/main`).
 **Дорожная карта:** `_Docs/plans/Roadmap_2026-12-12.md` §3.2 — «Движение в узких проходах, без застреваний», «Занятие укрытий», «Позиционирование в укрытиях: выбор и привязка к укрытию».
 **Связанные документы:** `_Docs/design/Level_Assembly_Guide.md` (живая инструкция по сборке и новым правилам укрытий); `_Docs/reviews/CoverPlan-review-2026-12-24.md`; `_Docs/reviews/CoverArena-Stage1-review.md`; `_Docs/reports/CoverArena-Stage1-Report.md`; `_Docs/reports/CoverArena-Report.md`; `_Docs/Metrics/CoverArena/CoverArena-measurements-pose-heights.md`; `_Docs/design/VisionService_Contract_2026-12-18.md` (§3.3); `_Docs/design/Infantry_Fire_Control_Concept.md` (блок 4 — граница); `_Docs/PERFORMANCE_AUDIT.md`; `_Docs/OPEN_ITEMS.md`.
 
