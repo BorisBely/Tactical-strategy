@@ -15,6 +15,8 @@ public sealed class UnitCoverGhostVisual
 	private const float c_GhostAlpha = 0.72f;
 	private const float c_PoseStepSeconds = 0.05f;
 	private const int c_PoseSteps = 2;
+	private const float c_SpineLeanDegrees = 22f;
+	private const float c_Spine01Weight = 0.40f;
 
 	private static readonly int s_NavSpeed = Animator.StringToHash("NavSpeed");
 	private static readonly int s_NavStrafe = Animator.StringToHash("NavStrafe");
@@ -44,6 +46,8 @@ public sealed class UnitCoverGhostVisual
 	#region Private Fields
 	private GameObject m_Root;
 	private Animator m_Animator;
+	private Transform m_Spine01;
+	private Transform m_Spine02;
 	private int m_HideLayerIndex = -1;
 	private int m_HoldLayerIndex = -1;
 	private int m_SignatureHash;
@@ -176,7 +180,54 @@ public sealed class UnitCoverGhostVisual
 
 		for (int i = 0; i < c_PoseSteps; i++)
 			m_Animator.Update(c_PoseStepSeconds);
+		if (!_hideLayer)
+			ApplySideLean(in _peek);
 		m_Animator.enabled = false;
+	}
+
+	private void ApplySideLean(in CoverPeekState _peek)
+	{
+		float sideSign;
+		if (_peek.Kind == CoverPeekKind.SideRight)
+			sideSign = 1f;
+		else if (_peek.Kind == CoverPeekKind.SideLeft)
+			sideSign = -1f;
+		else
+			return;
+		if (m_Root == null)
+			return;
+		if (m_Spine01 == null)
+			m_Spine01 = FindDeep(m_Root.transform, "Spine_01");
+		if (m_Spine02 == null)
+			m_Spine02 = FindDeep(m_Root.transform, "Spine_02");
+		Vector3 forward = m_Root.transform.forward;
+		forward.y = 0f;
+		if (forward.sqrMagnitude < 0.0001f)
+			return;
+		forward.Normalize();
+		float lean = c_SpineLeanDegrees * sideSign;
+		float roll1 = -lean * c_Spine01Weight;
+		float roll2 = -lean * (1f - c_Spine01Weight);
+		if (m_Spine01 != null)
+			m_Spine01.rotation = Quaternion.AngleAxis(roll1, forward) * m_Spine01.rotation;
+		if (m_Spine02 != null)
+			m_Spine02.rotation = Quaternion.AngleAxis(roll2, forward) * m_Spine02.rotation;
+	}
+
+	private static Transform FindDeep(Transform _root, string _name)
+	{
+		if (_root == null)
+			return null;
+		if (_root.name == _name)
+			return _root;
+		for (int i = 0; i < _root.childCount; i++)
+		{
+			Transform found = FindDeep(_root.GetChild(i), _name);
+			if (found != null)
+				return found;
+		}
+
+		return null;
 	}
 
 	private void ApplyPeekPose(in CoverPeekState _peek)

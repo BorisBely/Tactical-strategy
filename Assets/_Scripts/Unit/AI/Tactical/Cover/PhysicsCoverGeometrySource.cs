@@ -12,7 +12,8 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 	#region Constants
 	private const int c_HitCapacity = 256;
 	private const float c_LegacyMinFaceLength = 0.8f;
-	private const float c_MinFaceHeight = 0.8f;
+	private const float c_MinFaceHeight = 0.70f;
+	private const float c_MaxFloatingColliderBottomMeters = 0.40f;
 	private const int c_DetailedMeshTriangleThreshold = 24;
 	private const float c_MaxWallUpDot = 0.35f;
 	private const float c_ExposureProbeOffset = 0.12f;
@@ -130,6 +131,8 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 		{
 			Collider collider = m_Hits[i];
 			if (!IsWorldGeometry(collider) || !_seen.Add(collider))
+				continue;
+			if (collider.bounds.min.y > c_MaxFloatingColliderBottomMeters)
 				continue;
 			if (m_ObstacleCollectArmed && TryTakeAsSmallObstacle(collider))
 				continue;
@@ -333,6 +336,7 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 				tangent,
 				length,
 				height,
+				Mathf.Max(a.y, b.y, c.y),
 				_minimumFaceLength,
 				_destination);
 		}
@@ -412,12 +416,14 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 		Vector3 worldTangent = _transform.TransformDirection(_localTangent);
 		float length = _transform.TransformVector(Vector3.Scale(_localTangent, _boxSize)).magnitude;
 		float height = _transform.TransformVector(Vector3.Scale(Vector3.up, _boxSize)).magnitude;
+		float topY = worldOrigin.y + height * 0.5f;
 		TryAppendWorldFace(
 			worldOrigin,
 			worldNormal,
 			worldTangent,
 			length,
 			height,
+			topY,
 			_minimumFaceLength,
 			_destination);
 	}
@@ -428,6 +434,7 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 		Vector3 _tangent,
 		float _length,
 		float _height,
+		float _protectionHeight,
 		float _minimumFaceLength,
 		List<CoverGeometrySurface> _destination)
 	{
@@ -451,7 +458,7 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 			Normal = normal,
 			Tangent = tangent.normalized,
 			Length = _length,
-			Height = _height
+			Height = Mathf.Max(_height, _protectionHeight)
 		});
 	}
 

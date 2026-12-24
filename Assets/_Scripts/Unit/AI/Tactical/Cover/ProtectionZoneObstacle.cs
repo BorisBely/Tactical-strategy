@@ -9,6 +9,7 @@ public static class ProtectionZoneObstacle
 {
 	#region Constants
 	private const float c_MinThicknessMeters = 0.35f;
+	private const float c_MaxBottomAboveGroundMeters = 0.40f;
 	#endregion
 
 	#region Public Methods
@@ -131,16 +132,21 @@ public static class ProtectionZoneObstacle
 
 		if (axis.sqrMagnitude < 0.5f)
 			return false;
-		if (!FitsSmallObstacle(thickness, height, length, settings))
-			return false;
 
 		Vector3 center = _transform.TransformPoint(_localBounds.center);
+		float bottomY = center.y - height * 0.5f;
+		if (bottomY > c_MaxBottomAboveGroundMeters)
+			return false;
+		float topY = Mathf.Max(height, center.y + height * 0.5f);
 		center.y = 0f;
+		if (!FitsSmallObstacle(thickness, topY, length, settings))
+			return false;
+
 		_silhouette = new CoverObstacleSilhouette
 		{
 			Center = center,
 			Axis = axis,
-			Extents = new Vector3(thickness, height, length)
+			Extents = new Vector3(thickness, topY, length)
 		};
 		return true;
 	}

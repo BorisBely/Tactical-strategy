@@ -11,13 +11,11 @@ public sealed class CoverSlotResolver
 	private const int c_SlotIdZoneScale = 1000;
 	private const int c_FallbackOrdinalBase = 500;
 	private const float c_FallbackOverlapFactor = 0.75f;
-	private const float c_TallWallEndInset = 0.10f;
 	#endregion
 
 	#region Private Fields
 	private readonly ICoverSlotValidator m_Validator;
 	private readonly List<float> m_Centers = new List<float>(8);
-	private readonly List<CoverSlot> m_SideScratch = new List<CoverSlot>(4);
 	#endregion
 
 	#region Public Properties
@@ -153,8 +151,7 @@ public sealed class CoverSlotResolver
 			return;
 		}
 
-		if (!ZonePositionSurfaceMath.TryBuildInterval(width, CoverSlotSpec.CapsuleRadius, CoverSlotSpec.ClearanceMeters,
-			    CoverSlotSpec.EndMargin, out float tMin, out float tMax))
+		if (!TryBuildSlotInterval(width, out float tMin, out float tMax))
 			return;
 		int count = BuildSlotCenters(tMin, tMax, m_Centers);
 		if (count == 0)
@@ -164,14 +161,13 @@ public sealed class CoverSlotResolver
 		Vector3 lineOrigin = _zone.Center + normal * offset;
 		lineOrigin.y = 0f;
 		Vector3 facing = -normal;
+		CoverPeekKind kind = ClassifyWallPeek(height, out CoverStance stance);
 		for (int i = 0; i < m_Centers.Count; i++)
 		{
 			Vector3 anchor = lineOrigin + axis * m_Centers[i];
 			if (!m_Validator.TryValidate(anchor, out Vector3 snapped))
 				continue;
-			CoverPeekKind kind = low ? CoverPeekKind.CrouchOver : CoverPeekKind.OverTop;
-			CoverStance stance = low ? CoverStance.Crouch : CoverStance.Standing;
-			_destination.Add(CreateSlot(_zone, snapped, facing, kind, stance, snapped, useLowHide));
+			_destination.Add(CreateSlot(_zone, snapped, facing, kind, stance, snapped, facing, useLowHide));
 		}
 	}
 
@@ -182,23 +178,33 @@ public sealed class CoverSlotResolver
 		float offset = ZonePositionSurfaceMath.OutsideOffset(CoverSlotSpec.Standoff, _zone.Depth);
 		Vector3 lineOrigin = _zone.Center + _normal * offset;
 		lineOrigin.y = 0f;
-		float endInset = Mathf.Max(CoverSlotSpec.CapsuleRadius, CoverSlotSpec.EndMargin);
-		float anchorT = Mathf.Max(0f, _zone.Width * 0.5f - Mathf.Max(c_TallWallEndInset, 0.25f));
-		if (_zone.Width * 0.5f <= endInset)
-			return;
-
-		for (int end = 0; end < 2; end++)
+		if (_zone.Width >= CoverSlotSpec.TallWallEndMinWidth)
 		{
-			float sign = end == 0 ? -1f : 1f;
-			Vector3 endDir = _axis * sign;
-			Vector3 anchor = lineOrigin + _axis * (anchorT * sign);
-			if (!m_Validator.TryValidate(anchor, out Vector3 snapped))
-				continue;
-			Vector3 peekCandidate = snapped + endDir * CoverSlotSpec.SidePeekOffset;
-			if (!m_Validator.TryValidate(peekCandidate, out Vector3 peekPos))
-				continue;
-			CoverPeekKind kind = Vector3.Dot(right, endDir) >= 0f ? CoverPeekKind.SideRight : CoverPeekKind.SideLeft;
-			_destination.Add(CreateSlot(_zone, snapped, facing, kind, CoverStance.Standing, peekPos, _useLowHide));
+			float anchorT = Mathf.Max(0f, _zone.Width * 0.5f - CoverSlotSpec.TallWallEndInset);
+			for (int end = 0; end < 2; end++)
+			{
+				float sign = end == 0 ? -1f : 1f;
+				Vector3 endDir = _axis * sign;
+				Vector3 anchor = lineOrigin + _axis * (anchorT * sign);
+				if (!m_Validator.TryValidate(anchor, out Vector3 snapped))
+					continue;
+				Vector3 peekCandidate = snapped + endDir * CoverSlotSpec.TallWallEndPeekOffset;
+				if (!m_Validator.TryValidate(peekCandidate, out Vector3 peekPos))
+					continue;
+				float sideSign = Vector3.Dot(right, endDir) >= 0f ? 1f : -1f;
+				CoverPeekKind kind = sideSign >= 0f ? CoverPeekKind.SideRight : CoverPeekKind.SideLeft;
+				Vector3 direction = RotatePlanar(facing, sideSign * CoverSlotSpec.SidePeekYawDegrees);
+				_destination.Add(CreateSlot(_zone, snapped, facing, kind, CoverStance.Standing, peekPos, direction, _useLowHide));
+			}
+
+			return;
+		}
+
+		if (_zone.Width >= CoverSlotSpec.TallWallSingleSlotMinWidth && m_Validator.TryValidate(lineOrigin, out Vector3 centerAnchor))
+		{
+			if (TryAddSidePeek(_zone, centerAnchor, facing, right, 1f, _useLowHide, _destination))
+				return;
+			TryAddSidePeek(_zone, centerAnchor, facing, right, -1f, _useLowHide, _destination);
 		}
 	}
 
@@ -219,7 +225,7 @@ public sealed class CoverSlotResolver
 
 		if (ArenaCoverSpec.IsCrouchFireable(height))
 		{
-			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.CrouchOver, CoverStance.Crouch, snapped, useLowHide));
+			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.CrouchOver, CoverStance.Crouch, snapped, facing, useLowHide));
 			return;
 		}
 
@@ -240,15 +246,26 @@ public sealed class CoverSlotResolver
 		if (!ZonePositionCornerMath.TryBuildUnitRadius(in domain, CoverSlotSpec.CapsuleRadius, CoverSlotSpec.ClearanceMeters,
 			    out float radiusMin, out float radiusMax))
 			return;
-		float radius = Mathf.Clamp(radiusMin + CoverSlotSpec.Standoff, radiusMin, radiusMax);
+		float radius = Mathf.Clamp(radiusMin + CoverSlotSpec.CornerAnchorExtra, radiusMin, radiusMax);
 		Vector3 facing = domain.Facing;
 		Vector3 anchor = domain.Point(radius, 0f);
 		if (!m_Validator.TryValidate(anchor, out Vector3 snapped))
 			return;
-		Vector3 right = Vector3.Cross(Vector3.up, facing);
-		if (TryAddSidePeek(_zone, snapped, facing, right, 1f, useLowHide, _destination))
+		float peekAngle = Mathf.Min(CoverSlotSpec.CornerPeekYawDegrees, domain.HalfAngleDegrees);
+		Vector3 rightPoint = domain.Point(radius, peekAngle);
+		if (m_Validator.TryValidate(rightPoint, out Vector3 rightSnapped))
+		{
+			Vector3 direction = PlanarDirection(rightSnapped - domain.Vertex, facing);
+			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.SideRight, CoverStance.Standing, rightSnapped, direction, useLowHide));
 			return;
-		TryAddSidePeek(_zone, snapped, facing, right, -1f, useLowHide, _destination);
+		}
+
+		Vector3 leftPoint = domain.Point(radius, -peekAngle);
+		if (m_Validator.TryValidate(leftPoint, out Vector3 leftSnapped))
+		{
+			Vector3 direction = PlanarDirection(leftSnapped - domain.Vertex, facing);
+			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.SideLeft, CoverStance.Standing, leftSnapped, direction, useLowHide));
+		}
 	}
 
 	private void ResolveObstacle(ProtectionZone _zone, List<CoverSlot> _destination)
@@ -303,22 +320,20 @@ public sealed class CoverSlotResolver
 				continue;
 			}
 
-			if (!ZonePositionSurfaceMath.TryBuildInterval(halfLength * 2f, CoverSlotSpec.CapsuleRadius,
-				    CoverSlotSpec.ClearanceMeters, CoverSlotSpec.EndMargin, out float tMin, out float tMax))
+			if (!TryBuildSlotInterval(halfLength * 2f, out float tMin, out float tMax))
 				continue;
 			int count = BuildSlotCenters(tMin, tMax, m_Centers);
 			if (count == 0)
 				continue;
 			Vector3 lineOrigin = faceCenter + normal * standoff;
 			lineOrigin.y = 0f;
-			CoverPeekKind kind = low ? CoverPeekKind.CrouchOver : CoverPeekKind.OverTop;
-			CoverStance stance = low ? CoverStance.Crouch : CoverStance.Standing;
+			CoverPeekKind kind = ClassifyWallPeek(height, out CoverStance stance);
 			for (int i = 0; i < m_Centers.Count; i++)
 			{
 				Vector3 anchor = lineOrigin + tangent * m_Centers[i];
 				if (!m_Validator.TryValidate(anchor, out Vector3 snapped))
 					continue;
-				_destination.Add(CreateSlot(_zone, snapped, facing, kind, stance, snapped, useLowHide));
+				_destination.Add(CreateSlot(_zone, snapped, facing, kind, stance, snapped, facing, useLowHide));
 			}
 		}
 	}
@@ -338,7 +353,7 @@ public sealed class CoverSlotResolver
 		Vector3 right = Vector3.Cross(Vector3.up, _facing);
 		Vector3 lineOrigin = _faceCenter;
 		lineOrigin.y = 0f;
-		float anchorT = Mathf.Max(0f, _halfLength - 0.25f);
+		float anchorT = Mathf.Max(0f, _halfLength - CoverSlotSpec.TallWallEndInset);
 		for (int end = 0; end < 2; end++)
 		{
 			float sign = end == 0 ? -1f : 1f;
@@ -349,58 +364,42 @@ public sealed class CoverSlotResolver
 			outer.y = 0f;
 			if (!m_Validator.TryValidate(outer, out Vector3 snapped))
 				continue;
-			Vector3 peekCandidate = snapped + endDir * CoverSlotSpec.SidePeekOffset;
+			Vector3 peekCandidate = snapped + endDir * CoverSlotSpec.TallWallEndPeekOffset;
 			if (!m_Validator.TryValidate(peekCandidate, out Vector3 peekPos))
 				continue;
-			CoverPeekKind kind = Vector3.Dot(right, endDir) >= 0f ? CoverPeekKind.SideRight : CoverPeekKind.SideLeft;
-			_destination.Add(CreateSlot(_zone, snapped, _facing, kind, CoverStance.Standing, peekPos, _useLowHide));
+			float sideSign = Vector3.Dot(right, endDir) >= 0f ? 1f : -1f;
+			CoverPeekKind kind = sideSign >= 0f ? CoverPeekKind.SideRight : CoverPeekKind.SideLeft;
+			Vector3 direction = RotatePlanar(_facing, sideSign * CoverSlotSpec.SidePeekYawDegrees);
+			_destination.Add(CreateSlot(_zone, snapped, _facing, kind, CoverStance.Standing, peekPos, direction, _useLowHide));
 		}
 	}
 
 	private void ResolveOpening(ProtectionZone _zone, List<CoverSlot> _destination)
 	{
-		if (!ZonePositionOpeningMath.TryCreateDomain(_zone, out OpeningPositionDomain domain))
+		if ((_zone.Capabilities & ProtectionCapabilities.CanPeek) == 0)
 			return;
 		if (!TryResolveHidePose(_zone.ProtectionHeight, out bool useLowHide))
 			return;
-		var unit = new ZonePositionUnitContext(0, CoverSlotSpec.CapsuleRadius, 1.8f, Vector3.zero, CoverSlotSpec.ClearanceMeters, CoverSlotSpec.Standoff);
+		if (!ZonePositionOpeningMath.TryCreateDomain(_zone, out OpeningPositionDomain domain))
+			return;
+		if (!TryPlanar(domain.Normal, out Vector3 normal))
+			return;
 		float outsideOffset = ZonePositionSurfaceMath.OutsideOffset(CoverSlotSpec.Standoff, _zone.Depth);
 		for (int side = 0; side < 2; side++)
 		{
 			int wallSideSign = side == 0 ? 1 : -1;
-			m_SideScratch.Clear();
-			TryAddOpeningJamb(_zone, in domain, in unit, OpeningSlotKind.Left, wallSideSign, outsideOffset, useLowHide, m_SideScratch);
-			TryAddOpeningJamb(_zone, in domain, in unit, OpeningSlotKind.Right, wallSideSign, outsideOffset, useLowHide, m_SideScratch);
-			if (m_SideScratch.Count == 0)
+			Vector3 anchor = domain.Center + normal * (wallSideSign * outsideOffset);
+			anchor.y = 0f;
+			if (!m_Validator.TryValidate(anchor, out Vector3 snapped))
 				continue;
-			for (int i = 0; i < m_SideScratch.Count; i++)
-				_destination.Add(m_SideScratch[i]);
+			Vector3 facing = -normal * wallSideSign;
+			facing.y = 0f;
+			if (facing.sqrMagnitude < 0.0001f)
+				continue;
+			facing.Normalize();
+			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.DirectStanding, CoverStance.Standing, snapped, facing, useLowHide));
 			return;
 		}
-	}
-
-	private void TryAddOpeningJamb(
-		ProtectionZone _zone,
-		in OpeningPositionDomain _domain,
-		in ZonePositionUnitContext _unit,
-		OpeningSlotKind _kind,
-		int _wallSideSign,
-		float _outsideOffset,
-		bool _useLowHide,
-		List<CoverSlot> _destination)
-	{
-		if (!ZonePositionOpeningMath.AllowsSlot(_domain.Capabilities, _kind))
-			return;
-		Vector3 stance = ZonePositionOpeningMath.StandPosition(in _domain, _kind, in _unit, _outsideOffset, _wallSideSign);
-		stance.y = 0f;
-		if (!m_Validator.TryValidate(stance, out Vector3 snapped))
-			return;
-		Vector3 facing = ZonePositionOpeningMath.DesiredFacing(in _domain, _kind, _wallSideSign);
-		facing.y = 0f;
-		if (facing.sqrMagnitude < 0.0001f)
-			return;
-		facing.Normalize();
-		_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.DirectStanding, CoverStance.Standing, snapped, _useLowHide));
 	}
 
 	private void ResolveWindow(ProtectionZone _zone, List<CoverSlot> _destination)
@@ -424,7 +423,7 @@ public sealed class CoverSlotResolver
 			if (facing.sqrMagnitude < 0.0001f)
 				continue;
 			facing.Normalize();
-			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.Window, CoverStance.Standing, snapped, useLowHide));
+			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.Window, CoverStance.Standing, snapped, facing, useLowHide));
 			return;
 		}
 	}
@@ -445,7 +444,8 @@ public sealed class CoverSlotResolver
 		if (!m_Validator.TryValidate(peekCandidate, out Vector3 peekPosition))
 			return false;
 		CoverPeekKind kind = _sideSign >= 0f ? CoverPeekKind.SideRight : CoverPeekKind.SideLeft;
-		_destination.Add(CreateSlot(_zone, _anchor, _facing, kind, CoverStance.Standing, peekPosition, _useLowHide));
+		Vector3 direction = RotatePlanar(_facing, _sideSign * CoverSlotSpec.SidePeekYawDegrees);
+		_destination.Add(CreateSlot(_zone, _anchor, _facing, kind, CoverStance.Standing, peekPosition, direction, _useLowHide));
 		return true;
 	}
 
@@ -456,6 +456,7 @@ public sealed class CoverSlotResolver
 		CoverPeekKind _kind,
 		CoverStance _stance,
 		Vector3 _peekPosition,
+		Vector3 _peekDirection,
 		bool _useLowHide)
 	{
 		return new CoverSlot
@@ -467,7 +468,7 @@ public sealed class CoverSlotResolver
 			Anchor = _anchor,
 			Facing = _facing,
 			ProtectionHeight = _zone.ProtectionHeight,
-			Peek = BuildPeek(_peekPosition, _facing, _kind, _stance),
+			Peek = BuildPeek(_peekPosition, _peekDirection, _kind, _stance),
 			Hide = BuildHide(_anchor, _facing, _useLowHide)
 		};
 	}
@@ -626,6 +627,51 @@ public sealed class CoverSlotResolver
 	private static bool UsesTangentFallback(ProtectionZoneType _type)
 	{
 		return _type == ProtectionZoneType.Wall || _type == ProtectionZoneType.Obstacle;
+	}
+
+	private static CoverPeekKind ClassifyWallPeek(float _height, out CoverStance _stance)
+	{
+		if (ArenaCoverSpec.IsCrouchFireable(_height))
+		{
+			_stance = CoverStance.Crouch;
+			return CoverPeekKind.CrouchOver;
+		}
+
+		_stance = CoverStance.Standing;
+		if (_height <= ArenaCoverSpec.StandingAimFireCoverMaxHeight)
+			return CoverPeekKind.DirectStanding;
+		if (_height <= ArenaCoverSpec.StandingOverheadFireMaxHeight)
+			return CoverPeekKind.OverTop;
+		return CoverPeekKind.None;
+	}
+
+	private static bool TryBuildSlotInterval(float _width, out float _tMin, out float _tMax)
+	{
+		_tMin = 0f;
+		_tMax = 0f;
+		if (_width <= 0f)
+			return false;
+		if (ZonePositionSurfaceMath.TryBuildInterval(_width, CoverSlotSpec.CapsuleRadius, CoverSlotSpec.ClearanceMeters,
+			    CoverSlotSpec.EndMargin, out _tMin, out _tMax))
+			return true;
+		if (_width < CoverSlotSpec.SlotWidth)
+			return false;
+		_tMin = -_width * 0.5f;
+		_tMax = _width * 0.5f;
+		return true;
+	}
+
+	private static Vector3 RotatePlanar(Vector3 _direction, float _degrees)
+	{
+		Vector3 rotated = Quaternion.AngleAxis(_degrees, Vector3.up) * _direction;
+		rotated.y = 0f;
+		return rotated.sqrMagnitude < 0.0001f ? _direction : rotated.normalized;
+	}
+
+	private static Vector3 PlanarDirection(Vector3 _delta, Vector3 _fallback)
+	{
+		_delta.y = 0f;
+		return _delta.sqrMagnitude < 0.0001f ? _fallback : _delta.normalized;
 	}
 
 	private static bool TryPlanar(Vector3 _value, out Vector3 _planar)

@@ -133,9 +133,13 @@ public sealed class CoverSlotResolverTests
 
 		Assert.That(added, Is.EqualTo(1));
 		Assert.That(slots[0].Peek.Kind, Is.EqualTo(CoverPeekKind.SideRight));
+		float radius = 0.35f + CoverSlotSpec.CornerAnchorExtra;
 		Assert.That(slots[0].Anchor.x, Is.EqualTo(0f).Within(0.001f));
-		Assert.That(slots[0].Anchor.z, Is.EqualTo(0.8f).Within(0.001f));
-		Assert.That(slots[0].Peek.Position.x, Is.EqualTo(CoverSlotSpec.SidePeekOffset).Within(0.001f));
+		Assert.That(slots[0].Anchor.z, Is.EqualTo(radius).Within(0.001f));
+		float angle = CoverSlotSpec.CornerPeekYawDegrees * Mathf.Deg2Rad;
+		Assert.That(slots[0].Peek.Position.x, Is.EqualTo(radius * Mathf.Sin(angle)).Within(0.001f));
+		Assert.That(slots[0].Peek.Position.z, Is.EqualTo(radius * Mathf.Cos(angle)).Within(0.001f));
+		Assert.That(slots[0].Peek.Direction.x, Is.GreaterThan(0f), "side peek turns toward the chosen shoulder");
 		Assert.That(slots[0].Hide.Exposure, Is.EqualTo(CoverExposure.Hidden));
 		Assert.That(slots[0].Hide.HidePoseId, Is.EqualTo(CoverPoseIds.HideCrouch));
 	}
@@ -144,14 +148,16 @@ public sealed class CoverSlotResolverTests
 	public void Corner_RightInvalid_FallsBackToLeftSide()
 	{
 		var zone = CornerZone(31);
-		Vector3 rejectedRightPeek = new Vector3(CoverSlotSpec.SidePeekOffset, 0f, 0.8f);
+		float radius = 0.35f + CoverSlotSpec.CornerAnchorExtra;
+		float angle = CoverSlotSpec.CornerPeekYawDegrees * Mathf.Deg2Rad;
+		Vector3 rejectedRightPeek = new Vector3(radius * Mathf.Sin(angle), 0f, radius * Mathf.Cos(angle));
 		var resolver = new CoverSlotResolver(new RejectValidator(rejectedRightPeek));
 		var slots = new List<CoverSlot>();
 		int added = resolver.ResolveZone(zone, slots);
 
 		Assert.That(added, Is.EqualTo(1));
 		Assert.That(slots[0].Peek.Kind, Is.EqualTo(CoverPeekKind.SideLeft));
-		Assert.That(slots[0].Peek.Position.x, Is.EqualTo(-CoverSlotSpec.SidePeekOffset).Within(0.001f));
+		Assert.That(slots[0].Peek.Position.x, Is.EqualTo(-radius * Mathf.Sin(angle)).Within(0.001f));
 	}
 
 	[Test]
@@ -194,7 +200,7 @@ public sealed class CoverSlotResolverTests
 	}
 
 	[Test]
-	public void Opening_GivesTwoJambSlots_NotInDoorwayCenter()
+	public void Opening_GivesSingleCenterSlot_FacingThroughOpening()
 	{
 		var zone = new ProtectionZone
 		{
@@ -217,24 +223,18 @@ public sealed class CoverSlotResolverTests
 		var slots = new List<CoverSlot>();
 		int added = resolver.ResolveZone(zone, slots);
 
-		Assert.That(added, Is.EqualTo(2));
-		for (int i = 0; i < slots.Count; i++)
-		{
-			CoverSlot slot = slots[i];
-			Assert.That(slot.Peek.Kind, Is.EqualTo(CoverPeekKind.DirectStanding));
-			Assert.That(slot.Peek.Stance, Is.EqualTo(CoverStance.Standing));
-			Assert.That(Mathf.Abs(slot.Anchor.x), Is.GreaterThan(0.8f), "slot must stand beside the jamb, not in the doorway");
-			Assert.That(slot.Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff).Within(0.001f));
-			Assert.That(slot.Peek.Direction.z, Is.EqualTo(-1f).Within(0.001f));
-			Assert.That(slot.Hide.Exposure, Is.EqualTo(CoverExposure.Hidden));
-		}
-
-		Assert.That(slots[0].Anchor.x, Is.LessThan(0f));
-		Assert.That(slots[1].Anchor.x, Is.GreaterThan(0f));
+		Assert.That(added, Is.EqualTo(1));
+		CoverSlot slot = slots[0];
+		Assert.That(slot.Peek.Kind, Is.EqualTo(CoverPeekKind.DirectStanding));
+		Assert.That(slot.Peek.Stance, Is.EqualTo(CoverStance.Standing));
+		Assert.That(slot.Anchor.x, Is.EqualTo(0f).Within(0.001f));
+		Assert.That(slot.Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff).Within(0.001f));
+		Assert.That(slot.Facing.z, Is.EqualTo(-1f).Within(0.001f));
+		Assert.That(slot.Hide.Exposure, Is.EqualTo(CoverExposure.Hidden));
 	}
 
 	[Test]
-	public void Opening_RespectsCapabilities_LeftJambOnly()
+	public void Opening_WithoutCanPeek_GivesNoSlots()
 	{
 		var zone = new ProtectionZone
 		{
@@ -251,14 +251,42 @@ public sealed class CoverSlotResolverTests
 			RightOffset = 0.8f,
 			Depth = 0.65f,
 			ProtectionHeight = 2f,
-			Capabilities = ProtectionCapabilities.CanStepLeft | ProtectionCapabilities.CanPeek
+			Capabilities = ProtectionCapabilities.CanStepLeft | ProtectionCapabilities.CanStepRight
+		};
+		var resolver = new CoverSlotResolver(NullCoverSlotValidator.Instance);
+		var slots = new List<CoverSlot>();
+		Assert.That(resolver.ResolveZone(zone, slots), Is.EqualTo(0));
+	}
+
+	[Test]
+	public void Obstacle_OneMeterCrate_GivesFourSingleSlots()
+	{
+		var zone = new ProtectionZone
+		{
+			ZoneId = 61,
+			GeometryType = ProtectionZoneType.Obstacle,
+			Center = Vector3.zero,
+			Axis = Vector3.forward,
+			Width = 1.0f,
+			Depth = 0.65f,
+			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
+			ObstacleExtents = new Vector3(1.0f, ArenaCoverSpec.LowFenceHeight, 1.0f),
+			Capabilities = ProtectionCapabilities.CanPeek
 		};
 		var resolver = new CoverSlotResolver(NullCoverSlotValidator.Instance);
 		var slots = new List<CoverSlot>();
 		int added = resolver.ResolveZone(zone, slots);
 
-		Assert.That(added, Is.EqualTo(1), "opening without CanStepRight must not produce a right-jamb slot");
-		Assert.That(slots[0].Anchor.x, Is.LessThan(0f));
+		Assert.That(added, Is.EqualTo(4), "1 m crate gives one centered slot per face");
+		for (int i = 0; i < slots.Count; i++)
+		{
+			CoverSlot slot = slots[i];
+			Assert.That(slot.Capacity, Is.EqualTo(4));
+			Assert.That(slot.Peek.Kind, Is.EqualTo(CoverPeekKind.CrouchOver));
+			Assert.That(slot.Anchor.x + slot.Anchor.z, Is.Not.EqualTo(0f).Within(0.001f));
+			Assert.That(Mathf.Max(Mathf.Abs(slot.Anchor.x), Mathf.Abs(slot.Anchor.z)), Is.GreaterThanOrEqualTo(0.95f));
+			Assert.That(slot.Hide.HidePoseId, Is.EqualTo(CoverPoseIds.HideCrouchLow));
+		}
 	}
 
 	[Test]
@@ -280,18 +308,33 @@ public sealed class CoverSlotResolverTests
 		var slots = new List<CoverSlot>();
 		int added = resolver.ResolveZone(zone, slots);
 
-		Assert.That(added, Is.EqualTo(2), "low 1.0x1.2 crate gives one slot per long side");
+		Assert.That(added, Is.EqualTo(4), "1.0x1.2 crate gives one slot per face (long sides 1.2 and narrow ends 1.0)");
+		int longSides = 0;
+		int narrowEnds = 0;
 		for (int i = 0; i < slots.Count; i++)
 		{
 			CoverSlot slot = slots[i];
 			Assert.That(slot.Peek.Kind, Is.EqualTo(CoverPeekKind.CrouchOver));
 			Assert.That(slot.Peek.Stance, Is.EqualTo(CoverStance.Crouch));
-			Assert.That(Mathf.Abs(slot.Anchor.x), Is.EqualTo(0.5f + CoverSlotSpec.Standoff).Within(0.001f));
-			Assert.That(slot.Anchor.z, Is.EqualTo(0f).Within(0.001f));
-			Assert.That(slot.Facing.x * slot.Anchor.x, Is.LessThan(0f), "facing must point toward the box from the chosen side");
+			if (Mathf.Abs(slot.Anchor.x) > 0.5f)
+			{
+				longSides++;
+				Assert.That(Mathf.Abs(slot.Anchor.x), Is.EqualTo(0.5f + CoverSlotSpec.Standoff).Within(0.001f));
+				Assert.That(slot.Facing.x * slot.Anchor.x, Is.LessThan(0f), "facing must point toward the box from the chosen side");
+			}
+			else
+			{
+				narrowEnds++;
+				Assert.That(Mathf.Abs(slot.Anchor.z), Is.EqualTo(0.6f + CoverSlotSpec.Standoff).Within(0.001f));
+				Assert.That(slot.Facing.z * slot.Anchor.z, Is.LessThan(0f), "facing must point toward the box from the chosen side");
+			}
+
 			Assert.That(slot.Hide.Exposure, Is.EqualTo(CoverExposure.Hidden));
 			Assert.That(slot.Hide.HidePoseId, Is.EqualTo(CoverPoseIds.HideCrouchLow));
 		}
+
+		Assert.That(longSides, Is.EqualTo(2));
+		Assert.That(narrowEnds, Is.EqualTo(2));
 	}
 
 	[Test]
@@ -314,18 +357,49 @@ public sealed class CoverSlotResolverTests
 	}
 
 	[Test]
-	public void MidHeightCover_UsesOverTop_AndLowCrouchHide()
+	public void HeightBands_DirectStanding_ThenOverTop_AndLowCrouchHide()
 	{
-		float midHeight = 1.0f;
-		Assert.That(ArenaCoverSpec.IsCrouchFireable(midHeight), Is.False);
-		Assert.That(midHeight, Is.LessThan(ArenaCoverSpec.CrouchHideMinHeight));
 		var resolver = new CoverSlotResolver(NullCoverSlotValidator.Instance);
 		var slots = new List<CoverSlot>();
+		float midHeight = 1.0f;
+		Assert.That(ArenaCoverSpec.IsCrouchFireable(midHeight), Is.False);
+		Assert.That(midHeight, Is.LessThanOrEqualTo(ArenaCoverSpec.StandingAimFireCoverMaxHeight));
 		int added = resolver.ResolveZone(Wall(81, midHeight, 3f), slots);
 
 		Assert.That(added, Is.EqualTo(2));
-		Assert.That(slots[0].Peek.Kind, Is.EqualTo(CoverPeekKind.OverTop));
+		Assert.That(slots[0].Peek.Kind, Is.EqualTo(CoverPeekKind.DirectStanding), "standing aim clears a 1 m cover directly");
+		Assert.That(slots[0].Peek.Stance, Is.EqualTo(CoverStance.Standing));
+		Assert.That(slots[0].Peek.PoseId, Is.EqualTo(CoverPoseIds.DirectStanding));
+		Assert.That(slots[0].Peek.MuzzlePoint.y, Is.EqualTo(ArenaCoverSpec.StandAimingMuzzleHeight).Within(0.001f));
 		Assert.That(slots[0].Hide.HidePoseId, Is.EqualTo(CoverPoseIds.HideCrouchLow));
+
+		slots.Clear();
+		float standingOverheadHeight = 1.5f;
+		Assert.That(standingOverheadHeight, Is.GreaterThan(ArenaCoverSpec.StandingAimFireCoverMaxHeight));
+		added = resolver.ResolveZone(Wall(82, standingOverheadHeight, 3f), slots);
+		Assert.That(added, Is.EqualTo(2));
+		Assert.That(slots[0].Peek.Kind, Is.EqualTo(CoverPeekKind.OverTop));
+		Assert.That(slots[0].Hide.HidePoseId, Is.EqualTo(CoverPoseIds.HideCrouch));
+	}
+
+	[Test]
+	public void NarrowTallWall_GivesSingleCenteredSidePeekSlot()
+	{
+		var resolver = new CoverSlotResolver(NullCoverSlotValidator.Instance);
+		var slots = new List<CoverSlot>();
+		int added = resolver.ResolveZone(Wall(83, ArenaCoverSpec.TallWallHeight, 1.0f), slots);
+		Assert.That(added, Is.EqualTo(1), "1 m tall column face gives one centered side-peek slot, not two end slots");
+		Assert.That(slots[0].Peek.Kind, Is.EqualTo(CoverPeekKind.SideRight));
+		Assert.That(slots[0].Anchor.x, Is.EqualTo(0f).Within(0.001f));
+		Assert.That(slots[0].Peek.Direction.x, Is.LessThan(0f), "right-side peek turns toward the unit's right (world -X when facing -Z)");
+	}
+
+	[Test]
+	public void ThinTallWall_BelowSingleSlotWidth_GivesNoSlots()
+	{
+		var resolver = new CoverSlotResolver(NullCoverSlotValidator.Instance);
+		var slots = new List<CoverSlot>();
+		Assert.That(resolver.ResolveZone(Wall(84, ArenaCoverSpec.TallWallHeight, 0.6f), slots), Is.EqualTo(0));
 	}
 
 	[Test]

@@ -22,6 +22,8 @@ public sealed class CoverSlotService
 	private readonly List<float> m_ZoneRadius = new List<float>(128);
 	private readonly List<int> m_QueryZones = new List<int>(16);
 	private readonly List<CoverSlot> m_QueryScratch = new List<CoverSlot>(CoverSlotSpec.FallbackBatch);
+	private readonly List<CoverSlot> m_FilteredScratch = new List<CoverSlot>(32);
+	private readonly List<int> m_PrimaryZones = new List<int>(8);
 	private List<int>[] m_Buckets;
 	private int m_BucketDimX;
 	private int m_BucketDimZ;
@@ -184,7 +186,111 @@ public sealed class CoverSlotService
 			}
 		}
 
-		SortByDistance(_results, _point);
+		if (_results.Count == 0)
+			return;
+		SortAndFilterCandidates(_results, _point);
+	}
+
+	private void SortAndFilterCandidates(List<CoverSlot> _slots, Vector3 _point)
+	{
+		float bestSqr = float.MaxValue;
+		for (int i = 0; i < _slots.Count; i++)
+		{
+			float d = PlanarSqr(_slots[i].Peek.Position, _point);
+			if (d < bestSqr)
+				bestSqr = d;
+		}
+
+		m_PrimaryZones.Clear();
+		float primaryBandSqr = (Mathf.Sqrt(bestSqr) + CoverSlotSpec.PrimaryZoneBand) *
+		                       (Mathf.Sqrt(bestSqr) + CoverSlotSpec.PrimaryZoneBand);
+		for (int i = 0; i < _slots.Count; i++)
+		{
+			CoverSlot slot = _slots[i];
+			if (PlanarSqr(slot.Peek.Position, _point) > primaryBandSqr)
+				continue;
+			if (!m_PrimaryZones.Contains(slot.ZoneId))
+				m_PrimaryZones.Add(slot.ZoneId);
+		}
+
+		for (int i = 1; i < _slots.Count; i++)
+		{
+			CoverSlot current = _slots[i];
+			int j = i - 1;
+			while (j >= 0 && CompareCandidates(_slots[j], current, _point) > 0)
+			{
+				_slots[j + 1] = _slots[j];
+				j--;
+			}
+
+			_slots[j + 1] = current;
+		}
+
+		m_FilteredScratch.Clear();
+		float duplicateSqr = CoverSlotSpec.DuplicateSlotRadius * CoverSlotSpec.DuplicateSlotRadius;
+		for (int i = 0; i < _slots.Count; i++)
+		{
+			CoverSlot slot = _slots[i];
+			int conflict = -1;
+			for (int k = 0; k < m_FilteredScratch.Count; k++)
+			{
+				if (PlanarSqr(m_FilteredScratch[k].Peek.Position, slot.Peek.Position) < duplicateSqr)
+				{
+					conflict = k;
+					break;
+				}
+			}
+
+			if (conflict < 0)
+			{
+				m_FilteredScratch.Add(slot);
+				continue;
+			}
+
+			CoverSlot kept = m_FilteredScratch[conflict];
+			if (SlotPriority(slot) < SlotPriority(kept))
+				m_FilteredScratch[conflict] = slot;
+		}
+
+		_slots.Clear();
+		for (int i = 0; i < m_FilteredScratch.Count; i++)
+			_slots.Add(m_FilteredScratch[i]);
+	}
+
+	private int CompareCandidates(CoverSlot _a, CoverSlot _b, Vector3 _point)
+	{
+		bool aPrimary = m_PrimaryZones.Contains(_a.ZoneId);
+		bool bPrimary = m_PrimaryZones.Contains(_b.ZoneId);
+		if (aPrimary != bPrimary)
+			return aPrimary ? -1 : 1;
+		float da = PlanarSqr(_a.Peek.Position, _point);
+		float db = PlanarSqr(_b.Peek.Position, _point);
+		if (da < db)
+			return -1;
+		if (da > db)
+			return 1;
+		return _a.SlotId.CompareTo(_b.SlotId);
+	}
+
+	private static int SlotPriority(CoverSlot _slot)
+	{
+		if (_slot.ZoneType == ProtectionZoneType.Corner)
+			return 1;
+		switch (_slot.Peek.Kind)
+		{
+			case CoverPeekKind.Window:
+				return 0;
+			case CoverPeekKind.SideLeft:
+			case CoverPeekKind.SideRight:
+				return 2;
+			case CoverPeekKind.CrouchOver:
+			case CoverPeekKind.OverTop:
+				return 3;
+			case CoverPeekKind.DirectStanding:
+				return 4;
+			default:
+				return 5;
+		}
 	}
 
 	public int GetZoneSlots(int _zoneId, List<CoverSlot> _destination)
@@ -342,28 +448,6 @@ public sealed class CoverSlotService
 	private int ClampBucketZ(int _index)
 	{
 		return Mathf.Clamp(_index, 0, m_BucketDimZ - 1);
-	}
-
-	private static void SortByDistance(List<CoverSlot> _slots, Vector3 _point)
-	{
-		for (int i = 1; i < _slots.Count; i++)
-		{
-			CoverSlot current = _slots[i];
-			float currentDistance = PlanarSqr(current.Peek.Position, _point);
-			int j = i - 1;
-			while (j >= 0)
-			{
-				CoverSlot previous = _slots[j];
-				float previousDistance = PlanarSqr(previous.Peek.Position, _point);
-				if (previousDistance < currentDistance ||
-				    (Mathf.Approximately(previousDistance, currentDistance) && previous.SlotId <= current.SlotId))
-					break;
-				_slots[j + 1] = previous;
-				j--;
-			}
-
-			_slots[j + 1] = current;
-		}
 	}
 
 	private static float PlanarSqr(Vector3 _a, Vector3 _b)
