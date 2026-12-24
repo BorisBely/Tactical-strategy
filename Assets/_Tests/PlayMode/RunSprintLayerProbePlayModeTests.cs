@@ -173,7 +173,7 @@ public sealed class RunSprintLayerProbePlayModeTests
 			8f);
 		yield return new WaitForSeconds(c_SettleSeconds);
 
-		Assert.That(animator.layerCount, Is.EqualTo(9), _label + ": animator must keep 9 layers");
+		Assert.That(animator.layerCount, Is.EqualTo(10), _label + ": animator must keep 10 layers");
 		Assert.That(animator.GetLayerWeight(0), Is.EqualTo(1f).Within(c_WeightEpsilon),
 			$"{_label}: base layer weight {animator.GetLayerWeight(0):F3} must stay 1");
 		for (int layer = 1; layer < animator.layerCount; layer++)

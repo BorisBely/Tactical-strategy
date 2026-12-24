@@ -27,6 +27,10 @@ public static class ArenaCoverSpec
 	public const float CrouchOverheadSightHeight = 1.143f;
 	public const float CrouchBodyTopHeight = 1.102f;
 	public const float CrouchOverheadTopHeight = 1.302f;
+	// Low hide pose from Assets/Animations/New/Crouch_Hide.anim (measured by CoverPoseMeasurementPlayModeTests).
+	public const float CrouchHideMuzzleHeight = 0.204f;
+	public const float CrouchHideSightHeight = 0.523f;
+	public const float CrouchHideTopHeight = 0.926f;
 	#endregion
 
 	#region Derived Fire And Hide Bands
@@ -40,6 +44,7 @@ public static class ArenaCoverSpec
 	public const float StandingOverheadFireMaxHeight = StandOverheadMuzzleHeight - FireClearanceMeters;
 	public const float CrouchOverheadFireMaxHeight = CrouchOverheadMuzzleHeight - FireClearanceMeters;
 	public const float CrouchHideMinHeight = CrouchBodyTopHeight + HideMarginMeters;
+	public const float CrouchHideCoverMinHeight = CrouchHideTopHeight + HideMarginMeters;
 	public const float TallWallMinHeight = StandingOverheadFireMaxHeight + 0.20f;
 	#endregion
 

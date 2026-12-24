@@ -1,0 +1,279 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+
+/// <summary>
+/// Slot lifecycle, preview session, committed cache and group assignment contract (stage 2).
+/// </summary>
+public sealed class CoverSlotRegistryAndAssignmentTests
+{
+	[Test]
+	public void Registry_PreviewReserveOccupyRelease_Transitions()
+	{
+		var registry = new CoverSlotRegistry();
+		const int slot = 1001;
+		const int owner = 5;
+
+		Assert.That(registry.GetState(slot, 0f), Is.EqualTo(CoverSlotState.Free));
+		Assert.That(registry.TryPreview(slot, owner, 3, 1f, 2f), Is.True);
+		Assert.That(registry.GetState(slot, 1f), Is.EqualTo(CoverSlotState.Preview));
+		Assert.That(registry.TryPreview(slot, 99, 3, 1f, 2f), Is.False, "another unit must not steal a preview slot");
+		Assert.That(registry.TryReserve(slot, owner, 3, 1f), Is.True, "Preview -> Reserved by the same owner");
+		Assert.That(registry.GetState(slot, 1f), Is.EqualTo(CoverSlotState.Reserved));
+		Assert.That(registry.TryOccupy(slot, owner, 3), Is.True, "Reserved -> Occupied");
+		Assert.That(registry.GetState(slot, 1f), Is.EqualTo(CoverSlotState.Occupied));
+		Assert.That(registry.Release(slot, 99), Is.False, "only the owner releases");
+		Assert.That(registry.Release(slot, owner), Is.True);
+		Assert.That(registry.GetState(slot, 1f), Is.EqualTo(CoverSlotState.Free));
+	}
+
+	[Test]
+	public void Registry_PreviewExpiresOnRead_WhenTtlPassed()
+	{
+		var registry = new CoverSlotRegistry();
+		Assert.That(registry.TryPreview(2501, 7, 1, 10f, 2f), Is.True);
+		Assert.That(registry.GetState(2501, 11.9f), Is.EqualTo(CoverSlotState.Preview));
+		Assert.That(registry.GetState(2501, 12.1f), Is.EqualTo(CoverSlotState.Free), "expired preview reads as Free");
+		Assert.That(registry.TryGetOwner(2501, 12.1f, out _, out _), Is.False);
+		Assert.That(registry.CountState(CoverSlotState.Preview, 12.1f), Is.EqualTo(0));
+		Assert.That(registry.SweepExpired(12.1f), Is.EqualTo(1));
+	}
+
+	[Test]
+	public void FallbackSlots_AreCached_EvenWhenFewerThanBatchResolve()
+	{
+		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> _);
+		var buffer = new List<CoverSlot>(32);
+		int first = service.GetFallbackSlots(10, CoverSlotSpec.FallbackBatch, buffer);
+		int resolvesAfterFirst = service.FallbackResolveCount;
+		Assert.That(first, Is.GreaterThan(0));
+		int second = service.GetFallbackSlots(10, CoverSlotSpec.FallbackBatch, buffer);
+		Assert.That(second, Is.EqualTo(first));
+		Assert.That(service.FallbackResolveCount, Is.EqualTo(resolvesAfterFirst), "fallback list must stay cached");
+	}
+
+	[Test]
+	public void Registry_PreviewTtl_IsSweptExplicitly()
+	{
+		var registry = new CoverSlotRegistry();
+		Assert.That(registry.TryPreview(2001, 7, 1, 10f, 2f), Is.True);
+		Assert.That(registry.SweepExpired(11.9f), Is.EqualTo(0));
+		Assert.That(registry.GetState(2001, 11.9f), Is.EqualTo(CoverSlotState.Preview));
+		Assert.That(registry.SweepExpired(12.1f), Is.EqualTo(1));
+		Assert.That(registry.GetState(2001, 12.1f), Is.EqualTo(CoverSlotState.Free));
+	}
+
+	[Test]
+	public void Registry_ReleasePreviewSession_KeepsReservedState()
+	{
+		var registry = new CoverSlotRegistry();
+		Assert.That(registry.TryPreview(3001, 8, 1, 0f, 5f), Is.True);
+		Assert.That(registry.TryReserve(3001, 8, 1, 0f), Is.True);
+		Assert.That(registry.ReleaseAllPreviews(), Is.EqualTo(0));
+		Assert.That(registry.GetState(3001, 0f), Is.EqualTo(CoverSlotState.Reserved));
+	}
+
+	[Test]
+	public void Registry_InvalidateVersion_ReleasesOldGeometry()
+	{
+		var registry = new CoverSlotRegistry();
+		registry.TryReserve(4001, 1, 2, 0f);
+		registry.TryReserve(4002, 2, 2, 0f);
+		registry.TryReserve(4003, 3, 2, 0f);
+		Assert.That(registry.InvalidateVersion(3), Is.EqualTo(3));
+		Assert.That(registry.CountState(CoverSlotState.Reserved, 0f), Is.EqualTo(0));
+	}
+
+	[Test]
+	public void Preview_AssignsNearestSlotsInOrder_ThenLocalFallback()
+	{
+		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = new List<CoverAssignmentRequest>
+		{
+			new CoverAssignmentRequest { UnitId = 101, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.9f) },
+			new CoverAssignmentRequest { UnitId = 102, ProfileSignature = 2, EndPoint = new Vector3(0f, 0f, 0.9f) },
+			new CoverAssignmentRequest { UnitId = 103, ProfileSignature = 3, EndPoint = new Vector3(0f, 0f, 0.9f) }
+		};
+		var results = new List<CoverAssignmentResult>(4);
+
+		int assigned = assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
+
+		Assert.That(assigned, Is.EqualTo(3), "every selected unit gets a slot or a local fallback");
+		Assert.That(results.Count, Is.EqualTo(3));
+		Assert.That(results[0].HasSlot, Is.True);
+		Assert.That(results[1].HasSlot, Is.True);
+		Assert.That(results[2].HasSlot, Is.True);
+		Assert.That(results[0].IsFallback, Is.False);
+		Assert.That(results[1].IsFallback, Is.False);
+		Assert.That(results[2].IsFallback, Is.True, "third unit overflows to a local fallback");
+		Assert.That(results[0].SlotId, Is.Not.EqualTo(results[1].SlotId));
+		Assert.That(results[2].ZoneId, Is.EqualTo(10));
+		Assert.That(registry.GetState(results[0].SlotId, 0f), Is.EqualTo(CoverSlotState.Preview));
+		Assert.That(registry.GetState(results[1].SlotId, 0f), Is.EqualTo(CoverSlotState.Preview));
+		Assert.That(registry.GetState(results[2].SlotId, 0f), Is.EqualTo(CoverSlotState.Preview));
+
+		assignments.ReleasePreview();
+		Assert.That(registry.CountState(CoverSlotState.Preview, 0f), Is.EqualTo(0));
+	}
+
+	[Test]
+	public void Preview_SkipsOccupiedSlot_AndDoesNotSearchOtherCovers()
+	{
+		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var registry = new CoverSlotRegistry();
+		Assert.That(registry.TryOccupy(candidates[0].SlotId, 500, 1), Is.True);
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = new List<CoverAssignmentRequest>
+		{
+			new CoverAssignmentRequest { UnitId = 201, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.9f) }
+		};
+		var results = new List<CoverAssignmentResult>(2);
+		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
+
+		Assert.That(results[0].HasSlot, Is.True);
+		Assert.That(results[0].SlotId, Is.EqualTo(candidates[1].SlotId), "free slot of the same cover must be used");
+
+		var empty = new List<CoverSlot>();
+		assignments.BuildPreview(requests, empty, 1, 0f, 2f, results);
+		Assert.That(results.Count, Is.EqualTo(1), "result still present for every selected unit");
+		Assert.That(results[0].HasSlot, Is.False, "no candidates => no global cover search");
+	}
+
+	[Test]
+	public void Commit_PersistsAssignment_AndPreviewDoesNotReplaceIt()
+	{
+		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = new List<CoverAssignmentRequest>
+		{
+			new CoverAssignmentRequest { UnitId = 301, ProfileSignature = 11, EndPoint = new Vector3(0f, 0f, 0.9f) }
+		};
+		var results = new List<CoverAssignmentResult>(2);
+		assignments.BuildPreview(requests, candidates, 5, 0f, 2f, results);
+		int committedSlot = results[0].SlotId;
+		Assert.That(assignments.CommitPreview(results, 5, 1f), Is.EqualTo(1));
+		Assert.That(assignments.TryGetAssignment(301, out UnitCoverAssignment assignment), Is.True);
+		Assert.That(assignment.SlotId, Is.EqualTo(committedSlot));
+		Assert.That(registry.GetState(committedSlot, 1f), Is.EqualTo(CoverSlotState.Reserved));
+
+		assignments.BuildPreview(requests, candidates, 5, 2f, 2f, results);
+		Assert.That(results[0].HasSlot, Is.True);
+		Assert.That(results[0].SlotId, Is.Not.EqualTo(committedSlot), "hover preview skips the committed slot");
+		Assert.That(assignments.TryGetAssignment(301, out assignment), Is.True);
+		Assert.That(assignment.SlotId, Is.EqualTo(committedSlot), "preview does not replace committed cache");
+		assignments.ReleasePreview();
+		Assert.That(registry.GetState(committedSlot, 2f), Is.EqualTo(CoverSlotState.Reserved));
+		Assert.That(assignments.TryGetAssignment(301, out assignment), Is.True);
+
+		Assert.That(assignments.IsAssignmentValid(301, 5, 11), Is.True);
+		Assert.That(assignments.IsAssignmentValid(301, 6, 11), Is.False);
+		Assert.That(assignments.IsAssignmentValid(301, 5, 12), Is.False);
+	}
+
+	[Test]
+	public void Commitment_InvalidatedByProfileGeometryOrderAndOccupies()
+	{
+		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = new List<CoverAssignmentRequest>
+		{
+			new CoverAssignmentRequest { UnitId = 401, ProfileSignature = 21, EndPoint = new Vector3(0f, 0f, 0.9f) },
+			new CoverAssignmentRequest { UnitId = 402, ProfileSignature = 22, EndPoint = new Vector3(0f, 0f, 0.9f) }
+		};
+		var results = new List<CoverAssignmentResult>(2);
+		assignments.BuildPreview(requests, candidates, 7, 0f, 2f, results);
+		Assert.That(assignments.CommitPreview(results, 7, 0f), Is.EqualTo(2));
+
+		Assert.That(assignments.InvalidateOnProfile(401, 21), Is.EqualTo(0), "same profile stays valid");
+		Assert.That(assignments.InvalidateOnProfile(401, 99), Is.EqualTo(1), "equipment change invalidates");
+		Assert.That(assignments.TryGetAssignment(401, out _), Is.False);
+		Assert.That(registry.GetState(results[0].SlotId, 0f), Is.EqualTo(CoverSlotState.Free));
+
+		Assert.That(assignments.TryOccupy(402, 1f), Is.True);
+		Assert.That(registry.GetState(results[1].SlotId, 1f), Is.EqualTo(CoverSlotState.Occupied));
+
+		Assert.That(assignments.InvalidateOnGeometry(8), Is.EqualTo(1), "re-bake invalidates old geometry");
+		Assert.That(registry.GetState(results[1].SlotId, 1f), Is.EqualTo(CoverSlotState.Free));
+		Assert.That(assignments.CommitmentCount, Is.EqualTo(0));
+
+		assignments.CommitPreview(results, 7, 0f);
+		assignments.ReleaseUnit(401);
+		Assert.That(assignments.TryGetAssignment(401, out _), Is.False);
+		Assert.That(registry.GetState(results[0].SlotId, 0f), Is.EqualTo(CoverSlotState.Free));
+	}
+
+	[Test]
+	public void CommitPreview_SecondOrder_ReleasesOldSlot()
+	{
+		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = new List<CoverAssignmentRequest>
+		{
+			new CoverAssignmentRequest { UnitId = 601, ProfileSignature = 31, EndPoint = new Vector3(0f, 0f, 0.9f) }
+		};
+		var results = new List<CoverAssignmentResult>(2);
+		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
+		int firstSlot = results[0].SlotId;
+		Assert.That(assignments.CommitPreview(results, 1, 0f), Is.EqualTo(1));
+
+		assignments.BuildPreview(requests, candidates, 1, 2f, 2f, results);
+		int secondSlot = results[0].SlotId;
+		Assert.That(secondSlot, Is.Not.EqualTo(firstSlot));
+		Assert.That(assignments.CommitPreview(results, 1, 2f), Is.EqualTo(1));
+
+		Assert.That(registry.GetState(firstSlot, 2f), Is.EqualTo(CoverSlotState.Free), "new order releases the old slot");
+		Assert.That(assignments.TryGetAssignment(601, out UnitCoverAssignment assignment), Is.True);
+		Assert.That(assignment.SlotId, Is.EqualTo(secondSlot));
+		Assert.That(assignments.CommitmentCount, Is.EqualTo(1));
+	}
+
+	[Test]
+	public void Commit_SkipsFallbacks()
+	{
+		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = new List<CoverAssignmentRequest>(3)
+		{
+			new CoverAssignmentRequest { UnitId = 501, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.9f) },
+			new CoverAssignmentRequest { UnitId = 502, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.9f) },
+			new CoverAssignmentRequest { UnitId = 503, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.9f) }
+		};
+		var results = new List<CoverAssignmentResult>(4);
+		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
+		Assert.That(results[2].IsFallback, Is.True);
+		Assert.That(assignments.CommitPreview(results, 1, 0f), Is.EqualTo(2), "fallback is not a committed cover slot");
+		Assert.That(assignments.CommitmentCount, Is.EqualTo(2));
+	}
+
+	private static CoverSlotService BuildTwoSlotWallService(out List<CoverSlot> _candidates)
+	{
+		var zone = new ProtectionZone
+		{
+			ZoneId = 10,
+			GeometryType = ProtectionZoneType.Wall,
+			Center = Vector3.zero,
+			Axis = Vector3.right,
+			Width = 3f,
+			Depth = 0.65f,
+			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
+			SurfaceNormal = Vector3.forward,
+			GeometryVersion = 1
+		};
+		var records = new List<BakedProtectionZoneRecord> { BakedProtectionZoneRecord.FromZone(zone) };
+		var service = new CoverSlotService(
+			records,
+			1,
+			NullCoverSlotValidator.Instance,
+			new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
+		_candidates = new List<CoverSlot>(4);
+		service.QuerySlotsNear(new Vector3(0f, 0f, 0.9f), CoverSlotSpec.HoverRadius, _candidates);
+		Assert.That(_candidates.Count, Is.EqualTo(2), "two-slot wall query");
+		return service;
+	}
+}

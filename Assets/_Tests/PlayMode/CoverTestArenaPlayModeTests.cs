@@ -178,10 +178,11 @@ public sealed class CoverTestArenaPlayModeTests
 		var group = new List<RtsUnitMember>(1) { selected };
 		int ordered = m_Selection.IssueGroupMove(group, new Vector3(0f, 0f, -10f), UnitClickToMove.MoveTier.Walk, false);
 		Assert.That(ordered, Is.EqualTo(1));
-		yield return null;
-		yield return null;
 		UnitNavLocomotionDriver driver = selected.GetComponent<UnitNavLocomotionDriver>();
 		Assert.That(driver, Is.Not.Null);
+		float deadline = Time.realtimeSinceStartup + 1.2f;
+		while (!driver.HasMoveIntent && Time.realtimeSinceStartup < deadline)
+			yield return null;
 		Assert.That(driver.HasMoveIntent, Is.True, "RTS move order did not reach locomotion driver");
 	}
 

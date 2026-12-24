@@ -26,6 +26,8 @@ public sealed class TacticalWorld : MonoBehaviour
 		new List<BakedProtectionZoneRecord>(64);
 	[SerializeField] private bool m_DrawBaked = true;
 	[SerializeField] private bool m_EnableZoneTacticalIntegration;
+	[SerializeField] private bool m_UseNewCoverSlots;
+	[SerializeField] private int m_GeometryVersion = 1;
 	#endregion
 
 	#region Private Fields
@@ -33,6 +35,9 @@ public sealed class TacticalWorld : MonoBehaviour
 	private SharedCoverSpatialCache m_Cache;
 	private CoverOccupancyBoard m_Occupancy;
 	private ZoneReservationBoard m_ZoneReservations;
+	private CoverSlotService m_CoverSlots;
+	private CoverSlotRegistry m_CoverRegistry;
+	private CoverAssignmentService m_CoverAssignments;
 	private bool m_RuntimeReady;
 	#endregion
 
@@ -66,6 +71,42 @@ public sealed class TacticalWorld : MonoBehaviour
 	}
 
 	public bool EnableZoneTacticalIntegration => m_EnableZoneTacticalIntegration;
+
+	public bool UseNewCoverSlots => m_UseNewCoverSlots;
+	public int GeometryVersion => m_GeometryVersion;
+
+	public CoverSlotRegistry CoverSlotRegistry
+	{
+		get
+		{
+			if (!m_UseNewCoverSlots)
+				return null;
+			EnsureCoverServices();
+			return m_CoverRegistry;
+		}
+	}
+
+	public CoverSlotService CoverSlots
+	{
+		get
+		{
+			if (!m_UseNewCoverSlots)
+				return null;
+			EnsureCoverServices();
+			return m_CoverSlots;
+		}
+	}
+
+	public CoverAssignmentService CoverAssignments
+	{
+		get
+		{
+			if (!m_UseNewCoverSlots)
+				return null;
+			EnsureCoverServices();
+			return m_CoverAssignments;
+		}
+	}
 
 	public int BakedCount => m_Baked != null ? m_Baked.Count : 0;
 	public IReadOnlyList<BakedCoverCandidateRecord> Baked => m_Baked;
@@ -214,13 +255,58 @@ public sealed class TacticalWorld : MonoBehaviour
 		if (m_Zones == null)
 			m_Zones = new List<BakedProtectionZoneRecord>(64);
 		m_Zones.Clear();
+		int maxRecordVersion = 0;
 		if (_records != null)
 		{
 			for (int i = 0; i < _records.Count; i++)
-				m_Zones.Add(_records[i]);
+			{
+				BakedProtectionZoneRecord record = _records[i];
+				if (record.GeometryVersion > maxRecordVersion)
+					maxRecordVersion = record.GeometryVersion;
+				m_Zones.Add(record);
+			}
 		}
 
+		int version = maxRecordVersion > m_GeometryVersion ? maxRecordVersion : m_GeometryVersion + 1;
+		m_GeometryVersion = version;
+		for (int i = 0; i < m_Zones.Count; i++)
+		{
+			BakedProtectionZoneRecord record = m_Zones[i];
+			record.GeometryVersion = version;
+			m_Zones[i] = record;
+		}
+
+		InvalidateCoverServices();
 		return m_Zones.Count;
+	}
+
+	public int NextGeometryVersion()
+	{
+		return Mathf.Max(m_GeometryVersion, 0) + 1;
+	}
+
+	public void SetUseNewCoverSlots(bool _enabled)
+	{
+		if (m_UseNewCoverSlots == _enabled)
+			return;
+		m_UseNewCoverSlots = _enabled;
+		InvalidateCoverServices();
+	}
+
+	private void EnsureCoverServices()
+	{
+		if (m_CoverSlots != null && m_CoverRegistry != null && m_CoverAssignments != null)
+			return;
+		m_CoverSlots = new CoverSlotService(this, new PhysicsCoverSlotValidator());
+		m_CoverRegistry = new CoverSlotRegistry();
+		m_CoverAssignments = new CoverAssignmentService(m_CoverRegistry, m_CoverSlots);
+	}
+
+	private void InvalidateCoverServices()
+	{
+		m_CoverSlots = null;
+		m_CoverRegistry = null;
+		m_CoverAssignments = null;
 	}
 
 	public BakedProtectionZoneSource CreateZoneSource()

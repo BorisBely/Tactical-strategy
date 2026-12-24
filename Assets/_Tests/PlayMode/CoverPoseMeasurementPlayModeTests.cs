@@ -47,6 +47,12 @@ public sealed class CoverPoseMeasurementPlayModeTests
 		yield return RunMeasurements();
 	}
 
+	[UnityTest]
+	public IEnumerator Measure_CrouchHide_LowHidePose_MatchesCoverSpec()
+	{
+		yield return RunCrouchHideMeasurement();
+	}
+
 	private IEnumerator RunMeasurements()
 	{
 		GameObject unit = AIUnitPlayModeTestKit.SpawnArmed(Vector3.zero, Quaternion.identity, "CoverMeasureUnit");
@@ -175,6 +181,144 @@ public sealed class CoverPoseMeasurementPlayModeTests
 			ArenaCoverSpec.CrouchOverheadMuzzleHeight,
 			ArenaCoverSpec.CrouchOverheadSightHeight,
 			ArenaCoverSpec.CrouchOverheadTopHeight);
+	}
+
+	private IEnumerator RunCrouchHideMeasurement()
+	{
+		GameObject unit = AIUnitPlayModeTestKit.SpawnArmed(Vector3.zero, Quaternion.identity, "CoverHideMeasureUnit");
+		m_Spawned.Add(unit);
+		yield return null;
+		yield return null;
+
+		DisableGameplayDrivers(unit);
+		unit.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+		yield return null;
+
+		Animator animator = unit.GetComponentInChildren<Animator>(true);
+		Assert.That(animator, Is.Not.Null, "Measure unit has no Animator");
+		animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+		animator.enabled = true;
+		int hideLayer = animator.GetLayerIndex(CoverHidePose.LayerName);
+		Assert.That(hideLayer, Is.GreaterThanOrEqualTo(0), "Animator has no CoverHide layer");
+
+		UnitEquipment equipment = unit.GetComponentInChildren<UnitEquipment>(true);
+		EquippedWeapon equipped = equipment != null ? equipment.EquippedWeapon : null;
+		Assert.That(equipped, Is.Not.Null, "Measure unit has no equipped weapon");
+		Assert.That(equipped.FireOriginTransform, Is.Not.Null, "Equipped weapon has no fire origin");
+		Transform hand = FindDeep(unit.transform, "Hand_R");
+		Assert.That(hand, Is.Not.Null, "Measure unit has no Hand_R bone");
+		UnitObservationSource observation = unit.GetComponentInChildren<UnitObservationSource>(true);
+		Assert.That(observation, Is.Not.Null, "Measure unit has no UnitObservationSource");
+		UnitBodyHitZone[] zones = unit.GetComponentsInChildren<UnitBodyHitZone>(true);
+		Assert.That(zones.Length, Is.GreaterThan(0), "Measure unit has no body hit zones");
+
+		animator.SetFloat("NavSpeed", 0f);
+		animator.SetFloat("NavStrafe", 0f);
+		animator.SetFloat("NavForward", 1f);
+		animator.SetInteger("LocomotionTier", 0);
+		animator.SetFloat("LocomotionTierBlend", 0f);
+		animator.SetInteger("Stance", 1);
+		animator.SetFloat("StanceBlend", 1f);
+		animator.SetInteger("WeaponMode", 0);
+		animator.SetBool("WeaponReady", false);
+		animator.SetInteger("WeaponStandIdle", 0);
+		animator.SetFloat("AimPitch", 0f);
+		animator.SetFloat("AimTorsoPitch", 0f);
+		animator.SetLayerWeight(0, 1f);
+		animator.SetLayerWeight(hideLayer, 1f);
+		animator.CrossFadeInFixedTime(CoverHidePose.StateName, 0f, hideLayer, 0f);
+		for (int i = 0; i < c_SettleSteps; i++)
+			animator.Update(c_AnimatorStepSeconds);
+
+		AnimatorStateInfo hideInfo = animator.GetCurrentAnimatorStateInfo(hideLayer);
+		Debug.Log("[CoverMeasure] stateCheck pose=Crouch_Hide hideLayer=" + hideLayer +
+			" ok=" + hideInfo.IsName(CoverHidePose.StateName) +
+			" weight=" + animator.GetLayerWeight(hideLayer).ToString("F2"));
+
+		float minMuzzleY = float.MaxValue;
+		float maxMuzzleY = float.MinValue;
+		float sumMuzzleY = 0f;
+		float minEyeY = float.MaxValue;
+		float maxEyeY = float.MinValue;
+		float minHeadTop = float.MaxValue;
+		float maxHeadTop = float.MinValue;
+		float minSightY = float.MaxValue;
+		float maxSightY = float.MinValue;
+		float minHandY = float.MaxValue;
+		float maxHandY = float.MinValue;
+		Vector3 minMuzzleLocal = Vector3.zero;
+		Vector3 maxMuzzleLocal = Vector3.zero;
+
+		for (int s = 0; s < c_SampleCount; s++)
+		{
+			Physics.SyncTransforms();
+			Vector3 rootPosition = unit.transform.position;
+			Vector3 muzzleLocal = unit.transform.InverseTransformPoint(equipped.FireOriginTransform.position);
+			float muzzleY = muzzleLocal.y;
+			sumMuzzleY += muzzleY;
+			if (muzzleY < minMuzzleY)
+			{
+				minMuzzleY = muzzleY;
+				minMuzzleLocal = muzzleLocal;
+			}
+
+			if (muzzleY > maxMuzzleY)
+			{
+				maxMuzzleY = muzzleY;
+				maxMuzzleLocal = muzzleLocal;
+			}
+
+			Vector3 eyeLocal = unit.transform.InverseTransformPoint(observation.GetEyeWorldPosition());
+			float eyeY = eyeLocal.y;
+			if (eyeY < minEyeY) minEyeY = eyeY;
+			if (eyeY > maxEyeY) maxEyeY = eyeY;
+
+			float headTop = 0f;
+			for (int z = 0; z < zones.Length; z++)
+			{
+				UnitBodyHitZone zone = zones[z];
+				if (zone == null || zone.VisionCollider == null || !zone.VisionCollider.enabled)
+					continue;
+				float top = zone.VisionCollider.bounds.max.y - rootPosition.y;
+				if (top > headTop)
+					headTop = top;
+			}
+
+			if (headTop < minHeadTop) minHeadTop = headTop;
+			if (headTop > maxHeadTop) maxHeadTop = headTop;
+
+			float sightY = 0f;
+			Transform sight = equipped.SightPivotTransform;
+			if (sight != null)
+				sightY = unit.transform.InverseTransformPoint(sight.position).y;
+			if (sightY < minSightY) minSightY = sightY;
+			if (sightY > maxSightY) maxSightY = sightY;
+
+			float handY = unit.transform.InverseTransformPoint(hand.position).y;
+			if (handY < minHandY) minHandY = handY;
+			if (handY > maxHandY) maxHandY = handY;
+
+			animator.Update(c_SampleStepSeconds);
+		}
+
+		float meanMuzzleY = sumMuzzleY / c_SampleCount;
+		float meanSightY = (minSightY + maxSightY) * 0.5f;
+		Debug.Log(
+			"[CoverMeasure] pose=Crouch_Hide" +
+			" muzzleY(min/mean/max)=" + minMuzzleY.ToString("F3") + "/" + meanMuzzleY.ToString("F3") + "/" + maxMuzzleY.ToString("F3") +
+			" muzzleLocalMin=" + minMuzzleLocal.ToString("F3") +
+			" muzzleLocalMax=" + maxMuzzleLocal.ToString("F3") +
+			" eyeY(min/max)=" + minEyeY.ToString("F3") + "/" + maxEyeY.ToString("F3") +
+			" headTop(min/max)=" + minHeadTop.ToString("F3") + "/" + maxHeadTop.ToString("F3") +
+			" sightY(min/max)=" + minSightY.ToString("F3") + "/" + maxSightY.ToString("F3") +
+			" handRY(min/max)=" + minHandY.ToString("F3") + "/" + maxHandY.ToString("F3"));
+
+		float tolerance = ArenaCoverSpec.MeasurementToleranceMeters;
+		Assert.That(meanMuzzleY, Is.EqualTo(ArenaCoverSpec.CrouchHideMuzzleHeight).Within(tolerance), "Crouch_Hide muzzle height mismatch");
+		Assert.That(meanSightY, Is.EqualTo(ArenaCoverSpec.CrouchHideSightHeight).Within(tolerance), "Crouch_Hide sight height mismatch");
+		Assert.That(maxHeadTop, Is.EqualTo(ArenaCoverSpec.CrouchHideTopHeight).Within(tolerance), "Crouch_Hide top height mismatch");
+		Assert.That(maxHeadTop, Is.LessThan(ArenaCoverSpec.CrouchBodyTopHeight), "Crouch_Hide lowers the body vs regular crouch");
+		yield break;
 	}
 
 	private static void DisableGameplayDrivers(GameObject _unit)

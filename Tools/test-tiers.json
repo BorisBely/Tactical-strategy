@@ -15,7 +15,8 @@
     "CampSquadStagingPreviewPlayModeTests",
     "VisionServicePerfPlayModeTests",
     "CoverPoseMeasurementPlayModeTests",
-    "CoverTestArenaPlayModeTests"
+    "CoverTestArenaPlayModeTests",
+    "CoverDemoPlayModeTests"
   ],
   "longTests": [
     "SampleSceneSmokeTest.SampleScene_Runs300Frames_WithoutErrors",
@@ -28,9 +29,9 @@
     "VisionPerceptionTests.PeripheralZone_61Degrees_RespectsRangeBoundary"
   ],
   "expectedCounts": {
-    "full": { "editmode": 921, "playmode": 390 },
-    "quick": { "editmode": 921, "playmode": 223 },
-    "long": { "editmode": 0, "playmode": 167 }
+    "full": { "editmode": 954, "playmode": 399 },
+    "quick": { "editmode": 954, "playmode": 223 },
+    "long": { "editmode": 0, "playmode": 176 }
   },
   "areas": [
     {
@@ -75,7 +76,8 @@
         "CampSquadStagingPreviewPlayModeTests",
         "VisionServicePerfPlayModeTests",
         "CoverPoseMeasurementPlayModeTests",
-        "CoverTestArenaPlayModeTests"
+        "CoverTestArenaPlayModeTests",
+        "CoverDemoPlayModeTests"
       ]
     },
     {
@@ -132,7 +134,8 @@
         "GroupFormationPlayModeTests.Wall_GroupReachesTargetAndStaysOnNavMesh",
         "SquadHudPerfPlayModeTests",
         "CampSquadStagingPreviewPlayModeTests",
-        "CoverTestArenaPlayModeTests"
+        "CoverTestArenaPlayModeTests",
+        "CoverDemoPlayModeTests"
       ]
     }
   ]

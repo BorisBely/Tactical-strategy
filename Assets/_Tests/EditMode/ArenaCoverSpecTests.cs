@@ -32,8 +32,21 @@ public sealed class ArenaCoverSpecTests
 		Assert.That(ArenaCoverSpec.StandingOverheadFireMaxHeight, Is.EqualTo(1.771f).Within(0.001f));
 		Assert.That(ArenaCoverSpec.CrouchOverheadFireMaxHeight, Is.EqualTo(0.768f).Within(0.001f));
 		Assert.That(ArenaCoverSpec.CrouchHideMinHeight, Is.EqualTo(1.122f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.CrouchHideCoverMinHeight, Is.EqualTo(ArenaCoverSpec.CrouchHideTopHeight + ArenaCoverSpec.HideMarginMeters).Within(0.001f));
 		Assert.That(ArenaCoverSpec.TallWallMinHeight, Is.EqualTo(1.971f).Within(0.001f));
 		Assert.That(ArenaCoverSpec.StandingHideMinHeight, Is.GreaterThan(ArenaCoverSpec.CrouchFireCoverMaxHeight));
+	}
+
+	[Test]
+	public void LowHidePose_IsLowerThanCrouch_AndMeasuredGapIsPinned()
+	{
+		Assert.That(ArenaCoverSpec.CrouchHideTopHeight, Is.LessThan(ArenaCoverSpec.CrouchBodyTopHeight),
+			"Crouch_Hide must lower the body vs regular crouch");
+		Assert.That(ArenaCoverSpec.CrouchHideMuzzleHeight, Is.EqualTo(0.204f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.CrouchHideSightHeight, Is.EqualTo(0.523f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.CrouchHideTopHeight, Is.EqualTo(0.926f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.CrouchHideCoverMinHeight, Is.GreaterThan(ArenaCoverSpec.LowFenceHeight),
+			"measured Crouch_Hide top exceeds the 0.75 low fence; the owner accepted low slots with this clip in stage 2 (gap tracked as an open debt)");
 	}
 
 	[Test]

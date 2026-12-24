@@ -35,6 +35,7 @@ public sealed class CoverTestArenaController : MonoBehaviour
 	private readonly List<UnitAIController> m_EnemyBuffer = new List<UnitAIController>(16);
 	private readonly List<UnitTeam> m_TeamBuffer = new List<UnitTeam>(64);
 	private readonly List<UnitAIController> m_RemoveBuffer = new List<UnitAIController>(16);
+	private CoverDemoController m_CoverDemo;
 	private GameObject m_ObjectiveMarker;
 	private Material m_MarkerMaterial;
 	private bool m_HasObjective;
@@ -49,6 +50,7 @@ public sealed class CoverTestArenaController : MonoBehaviour
 
 	#region Public Properties
 	public bool HasObjective => m_HasObjective;
+	public CoverDemoController CoverDemo => m_CoverDemo;
 	public Vector3 ObjectivePoint => m_ObjectivePoint;
 	public bool IsPickingObjective => m_PickObjectiveMode;
 	public int ApproachingEnemyCount => m_Approaching.Count;
@@ -61,6 +63,8 @@ public sealed class CoverTestArenaController : MonoBehaviour
 	#region Static GUI Hit Test
 	public static bool IsPointerOverPanelArea()
 	{
+		if (CoverDemoController.IsPointerOverPanelArea())
+			return true;
 		if (!s_PanelVisible || Mouse.current == null)
 			return false;
 
@@ -79,6 +83,10 @@ public sealed class CoverTestArenaController : MonoBehaviour
 		RtsUnitSelectionManager.Instance?.SetSelection(new List<RtsUnitMember>(0));
 		if (m_Spawner != null)
 			m_Spawner.SpawnSide(CombatTestSpawnMarker.MarkerSide.Neutral, false);
+
+		TacticalWorld world = TacticalWorld.Find(null);
+		Camera camera = m_Camera != null ? m_Camera : Camera.main;
+		m_CoverDemo = CoverDemoController.Ensure(gameObject, world, RtsUnitSelectionManager.Instance, camera, m_GroundMask);
 	}
 
 	private void OnDisable()
@@ -96,6 +104,9 @@ public sealed class CoverTestArenaController : MonoBehaviour
 
 	private void Update()
 	{
+		if (m_CoverDemo != null)
+			m_CoverDemo.Tick();
+
 		if (m_HasObjective)
 			UpdateObjectiveEnemies();
 

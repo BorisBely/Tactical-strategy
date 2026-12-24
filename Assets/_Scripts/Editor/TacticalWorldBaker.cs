@@ -30,7 +30,8 @@ public static class TacticalWorldBaker
 		try
 		{
 			EditorUtility.DisplayProgressBar("Bake Protection Zones", "collecting geometry", 0.35f);
-			generator.Generate(worldBounds, 1, zones);
+			int version = _world.NextGeometryVersion();
+			generator.Generate(worldBounds, version, zones);
 			EditorUtility.DisplayProgressBar("Bake Protection Zones", "writing " + zones.Count + " zones", 0.85f);
 		}
 		finally

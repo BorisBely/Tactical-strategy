@@ -39,4 +39,16 @@
 | Door | 2.10 | 1.20 | 0.40 | > верх стоя 1.699 + 0.2 |
 | Window | проём 0.75…1.95 | 1.20 | рама 0.40, панель 0.06 (`TacticalTransparent`) | подоконник ≤ CrouchFireCoverMaxHeight (0.755); верх > верх стоя + 0.2 |
 
-Проверки: EditMode `ArenaCoverSpecTests` (9 тестов) + PlayMode `CoverPoseMeasurementPlayModeTests` (сверка с замером, допуск 0.03 м).
+Проверки: EditMode `ArenaCoverSpecTests` (11 тестов) + PlayMode `CoverPoseMeasurementPlayModeTests` (сверка с замером, допуск 0.03 м).
+
+## Этап 2 (2026-12-24): замер низкого Hide-клипа `Crouch_Hide`
+
+**Метод:** `CoverPoseMeasurementPlayModeTests.Measure_CrouchHide_LowHidePose_MatchesCoverSpec` (Long; слой `CoverHide`/состояние `Crouch_Hide`, weight 1, базовый слой weight 1 (как в демо), `WeaponReady=false`, `Stance=1`; 10×`Animator.Update(0.05)` + 6 сэмплов × 0.25 с; артефакт `TestResults/gate/20261224-222405` — 19/19 passed).
+
+| Поза | Ствол (muzzle, mean) | Прицел (sight) | Верх тела (hit zones, max) | Голова (hit zone) | Hand_R |
+|---|---|---|---|---|---|
+| `Crouch_Hide` (низкое скрытие) | 0.204 м (min 0.195 / max 0.212) | 0.518–0.527 (0.523) | 0.926 м (Spine_02) | 0.827 м | 0.447–0.452 |
+
+**Вывод:** клип заметно опускает оружие/торс (ствол 0.204 м, прицел 0.523 м, верх 0.926 м против приседа 1.102 м), но **верх тела 0.926 м выше низкого укрытия 0.75 м** — критерий контракта «в Hide верх тела ниже укрытия» для 0.75 не выполнен. Решение владельца 2026-12-24: низкие слоты 0.75 показывать с текущим клипом; Hide-валидность по высоте `CrouchHideCoverMinHeight = 0.926 + 0.02 = 0.946 м` — для остальных укрытий; `D-18` открыт (этап 3: новый/исправленный клип с верхом < 0.73 м или пересмотр высоты низкого укрытия/контракта).
+
+**Константы (`ArenaCoverSpec`):** `CrouchHideMuzzleHeight=0.204`, `CrouchHideSightHeight=0.523`, `CrouchHideTopHeight=0.926`, `CrouchHideCoverMinHeight=0.946`; `CrouchHideMinHeight=1.122` (обычный присед).

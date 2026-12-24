@@ -1,0 +1,85 @@
+using UnityEngine;
+
+/// <summary>
+/// Peek posture of a cover slot. Geometry-derived, deterministic, no Prone.
+/// </summary>
+public enum CoverPeekKind : byte
+{
+	None = 0,
+	SideLeft = 1,
+	SideRight = 2,
+	OverTop = 3,
+	DirectStanding = 4,
+	CrouchOver = 5,
+	Window = 6
+}
+
+/// <summary>
+/// Exposure of a Hide state. Hide is always fully hidden; Peek exposes.
+/// </summary>
+public enum CoverExposure : byte
+{
+	Exposed = 0,
+	Hidden = 1
+}
+
+/// <summary>
+/// Stable pose identifiers shared by the slot contract, ghost pose and animator mapping.
+/// </summary>
+public static class CoverPoseIds
+{
+	public const string CrouchOver = "CrouchOver";
+	public const string OverTop = "OverTop";
+	public const string SideLeft = "SideLeft";
+	public const string SideRight = "SideRight";
+	public const string DirectStanding = "DirectStanding";
+	public const string Window = "Window";
+	public const string HideCrouch = "Crouch";
+	public const string HideCrouchLow = "Crouch_Hide";
+}
+
+/// <summary>
+/// Exposed pose of a slot: what the player sees and occupies by default.
+/// </summary>
+public struct CoverPeekState
+{
+	public Vector3 Position;
+	public CoverStance Stance;
+	public string PoseId;
+	public CoverPeekKind Kind;
+	public Vector3 Direction;
+	public Vector3 ObservationPoint;
+	public Vector3 MuzzlePoint;
+}
+
+/// <summary>
+/// Full concealment state of the same slot. No PeekKind and no exposure point.
+/// </summary>
+public struct CoverHideState
+{
+	public Vector3 Position;
+	public CoverStance Stance;
+	public string PoseId;
+	public string HidePoseId;
+	public Vector3 Direction;
+	public CoverExposure Exposure;
+}
+
+/// <summary>
+/// One deterministic position on a cover zone with Peek and Hide states.
+/// </summary>
+public struct CoverSlot
+{
+	public int SlotId;
+	public int ZoneId;
+	public ProtectionZoneType ZoneType;
+	public int GeometryVersion;
+	public Vector3 Anchor;
+	public Vector3 Facing;
+	public float ProtectionHeight;
+	public int SlotOrdinal;
+	public int Capacity;
+	public bool IsFallback;
+	public CoverPeekState Peek;
+	public CoverHideState Hide;
+}
