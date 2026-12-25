@@ -80,6 +80,12 @@
 
 **Остаётся (не блокеры):** реальный mouse-ray PlayMode-тест, прямой тест `NavMeshCoverPathProbe`, `P_click`/negative-кэш, ordinary-сетка O(N×81), пространственный индекс вместо прохода 399 зон, `D-19` (визуалы), pre-existing +2 `testcasecount`, ручная приёмка, quick/full, другие сцены.
 
+## Ревизия 3 по фидбеку владельца (2026-12-25)
+
+**Фидбек:** отменить click-row/направление от клика, компактное ordinary-формирование вокруг клика и «без спецправил для двери/окна/угла/высокой стены».
+
+**Сделано:** удалены `TryTakeClickFallback`, click-центрированная ordinary-сетка/click-row и общие правила; восстановлены **один ряд fallback за укрытием** (`FallbackRowCount=1`, `span0`, глубина `Standoff+0.80`, только low/standing `Wall`/`Obstacle`, `Opening`/`Window`/`Corner`/tall — без ряда), кэш `GetFallbackSlots`/`TryGetSlot`, прежняя ordinary-сетка вокруг курсора (0.80, до 4 колец, двухпроходно, `Exposed`). Сохранены: шаг 0.80 (569 слотов), лимит дальности юнита `P≤2×радиуса=6 м`, `P−D≤5 м`, `N=N`, спецправила типов. Тесты: EditMode 60/60 (`20261225-213004`, `Fallback_OneRowForLowCover_DisabledForDoorWindowCornerTall`, `Preview_OneFallbackRowBehindCover_NotClickRow`), PlayMode 21/21 (`20261225-213323`, interior `..._UsesOneCoverFallbackRow`), 0 failed/skipped; hover 1/10/24: 6.64/106.69/175.20 мс (1/8/12 новых, fallback 3, ordinary 4/18), cache 0. Рост против click-row из-за большей ordinary-сетки вокруг курсора (`D-19`).
+
 ## Не проверено
 
 - Ручная визуальная приёмка демо в Unity (сторона/раскладка/fallback/обычные точки/path-отказ, луч курсора на верхушках/окне/двери).

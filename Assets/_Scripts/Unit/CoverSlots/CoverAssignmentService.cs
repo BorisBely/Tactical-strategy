@@ -93,6 +93,7 @@ public sealed class CoverAssignmentService
 	private readonly Dictionary<int, UnitCoverAssignment> m_Commitments = new Dictionary<int, UnitCoverAssignment>(32);
 	private readonly List<int> m_PreviewSlotIds = new List<int>(32);
 	private readonly List<int> m_PreviewOwners = new List<int>(32);
+	private readonly List<CoverSlot> m_FallbackScratch = new List<CoverSlot>(CoverSlotSpec.FallbackBatch);
 	private readonly List<int> m_UsedFallbackIds = new List<int>(8);
 	private readonly List<Vector3> m_UsedPositions = new List<Vector3>(32);
 	private readonly Dictionary<PathCacheKey, float> m_PathCache = new Dictionary<PathCacheKey, float>(128);
@@ -152,7 +153,6 @@ public sealed class CoverAssignmentService
 			return 0;
 
 		int targetZoneId = 0;
-		ProtectionZoneType targetZoneType = ProtectionZoneType.Wall;
 		Vector3 activeNormal = _activeNormal;
 		if (_candidates != null)
 		{
@@ -162,7 +162,6 @@ public sealed class CoverAssignmentService
 				if (candidate.IsFallback)
 					continue;
 				targetZoneId = candidate.ZoneId;
-				targetZoneType = candidate.ZoneType;
 				if (activeNormal.sqrMagnitude < 0.0001f)
 				{
 					activeNormal = -candidate.Facing;
@@ -212,12 +211,7 @@ public sealed class CoverAssignmentService
 			}
 
 			if (!hasSlot && targetZoneId != 0 && m_Slots != null)
-			{
-				FindNearestCandidateAnchor(_candidates, request.EndPoint, activeNormal, out Vector3 coverReference);
-				hasSlot = TryTakeClickFallback(
-					request, targetZoneId, targetZoneType, activeNormal, coverReference, clickLength, _geometryVersion,
-					_now, _previewTtlSeconds, out selected, out isFallback);
-			}
+				hasSlot = TryTakeFallback(request, targetZoneId, activeNormal, clickLength, _geometryVersion, _now, _previewTtlSeconds, out selected, out isFallback);
 
 			if (!hasSlot)
 				continue;
@@ -244,8 +238,7 @@ public sealed class CoverAssignmentService
 				if (pending.HasSlot)
 					continue;
 				CoverAssignmentRequest request = _requests[r];
-				FindNearestCandidateAnchor(_candidates, request.EndPoint, activeNormal, out Vector3 coverReference);
-				if (!TryTakeOrdinaryPoint(request, activeNormal, coverReference, out CoverSlot ordinary))
+				if (!TryTakeOrdinaryPoint(request, activeNormal, out CoverSlot ordinary))
 					continue;
 				_results[r] = new CoverAssignmentResult
 				{
@@ -478,37 +471,10 @@ public sealed class CoverAssignmentService
 		return true;
 	}
 
-	private static void FindNearestCandidateAnchor(
-		IReadOnlyList<CoverSlot> _candidates,
-		Vector3 _click,
-		Vector3 _activeNormal,
-		out Vector3 _anchor)
-	{
-		_anchor = Flatten(_click - Flatten(_activeNormal).normalized * CoverSlotSpec.Standoff);
-		if (_candidates == null)
-			return;
-		float best = float.MaxValue;
-		for (int i = 0; i < _candidates.Count; i++)
-		{
-			CoverSlot candidate = _candidates[i];
-			if (candidate.IsFallback)
-				continue;
-			float dx = candidate.Anchor.x - _click.x;
-			float dz = candidate.Anchor.z - _click.z;
-			float distance = dx * dx + dz * dz;
-			if (distance >= best)
-				continue;
-			best = distance;
-			_anchor = Flatten(candidate.Anchor);
-		}
-	}
-
-	private bool TryTakeClickFallback(
+	private bool TryTakeFallback(
 		CoverAssignmentRequest _request,
 		int _zoneId,
-		ProtectionZoneType _zoneType,
 		Vector3 _activeNormal,
-		Vector3 _coverReference,
 		float _clickLength,
 		int _geometryVersion,
 		float _now,
@@ -518,90 +484,84 @@ public sealed class CoverAssignmentService
 	{
 		_slot = default;
 		_isFallback = false;
-		if (_zoneId == 0 || CoverSlotSpec.FallbackStep <= 0.001f)
+		if (m_Slots == null)
 			return false;
-		Vector3 click = Flatten(_request.EndPoint);
-		Vector3 normal = Flatten(_activeNormal);
-		if (normal.sqrMagnitude < 0.0001f)
-			normal = Vector3.forward;
-		else
-			normal.Normalize();
-		Vector3 toCover = Flatten(_coverReference - click);
-		if (toCover.sqrMagnitude < 0.0001f)
-			toCover = -normal;
-		else
-			toCover.Normalize();
-		Vector3 lateral = Vector3.Cross(Vector3.up, toCover);
-		lateral.y = 0f;
-		if (lateral.sqrMagnitude < 0.0001f)
-			lateral = Vector3.right;
-		else
-			lateral.Normalize();
-		ICoverSlotValidator validator = m_Slots != null ? m_Slots.Resolver.Validator : NullCoverSlotValidator.Instance;
-		int maxSteps = Mathf.Max(0, Mathf.FloorToInt(CoverSlotSpec.HoverRadius / CoverSlotSpec.FallbackStep + 0.0001f));
-		int count = 1 + maxSteps * 2;
-		for (int k = 0; k < count; k++)
+		var fallbacks = new List<CoverSlot>(CoverSlotSpec.FallbackBatch);
+		if (m_Slots.GetFallbackSlots(_zoneId, _activeNormal, CoverSlotSpec.FallbackBatch, fallbacks) == 0)
+			return false;
+		CoverSlot chosen = default;
+		bool found = false;
+		float bestPath = float.MaxValue;
+		for (int i = 0; i < fallbacks.Count; i++)
 		{
-			float offset;
-			if (k == 0)
-			{
-				offset = 0f;
-			}
-			else
-			{
-				int step = (k + 1) / 2;
-				offset = ((k & 1) == 1 ? 1f : -1f) * step * CoverSlotSpec.FallbackStep;
-			}
-
-			Vector3 candidate = click + lateral * offset;
-			candidate.y = 0f;
-			if (Vector3.Dot(Flatten(candidate - _coverReference), normal) < -0.05f)
+			CoverSlot fallback = fallbacks[i];
+			if (m_Registry.GetState(fallback.SlotId, _now) != CoverSlotState.Free)
 				continue;
-			if (!validator.TryValidate(candidate, out Vector3 snapped))
+			if (m_UsedFallbackIds.Contains(fallback.SlotId))
 				continue;
-			if (TooCloseToUsed(snapped))
+			if (!IsPathEligible(_request, fallback.SlotId, fallback.Peek.Position, _clickLength, _geometryVersion))
 				continue;
-			int slotId = _zoneId * 1000 + 500 + k;
-			if (m_UsedFallbackIds.Contains(slotId))
+			if (TooCloseToUsed(fallback.Peek.Position))
 				continue;
-			if (!IsPathEligible(_request, 0, snapped, _clickLength, _geometryVersion))
+			float pathLength = CachedPathLength(_request, fallback.SlotId, fallback.Peek.Position, _geometryVersion);
+			if (pathLength >= bestPath)
 				continue;
-			CoverSlot slot = CreatePointSlot(snapped, toCover, slotId, _zoneId, _zoneType, _geometryVersion, 500 + k, true);
-			if (!m_Registry.TryPreview(slot.SlotId, _request.UnitId, _geometryVersion, _now, _previewTtlSeconds))
-				continue;
-			m_PreviewSlotIds.Add(slot.SlotId);
-			m_PreviewOwners.Add(_request.UnitId);
-			m_UsedFallbackIds.Add(slot.SlotId);
-			m_UsedPositions.Add(snapped);
-			_slot = slot;
-			_isFallback = true;
-			return true;
+			bestPath = pathLength;
+			chosen = fallback;
+			found = true;
 		}
 
-		return false;
+		if (!found)
+			return false;
+		if (!m_Registry.TryPreview(chosen.SlotId, _request.UnitId, _geometryVersion, _now, _previewTtlSeconds))
+			return false;
+		m_PreviewSlotIds.Add(chosen.SlotId);
+		m_PreviewOwners.Add(_request.UnitId);
+		m_UsedFallbackIds.Add(chosen.SlotId);
+		m_UsedPositions.Add(chosen.Peek.Position);
+		_slot = chosen;
+		_isFallback = true;
+		return true;
+	}
+
+	private float CachedPathLength(
+		CoverAssignmentRequest _request,
+		int _slotId,
+		Vector3 _targetPosition,
+		int _geometryVersion)
+	{
+		var key = new PathCacheKey
+		{
+			UnitId = _request.UnitId,
+			SlotId = _slotId,
+			GeometryVersion = _geometryVersion,
+			StartX = Mathf.RoundToInt(_request.StartPoint.x * 10f),
+			StartZ = Mathf.RoundToInt(_request.StartPoint.z * 10f)
+		};
+		if (m_PathCache.TryGetValue(key, out float pathLength))
+			return pathLength;
+		if (!m_PathProbe.TryGetLength(_request.StartPoint, _targetPosition, out pathLength))
+			pathLength = float.MaxValue;
+		else if (m_PathCache.Count <= 4096)
+			m_PathCache[key] = pathLength;
+		return pathLength;
 	}
 
 	private bool TryTakeOrdinaryPoint(
 		CoverAssignmentRequest _request,
 		Vector3 _activeNormal,
-		Vector3 _coverReference,
 		out CoverSlot _slot)
 	{
 		_slot = default;
 		Vector3 center = Flatten(_request.EndPoint);
-		Vector3 normal = Flatten(_activeNormal);
-		if (normal.sqrMagnitude < 0.0001f)
-			normal = Vector3.forward;
-		else
-			normal.Normalize();
-		Vector3 facing = Flatten(_coverReference - center);
+		Vector3 facing = -_activeNormal;
+		facing.y = 0f;
 		if (facing.sqrMagnitude < 0.0001f)
-			facing = -normal;
+			facing = Vector3.forward;
 		else
 			facing.Normalize();
 		ICoverSlotValidator validator = m_Slots != null ? m_Slots.Resolver.Validator : NullCoverSlotValidator.Instance;
-		int maxRing = Mathf.Max(0, Mathf.FloorToInt(CoverSlotSpec.HoverRadius / CoverSlotSpec.OrdinaryPointStep + 0.0001f));
-		for (int ring = 0; ring <= maxRing; ring++)
+		for (int ring = 0; ring <= 4; ring++)
 		{
 			for (int dx = -ring; dx <= ring; dx++)
 			{
@@ -611,8 +571,6 @@ public sealed class CoverAssignmentService
 						continue;
 					Vector3 candidate = center + new Vector3(dx, 0f, dz) * CoverSlotSpec.OrdinaryPointStep;
 					candidate.y = 0f;
-					if (Vector3.Dot(Flatten(candidate - _coverReference), normal) < -0.05f)
-						continue;
 					if (!validator.TryValidate(candidate, out Vector3 snapped))
 						continue;
 					if (TooCloseToUsed(snapped))

@@ -19,6 +19,7 @@ public static class CoverSlotSpec
 	public const float TallWallEndMinWidth = 2.0f;
 	public const float TallWallSingleSlotMinWidth = 0.9f;
 	public const float FallbackStep = 0.80f;
+	public const int FallbackRowCount = 1;
 	public const float HoverRadius = 3.0f;
 	public const float UnitDistanceRadiusFactor = 2.0f;
 	public const float PathExtraDetourAllowance = 5.0f;
@@ -29,4 +30,5 @@ public static class CoverSlotSpec
 	public const float MuzzleForwardOffset = 0.30f;
 	public const float MaxSnapDistance = 0.50f;
 	public const float PreviewTtlSeconds = 2.0f;
+	public const int FallbackBatch = 24;
 }

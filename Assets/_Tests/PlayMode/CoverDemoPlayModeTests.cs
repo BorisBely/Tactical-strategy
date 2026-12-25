@@ -291,7 +291,7 @@ public sealed class CoverDemoPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator Hover_InteriorCover_GroupOverflow_UsesOneClickRow()
+	public IEnumerator Hover_InteriorCover_GroupOverflow_UsesOneCoverFallbackRow()
 	{
 		m_Controller.SpawnPlayers10();
 		yield return null;
@@ -321,21 +321,17 @@ public sealed class CoverDemoPlayModeTests
 		Vector3 outward = -target.Facing;
 		outward.y = 0f;
 		outward.Normalize();
-		Vector3 click = target.Peek.Position + outward * 1.0f;
 		Vector3 lateral = Vector3.Cross(Vector3.up, outward);
 		for (int i = 0; i < players.Count; i++)
 		{
-			Vector3 desired = click + outward * ((i % 2) * 0.6f) + lateral * ((i / 2 - 2) * 0.8f);
+			Vector3 desired = target.Peek.Position + outward * (1.2f + (i % 2) * 0.6f) + lateral * ((i / 2 - 2) * 0.8f);
 			PlaceUnitNear(players[i], desired);
 		}
 
-		Assert.That(m_Demo.EvaluateHover(click), Is.True);
+		Assert.That(m_Demo.EvaluateHover(target.Peek.Position), Is.True);
 		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(10), "all 10 selected units get ghosts");
 		int fallback = 0;
 		int ordinary = 0;
-		Vector3 toCover = click - target.Anchor;
-		toCover.y = 0f;
-		toCover.Normalize();
 		for (int i = 0; i < m_Demo.Results.Count; i++)
 		{
 			CoverAssignmentResult result = m_Demo.Results[i];
@@ -344,17 +340,17 @@ public sealed class CoverDemoPlayModeTests
 			{
 				fallback++;
 				Assert.That(result.ZoneId, Is.EqualTo(target.ZoneId), "fallback stays on the target cover side");
-				Assert.That(Mathf.Abs(Vector3.Dot(Flatten(result.Slot.Peek.Position - click), toCover)), Is.LessThan(0.09f),
-					"fallback is one lateral row through the click");
+				Assert.That(Vector3.Dot(Flatten(result.Slot.Anchor - target.Anchor), outward),
+					Is.EqualTo(CoverSlotSpec.FallbackStep).Within(0.06f), "fallback is one row 0.80 m behind the cover");
 			}
 
 			if (result.IsOrdinaryPoint)
 				ordinary++;
 		}
 
-		Assert.That(fallback, Is.GreaterThan(0), "overflow uses one click-centered fallback row");
-		Assert.That(fallback, Is.LessThanOrEqualTo(7), "one row of at most seven positions around the click");
-		Assert.That(fallback + ordinary, Is.EqualTo(7), "3 cover slots + 7 click-row/ordinary positions for 10 units");
+		Assert.That(fallback, Is.EqualTo(3), "one fallback row fits 3 positions for the 3 m fence");
+		Assert.That(ordinary, Is.EqualTo(4), "remaining 4 units go to ordinary points");
+		Assert.That(fallback + ordinary, Is.EqualTo(7), "3 cover slots + 7 overflow positions for 10 units");
 		yield return null;
 	}
 

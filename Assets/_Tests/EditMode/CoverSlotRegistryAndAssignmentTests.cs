@@ -507,8 +507,8 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		Assert.That(assigned, Is.EqualTo(24));
 		Assert.That(results.Count, Is.EqualTo(24));
 		Assert.That(ordinary, Is.GreaterThan(0), "small cover overflows to ordinary points instead of dropping ghosts");
-		Assert.That(ordinary + fallback + 2, Is.EqualTo(24), "2 wall slots + one click-row fallback + ordinary formation");
-		Assert.That(fallback, Is.LessThanOrEqualTo(7), "fallback is a single lateral row around the click");
+		Assert.That(ordinary + fallback + 2, Is.EqualTo(24), "2 wall slots + one cover fallback row + ordinary points");
+		Assert.That(fallback, Is.EqualTo(2), "one fallback row: 2 positions for the 2 m wall");
 		for (int i = 0; i < results.Count; i++)
 		{
 			if (results[i].IsOrdinaryPoint)
@@ -589,7 +589,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	}
 
 	[Test]
-	public void Preview_ClickRow_IsOneLateralLineFromClick()
+	public void Preview_OneFallbackRowBehindCover_NotClickRow()
 	{
 		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
 		var registry = new CoverSlotRegistry();
@@ -611,28 +611,24 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
 		int fallback = 0;
 		int ordinary = 0;
-		Vector3 toCover = click - candidates[0].Anchor;
-		toCover.y = 0f;
-		toCover.Normalize();
 		for (int i = 0; i < results.Count; i++)
 		{
 			CoverAssignmentResult result = results[i];
 			if (result.IsFallback)
 			{
 				fallback++;
-				Vector3 pos = result.Slot.Peek.Position;
-				Assert.That(Mathf.Abs(Vector3.Dot(Flatten(pos - click), toCover)), Is.LessThan(0.08f),
-					"fallback must be a lateral row through the click, not rows behind cover");
-				Assert.That(PlanarDistance(pos, click), Is.LessThanOrEqualTo(CoverSlotSpec.HoverRadius + 0.05f));
+				Assert.That(result.Slot.Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff + CoverSlotSpec.FallbackStep).Within(0.001f),
+					"fallback is one row behind the cover");
+				Assert.That(result.Slot.Hide.Exposure, Is.EqualTo(CoverExposure.Exposed));
 			}
 
 			if (result.IsOrdinaryPoint)
 				ordinary++;
 		}
 
-		Assert.That(fallback, Is.GreaterThan(0));
-		Assert.That(fallback + ordinary, Is.EqualTo(3), "2 cover slots filled first; 3 units remain for click row/formation");
-		Assert.That(fallback, Is.LessThanOrEqualTo(7), "one row only");
+		Assert.That(fallback, Is.EqualTo(2), "one fallback row: 2 slots for the 2 m wall");
+		Assert.That(ordinary, Is.EqualTo(1), "remaining unit goes to ordinary point");
+		Assert.That(fallback + ordinary, Is.EqualTo(3), "2 cover slots filled first; 3 units remain");
 	}
 
 	private static Vector3 Flatten(Vector3 _value)

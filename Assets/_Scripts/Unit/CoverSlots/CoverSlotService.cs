@@ -8,6 +8,15 @@ using UnityEngine;
 /// </summary>
 public sealed class CoverSlotService
 {
+	#region Nested
+	private sealed class FallbackSideCache
+	{
+		public Vector3 Normal;
+		public int ResolvedFor;
+		public readonly List<CoverSlot> Slots = new List<CoverSlot>(CoverSlotSpec.FallbackBatch);
+	}
+	#endregion
+
 	#region Private Fields
 	private readonly IReadOnlyList<BakedProtectionZoneRecord> m_Records;
 	private readonly int m_FixedGeometryVersion;
@@ -15,13 +24,16 @@ public sealed class CoverSlotService
 	private readonly CoverSlotResolver m_Resolver;
 	private readonly Dictionary<int, ProtectionZone> m_ZonesById = new Dictionary<int, ProtectionZone>(128);
 	private readonly Dictionary<int, List<CoverSlot>> m_SlotsByZone = new Dictionary<int, List<CoverSlot>>(64);
+	private readonly Dictionary<int, FallbackSideCache> m_FallbackByZone = new Dictionary<int, FallbackSideCache>(32);
 	private readonly Dictionary<int, CoverSlot> m_SlotIndex = new Dictionary<int, CoverSlot>(256);
 	private readonly List<ProtectionZone> m_ZoneList = new List<ProtectionZone>(128);
 	private readonly List<CoverSlot> m_QueryScratch = new List<CoverSlot>(16);
+	private readonly List<CoverSlot> m_SideSlotsScratch = new List<CoverSlot>(16);
 	private bool m_IndexBuilt;
 	private int m_TotalSlotCount;
 	private int m_QueryCount;
 	private int m_ZoneResolveCount;
+	private int m_FallbackResolveCount;
 	#endregion
 
 	#region Public Properties
@@ -32,6 +44,7 @@ public sealed class CoverSlotService
 	public int SlotCount => m_TotalSlotCount;
 	public int QueryCount => m_QueryCount;
 	public int ZoneResolveCount => m_ZoneResolveCount;
+	public int FallbackResolveCount => m_FallbackResolveCount;
 	#endregion
 
 	#region Public Constructors
@@ -238,16 +251,123 @@ public sealed class CoverSlotService
 		return slots.Count;
 	}
 
+	public int GetFallbackSlots(int _zoneId, int _maxCount, List<CoverSlot> _destination)
+	{
+		EnsureIndex();
+		if (!m_ZonesById.TryGetValue(_zoneId, out ProtectionZone zone))
+		{
+			if (_destination != null)
+				_destination.Clear();
+			return 0;
+		}
+
+		Vector3 normal = Flatten(zone.SurfaceNormal);
+		if (normal.sqrMagnitude < 0.0001f)
+		{
+			List<CoverSlot> slots = EnsureZoneSlots(zone);
+			if (slots.Count > 0)
+				normal = Flatten(-slots[0].Facing);
+		}
+
+		if (normal.sqrMagnitude < 0.0001f)
+			normal = Vector3.forward;
+		else
+			normal.Normalize();
+		return GetFallbackSlots(_zoneId, normal, _maxCount, _destination);
+	}
+
+	public int GetFallbackSlots(int _zoneId, Vector3 _activeNormal, int _maxCount, List<CoverSlot> _destination)
+	{
+		if (_destination == null || _maxCount <= 0)
+			return 0;
+		_destination.Clear();
+		EnsureIndex();
+		if (!m_ZonesById.TryGetValue(_zoneId, out ProtectionZone zone))
+			return 0;
+		List<CoverSlot> zoneSlots = EnsureZoneSlots(zone);
+		if (zoneSlots.Count == 0)
+			return 0;
+		Vector3 normal = Flatten(_activeNormal);
+		if (normal.sqrMagnitude < 0.0001f)
+			return 0;
+		normal.Normalize();
+		m_SideSlotsScratch.Clear();
+		for (int i = 0; i < zoneSlots.Count; i++)
+		{
+			CoverSlot slot = zoneSlots[i];
+			if (zone.GeometryType != ProtectionZoneType.Corner)
+			{
+				Vector3 outward = Flatten(-slot.Facing);
+				if (outward.sqrMagnitude < 0.0001f)
+					continue;
+				outward.Normalize();
+				if (Vector3.Dot(outward, normal) < 0.7f)
+					continue;
+			}
+
+			m_SideSlotsScratch.Add(slot);
+		}
+
+		if (m_SideSlotsScratch.Count == 0)
+			return 0;
+		if (!m_FallbackByZone.TryGetValue(_zoneId, out FallbackSideCache cache))
+		{
+			cache = new FallbackSideCache();
+			m_FallbackByZone[_zoneId] = cache;
+		}
+
+		bool sideChanged = (cache.Normal - normal).sqrMagnitude > 0.0001f;
+		if (sideChanged || cache.ResolvedFor < _maxCount)
+		{
+			int target = Mathf.Max(_maxCount, CoverSlotSpec.FallbackBatch);
+			for (int i = 0; i < cache.Slots.Count; i++)
+				m_SlotIndex.Remove(cache.Slots[i].SlotId);
+			cache.Normal = normal;
+			cache.ResolvedFor = target;
+			cache.Slots.Clear();
+			m_FallbackResolveCount++;
+			m_Resolver.ResolveFallbackSide(zone, m_SideSlotsScratch, normal, target, cache.Slots);
+			for (int i = 0; i < cache.Slots.Count; i++)
+				m_SlotIndex[cache.Slots[i].SlotId] = cache.Slots[i];
+		}
+
+		int count = Mathf.Min(_maxCount, cache.Slots.Count);
+		for (int i = 0; i < count; i++)
+			_destination.Add(cache.Slots[i]);
+		return count;
+	}
+
 	public bool TryGetSlot(int _slotId, out CoverSlot _slot)
 	{
 		EnsureIndex();
 		if (m_SlotIndex.TryGetValue(_slotId, out _slot))
 			return true;
 		int zoneId = _slotId / 1000;
+		int ordinal = _slotId % 1000;
 		if (!m_ZonesById.TryGetValue(zoneId, out ProtectionZone zone))
 			return false;
 		EnsureZoneSlots(zone);
-		return m_SlotIndex.TryGetValue(_slotId, out _slot);
+		if (m_SlotIndex.TryGetValue(_slotId, out _slot))
+			return true;
+		if (ordinal >= 500)
+		{
+			if (m_FallbackByZone.TryGetValue(zoneId, out FallbackSideCache cache))
+			{
+				for (int i = 0; i < cache.Slots.Count; i++)
+				{
+					if (cache.Slots[i].SlotId != _slotId)
+						continue;
+					_slot = cache.Slots[i];
+					return true;
+				}
+			}
+
+			GetFallbackSlots(zoneId, CoverSlotSpec.FallbackBatch, m_QueryScratch);
+			if (m_SlotIndex.TryGetValue(_slotId, out _slot))
+				return true;
+		}
+
+		return false;
 	}
 
 	public ProtectionZone GetZone(int _zoneId)

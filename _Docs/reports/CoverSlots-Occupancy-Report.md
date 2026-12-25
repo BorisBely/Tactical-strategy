@@ -17,18 +17,19 @@
 
 ## Результат на арене (`CoverTestArena`)
 
-- **Слоты:** шаг **0.80** (EndCenterMargin 0.45): 3-м забор — 3, 6-м стена — 7, 5-м борт — 6, ящик — 1 на грань; 569 слотов (`CrouchOver 139`, `OverTop 176`, `SideLeft 87`, `SideRight 125`, `Window 16`, `DirectStanding 26`) при 399 зонах.
-- **Overflow (ревизия 2):** один ряд от клика поперёк направления клик→укрытие (до 7 позиций в радиусе 3 м, шаг 0.80), затем компактное формирование обычных точек вокруг клика (0.80, радиус 3 м); оба `IsFallback/IsOrdinaryPoint`, `Exposed`, без Hide-слоя; общие для всех типов укрытий (без отдельных fallback-рядов для двери/окна/угла/высокой стены).
-- **Лимит дальности юнита:** `P ≤ 2×радиуса = 6.0 м`; detour по абсолютной добавке `P − D ≤ 5.0 м`; `P ≤ P_click+4.0 м`. Далёкий юнит получает обычную точку у клика, а не слот/fallback у стены; юнит с другой стороны длинной стены отклоняется по `P−D`.
-- **N=1/10/24** (`Measure_HoverGhosts`, внутренний низкий забор, юниты рядом с кликом): `results=1/10/24`, `hasSlot=1/10/24`, `activeGhosts=1/10/24`; N=1 — слот; N=10 — 3 слота + 7 click-row fallback (ordinary 0); N=24 — 3 слота + 7 click-row + 14 ordinary formation; попарная дистанция ≥0.79; `Hover_FarUnit_GetsOrdinaryGhost_NotCoverSlot` — далёкий юнит ordinary; `Hover_InteriorCover_GroupOverflow_UsesOneClickRow` — один ряд от клика, без старых 3 рядов.
-- `[CoverHoverPerf]` (`20261225-210858`): N=1 — 6.84 мс / +151 552 Б (1 новый визуал); N=10 — 64.78 мс / +1 191 936 Б (8 новых); N=24 — 113.41 мс / +1 789 952 Б (12 новых; fallback 7, ordinary 14); cacheRepeat 0. `D-19` открыт.
+### Ревизия 3 (2026-12-25, отмена click-row)
+
+По фидбеку владельца отменены: направление от клика/click-row, компактное ordinary-формирование вокруг клика и «без спецправил для двери/окна/угла/высокой стены». Возвращено: **один ряд fallback за укрытием** на активной стороне (глубина `Standoff+0.80`, ширина `span0`, шаг 0.80; только low/standing `Wall`/`Obstacle`; `Exposed`), для `Opening`/`Window`/`Corner`/tall-стен локального ряда нет — обычные точки; ordinary-точки — прежняя локальная сетка вокруг курсора/клика (шаг 0.80, до 4 колец, двухпроходно, без пересечения). Сохранены: шаг слотов 0.80 (569 слотов), лимит дальности юнита `P≤2×радиуса=6 м`, `P−D≤5 м`, `N=N`. Проверки: EditMode 60/60 (`20261225-213004`, +1 тест ряда/спецправил), PlayMode 21/21 (`20261225-213323`), 0 failed/skipped; hover 1/10/24: 6.64/106.69/175.20 мс (1/8/12 новых; N=10 fallback 3/ordinary 4, N=24 fallback 3/ordinary 18), cache 0; `test-tiers` full 972/404, quick 972/226, long 0/178. Click-row/ordinary-функции удалены из кода и тестов.
+
+- **N=1/10/24** (`Measure_HoverGhosts`, внутренний низкий забор, юниты рядом с кликом): `results=1/10/24`, `hasSlot=1/10/24`, `activeGhosts=1/10/24`; N=1 — слот; N=10 — 3 слота + 3 cover-fallback + 4 ordinary; N=24 — 3 слота + 3 cover-fallback + 18 ordinary; попарная дистанция ≥0.79; `Hover_FarUnit_GetsOrdinaryGhost_NotCoverSlot` — далёкий юнит ordinary; `Hover_InteriorCover_GroupOverflow_UsesOneCoverFallbackRow` — один ряд за укрытием (fallback 3, ordinary 4).
+- `[CoverHoverPerf]` (`20261225-213323`): N=1 — 6.64 мс / +151 552 Б (1 новый визуал); N=10 — 106.69 мс / +1 302 528 Б (8 новых); N=24 — 175.20 мс / +1 970 176 Б (12 новых; fallback 3, ordinary 18); cacheRepeat 0. `D-19` открыт (рост против click-row из-за большей ordinary-сетки вокруг курсора).
 - EditMode/PlayMode: см. проверки ниже; `check-docs.ps1`/`perf-audit.ps1 -Check` — OK.
 
 ## Проверки
 
-- EditMode targeted `Tools/gate.ps1 -Filter "CoverSlotResolverTests;CoverSlotRegistryAndAssignmentTests;CoverCalibrationEditModeTests;CoverTestArenaSceneTests;TacticalWorldCoverSlotsTests;UnitAnimControllerCoverHideTests;ArenaCoverSpecTests" -EditModeOnly` → `TestResults/gate/20261225-210612`: **59/59 passed** (резолвер 16, реестр/назначения 22, калибровка 3, мир 4, hide 2, ArenaCoverSpec 11, сцена 1), 0 failed/skipped.
-- PlayMode targeted `CoverPoseMeasurementPlayModeTests;CoverDemoPlayModeTests;CoverTestArenaPlayModeTests;RunSprintLayerProbePlayModeTests` → `TestResults/gate/20261225-210858`: **21/21 passed** (18 cover Long + 3 RunSprint), 0 failed/skipped.
-- `Tools/test-tiers.json`: full EditMode 971 / PlayMode 404, quick 971 / 226, long 0 / 178 (с учётом правок пакетов коллайдеров/aim/occupancy).
+- EditMode targeted `Tools/gate.ps1 -Filter "CoverSlotResolverTests;CoverSlotRegistryAndAssignmentTests;CoverCalibrationEditModeTests;CoverTestArenaSceneTests;TacticalWorldCoverSlotsTests;UnitAnimControllerCoverHideTests;ArenaCoverSpecTests" -EditModeOnly` → `TestResults/gate/20261225-213004`: **60/60 passed**, 0 failed/skipped.
+- PlayMode targeted `CoverPoseMeasurementPlayModeTests;CoverDemoPlayModeTests;CoverTestArenaPlayModeTests;RunSprintLayerProbePlayModeTests` → `TestResults/gate/20261225-213323`: **21/21 passed** (18 cover Long + 3 RunSprint), 0 failed/skipped.
+- `Tools/test-tiers.json`: full EditMode 972 / PlayMode 404, quick 972 / 226, long 0 / 178 (с учётом правок пакетов коллайдеров/aim/occupancy).
 
 ## Ограничения / не проверено
 
