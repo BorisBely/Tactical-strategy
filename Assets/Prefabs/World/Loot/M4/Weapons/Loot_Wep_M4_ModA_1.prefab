@@ -54,8 +54,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.0502639, y: 0.32969207, z: 0.11072004}
-  m_Center: {x: 0.20086128, y: 0.058861032, z: -0.002659034}
+  m_Size: {x: 0.34176034, y: 0.25844836, z: 1.0395155}
+  m_Center: {x: -0.071824566, y: 0.013097409, z: -0.2970326}
 --- !u!54 &6369680657014641257
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -103,7 +103,16 @@ MonoBehaviour:
       m_CurrentMagazineDefinition: {fileID: 0}
       m_CurrentMagazineDisplayName: 
       m_CurrentMagazineLocalizationKey: 
+      m_CurrentMagazineItemInstanceId: 
       m_CurrentMagazineRuntimeState:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmoDefinition: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_CurrentSecondaryMagazineDefinition: {fileID: 0}
+      m_CurrentSecondaryMagazineDisplayName: 
+      m_CurrentSecondaryMagazineLocalizationKey: 
+      m_CurrentSecondaryMagazineItemInstanceId: 
+      m_CurrentSecondaryMagazineRuntimeState:
         m_Definition: {fileID: 0}
         m_LoadedAmmoDefinition: {fileID: 0}
         m_CurrentAmmoCount: 0
@@ -121,6 +130,14 @@ MonoBehaviour:
     m_AmmoContainerState:
       m_AmmoDefinition: {fileID: 0}
       m_CurrentAmmoCount: 0
+    m_MedkitState:
+      m_Definition: {fileID: 0}
+      m_CurrentResourcePoints: 0
+    m_RocketLauncherState:
+      m_IsLoaded: 0
+      m_LoadedRocketDefinition: {fileID: 0}
+      m_LoadedRocketDisplayName: 
+      m_LoadedRocketLocalizationKey: 
   m_EquippedAttachments: []
 --- !u!1001 &2987045723344560412
 PrefabInstance:

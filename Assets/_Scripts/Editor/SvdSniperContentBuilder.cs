@@ -599,9 +599,8 @@ public static class SvdSniperContentBuilder
 				}
 			}
 
-			BoxCollider box = root.AddComponent<BoxCollider>();
-			box.center = new Vector3(0f, 0.03f, 0f);
-			box.size = new Vector3(0.22f, 0.12f, 0.28f);
+			if (!WeaponVisualBoundsUtility.FitBoxCollider(root))
+				Debug.LogWarning($"[SvdSniperContentBuilder] No visible geometry for loot collider: {_lootPath}");
 			Rigidbody rb = root.AddComponent<Rigidbody>();
 			rb.mass = 0.25f;
 			rb.linearDamping = 0.15f;

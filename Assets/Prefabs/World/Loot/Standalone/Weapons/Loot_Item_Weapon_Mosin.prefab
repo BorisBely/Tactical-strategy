@@ -545,7 +545,7 @@ MeshCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
@@ -566,6 +566,7 @@ MonoBehaviour:
   m_ShellEject: {fileID: 4956887118776834371}
   m_SightPivot: {fileID: 2658471693411725436}
   m_MagazineSocket: {fileID: 5138145429545782399}
+  m_SecondaryMagazineSocket: {fileID: 0}
   m_MuzzleModuleVisualSocket: {fileID: 4821259311152019781}
   m_OpticModuleVisualSocket: {fileID: 2658471693411725436}
   m_SideRailModuleVisualSocket: {fileID: 6130868433948682506}
@@ -781,8 +782,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.22, y: 0.12, z: 0.28}
-  m_Center: {x: 0, y: 0.03, z: 0}
+  m_Size: {x: 0.0831593, y: 0.22103359, z: 1.4600332}
+  m_Center: {x: 0.004755792, y: -0.030352667, z: 0.3292693}
 --- !u!54 &324426712748928089
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -830,7 +831,16 @@ MonoBehaviour:
       m_CurrentMagazineDefinition: {fileID: 0}
       m_CurrentMagazineDisplayName: 
       m_CurrentMagazineLocalizationKey: 
+      m_CurrentMagazineItemInstanceId: 
       m_CurrentMagazineRuntimeState:
+        m_Definition: {fileID: 0}
+        m_LoadedAmmoDefinition: {fileID: 0}
+        m_CurrentAmmoCount: 0
+      m_CurrentSecondaryMagazineDefinition: {fileID: 0}
+      m_CurrentSecondaryMagazineDisplayName: 
+      m_CurrentSecondaryMagazineLocalizationKey: 
+      m_CurrentSecondaryMagazineItemInstanceId: 
+      m_CurrentSecondaryMagazineRuntimeState:
         m_Definition: {fileID: 0}
         m_LoadedAmmoDefinition: {fileID: 0}
         m_CurrentAmmoCount: 0
@@ -851,6 +861,11 @@ MonoBehaviour:
     m_MedkitState:
       m_Definition: {fileID: 0}
       m_CurrentResourcePoints: 0
+    m_RocketLauncherState:
+      m_IsLoaded: 0
+      m_LoadedRocketDefinition: {fileID: 0}
+      m_LoadedRocketDisplayName: 
+      m_LoadedRocketLocalizationKey: 
   m_EquippedAttachments: []
 --- !u!1 &7179613774017814308
 GameObject:

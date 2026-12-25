@@ -139,6 +139,9 @@ public static class EquipToLootVisualSync
 				}
 			}
 
+			if (!WeaponVisualBoundsUtility.IsColliderFitted(lootRoot) && WeaponVisualBoundsUtility.FitBoxCollider(lootRoot))
+				changed = true;
+
 			if (changed)
 			{
 				PrefabUtility.SaveAsPrefabAsset(lootRoot, lootPath);

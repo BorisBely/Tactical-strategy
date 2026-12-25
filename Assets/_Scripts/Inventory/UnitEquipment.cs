@@ -565,13 +565,8 @@ public class UnitEquipment : MonoBehaviour
 			body.mass = 3f;
 		}
 
-		EnsureDetachedWeaponCollider(_root);
-		Collider[] colliders = _root.GetComponentsInChildren<Collider>(true);
-		for (int i = 0; i < colliders.Length; i++)
-		{
-			if (colliders[i] != null)
-				colliders[i].enabled = true;
-		}
+		if (!WeaponVisualBoundsUtility.FitBoxCollider(_root))
+			Debug.LogWarning("[UnitEquipment] Detached weapon has no visible mesh for collider fit.");
 
 		body.isKinematic = false;
 		body.useGravity = true;
@@ -582,29 +577,6 @@ public class UnitEquipment : MonoBehaviour
 
 		if (_impulse.sqrMagnitude > 0.0001f)
 			body.AddForce(_impulse, ForceMode.Impulse);
-	}
-
-	private static void EnsureDetachedWeaponCollider(GameObject _root)
-	{
-		Collider[] colliders = _root.GetComponentsInChildren<Collider>(true);
-		for (int i = 0; i < colliders.Length; i++)
-		{
-			if (colliders[i] != null && colliders[i].enabled)
-				return;
-		}
-
-		Renderer[] renderers = _root.GetComponentsInChildren<Renderer>(true);
-		if (renderers.Length == 0)
-			return;
-
-		Bounds bounds = renderers[0].bounds;
-		for (int i = 1; i < renderers.Length; i++)
-			bounds.Encapsulate(renderers[i].bounds);
-
-		BoxCollider box = _root.AddComponent<BoxCollider>();
-		box.center = _root.transform.InverseTransformPoint(bounds.center);
-		Vector3 size = bounds.size;
-		box.size = new Vector3(Mathf.Max(size.x, 0.05f), Mathf.Max(size.y, 0.05f), Mathf.Max(size.z, 0.05f));
 	}
 
 	public void SyncForeGripIkTargetsFromAsset()

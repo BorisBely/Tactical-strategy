@@ -89,13 +89,10 @@ public static class RocketLauncherContentBuilder
 		ItemDefinition rpgItem = CreateOrLoadItem(c_ItemRpg, "Item_Weapon_Rpg7");
 		ItemDefinition disposableItem = CreateOrLoadItem(c_ItemDisposable, "Item_Weapon_DisposableRocketLauncher");
 
-		GameObject lootRpg = BuildLootPrefab(equippedRpg, rpgItem, c_LootRpg, "Loot_Item_Weapon_Rpg7",
-			new Vector3(0f, 0.08f, 0f), new Vector3(0.22f, 0.22f, 0.95f), 6.3f);
+		GameObject lootRpg = BuildLootPrefab(equippedRpg, rpgItem, c_LootRpg, "Loot_Item_Weapon_Rpg7", 6.3f);
 		GameObject lootDisposable = BuildLootPrefab(equippedDisposable, disposableItem, c_LootDisposable,
-			"Loot_Item_Weapon_DisposableRocketLauncher",
-			new Vector3(0f, 0.07f, 0f), new Vector3(0.2f, 0.2f, 0.85f), 4.5f);
-		GameObject lootRocket = BuildLootPrefab(handRocket, rocketItem, c_LootRpgRocket, "Loot_Item_Ammo_RpgRocket",
-			new Vector3(0f, 0.04f, 0f), new Vector3(0.12f, 0.12f, 0.7f), 2.5f);
+			"Loot_Item_Weapon_DisposableRocketLauncher", 4.5f);
+		GameObject lootRocket = BuildLootPrefab(handRocket, rocketItem, c_LootRpgRocket, "Loot_Item_Ammo_RpgRocket", 2.5f);
 
 		ConfigureRocketAmmoItem(rocketItem, lootRocket, handRocket);
 		ConfigureLauncherItem(
@@ -287,8 +284,6 @@ public static class RocketLauncherContentBuilder
 		ItemDefinition _item,
 		string _destPath,
 		string _rootName,
-		Vector3 _colliderCenter,
-		Vector3 _colliderSize,
 		float _mass)
 	{
 		if (_visualPrefab == null)
@@ -311,10 +306,8 @@ public static class RocketLauncherContentBuilder
 			StripPhysicsAndPickup(visual);
 			SetLayerRecursively(visual, root.layer);
 
-			BoxCollider collider = root.AddComponent<BoxCollider>();
-			collider.center = _colliderCenter;
-			collider.size = _colliderSize;
-
+			if (!WeaponVisualBoundsUtility.FitBoxCollider(root))
+				Debug.LogWarning($"[RocketLauncherContentBuilder] No visible geometry for loot collider: {_destPath}");
 			Rigidbody body = root.AddComponent<Rigidbody>();
 			body.mass = Mathf.Max(0.1f, _mass);
 			body.linearDamping = 0.2f;

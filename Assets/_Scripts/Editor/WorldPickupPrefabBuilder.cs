@@ -332,26 +332,20 @@ public static class WorldPickupPrefabBuilder
 
 	private static void EnsurePickupCollider(GameObject _root, LootBuildKind _kind)
 	{
-		RemoveComponents<BoxCollider>(_root);
-		BoxCollider boxCollider = _root.AddComponent<BoxCollider>();
+		if (WeaponVisualBoundsUtility.FitBoxCollider(_root))
+			return;
+
+		Debug.LogWarning($"[WorldPickupPrefabBuilder] No visible geometry for collider on '{_root.name}'; using fallback.");
+		BoxCollider boxCollider = _root.GetComponent<BoxCollider>();
 		if (boxCollider == null)
-			return;
-
-		if (!TryGetCombinedRendererBounds(_root.transform, out Bounds bounds))
+			boxCollider = _root.AddComponent<BoxCollider>();
+		boxCollider.center = Vector3.zero;
+		boxCollider.size = _kind switch
 		{
-			boxCollider.center = Vector3.zero;
-			boxCollider.size = _kind switch
-			{
-				LootBuildKind.Weapon => new Vector3(0.9f, 0.12f, 0.25f),
-				LootBuildKind.Magazine => new Vector3(0.07f, 0.2f, 0.09f),
-				_ => new Vector3(0.12f, 0.12f, 0.12f)
-			};
-			return;
-		}
-
-		const float padding = 0.02f;
-		boxCollider.center = bounds.center - _root.transform.position;
-		boxCollider.size = bounds.size + Vector3.one * padding;
+			LootBuildKind.Weapon => new Vector3(0.9f, 0.12f, 0.25f),
+			LootBuildKind.Magazine => new Vector3(0.07f, 0.2f, 0.09f),
+			_ => new Vector3(0.12f, 0.12f, 0.12f)
+		};
 	}
 
 	private static void EnsureRigidbody(GameObject _root, LootBuildKind _kind)
@@ -407,32 +401,6 @@ public static class WorldPickupPrefabBuilder
 			UnityEngine.Object.DestroyImmediate(meshRenderer);
 
 		RemoveComponents<Collider>(_root);
-	}
-
-	private static bool TryGetCombinedRendererBounds(Transform _root, out Bounds _bounds)
-	{
-		_bounds = default;
-		bool hasBounds = false;
-
-		Renderer[] renderers = _root.GetComponentsInChildren<Renderer>(true);
-		for (int i = 0; i < renderers.Length; i++)
-		{
-			Renderer renderer = renderers[i];
-			if (renderer == null || !renderer.enabled)
-				continue;
-
-			if (!hasBounds)
-			{
-				_bounds = renderer.bounds;
-				hasBounds = true;
-			}
-			else
-			{
-				_bounds.Encapsulate(renderer.bounds);
-			}
-		}
-
-		return hasBounds;
 	}
 
 	private static void DisablePhysicsOnVisual(GameObject _root)

@@ -241,7 +241,7 @@ MeshCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
@@ -1328,8 +1328,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.22, y: 0.12, z: 0.28}
-  m_Center: {x: 0, y: 0.03, z: 0}
+  m_Size: {x: 0.17277852, y: 0.32403857, z: 1.3095092}
+  m_Center: {x: 0.01820878, y: 0.07831079, z: 0.19726257}
 --- !u!54 &297629562057544204
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -1377,6 +1377,7 @@ MonoBehaviour:
       m_CurrentMagazineDefinition: {fileID: 0}
       m_CurrentMagazineDisplayName: 
       m_CurrentMagazineLocalizationKey: 
+      m_CurrentMagazineItemInstanceId: 
       m_CurrentMagazineRuntimeState:
         m_Definition: {fileID: 0}
         m_LoadedAmmoDefinition: {fileID: 0}
@@ -1384,6 +1385,7 @@ MonoBehaviour:
       m_CurrentSecondaryMagazineDefinition: {fileID: 0}
       m_CurrentSecondaryMagazineDisplayName: 
       m_CurrentSecondaryMagazineLocalizationKey: 
+      m_CurrentSecondaryMagazineItemInstanceId: 
       m_CurrentSecondaryMagazineRuntimeState:
         m_Definition: {fileID: 0}
         m_LoadedAmmoDefinition: {fileID: 0}

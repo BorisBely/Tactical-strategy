@@ -372,9 +372,8 @@ public static class AkPlatformContentBuilder
 				visual.transform.localRotation = Quaternion.identity;
 			}
 
-			var box = root.AddComponent<BoxCollider>();
-			box.center = Vector3.zero;
-			box.size = new Vector3(0.2f, 0.12f, 0.25f);
+			if (!WeaponVisualBoundsUtility.FitBoxCollider(root))
+				Debug.LogWarning($"[AkPlatformContentBuilder] No visible geometry for loot collider: {_lootPath}");
 			var rb = root.AddComponent<Rigidbody>();
 			rb.isKinematic = false;
 			var pickup = root.AddComponent<WorldPickupItem>();

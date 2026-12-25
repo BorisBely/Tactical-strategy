@@ -83,13 +83,14 @@ public sealed class UnitDisposableLauncherHandler : MonoBehaviour
 		body.useGravity = true;
 		body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
 		body.interpolation = RigidbodyInterpolation.Interpolate;
+		body.detectCollisions = true;
 		body.mass = Mathf.Max(1f, body.mass);
 
-		if (_root.GetComponentInChildren<Collider>(true) == null)
+		if (!WeaponVisualBoundsUtility.FitBoxCollider(_root))
 		{
-			BoxCollider box = _root.AddComponent<BoxCollider>();
-			box.size = new Vector3(0.25f, 0.25f, 0.9f);
-			box.center = new Vector3(0f, 0f, 0.2f);
+			Debug.LogWarning("[UnitDisposableLauncherHandler] Discarded launcher has no visible mesh; using fallback collider.");
+			BoxCollider fallback = _root.AddComponent<BoxCollider>();
+			fallback.size = Vector3.one * 0.1f;
 		}
 
 		Vector3 impulseLocal = _data != null ? _data.DiscardImpulseLocal : new Vector3(0.4f, 1.2f, 0.8f);
