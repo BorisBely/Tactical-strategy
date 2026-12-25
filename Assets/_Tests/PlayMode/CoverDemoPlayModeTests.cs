@@ -147,6 +147,7 @@ public sealed class CoverDemoPlayModeTests
 		RtsUnitMember selected = GetSingleSelectedMember();
 		Assert.That(selected, Is.Not.Null, "spawn selects the first arena player");
 		int unitId = selected.GetEntityId().GetHashCode();
+		PlaceUnitNear(selected, target.Peek.Position + (-target.Facing) * 1.0f);
 
 		bool shown = m_Demo.EvaluateHover(target.Peek.Position);
 		Assert.That(shown, Is.True, "hover near a cover slot with a selected unit must show a ghost");
@@ -229,6 +230,8 @@ public sealed class CoverDemoPlayModeTests
 		yield return null;
 
 		CoverSlot target = FindStableSlot(CoverPeekKind.CrouchOver, 2);
+		PlaceUnitNear(first, target.Peek.Position + (-target.Facing) * 1.0f);
+		PlaceUnitNear(second, target.Peek.Position + (-target.Facing) * 1.3f + target.Facing * 0.2f);
 		bool shown = m_Demo.EvaluateHover(target.Peek.Position);
 		Assert.That(shown, Is.True);
 		Assert.That(m_Demo.LastResultCount, Is.EqualTo(2), "each selected unit gets its own assignment");
@@ -261,7 +264,34 @@ public sealed class CoverDemoPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator Hover_InteriorCover_GroupOverflow_UsesLocalFallbackRows()
+	public IEnumerator Hover_FarUnit_GetsOrdinaryGhost_NotCoverSlot()
+	{
+		m_Controller.SpawnPlayers10();
+		yield return null;
+		yield return null;
+		List<CoverSlot> slots = LoadSlots();
+		CoverSlot target = FindSlot(slots, CoverPeekKind.CrouchOver, 1);
+		RtsUnitMember selected = GetSingleSelectedMember();
+		Assert.That(selected, Is.Not.Null);
+		Vector3 far = target.Peek.Position + new Vector3(0f, 0f, 15f);
+		if (NavMesh.SamplePosition(far, out NavMeshHit hit, 4f, NavMesh.AllAreas))
+			far = hit.position;
+		selected.transform.position = far;
+		Physics.SyncTransforms();
+		yield return null;
+
+		Assert.That(m_Demo.EvaluateHover(target.Peek.Position), Is.True,
+			"far unit still gets a ghost at the click point");
+		CoverAssignmentResult result = m_Demo.Results[0];
+		Assert.That(result.HasSlot, Is.True);
+		Assert.That(result.IsOrdinaryPoint, Is.True, "unit farther than 2x search radius must not line up at the wall");
+		Assert.That(result.IsFallback, Is.False);
+		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(1));
+		yield return null;
+	}
+
+	[UnityTest]
+	public IEnumerator Hover_InteriorCover_GroupOverflow_UsesOneClickRow()
 	{
 		m_Controller.SpawnPlayers10();
 		yield return null;
@@ -278,7 +308,7 @@ public sealed class CoverDemoPlayModeTests
 		for (int i = 0; i < slots.Count; i++)
 		{
 			CoverSlot slot = slots[i];
-			if (slot.Peek.Kind != CoverPeekKind.CrouchOver || slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity != 4)
+			if (slot.Peek.Kind != CoverPeekKind.CrouchOver || slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity != 3)
 				continue;
 			if (Mathf.Abs(slot.Peek.Position.x) > 20f || Mathf.Abs(slot.Peek.Position.z) > 20f)
 				continue;
@@ -287,24 +317,25 @@ public sealed class CoverDemoPlayModeTests
 			break;
 		}
 
-		Assert.That(found, Is.True, "interior low cover with 4 slots expected");
+		Assert.That(found, Is.True, "interior low cover with 3 slots expected");
 		Vector3 outward = -target.Facing;
 		outward.y = 0f;
 		outward.Normalize();
+		Vector3 click = target.Peek.Position + outward * 1.0f;
 		Vector3 lateral = Vector3.Cross(Vector3.up, outward);
 		for (int i = 0; i < players.Count; i++)
 		{
-			Vector3 desired = target.Peek.Position + outward * (1.8f + (i & 1) * 0.8f) +
-			                  lateral * ((i / 2 - 2) * 0.8f);
-			if (NavMesh.SamplePosition(desired, out NavMeshHit hit, 2.5f, NavMesh.AllAreas))
-				desired = hit.position;
-			players[i].transform.position = desired;
+			Vector3 desired = click + outward * ((i % 2) * 0.6f) + lateral * ((i / 2 - 2) * 0.8f);
+			PlaceUnitNear(players[i], desired);
 		}
 
-		Assert.That(m_Demo.EvaluateHover(target.Peek.Position), Is.True);
+		Assert.That(m_Demo.EvaluateHover(click), Is.True);
 		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(10), "all 10 selected units get ghosts");
 		int fallback = 0;
 		int ordinary = 0;
+		Vector3 toCover = click - target.Anchor;
+		toCover.y = 0f;
+		toCover.Normalize();
 		for (int i = 0; i < m_Demo.Results.Count; i++)
 		{
 			CoverAssignmentResult result = m_Demo.Results[i];
@@ -313,14 +344,17 @@ public sealed class CoverDemoPlayModeTests
 			{
 				fallback++;
 				Assert.That(result.ZoneId, Is.EqualTo(target.ZoneId), "fallback stays on the target cover side");
+				Assert.That(Mathf.Abs(Vector3.Dot(Flatten(result.Slot.Peek.Position - click), toCover)), Is.LessThan(0.09f),
+					"fallback is one lateral row through the click");
 			}
 
 			if (result.IsOrdinaryPoint)
 				ordinary++;
 		}
 
-		Assert.That(fallback, Is.EqualTo(6), "4 cover slots + 6 local fallback rows for 10 units on interior cover");
-		Assert.That(ordinary, Is.EqualTo(0), "interior low cover has enough local fallback rows; no ordinary fallback needed");
+		Assert.That(fallback, Is.GreaterThan(0), "overflow uses one click-centered fallback row");
+		Assert.That(fallback, Is.LessThanOrEqualTo(7), "one row of at most seven positions around the click");
+		Assert.That(fallback + ordinary, Is.EqualTo(7), "3 cover slots + 7 click-row/ordinary positions for 10 units");
 		yield return null;
 	}
 
@@ -333,6 +367,9 @@ public sealed class CoverDemoPlayModeTests
 
 		CoverSlot target = FindStableSlot(CoverPeekKind.CrouchOver, 1);
 		Assert.That(target.Hide.HidePoseId, Is.EqualTo(CoverPoseIds.HideCrouchLow), "low cover Hide uses Crouch_Hide clip");
+		RtsUnitMember selected = GetSingleSelectedMember();
+		Assert.That(selected, Is.Not.Null);
+		PlaceUnitNear(selected, target.Peek.Position + (-target.Facing) * 1.0f);
 
 		Assert.That(m_Demo.EvaluateHover(target.Peek.Position), Is.True);
 		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(1));
@@ -437,7 +474,33 @@ public sealed class CoverDemoPlayModeTests
 
 		List<RtsUnitMember> players = GetArenaPlayers();
 		Assert.That(players.Count, Is.GreaterThanOrEqualTo(24), "three player waves give 30 arena units");
-		CoverSlot target = FindStableSlot(CoverPeekKind.CrouchOver, 1);
+		List<CoverSlot> slots = LoadSlots();
+		CoverSlot target = default;
+		bool found = false;
+		for (int i = 0; i < slots.Count; i++)
+		{
+			CoverSlot slot = slots[i];
+			if (slot.Peek.Kind != CoverPeekKind.CrouchOver || slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity != 3)
+				continue;
+			if (Mathf.Abs(slot.Peek.Position.x) > 20f || Mathf.Abs(slot.Peek.Position.z) > 20f)
+				continue;
+			target = slot;
+			found = true;
+			break;
+		}
+
+		Assert.That(found, Is.True, "interior low cover with 3 slots expected");
+		Vector3 outward = -target.Facing;
+		outward.y = 0f;
+		outward.Normalize();
+		Vector3 clickPoint = target.Peek.Position + outward * 1.0f;
+		Vector3 lateral = Vector3.Cross(Vector3.up, outward);
+		for (int i = 0; i < players.Count; i++)
+		{
+			Vector3 desired = clickPoint + outward * ((i / 7) * 0.6f) + lateral * ((i % 7 - 3) * 0.8f);
+			PlaceUnitNear(players[i], desired);
+		}
+
 		Camera cam = Camera.main;
 		Assert.That(cam, Is.Not.Null);
 		m_Input.Set(m_Mouse.position, cam.WorldToScreenPoint(new Vector3(200f, 0f, 200f)));
@@ -453,18 +516,25 @@ public sealed class CoverDemoPlayModeTests
 			m_Selection.SetSelection(selection);
 			yield return null;
 			yield return null;
+			for (int i = 0; i < n; i++)
+			{
+				Vector3 desired = clickPoint + outward * ((i / 7) * 0.6f) + lateral * ((i % 7 - 3) * 0.8f);
+				PlaceUnitNear(players[i], desired);
+			}
+
 			m_Demo.SetHideLayer(false);
 			int createdBefore = m_Demo.GhostCreatedCount;
 
 			long totalBefore = System.GC.GetTotalMemory(false);
 			var watch = System.Diagnostics.Stopwatch.StartNew();
-			m_Demo.EvaluateHover(target.Peek.Position);
+			m_Demo.EvaluateHover(clickPoint);
 			watch.Stop();
 			long totalAfter = System.GC.GetTotalMemory(false);
 			int createdDuring = m_Demo.GhostCreatedCount - createdBefore;
 			int results = m_Demo.LastResultCount;
 			int hasSlot = 0;
 			int fallback = 0;
+			int ordinary = 0;
 			for (int i = 0; i < m_Demo.Results.Count; i++)
 			{
 				CoverAssignmentResult result = m_Demo.Results[i];
@@ -472,16 +542,18 @@ public sealed class CoverDemoPlayModeTests
 					hasSlot++;
 				if (result.IsFallback)
 					fallback++;
+				if (result.IsOrdinaryPoint)
+					ordinary++;
 			}
 
 			int activeGhosts = m_Demo.ActiveGhostCount;
 			long cacheTotalBefore = System.GC.GetTotalMemory(false);
-			m_Demo.EvaluateHover(target.Peek.Position);
+			m_Demo.EvaluateHover(clickPoint);
 			long cacheTotalAfter = System.GC.GetTotalMemory(false);
 			long cacheHeapDelta = cacheTotalAfter - cacheTotalBefore;
 			Debug.Log("[CoverHoverPerf] N=" + n + " evalMs=" + watch.Elapsed.TotalMilliseconds.ToString("F2") +
 				" coldHeapDelta=" + (totalAfter - totalBefore) +
-				" results=" + results + " hasSlot=" + hasSlot + " fallback=" + fallback +
+				" results=" + results + " hasSlot=" + hasSlot + " fallback=" + fallback + " ordinary=" + ordinary +
 				" activeGhosts=" + activeGhosts + " poolVisuals=" + m_Demo.GhostVisualCount +
 				" createdDuring=" + createdDuring + " createdTotal=" + m_Demo.GhostCreatedCount +
 				" cacheRepeatHeapDelta=" + cacheHeapDelta);
@@ -498,7 +570,7 @@ public sealed class CoverDemoPlayModeTests
 					Vector3 b = m_Demo.Results[gj].Slot.Peek.Position;
 					float dx = a.x - b.x;
 					float dz = a.z - b.z;
-					Assert.That(Mathf.Sqrt(dx * dx + dz * dz), Is.GreaterThanOrEqualTo(0.69f),
+					Assert.That(Mathf.Sqrt(dx * dx + dz * dz), Is.GreaterThanOrEqualTo(0.79f),
 						"ghost positions must not overlap: N=" + n);
 				}
 			}
@@ -585,6 +657,24 @@ public sealed class CoverDemoPlayModeTests
 		var buffer = new List<RtsUnitMember>(4);
 		selection.CopyValidSelectedUnits(buffer);
 		return buffer.Count == 1 ? buffer[0] : null;
+	}
+
+	private void PlaceUnitNear(RtsUnitMember _member, Vector3 _desired)
+	{
+		if (_member == null)
+			return;
+		Vector3 position = _desired;
+		position.y = 0f;
+		if (NavMesh.SamplePosition(position, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+			position = hit.position;
+		_member.transform.position = position;
+		Physics.SyncTransforms();
+	}
+
+	private static Vector3 Flatten(Vector3 _value)
+	{
+		_value.y = 0f;
+		return _value;
 	}
 
 	private static void AssertNoGameplayComponents(GameObject _root)

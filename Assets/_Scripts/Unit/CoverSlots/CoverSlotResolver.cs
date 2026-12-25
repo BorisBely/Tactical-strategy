@@ -9,13 +9,11 @@ public sealed class CoverSlotResolver
 {
 	#region Constants
 	private const int c_SlotIdZoneScale = 1000;
-	private const int c_FallbackOrdinalBase = 500;
 	#endregion
 
 	#region Private Fields
 	private readonly ICoverSlotValidator m_Validator;
 	private readonly List<float> m_Centers = new List<float>(16);
-	private readonly List<float> m_FallbackCenters = new List<float>(16);
 	#endregion
 
 	#region Public Properties
@@ -68,82 +66,6 @@ public sealed class CoverSlotResolver
 			if (!slot.IsFallback)
 				slot.SlotId = slot.ZoneId * c_SlotIdZoneScale + ordinal;
 			_destination[i] = slot;
-		}
-
-		return added;
-	}
-
-	public int ResolveFallbackSide(
-		ProtectionZone _zone,
-		IReadOnlyList<CoverSlot> _sideSlots,
-		Vector3 _activeNormal,
-		int _maxCount,
-		List<CoverSlot> _destination)
-	{
-		if (_zone == null || _sideSlots == null || _sideSlots.Count == 0 || _destination == null || _maxCount <= 0)
-			return 0;
-		Vector3 activeNormal;
-		if (!TryPlanar(_activeNormal, out activeNormal) && !TryPlanar(-_sideSlots[0].Facing, out activeNormal))
-			return 0;
-		Vector3 facing = -activeNormal;
-		Vector3 lateral = Vector3.Cross(Vector3.up, activeNormal);
-		if (lateral.sqrMagnitude < 0.0001f)
-		{
-			if (!TryPlanar(_zone.Axis, out lateral))
-				lateral = Vector3.right;
-		}
-		else
-		{
-			lateral.Normalize();
-		}
-
-		if (!SupportsFallbackRows(_zone))
-			return 0;
-		Vector3 faceCenter;
-		float width;
-		ResolveFallbackFace(_zone, activeNormal, out faceCenter, out width);
-		faceCenter.y = 0f;
-		float span0 = Mathf.Max(0f, width - 2f * CoverSlotSpec.EndCenterMargin);
-		int added = 0;
-		for (int row = 1; row <= CoverSlotSpec.FallbackRowCount && added < _maxCount; row++)
-		{
-			BuildFaceSlotCentersRaw(span0, CoverSlotSpec.FallbackStep, m_FallbackCenters);
-			Vector3 rowOrigin = faceCenter + activeNormal * (CoverSlotSpec.Standoff + row * CoverSlotSpec.FallbackStep);
-			rowOrigin.y = 0f;
-			for (int c = 0; c < m_FallbackCenters.Count && added < _maxCount; c++)
-			{
-				Vector3 candidate = rowOrigin + lateral * m_FallbackCenters[c];
-				candidate.y = 0f;
-				if (!m_Validator.TryValidate(candidate, out Vector3 snapped))
-					continue;
-				if (TooCloseToExisting(snapped, _sideSlots, _destination))
-					continue;
-				int ordinal = c_FallbackOrdinalBase + added;
-				_destination.Add(new CoverSlot
-				{
-					SlotId = _zone.ZoneId * c_SlotIdZoneScale + ordinal,
-					ZoneId = _zone.ZoneId,
-					ZoneType = _zone.GeometryType,
-					GeometryVersion = _zone.GeometryVersion,
-					Anchor = snapped,
-					Facing = facing,
-					ProtectionHeight = 0f,
-					SlotOrdinal = ordinal,
-					Capacity = _sideSlots.Count,
-					IsFallback = true,
-					Peek = BuildPeek(snapped, facing, CoverPeekKind.None, CoverStance.Standing),
-					Hide = new CoverHideState
-					{
-						Position = snapped,
-						Stance = CoverStance.Crouch,
-						PoseId = CoverPoseIds.HideCrouch,
-						HidePoseId = CoverPoseIds.HideCrouch,
-						Direction = facing,
-						Exposure = CoverExposure.Exposed
-					}
-				});
-				added++;
-			}
 		}
 
 		return added;
@@ -620,85 +542,6 @@ public sealed class CoverSlotResolver
 		for (int i = 0; i < count; i++)
 			_centers.Add(start + i * spacing);
 		return count;
-	}
-
-	private static bool SupportsFallbackRows(ProtectionZone _zone)
-	{
-		if (_zone.GeometryType == ProtectionZoneType.Obstacle)
-			return _zone.ProtectionHeight <= ArenaCoverSpec.StandingOverheadFireMaxHeight;
-		if (_zone.GeometryType == ProtectionZoneType.Wall)
-			return _zone.ProtectionHeight <= ArenaCoverSpec.StandingOverheadFireMaxHeight;
-		return false;
-	}
-
-	private static void ResolveFallbackFace(
-		ProtectionZone _zone,
-		Vector3 _activeNormal,
-		out Vector3 _faceCenter,
-		out float _width)
-	{
-		if (_zone.GeometryType == ProtectionZoneType.Obstacle)
-		{
-			Vector3 axis;
-			if (!TryPlanar(_zone.Axis, out axis))
-				axis = Vector3.right;
-			Vector3 side = Vector3.Cross(Vector3.up, axis).normalized;
-			Vector3 extents = _zone.ObstacleExtents;
-			float dotAxis = Vector3.Dot(_activeNormal, axis);
-			float dotSide = Vector3.Dot(_activeNormal, side);
-			if (Mathf.Abs(dotAxis) >= Mathf.Abs(dotSide))
-			{
-				float sign = dotAxis >= 0f ? 1f : -1f;
-				_faceCenter = Flatten(_zone.Center + axis * (sign * Mathf.Max(0f, extents.z) * 0.5f));
-				_width = Mathf.Max(0f, extents.x);
-			}
-			else
-			{
-				float sign = dotSide >= 0f ? 1f : -1f;
-				_faceCenter = Flatten(_zone.Center + side * (sign * Mathf.Max(0f, extents.x) * 0.5f));
-				_width = Mathf.Max(0f, extents.z);
-			}
-
-			return;
-		}
-
-		_faceCenter = Flatten(_zone.Center);
-		_width = Mathf.Max(0f, _zone.Width);
-	}
-
-	private static bool TooCloseToExisting(Vector3 _candidate, IReadOnlyList<CoverSlot> _sideSlots, List<CoverSlot> _destination)
-	{
-		float minDistance = CoverSlotSpec.FallbackStep - 0.001f;
-		float minSqr = minDistance * minDistance;
-		for (int i = 0; i < _sideSlots.Count; i++)
-		{
-			if (PlanarSqr(_candidate, _sideSlots[i].Anchor) < minSqr)
-				return true;
-		}
-
-		int zoneId = _sideSlots[0].ZoneId;
-		for (int i = 0; i < _destination.Count; i++)
-		{
-			if (_destination[i].ZoneId != zoneId)
-				continue;
-			if (PlanarSqr(_candidate, _destination[i].Anchor) < minSqr)
-				return true;
-		}
-
-		return false;
-	}
-
-	private static Vector3 Flatten(Vector3 _value)
-	{
-		_value.y = 0f;
-		return _value;
-	}
-
-	private static float PlanarSqr(Vector3 _a, Vector3 _b)
-	{
-		float dx = _a.x - _b.x;
-		float dz = _a.z - _b.z;
-		return dx * dx + dz * dz;
 	}
 
 	private static CoverPeekKind ClassifyWallPeek(float _height, out CoverStance _stance)

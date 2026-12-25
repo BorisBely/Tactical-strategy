@@ -44,26 +44,24 @@ public sealed class CoverSlotResolverTests
 	}
 
 	[Test]
-	public void LowWall_ThreeMeters_GivesFourSlots_CrouchOver_AndCrouchHide()
+	public void LowWall_ThreeMeters_GivesThreeSlots_CrouchOver_AndCrouchHide()
 	{
 		var zone = Wall(10, ArenaCoverSpec.LowFenceHeight, 3f);
 		var resolver = new CoverSlotResolver(NullCoverSlotValidator.Instance);
 		var slots = new List<CoverSlot>();
 		int added = resolver.ResolveZone(zone, slots);
 
-		Assert.That(added, Is.EqualTo(4), "3 m barrier fills its length with four 0.70 m slots");
-		Assert.That(slots[0].Anchor.x, Is.EqualTo(-slots[3].Anchor.x).Within(0.001f));
+		Assert.That(added, Is.EqualTo(3), "3 m barrier with 0.80 m step fills its length with three slots");
 		Assert.That(slots[0].Anchor.x, Is.EqualTo(-1.05f).Within(0.001f));
-		Assert.That(slots[1].Anchor.x, Is.EqualTo(-0.35f).Within(0.001f));
-		Assert.That(slots[2].Anchor.x, Is.EqualTo(0.35f).Within(0.001f));
-		Assert.That(slots[1].Anchor.x - slots[0].Anchor.x, Is.EqualTo(CoverSlotSpec.SlotStep).Within(0.001f));
+		Assert.That(slots[1].Anchor.x, Is.EqualTo(0f).Within(0.001f));
+		Assert.That(slots[2].Anchor.x, Is.EqualTo(1.05f).Within(0.001f));
 		for (int i = 0; i < slots.Count; i++)
 		{
 			CoverSlot slot = slots[i];
 			Assert.That(slot.ZoneId, Is.EqualTo(10));
 			Assert.That(slot.SlotId, Is.EqualTo(10 * 1000 + i));
 			Assert.That(slot.SlotOrdinal, Is.EqualTo(i));
-			Assert.That(slot.Capacity, Is.EqualTo(4));
+			Assert.That(slot.Capacity, Is.EqualTo(3));
 			Assert.That(slot.IsFallback, Is.False);
 			Assert.That(slot.Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff).Within(0.001f));
 			Assert.That(slot.Facing.z, Is.EqualTo(-1f).Within(0.001f));
@@ -91,7 +89,7 @@ public sealed class CoverSlotResolverTests
 		var slots = new List<CoverSlot>();
 		int added = resolver.ResolveZone(zone, slots);
 
-		Assert.That(added, Is.EqualTo(4));
+		Assert.That(added, Is.EqualTo(3));
 		for (int i = 0; i < slots.Count; i++)
 		{
 			CoverSlot slot = slots[i];
@@ -375,7 +373,7 @@ public sealed class CoverSlotResolverTests
 		Assert.That(midHeight, Is.LessThanOrEqualTo(ArenaCoverSpec.StandingAimFireCoverMaxHeight));
 		int added = resolver.ResolveZone(Wall(81, midHeight, 3f), slots);
 
-		Assert.That(added, Is.EqualTo(4));
+		Assert.That(added, Is.EqualTo(3));
 		Assert.That(slots[0].Peek.Kind, Is.EqualTo(CoverPeekKind.DirectStanding), "standing aim clears a 1 m cover directly");
 		Assert.That(slots[0].Peek.Stance, Is.EqualTo(CoverStance.Standing));
 		Assert.That(slots[0].Peek.PoseId, Is.EqualTo(CoverPoseIds.DirectStanding));
@@ -386,7 +384,7 @@ public sealed class CoverSlotResolverTests
 		float standingOverheadHeight = 1.5f;
 		Assert.That(standingOverheadHeight, Is.GreaterThan(ArenaCoverSpec.StandingAimFireCoverMaxHeight));
 		added = resolver.ResolveZone(Wall(82, standingOverheadHeight, 3f), slots);
-		Assert.That(added, Is.EqualTo(4));
+		Assert.That(added, Is.EqualTo(3));
 		Assert.That(slots[0].Peek.Kind, Is.EqualTo(CoverPeekKind.OverTop));
 		Assert.That(slots[0].Hide.HidePoseId, Is.EqualTo(CoverPoseIds.HideCrouch));
 	}
@@ -442,140 +440,6 @@ public sealed class CoverSlotResolverTests
 			Assert.That(PlanarDistance(slot.Peek.Position, slot.Anchor), Is.EqualTo(CoverSlotSpec.SidePeekOffset).Within(0.001f));
 			Assert.That(slot.Hide.Exposure, Is.EqualTo(CoverExposure.Hidden));
 		}
-	}
-
-	[Test]
-	public void Fallback_GeneratesLocalRowsBehindWall_WithoutOverlappingSlots()
-	{
-		var zone = Wall(90, ArenaCoverSpec.LowFenceHeight, 3f);
-		var resolver = new CoverSlotResolver(NullCoverSlotValidator.Instance);
-		var slots = new List<CoverSlot>();
-		resolver.ResolveZone(zone, slots);
-		Assert.That(slots.Count, Is.EqualTo(4));
-		var fallbacks = new List<CoverSlot>();
-		int added = resolver.ResolveFallbackSide(zone, slots, Vector3.forward, 4, fallbacks);
-
-		Assert.That(added, Is.EqualTo(4), "first fallback row of a 3 m fence gives 4 positions aligned with cover slots");
-		for (int i = 0; i < fallbacks.Count; i++)
-		{
-			CoverSlot fallback = fallbacks[i];
-			Assert.That(fallback.IsFallback, Is.True);
-			Assert.That(fallback.ZoneId, Is.EqualTo(zone.ZoneId));
-			Assert.That(fallback.ZoneType, Is.EqualTo(ProtectionZoneType.Wall));
-			Assert.That(fallback.Peek.Kind, Is.EqualTo(CoverPeekKind.None));
-			Assert.That(fallback.Hide.Exposure, Is.EqualTo(CoverExposure.Exposed), "fallback gives no cover Hide protection");
-			Assert.That(fallback.SlotId, Is.EqualTo(zone.ZoneId * 1000 + 500 + i));
-			Assert.That(fallback.Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff + CoverSlotSpec.FallbackStep).Within(0.001f),
-				"first fallback row is 0.70 m behind the cover face");
-			for (int s = 0; s < slots.Count; s++)
-				Assert.That(PlanarDistance(fallback.Anchor, slots[s].Anchor), Is.GreaterThanOrEqualTo(CoverSlotSpec.FallbackStep - 0.002f));
-			for (int other = 0; other < i; other++)
-				Assert.That(PlanarDistance(fallback.Anchor, fallbacks[other].Anchor), Is.GreaterThanOrEqualTo(CoverSlotSpec.FallbackStep - 0.002f));
-		}
-	}
-
-	[Test]
-	public void Fallback_ThreeConstantWidthRows_ForThreeMeterFence()
-	{
-		var zone = Wall(92, ArenaCoverSpec.LowFenceHeight, 3f);
-		var resolver = new CoverSlotResolver(NullCoverSlotValidator.Instance);
-		var slots = new List<CoverSlot>();
-		resolver.ResolveZone(zone, slots);
-		var fallbacks = new List<CoverSlot>();
-		int added = resolver.ResolveFallbackSide(zone, slots, Vector3.forward, 24, fallbacks);
-
-		Assert.That(added, Is.EqualTo(12), "3 fallback rows of 4 positions (same width as the cover)");
-		int firstRow = 0;
-		int secondRow = 0;
-		int thirdRow = 0;
-		for (int i = 0; i < fallbacks.Count; i++)
-		{
-			float depth = fallbacks[i].Anchor.z - CoverSlotSpec.Standoff;
-			if (Mathf.Abs(depth - CoverSlotSpec.FallbackStep) < 0.01f) firstRow++;
-			else if (Mathf.Abs(depth - 2f * CoverSlotSpec.FallbackStep) < 0.01f) secondRow++;
-			else if (Mathf.Abs(depth - 3f * CoverSlotSpec.FallbackStep) < 0.01f) thirdRow++;
-			Assert.That(Mathf.Abs(fallbacks[i].Anchor.x), Is.LessThanOrEqualTo(1.5f - CoverSlotSpec.EndCenterMargin + 0.01f),
-				"fallback rows must not extend beyond the cover ends");
-		}
-
-		Assert.That(firstRow, Is.EqualTo(4));
-		Assert.That(secondRow, Is.EqualTo(4));
-		Assert.That(thirdRow, Is.EqualTo(4));
-	}
-
-	[Test]
-	public void Fallback_DisabledForTallWallsOpeningsCorners()
-	{
-		var resolver = new CoverSlotResolver(NullCoverSlotValidator.Instance);
-		var slots = new List<CoverSlot>();
-		var fallbacks = new List<CoverSlot>();
-		var tallWall = Wall(93, ArenaCoverSpec.TallWallHeight, 6f);
-		resolver.ResolveZone(tallWall, slots);
-		Assert.That(resolver.ResolveFallbackSide(tallWall, slots, Vector3.forward, 12, fallbacks), Is.EqualTo(0),
-			"tall wall has only end side-peek slots; overflow goes to ordinary points");
-		slots.Clear();
-		var corner = CornerZone(94);
-		resolver.ResolveZone(corner, slots);
-		Assert.That(resolver.ResolveFallbackSide(corner, slots, Vector3.forward, 12, fallbacks), Is.EqualTo(0),
-			"corner overflow goes to ordinary points");
-		slots.Clear();
-		var opening = new ProtectionZone
-		{
-			ZoneId = 95,
-			GeometryType = ProtectionZoneType.Opening,
-			Center = Vector3.zero,
-			OpeningCenter = Vector3.zero,
-			Axis = Vector3.right,
-			OpeningAxis = Vector3.right,
-			SurfaceNormal = Vector3.forward,
-			Width = 1.6f,
-			OpeningWidth = 1.6f,
-			LeftOffset = 0.8f,
-			RightOffset = 0.8f,
-			Depth = 0.65f,
-			ProtectionHeight = 2f,
-			Capabilities = ProtectionCapabilities.CanStepLeft | ProtectionCapabilities.CanStepRight | ProtectionCapabilities.CanPeek
-		};
-		resolver.ResolveZone(opening, slots);
-		Assert.That(resolver.ResolveFallbackSide(opening, slots, Vector3.forward, 12, fallbacks), Is.EqualTo(0),
-			"doorway overflow goes to ordinary points");
-		slots.Clear();
-		var window = new ProtectionZone
-		{
-			ZoneId = 96,
-			GeometryType = ProtectionZoneType.Window,
-			Center = Vector3.zero,
-			OpeningCenter = Vector3.zero,
-			Axis = Vector3.right,
-			OpeningAxis = Vector3.right,
-			SurfaceNormal = Vector3.forward,
-			Width = 1.2f,
-			OpeningWidth = 1.2f,
-			LeftOffset = 0.6f,
-			RightOffset = 0.6f,
-			Depth = 0.65f,
-			ProtectionHeight = 2f,
-			WindowCenter = Vector3.zero,
-			WindowAxis = Vector3.right,
-			WindowWidth = 1.2f,
-			HasTransparentPane = true,
-			Capabilities = ProtectionCapabilities.CanObserveThrough | ProtectionCapabilities.CanPeek
-		};
-		resolver.ResolveZone(window, slots);
-		Assert.That(resolver.ResolveFallbackSide(window, slots, Vector3.forward, 12, fallbacks), Is.EqualTo(0),
-			"window overflow goes to ordinary points");
-	}
-
-	[Test]
-	public void Fallback_NoLocalPlace_ReturnsZero()
-	{
-		var zone = Wall(91, ArenaCoverSpec.LowFenceHeight, 3f);
-		var slots = new List<CoverSlot>();
-		new CoverSlotResolver(NullCoverSlotValidator.Instance).ResolveZone(zone, slots);
-		var fallbacks = new List<CoverSlot>();
-		int added = new CoverSlotResolver(new RejectValidator(Vector3.zero, true))
-			.ResolveFallbackSide(zone, slots, Vector3.forward, 4, fallbacks);
-		Assert.That(added, Is.EqualTo(0));
 	}
 
 	private static ProtectionZone CornerZone(int _zoneId)

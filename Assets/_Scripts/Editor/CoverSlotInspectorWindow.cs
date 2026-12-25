@@ -20,7 +20,6 @@ public sealed class CoverSlotInspectorWindow : EditorWindow
 		public Vector3 Position;
 		public int ZoneCount;
 		public int SlotCount;
-		public int FallbackCount;
 	}
 	#endregion
 
@@ -94,7 +93,7 @@ public sealed class CoverSlotInspectorWindow : EditorWindow
 			GUILayout.Label(
 				row.Name + "  " + row.Kind + " h=" + row.Height.ToString("F2") +
 				"  " + row.Room + "/" + row.Route +
-				"  zones=" + row.ZoneCount + " slots=" + row.SlotCount + " fallback=" + row.FallbackCount +
+				"  zones=" + row.ZoneCount + " slots=" + row.SlotCount +
 				(problem ? "  <PROBLEM>" : string.Empty));
 			GUI.contentColor = previous;
 		}
@@ -159,7 +158,6 @@ public sealed class CoverSlotInspectorWindow : EditorWindow
 			};
 			float reach = Mathf.Max(piece.Width, piece.Thickness, piece.Height) + 2.5f;
 			float reachSqr = reach * reach;
-			var fallbackBuffer = new List<CoverSlot>(8);
 			for (int z = 0; z < zones.Length; z++)
 			{
 				ProtectionZone zone = zones[z];
@@ -169,7 +167,6 @@ public sealed class CoverSlotInspectorWindow : EditorWindow
 					continue;
 				row.ZoneCount++;
 				row.SlotCount += service.CountSlotsForZone(zone.ZoneId);
-				row.FallbackCount += service.GetFallbackSlots(zone.ZoneId, CoverSlotSpec.FallbackBatch, fallbackBuffer);
 			}
 
 			m_Rows.Add(row);

@@ -40,19 +40,6 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	}
 
 	[Test]
-	public void FallbackSlots_AreCached_EvenWhenFewerThanBatchResolve()
-	{
-		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> _);
-		var buffer = new List<CoverSlot>(32);
-		int first = service.GetFallbackSlots(10, CoverSlotSpec.FallbackBatch, buffer);
-		int resolvesAfterFirst = service.FallbackResolveCount;
-		Assert.That(first, Is.GreaterThan(0));
-		int second = service.GetFallbackSlots(10, CoverSlotSpec.FallbackBatch, buffer);
-		Assert.That(second, Is.EqualTo(first));
-		Assert.That(service.FallbackResolveCount, Is.EqualTo(resolvesAfterFirst), "fallback list must stay cached");
-	}
-
-	[Test]
 	public void Registry_PreviewTtl_IsSweptExplicitly()
 	{
 		var registry = new CoverSlotRegistry();
@@ -312,7 +299,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 
 		service.QuerySlotsNear(new Vector3(-1.55f, 0f, 0.55f), CoverSlotSpec.HoverRadius, results);
 
-		Assert.That(results.Count, Is.EqualTo(5), "4 m wall gives five slots; secondary zone is not mixed in");
+		Assert.That(results.Count, Is.EqualTo(4), "4 m wall gives four slots with 0.80 m step; secondary zone is not mixed in");
 		for (int i = 0; i < results.Count; i++)
 			Assert.That(results[i].ZoneId, Is.EqualTo(30));
 		Assert.That(results[0].Anchor.x, Is.EqualTo(-1.55f).Within(0.001f), "slot nearest cursor comes first");
@@ -468,7 +455,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	{
 		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
 		var registry = new CoverSlotRegistry();
-		var probe = new ForcedDetourPathProbe { ClickPoint = new Vector3(0f, 0f, 0.9f), ClickPath = 0.9f, OtherPath = 20f };
+		var probe = new ForcedDetourPathProbe { ClickPoint = new Vector3(0f, 0f, 0.9f), ClickPath = 20f, OtherPath = 20f };
 		var assignments = new CoverAssignmentService(registry, service, probe);
 		var requests = new List<CoverAssignmentRequest>
 		{
@@ -507,21 +494,27 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		var results = new List<CoverAssignmentResult>(24);
 		int assigned = assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
 		int ordinary = 0;
+		int fallback = 0;
 		for (int i = 0; i < results.Count; i++)
 		{
 			Assert.That(results[i].HasSlot, Is.True, "all selected units get a position");
 			if (results[i].IsOrdinaryPoint)
 				ordinary++;
+			if (results[i].IsFallback)
+				fallback++;
 		}
 
 		Assert.That(assigned, Is.EqualTo(24));
 		Assert.That(results.Count, Is.EqualTo(24));
 		Assert.That(ordinary, Is.GreaterThan(0), "small cover overflows to ordinary points instead of dropping ghosts");
-		Assert.That(ordinary + 2 + 6, Is.EqualTo(24), "2 wall slots + 6 local fallback positions + 16 ordinary points");
+		Assert.That(ordinary + fallback + 2, Is.EqualTo(24), "2 wall slots + one click-row fallback + ordinary formation");
+		Assert.That(fallback, Is.LessThanOrEqualTo(7), "fallback is a single lateral row around the click");
 		for (int i = 0; i < results.Count; i++)
 		{
 			if (results[i].IsOrdinaryPoint)
 				Assert.That(results[i].Slot.Hide.Exposure, Is.EqualTo(CoverExposure.Exposed), "ordinary point is not cover Hide");
+			if (results[i].IsFallback)
+				Assert.That(results[i].Slot.Hide.Exposure, Is.EqualTo(CoverExposure.Exposed), "fallback point is not cover Hide");
 		}
 	}
 
@@ -567,6 +560,85 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 			_length = Mathf.Sqrt(dx * dx + dz * dz);
 			return true;
 		}
+	}
+
+	[Test]
+	public void Preview_FarUnit_GetsOrdinaryPoint_NotCoverSlot()
+	{
+		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = new List<CoverAssignmentRequest>
+		{
+			new CoverAssignmentRequest
+			{
+				UnitId = 811,
+				ProfileSignature = 1,
+				StartPoint = new Vector3(0f, 0f, 10f),
+				EndPoint = new Vector3(0f, 0f, 0.9f)
+			}
+		};
+		var results = new List<CoverAssignmentResult>(2);
+
+		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
+
+		Assert.That(results[0].HasSlot, Is.True);
+		Assert.That(results[0].IsOrdinaryPoint, Is.True, "unit farther than 2x search radius must not take a cover slot");
+		Assert.That(results[0].IsFallback, Is.False);
+		Assert.That(results[0].SlotId, Is.EqualTo(0));
+	}
+
+	[Test]
+	public void Preview_ClickRow_IsOneLateralLineFromClick()
+	{
+		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		Vector3 click = new Vector3(0f, 0f, 2.2f);
+		var requests = new List<CoverAssignmentRequest>(5);
+		for (int i = 0; i < 5; i++)
+		{
+			requests.Add(new CoverAssignmentRequest
+			{
+				UnitId = 820 + i,
+				ProfileSignature = 1,
+				StartPoint = new Vector3(0f, 0f, 1.4f + i * 0.1f),
+				EndPoint = click
+			});
+		}
+
+		var results = new List<CoverAssignmentResult>(8);
+		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
+		int fallback = 0;
+		int ordinary = 0;
+		Vector3 toCover = click - candidates[0].Anchor;
+		toCover.y = 0f;
+		toCover.Normalize();
+		for (int i = 0; i < results.Count; i++)
+		{
+			CoverAssignmentResult result = results[i];
+			if (result.IsFallback)
+			{
+				fallback++;
+				Vector3 pos = result.Slot.Peek.Position;
+				Assert.That(Mathf.Abs(Vector3.Dot(Flatten(pos - click), toCover)), Is.LessThan(0.08f),
+					"fallback must be a lateral row through the click, not rows behind cover");
+				Assert.That(PlanarDistance(pos, click), Is.LessThanOrEqualTo(CoverSlotSpec.HoverRadius + 0.05f));
+			}
+
+			if (result.IsOrdinaryPoint)
+				ordinary++;
+		}
+
+		Assert.That(fallback, Is.GreaterThan(0));
+		Assert.That(fallback + ordinary, Is.EqualTo(3), "2 cover slots filled first; 3 units remain for click row/formation");
+		Assert.That(fallback, Is.LessThanOrEqualTo(7), "one row only");
+	}
+
+	private static Vector3 Flatten(Vector3 _value)
+	{
+		_value.y = 0f;
+		return _value;
 	}
 
 	private sealed class ForcedDetourPathProbe : ICoverPathProbe
