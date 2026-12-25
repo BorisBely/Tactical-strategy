@@ -843,6 +843,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (!s_Instances.Contains(this))
 			s_Instances.Add(this);
 		UnitPersistentId.EnsureFor(gameObject);
+		SubscribeCoverEquipmentListener();
 		SetSelected(false);
 		ApplyAnimatorSpeedVariation();
 		SubscribeFallenStateListeners();
@@ -855,13 +856,39 @@ public sealed class RtsUnitMember : MonoBehaviour
 		RtsRouteMaintenanceScheduler.UnregisterRoute(this);
 		RtsRouteMaintenanceScheduler.UnregisterSelected(this);
 		UnsubscribeFallenStateListeners();
+		if (m_UnitEquipment != null)
+			m_UnitEquipment.EquipmentChanged -= HandleCoverEquipmentChanged;
 		if (m_GroupMoveSession != null)
 			m_GroupMoveSession.RemoveMember(this);
 		CancelPendingCommand();
 		ClearWaypoints();
+		m_HasQueuedArrivalStance = false;
 		ResetAnimatorSpeed();
 		s_Instances.Remove(this);
 		SetSelected(false);
+	}
+
+	private void SubscribeCoverEquipmentListener()
+	{
+		if (m_UnitEquipment == null)
+			m_UnitEquipment = GetComponent<UnitEquipment>();
+		if (m_UnitEquipment != null)
+		{
+			m_UnitEquipment.EquipmentChanged -= HandleCoverEquipmentChanged;
+			m_UnitEquipment.EquipmentChanged += HandleCoverEquipmentChanged;
+		}
+	}
+
+	private void HandleCoverEquipmentChanged()
+	{
+		TacticalWorld world = TacticalWorld.Find(null);
+		if (world == null)
+			return;
+		CoverAssignmentService assignments = world.CoverAssignments;
+		if (assignments == null)
+			return;
+		CoverAppearanceSignature signature = CoverAppearanceSignature.Compute(gameObject);
+		assignments.InvalidateOnProfile(GetEntityId().GetHashCode(), signature.Hash);
 	}
 
 	private void SubscribeFallenStateListeners()
@@ -1411,6 +1438,10 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (!HasReachedActiveDestination(agent))
 			return;
 
+		bool finalCoverArrival = !isIntermediate && m_Waypoints.Count <= 1 && m_CommandQueue.Count == 0;
+		if (finalCoverArrival)
+			TryFinalizeCoverArrival();
+
 		// The 5 Hz maintenance tick can miss the small activation window on the
 		// arrival frame. Activate a pending waypoint facing arrow here before the
 		// waypoint is removed and its arrow binding is shifted.
@@ -1471,21 +1502,6 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		if (!m_HasActiveDestination && m_Waypoints.Count == 0 && m_CommandQueue.Count == 0)
 		{
-			TacticalWorld arrivalWorld = TacticalWorld.Find(null);
-			if (arrivalWorld != null)
-			{
-				CoverAssignmentService arrivalAssignments = arrivalWorld.CoverAssignments;
-				if (arrivalAssignments != null)
-					arrivalAssignments.TryOccupy(GetEntityId().GetHashCode(), Time.time);
-			}
-
-			if (m_HasQueuedArrivalStance)
-			{
-				m_HasQueuedArrivalStance = false;
-				if (m_Stance != null)
-					m_Stance.RequestStance(m_QueuedArrivalStance);
-			}
-
 			// Do not cancel a first-frame arrival facing turn. The route may advance
 			// before the arrow-priority turn has had a chance to finish.
 			bool facingTurnActive =
@@ -1610,6 +1626,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		UnitClickToMove.MoveTier _moveTier,
 		bool _continuous)
 	{
+
 		_moveTier = DowngradeTierForInjury(_moveTier);
 		VehicleBoardController.NotifyUnitMoveOrderIssued(this, _worldPosition);
 
@@ -1690,6 +1707,29 @@ public sealed class RtsUnitMember : MonoBehaviour
 		m_QueuedArrivalStance = _stance;
 	}
 
+	public void ClearQueuedArrivalStance()
+	{
+		m_HasQueuedArrivalStance = false;
+	}
+
+	private void TryFinalizeCoverArrival()
+	{
+		TacticalWorld arrivalWorld = TacticalWorld.Find(null);
+		if (arrivalWorld != null)
+		{
+			CoverAssignmentService arrivalAssignments = arrivalWorld.CoverAssignments;
+			if (arrivalAssignments != null)
+				arrivalAssignments.TryOccupy(GetEntityId().GetHashCode(), Time.time);
+		}
+
+		if (m_HasQueuedArrivalStance)
+		{
+			m_HasQueuedArrivalStance = false;
+			if (m_Stance != null)
+				m_Stance.RequestStance(m_QueuedArrivalStance);
+		}
+	}
+
 	public void BeginMovePreviewVisual()
 	{
 		m_IsMovePreviewVisualActive = true;
@@ -1742,7 +1782,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	public void SetDestinationDirect(Vector3 _dest, UnitClickToMove.MoveTier _moveTier = UnitClickToMove.MoveTier.Walk)
 	{
-		m_HasQueuedArrivalStance = false;
+
 		ResetActiveArrowFacingHold();
 		ClearSmoothingArcState();
 		ClearRouteWaitState("SetDestinationDirect");
@@ -4398,6 +4438,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		ResetActiveArrowFacingHold();
 		ClearSmoothingArcState();
 		ClearRouteWaitState("ClearWaypoints");
+
 		ResetContinuousRouteLocomotionFlags();
 		m_CommandQueue.Clear();
 		m_Waypoints.Clear();
@@ -4441,6 +4482,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (!IsNearDestination(transform.position, m_Waypoints[0], 0.75f))
 			return;
 
+		if (m_Waypoints.Count <= 1 && m_CommandQueue.Count == 0)
+			TryFinalizeCoverArrival();
+
 		TryActivateClosestFacingArrowInRange(_force: true);
 		if (m_ArrowPriorityPhase == ArrowPriorityPhase.Turning &&
 		    (m_ActiveArrowPriorityMode == FacingArrowMode.HoldToEnd ||
@@ -4471,6 +4515,9 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		if (!m_IsRotatingToFacing)
 			TryAdvanceRouteQueue("finalizeIdle");
+
+		if (!m_HasActiveDestination && m_Waypoints.Count == 0 && m_CommandQueue.Count == 0)
+			TryFinalizeCoverArrival();
 
 		if (!m_HasActiveDestination && m_Waypoints.Count == 0 && m_CommandQueue.Count == 0)
 		{
@@ -4909,6 +4956,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 		if (_stance == LocomotionStance.Prone && !LocomotionProneFeature.Enabled)
 			return;
 
+		m_HasQueuedArrivalStance = false;
 		ScheduleRtsCommand(() =>
 		{
 			if (_stance != LocomotionStance.Standing &&
@@ -4946,6 +4994,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 			m_WeaponReloadController?.StopReload();
 			m_FireController?.StopFiring();
 
+			m_HasQueuedArrivalStance = false;
 			ClearWaypoints();
 
 			if (m_ClickToMove != null)

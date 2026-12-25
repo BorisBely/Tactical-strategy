@@ -8,6 +8,7 @@ using UnityEngine;
 public struct BakedProtectionZoneRecord
 {
 	public int ZoneId;
+	public int ClusterId;
 	public ProtectionZoneType GeometryType;
 	public Vector3 Center;
 	public Vector3 Axis;
@@ -61,6 +62,7 @@ public struct BakedProtectionZoneRecord
 		return new BakedProtectionZoneRecord
 		{
 			ZoneId = _zone.ZoneId,
+			ClusterId = _zone.ClusterId,
 			GeometryType = _zone.GeometryType,
 			Center = _zone.Center,
 			Axis = _zone.Axis,
@@ -114,6 +116,7 @@ public struct BakedProtectionZoneRecord
 		return new ProtectionZone
 		{
 			ZoneId = ZoneId,
+			ClusterId = ClusterId,
 			GeometryType = GeometryType,
 			Center = Center,
 			Axis = Axis,

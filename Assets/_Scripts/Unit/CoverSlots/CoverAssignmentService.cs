@@ -102,7 +102,12 @@ public sealed class CoverAssignmentService
 	private readonly List<int> m_ScratchUnitIds = new List<int>(32);
 	private readonly List<CoverSlot> m_CandidateSlots = new List<CoverSlot>(64);
 	private readonly List<CoverGroup> m_Groups = new List<CoverGroup>(16);
+	private readonly HashSet<int> m_RequestUnitIds = new HashSet<int>();
+	private readonly HashSet<int> m_PlanUsedSlots = new HashSet<int>();
+	private readonly List<Vector3> m_AssignedPositions = new List<Vector3>(16);
 	private int m_PreviewGeometryVersion;
+	private int m_PreviewSessionCounter;
+	private int m_PreviewSessionToken;
 	#endregion
 
 	#region Public Properties
@@ -110,6 +115,7 @@ public sealed class CoverAssignmentService
 	public CoverSlotService Slots => m_Slots;
 	public int CommitmentCount => m_Commitments.Count;
 	public int PreviewCount => m_PreviewSlotIds.Count;
+	public int PreviewSessionToken => m_PreviewSessionToken;
 	public int CandidateCount => m_CandidateSlots.Count;
 	#endregion
 
@@ -149,7 +155,12 @@ public sealed class CoverAssignmentService
 		List<CoverAssignmentResult> _results)
 	{
 		ReleasePreview();
-		m_Registry.ReleaseAllPreviews();
+		m_PreviewSessionToken = ++m_PreviewSessionCounter;
+		m_CandidateSlots.Clear();
+		m_Groups.Clear();
+		m_RequestUnitIds.Clear();
+		m_PlanUsedSlots.Clear();
+		m_AssignedPositions.Clear();
 		if (_results == null)
 			return 0;
 		_results.Clear();
@@ -159,6 +170,7 @@ public sealed class CoverAssignmentService
 		for (int i = 0; i < _requests.Count; i++)
 		{
 			CoverAssignmentRequest request = _requests[i];
+			m_RequestUnitIds.Add(request.UnitId);
 			_results.Add(new CoverAssignmentResult
 			{
 				UnitId = request.UnitId,
@@ -214,10 +226,17 @@ public sealed class CoverAssignmentService
 			if (bestGroup < 0 || bestSlotIndex < 0)
 				continue;
 			CoverSlot selected = m_CandidateSlots[bestSlotIndex];
-			if (!m_Registry.TryPreview(selected.SlotId, request.UnitId, _geometryVersion, _now, _previewTtlSeconds))
+			bool ownedByRequestUnit = IsOwnCommittedSlot(selected.SlotId, _now);
+			if (!ownedByRequestUnit &&
+			    !m_Registry.TryPreview(selected.SlotId, request.UnitId, _geometryVersion, _now, _previewTtlSeconds))
 				continue;
-			m_PreviewSlotIds.Add(selected.SlotId);
-			m_PreviewOwners.Add(request.UnitId);
+			if (!ownedByRequestUnit)
+			{
+				m_PreviewSlotIds.Add(selected.SlotId);
+				m_PreviewOwners.Add(request.UnitId);
+			}
+			m_PlanUsedSlots.Add(selected.SlotId);
+			m_AssignedPositions.Add(selected.Peek.Position);
 			m_PreviewGeometryVersion = _geometryVersion;
 			CoverGroup assignedGroup = m_Groups[bestGroup];
 			assignedGroup.Assigned++;
@@ -242,14 +261,25 @@ public sealed class CoverAssignmentService
 
 	public void ReleasePreview()
 	{
+		if (m_PreviewSessionToken != 0)
+			m_PreviewSessionToken = 0;
 		for (int i = 0; i < m_PreviewSlotIds.Count; i++)
 			m_Registry.ReleaseIfState(m_PreviewSlotIds[i], m_PreviewOwners[i], CoverSlotState.Preview);
 		m_PreviewSlotIds.Clear();
 		m_PreviewOwners.Clear();
 	}
 
+	public void ReleasePreview(int _sessionToken)
+	{
+		if (_sessionToken == 0 || _sessionToken != m_PreviewSessionToken)
+			return;
+		ReleasePreview();
+	}
+
 	public void RefreshPreview(float _now, float _ttlSeconds)
 	{
+		if (m_PreviewSessionToken == 0)
+			return;
 		for (int i = 0; i < m_PreviewSlotIds.Count; i++)
 			m_Registry.TryPreview(m_PreviewSlotIds[i], m_PreviewOwners[i], m_PreviewGeometryVersion, _now, _ttlSeconds);
 	}
@@ -265,6 +295,11 @@ public sealed class CoverAssignmentService
 			CoverAssignmentResult result = _results[i];
 			if (m_Commitments.ContainsKey(result.UnitId))
 				ReleaseUnit(result.UnitId);
+		}
+
+		for (int i = 0; i < _results.Count; i++)
+		{
+			CoverAssignmentResult result = _results[i];
 			if (!result.HasSlot)
 				continue;
 			if (!m_Registry.TryReserve(result.SlotId, result.UnitId, _geometryVersion, _now))
@@ -378,12 +413,17 @@ public sealed class CoverAssignmentService
 		int i = 0;
 		while (i < m_CandidateSlots.Count)
 		{
-			int zoneId = m_CandidateSlots[i].ZoneId;
+			CoverSlot first = m_CandidateSlots[i];
+			int clusterKey = first.ClusterId > 0 ? first.ClusterId : 1000000 + first.ZoneId;
 			int start = i;
 			float minDistanceSqr = float.MaxValue;
-			while (i < m_CandidateSlots.Count && m_CandidateSlots[i].ZoneId == zoneId)
+			while (i < m_CandidateSlots.Count)
 			{
-				float distanceSqr = PlanarSqr(m_CandidateSlots[i].Peek.Position, _clickPoint);
+				CoverSlot slot = m_CandidateSlots[i];
+				int slotCluster = slot.ClusterId > 0 ? slot.ClusterId : 1000000 + slot.ZoneId;
+				if (slotCluster != clusterKey)
+					break;
+				float distanceSqr = PlanarSqr(slot.Peek.Position, _clickPoint);
 				if (distanceSqr < minDistanceSqr)
 					minDistanceSqr = distanceSqr;
 				i++;
@@ -391,7 +431,7 @@ public sealed class CoverAssignmentService
 
 			m_Groups.Add(new CoverGroup
 			{
-				ZoneId = zoneId,
+				ZoneId = clusterKey,
 				SlotStart = start,
 				SlotCount = i - start,
 				Assigned = 0,
@@ -418,7 +458,14 @@ public sealed class CoverAssignmentService
 		for (int i = _group.SlotStart; i < _group.SlotStart + _group.SlotCount; i++)
 		{
 			CoverSlot slot = m_CandidateSlots[i];
-			if (m_Registry.GetState(slot.SlotId, _now) != CoverSlotState.Free)
+			if (m_PlanUsedSlots.Contains(slot.SlotId))
+				continue;
+			CoverSlotState state = m_Registry.GetState(slot.SlotId, _now);
+			bool selectable = state == CoverSlotState.Free ||
+			                  IsOwnCommittedSlot(slot.SlotId, _now, state);
+			if (!selectable)
+				continue;
+			if (TooCloseToAssignedSlot(slot.Peek.Position))
 				continue;
 			float distanceSqr = PlanarSqr(slot.Peek.Position, _request.EndPoint);
 			if (_slotIndex >= 0 &&
@@ -453,6 +500,33 @@ public sealed class CoverAssignmentService
 		return _candidate.ZoneId < best.ZoneId;
 	}
 
+	private bool TooCloseToAssignedSlot(Vector3 _position)
+	{
+		float minDistance = CoverSlotSpec.SlotStep - 0.001f;
+		float minSqr = minDistance * minDistance;
+		for (int i = 0; i < m_AssignedPositions.Count; i++)
+		{
+			if (PlanarSqr(_position, m_AssignedPositions[i]) < minSqr)
+				return true;
+		}
+
+		return false;
+	}
+
+	private bool IsOwnCommittedSlot(int _slotId, float _now)
+	{
+		return IsOwnCommittedSlot(_slotId, _now, m_Registry.GetState(_slotId, _now));
+	}
+
+	private bool IsOwnCommittedSlot(int _slotId, float _now, CoverSlotState _state)
+	{
+		if (_state != CoverSlotState.Reserved && _state != CoverSlotState.Occupied)
+			return false;
+		if (!m_Registry.TryGetOwner(_slotId, _now, out int owner, out _))
+			return false;
+		return m_RequestUnitIds.Contains(owner);
+	}
+
 	private float ResolveBasePathLength(CoverAssignmentRequest _request)
 	{
 		if (m_PathProbe.TryGetLength(_request.StartPoint, _request.EndPoint, out float pathLength))
@@ -472,12 +546,10 @@ public sealed class CoverAssignmentService
 		if (_pathLength >= float.MaxValue)
 			return false;
 		float direct = PlanarDistance(_request.StartPoint, _slot.Peek.Position);
-		float maxUnitPath = _searchRadius * CoverSystemSettings.UnitDistanceRadiusFactor;
-		if (_pathLength > maxUnitPath + 0.001f)
-			return false;
 		if (_pathLength - direct > CoverSlotSpec.PathExtraDetourAllowance + 0.001f)
 			return false;
-		if (_pathLength > _basePath + CoverSlotSpec.PathClickAllowance + 0.001f)
+		float baseAllowance = Mathf.Max(CoverSlotSpec.PathClickAllowance, _searchRadius + 2f);
+		if (_pathLength > _basePath + baseAllowance + 0.001f)
 			return false;
 		return true;
 	}

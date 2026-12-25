@@ -145,6 +145,19 @@ public sealed class CoverSlotResolverTests
 	}
 
 	[Test]
+	public void Corner_ApproachSide_SelectsMatchingShoulder()
+	{
+		var zone = CornerZone(32);
+		var resolver = new CoverSlotResolver(NullCoverSlotValidator.Instance);
+		var slots = new List<CoverSlot>();
+		Assert.That(resolver.ResolveCornerForApproach(zone, new Vector3(1f, 0f, 0f), slots), Is.EqualTo(1));
+		Assert.That(slots[0].Peek.Kind, Is.EqualTo(CoverPeekKind.SideRight));
+		Assert.That(resolver.ResolveCornerForApproach(zone, new Vector3(-1f, 0f, 0f), slots), Is.EqualTo(1));
+		Assert.That(slots[0].Peek.Kind, Is.EqualTo(CoverPeekKind.SideLeft));
+		Assert.That(slots[0].Peek.Direction.x, Is.LessThan(0f), "left approach turns toward the left shoulder");
+	}
+
+	[Test]
 	public void Corner_RightInvalid_FallsBackToLeftSide()
 	{
 		var zone = CornerZone(31);

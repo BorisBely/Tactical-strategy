@@ -72,6 +72,7 @@ public struct CoverSlot
 {
 	public int SlotId;
 	public int ZoneId;
+	public int ClusterId;
 	public ProtectionZoneType ZoneType;
 	public int GeometryVersion;
 	public Vector3 Anchor;

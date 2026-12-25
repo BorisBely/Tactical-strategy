@@ -16,6 +16,7 @@ public sealed class CoverHoverPreview
 	private int m_LastGeometryVersion;
 	private float m_LastRadius;
 	private bool m_HasCache;
+	private int m_PreviewSessionToken;
 	private int m_QueryCount;
 	private int m_CacheHitCount;
 	private int m_EvaluationCount;
@@ -44,7 +45,8 @@ public sealed class CoverHoverPreview
 	public void Clear()
 	{
 		if (m_Assignments != null)
-			m_Assignments.ReleasePreview();
+			m_Assignments.ReleasePreview(m_PreviewSessionToken);
+		m_PreviewSessionToken = 0;
 		m_Results.Clear();
 		m_HasCache = false;
 	}
@@ -69,7 +71,8 @@ public sealed class CoverHoverPreview
 		if (m_HasCache &&
 		    m_LastSelectionHash == _selectionHash &&
 		    m_LastGeometryVersion == geometryVersion &&
-		    Mathf.Abs(m_LastRadius - radius) <= 0.0001f &&
+		    m_LastRadius == radius &&
+		    m_PreviewSessionToken == m_Assignments.PreviewSessionToken &&
 		    PlanarSqr(_cursorPoint, m_LastPoint) <= 0.0001f)
 		{
 			m_CacheHitCount++;
@@ -87,7 +90,8 @@ public sealed class CoverHoverPreview
 		m_LastPoint = _cursorPoint;
 		if (_requests == null || _requests.Count == 0)
 		{
-			m_Assignments.ReleasePreview();
+			m_Assignments.ReleasePreview(m_PreviewSessionToken);
+			m_PreviewSessionToken = 0;
 			m_Results.Clear();
 			_updated = true;
 			return false;
@@ -102,6 +106,7 @@ public sealed class CoverHoverPreview
 			_now,
 			CoverSlotSpec.PreviewTtlSeconds,
 			m_Results);
+		m_PreviewSessionToken = m_Assignments.PreviewSessionToken;
 		if (!HasAnySlot())
 			m_Results.Clear();
 		_updated = true;

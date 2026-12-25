@@ -7,6 +7,7 @@ using UnityEngine;
 public sealed class ProtectionZone
 {
 	public int ZoneId;
+	public int ClusterId;
 	public ProtectionZoneType GeometryType;
 	public Vector3 Center;
 	public Vector3 Axis;

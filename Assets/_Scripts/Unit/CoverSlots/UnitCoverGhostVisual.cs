@@ -133,7 +133,11 @@ public sealed class UnitCoverGhostVisual
 		                   m_LastStance != _peek.Stance ||
 		                   (_hideLayer && m_LastHidePoseId != _hide.HidePoseId);
 		if (!poseChanged)
+		{
+			m_LastPosition = _position;
+			m_LastRotation = _rotation;
 			return;
+		}
 
 		ApplyPose(in _peek, in _hide, _hideLayer);
 		m_LastHideLayer = _hideLayer;

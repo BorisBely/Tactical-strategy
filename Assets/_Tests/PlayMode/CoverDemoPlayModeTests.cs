@@ -91,6 +91,54 @@ public sealed class CoverDemoPlayModeTests
 	}
 
 	[UnityTest]
+	public IEnumerator Arena_RuntimeClusters_GroupMultiZoneCornerCovers()
+	{
+		List<CoverSlot> slots = LoadSlots();
+		var zonesByCluster = new Dictionary<int, HashSet<int>>();
+		bool cornerClusterFound = false;
+		for (int i = 0; i < slots.Count; i++)
+		{
+			CoverSlot slot = slots[i];
+			if (slot.ClusterId <= 0)
+				continue;
+			if (!zonesByCluster.TryGetValue(slot.ClusterId, out HashSet<int> zones))
+			{
+				zones = new HashSet<int>();
+				zonesByCluster[slot.ClusterId] = zones;
+			}
+			zones.Add(slot.ZoneId);
+			if (slot.ZoneType == ProtectionZoneType.Corner)
+				cornerClusterFound = true;
+		}
+
+		Assert.That(cornerClusterFound, Is.True, "arena corner slots must belong to a runtime cover cluster");
+		int multiZoneClusters = 0;
+		bool multiZoneCornerCluster = false;
+		foreach (KeyValuePair<int, HashSet<int>> pair in zonesByCluster)
+		{
+			if (pair.Value.Count < 2)
+				continue;
+			multiZoneClusters++;
+		}
+
+		for (int i = 0; i < slots.Count; i++)
+		{
+			CoverSlot slot = slots[i];
+			if (slot.ZoneType != ProtectionZoneType.Corner || slot.ClusterId <= 0)
+				continue;
+			if (zonesByCluster.TryGetValue(slot.ClusterId, out HashSet<int> zones) && zones.Count >= 2)
+			{
+				multiZoneCornerCluster = true;
+				break;
+			}
+		}
+
+		Assert.That(multiZoneClusters, Is.GreaterThan(0), "physical multi-zone covers must share a cluster id");
+		Assert.That(multiZoneCornerCluster, Is.True, "a corner piece with several zones must be one cover cluster");
+		yield return null;
+	}
+
+	[UnityTest]
 	public IEnumerator ArenaSlots_CoverAllPeekKinds_AndAreOnNavMesh()
 	{
 		List<CoverSlot> slots = LoadSlots();
@@ -263,7 +311,7 @@ public sealed class CoverDemoPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator Hover_FarUnit_StaysOnOldFormationPoint_NoCoverSlot()
+	public IEnumerator Hover_FarUnit_StillFindsCover_WhenRelativeBudgetFits()
 	{
 		m_Controller.SpawnPlayers10();
 		yield return null;
@@ -280,9 +328,11 @@ public sealed class CoverDemoPlayModeTests
 		yield return null;
 
 		bool shown = m_Demo.EvaluateHover(target.Peek.Position);
-		Assert.That(shown, Is.False, "no cover slot is assigned to a unit farther than 2x radius");
-		Assert.That(m_Demo.LastResultCount, Is.EqualTo(0), "no assignment result when no cover slot is assigned");
-		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(0));
+		Assert.That(shown, Is.True, "unit travel distance is not capped by 2 x click radius");
+		Assert.That(m_Demo.LastResultCount, Is.EqualTo(1));
+		CoverAssignmentResult result = m_Demo.Results[0];
+		Assert.That(result.HasSlot, Is.True);
+		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(1));
 		yield return null;
 	}
 
@@ -598,11 +648,28 @@ public sealed class CoverDemoPlayModeTests
 		m_Input.Press(m_Mouse.rightButton);
 		yield return null;
 		m_Input.Release(m_Mouse.rightButton);
-		yield return new WaitForSecondsRealtime(1.2f);
+		bool allOccupied = false;
+		var slotIds = new HashSet<int>();
+		for (int wait = 0; wait < 100 && !allOccupied; wait++)
+		{
+			yield return new WaitForSecondsRealtime(0.05f);
+			allOccupied = m_World.CoverAssignments.CommitmentCount == 2;
+			for (int i = 0; i < selection.Count && allOccupied; i++)
+			{
+				int unitId = selection[i].GetEntityId().GetHashCode();
+				if (!m_World.CoverAssignments.TryGetAssignment(unitId, out UnitCoverAssignment assignment))
+				{
+					allOccupied = false;
+					break;
+				}
+				if (m_World.CoverSlotRegistry.GetState(assignment.SlotId, Time.time) != CoverSlotState.Occupied)
+					allOccupied = false;
+			}
+		}
 
 		Assert.That(m_World.CoverAssignments.CommitmentCount, Is.EqualTo(2),
 			"two selected units near a cover reserve two slots with dynamic click radius 2 m");
-		var slotIds = new HashSet<int>();
+		slotIds.Clear();
 		for (int i = 0; i < selection.Count; i++)
 		{
 			int unitId = selection[i].GetEntityId().GetHashCode();
@@ -610,8 +677,14 @@ public sealed class CoverDemoPlayModeTests
 				"selected unit must get a cover assignment");
 			Assert.That(slotIds.Add(assignment.SlotId), Is.True, "units must occupy distinct slots");
 			CoverSlotState state = m_World.CoverSlotRegistry.GetState(assignment.SlotId, Time.time);
-			Assert.That(state == CoverSlotState.Reserved || state == CoverSlotState.Occupied, Is.True,
-				"committed slot must be reserved or occupied: " + state);
+			Assert.That(state, Is.EqualTo(CoverSlotState.Occupied), "arrived unit must occupy its committed slot");
+			CoverSlot assignedSlot;
+			Assert.That(m_World.CoverSlots.TryGetSlot(assignment.SlotId, out assignedSlot), Is.True);
+			Assert.That(selection[i].TryGetCurrentStance(out LocomotionStance stance), Is.True);
+			LocomotionStance expected = assignedSlot.Peek.Stance == CoverStance.Crouch
+				? LocomotionStance.Crouch
+				: LocomotionStance.Standing;
+			Assert.That(stance, Is.EqualTo(expected), "arrival stance must match the slot Peek stance");
 		}
 	}
 
@@ -674,16 +747,21 @@ public sealed class CoverDemoPlayModeTests
 		PlaceUnitNear(players[0], target.Peek.Position + outward * 1.0f + lateral * 0.2f);
 		PlaceUnitNear(players[1], target.Peek.Position + outward * 1.2f - lateral * 0.2f);
 		Vector3 anchorScreen = cam.WorldToScreenPoint(anchor);
-		Vector3 dragScreen = cam.WorldToScreenPoint(dragPoint);
 		m_Input.Set(m_Mouse.position, anchorScreen);
 		yield return null;
 		m_Input.Press(m_Mouse.rightButton);
 		yield return null;
-		m_Input.Set(m_Mouse.position, dragScreen);
-		yield return null;
-		yield return null;
+		for (int step = 1; step <= 3; step++)
+		{
+			float t = step / 3f;
+			Vector3 stepWorld = Vector3.Lerp(anchor, dragPoint, t);
+			m_Input.Set(m_Mouse.position, cam.WorldToScreenPoint(stepWorld));
+			yield return null;
+			yield return null;
+		}
+
 		Assert.That(m_World.CoverSlotRegistry.CountState(CoverSlotState.Preview, Time.time), Is.GreaterThan(0),
-			"drag radius grows with cursor distance and previews cover slots");
+			"drag radius grows smoothly with cursor distance and previews cover slots");
 		m_Input.Release(m_Mouse.rightButton);
 		yield return new WaitForSecondsRealtime(1.2f);
 
@@ -727,6 +805,72 @@ public sealed class CoverDemoPlayModeTests
 		Assert.That(m_World.CoverAssignments.CommitmentCount, Is.EqualTo(0), "manual Z/C stance releases cover slots");
 		Assert.That(m_World.CoverSlotRegistry.CountState(CoverSlotState.Reserved, Time.time), Is.EqualTo(0));
 		Assert.That(m_World.CoverSlotRegistry.CountState(CoverSlotState.Occupied, Time.time), Is.EqualTo(0));
+	}
+
+	[UnityTest]
+	public IEnumerator RightMouseClick_SmallGroupsFarFromCover_FindSlotsAndGhosts()
+	{
+		m_Controller.SpawnPlayers10();
+		yield return null;
+		yield return null;
+		List<RtsUnitMember> players = GetArenaPlayers();
+		Assert.That(players.Count, Is.GreaterThanOrEqualTo(3));
+		Camera cam = Camera.main;
+		Assert.That(cam, Is.Not.Null, "main camera required");
+		Assert.That(
+			TryFindVisibleDragSetup(cam, out CoverSlot target, out _, out _),
+			Is.True,
+			"need a visible interior cover for the small-group click test");
+		Vector3 outward = -target.Facing;
+		outward.y = 0f;
+		outward.Normalize();
+		Vector3 lateral = Vector3.Cross(Vector3.up, outward);
+		Vector3 clickPoint = target.Peek.Position + outward * 1.0f;
+		clickPoint.y = 0f;
+		Vector3 clickScreen = cam.WorldToScreenPoint(clickPoint);
+		Assert.That(IsComfortablyOnScreen(clickScreen), Is.True,
+			"small-group click point must be inside the viewport: " + clickScreen);
+
+		int[] counts = { 1, 2, 3 };
+		for (int c = 0; c < counts.Length; c++)
+		{
+			int count = counts[c];
+			var selection = new List<RtsUnitMember>(count);
+			for (int i = 0; i < count; i++)
+				selection.Add(players[i]);
+			m_Selection.SetSelection(selection);
+			yield return null;
+			for (int i = 0; i < count; i++)
+			{
+				Vector3 far = clickPoint + outward * 8.0f + lateral * ((i - (count - 1) * 0.5f) * 0.6f);
+				PlaceUnitNear(selection[i], far);
+			}
+			m_Input.Set(m_Mouse.position, clickScreen);
+			yield return null;
+			m_Input.Press(m_Mouse.rightButton);
+			yield return null;
+			Assert.That(m_Selection.HasCoverPreviewPlan, Is.True, "cover preview plan must start for N=" + count);
+			Assert.That(m_Selection.CoverPreviewGhostCount, Is.EqualTo(count),
+				"every selected unit must have a ghost, even before slots are found: N=" + count);
+			Assert.That(m_World.CoverSlotRegistry.CountState(CoverSlotState.Preview, Time.time), Is.GreaterThan(0),
+				"units far from the cover still find slots when the relative path budget fits: N=" + count);
+			m_Input.Release(m_Mouse.rightButton);
+			bool committed = false;
+			for (int wait = 0; wait < 40 && !committed; wait++)
+			{
+				yield return new WaitForSecondsRealtime(0.05f);
+				committed = m_World.CoverAssignments.CommitmentCount == count;
+			}
+			Assert.That(m_World.CoverAssignments.CommitmentCount, Is.EqualTo(count),
+				"small group far from cover must reserve one slot per unit: N=" + count);
+
+			m_World.CoverAssignments.ReleaseAll();
+			for (int i = 0; i < count; i++)
+				selection[i].HardStop();
+			m_Selection.SetSelection(new List<RtsUnitMember>(0));
+			yield return null;
+			yield return null;
+		}
 	}
 
 	private List<CoverSlot> LoadSlots()

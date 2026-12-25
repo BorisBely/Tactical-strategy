@@ -26,9 +26,14 @@ public sealed class CoverSlotService
 	private readonly List<int> m_GridZoneIndices = new List<int>(32);
 	private readonly HashSet<int> m_GridSeen = new HashSet<int>();
 	private readonly List<ProtectionZone> m_CandidateZones = new List<ProtectionZone>(32);
+	private readonly List<CoverSlot> m_ApproachSlotsScratch = new List<CoverSlot>(4);
+	private readonly List<int> m_ClusterKeys = new List<int>(16);
+	private readonly List<Vector3> m_ClusterCenters = new List<Vector3>(16);
+	private readonly List<int> m_ClusterCounts = new List<int>(16);
+	private readonly List<Vector3> m_ClusterApproaches = new List<Vector3>(16);
+	private readonly List<Vector3> m_ClusterBestNormals = new List<Vector3>(16);
+	private readonly List<float> m_ClusterBestDots = new List<float>(16);
 	private readonly List<CoverSlot> m_QueryScratch = new List<CoverSlot>(16);
-	private readonly List<CoverSlot> m_SideSlotsScratch = new List<CoverSlot>(16);
-	private readonly List<Vector3> m_SideNormalsScratch = new List<Vector3>(4);
 	private bool m_IndexBuilt;
 	private int m_TotalSlotCount;
 	private int m_QueryCount;
@@ -90,6 +95,86 @@ public sealed class CoverSlotService
 				m_ZoneList.Add(zone);
 				RegisterZoneInGrid(zoneIndex, zone);
 			}
+		}
+
+		AssignRuntimeClusterIds();
+	}
+
+	private void AssignRuntimeClusterIds()
+	{
+		bool anyMissing = false;
+		for (int i = 0; i < m_ZoneList.Count; i++)
+		{
+			if (m_ZoneList[i].ClusterId == 0)
+			{
+				anyMissing = true;
+				break;
+			}
+		}
+
+		if (!anyMissing)
+			return;
+		ArenaCoverPiece[] pieces = Object.FindObjectsByType<ArenaCoverPiece>(FindObjectsInactive.Exclude);
+		if (pieces == null || pieces.Length == 0)
+			return;
+		System.Array.Sort(pieces, (a, b) => string.CompareOrdinal(a != null ? a.name : string.Empty, b != null ? b.name : string.Empty));
+		var bounds = new Bounds[pieces.Length];
+		var valid = new bool[pieces.Length];
+		for (int p = 0; p < pieces.Length; p++)
+		{
+			ArenaCoverPiece piece = pieces[p];
+			if (piece == null)
+				continue;
+			Collider[] colliders = piece.GetComponentsInChildren<Collider>(true);
+			bool hasBounds = false;
+			Bounds combined = default;
+			for (int c = 0; c < colliders.Length; c++)
+			{
+				if (colliders[c] == null)
+					continue;
+				if (!hasBounds)
+				{
+					combined = colliders[c].bounds;
+					hasBounds = true;
+				}
+				else
+				{
+					combined.Encapsulate(colliders[c].bounds);
+				}
+			}
+
+			if (!hasBounds)
+				combined = new Bounds(piece.transform.position, new Vector3(1f, 1f, 1f));
+			bounds[p] = combined;
+			valid[p] = true;
+		}
+
+		for (int z = 0; z < m_ZoneList.Count; z++)
+		{
+			ProtectionZone zone = m_ZoneList[z];
+			if (zone.ClusterId != 0)
+				continue;
+			Vector3 sample = zone.GeometryType == ProtectionZoneType.Corner && zone.CornerVertex.sqrMagnitude > 0.0001f
+				? zone.CornerVertex
+				: zone.Center;
+			int best = -1;
+			float bestDistanceSqr = float.MaxValue;
+			for (int p = 0; p < pieces.Length; p++)
+			{
+				if (!valid[p])
+					continue;
+				Bounds b = bounds[p];
+				float dx = sample.x < b.min.x ? b.min.x - sample.x : sample.x > b.max.x ? sample.x - b.max.x : 0f;
+				float dz = sample.z < b.min.z ? b.min.z - sample.z : sample.z > b.max.z ? sample.z - b.max.z : 0f;
+				float distanceSqr = dx * dx + dz * dz;
+				if (distanceSqr >= bestDistanceSqr - 0.0001f)
+					continue;
+				bestDistanceSqr = distanceSqr;
+				best = p;
+			}
+
+			if (best >= 0 && bestDistanceSqr <= 4f)
+				zone.ClusterId = best + 1;
 		}
 	}
 
@@ -186,10 +271,10 @@ public sealed class CoverSlotService
 	}
 
 	/// <summary>
-	/// Collects valid side slots of every cover in the radius around the click point.
-	/// Each cover contributes exactly one active side chosen by approach direction from the click
-	/// (or dragged cursor); if that side is physically invalid/has no slots, the next side of the
-	/// same cover is tried. Result order is deterministic: ZoneId ascending, SlotId ascending.
+	/// Collects valid slots of every cover cluster in the radius around the click point.
+	/// A cluster is one physical cover (e.g. an L-corner consists of several zones but one cluster)
+	/// and contributes exactly one active approach side; opposite/adjacent sides of the same cluster
+	/// are excluded. Result order is deterministic: ZoneId ascending, SlotId ascending.
 	/// </summary>
 	public int CollectCoverSideSlots(
 		Vector3 _clickPoint,
@@ -219,17 +304,163 @@ public sealed class CoverSlotService
 			InsertCandidateZoneByZoneId(zone);
 		}
 
+		m_ClusterKeys.Clear();
+		m_ClusterCenters.Clear();
+		m_ClusterCounts.Clear();
+		m_ClusterApproaches.Clear();
+		m_ClusterBestNormals.Clear();
+		m_ClusterBestDots.Clear();
 		for (int z = 0; z < m_CandidateZones.Count; z++)
 		{
 			ProtectionZone zone = m_CandidateZones[z];
-			List<CoverSlot> slots = EnsureZoneSlots(zone);
-			if (slots.Count == 0)
+			int key = CoverClusterKey(zone);
+			int cluster = FindOrAddCluster(key);
+			m_ClusterCenters[cluster] = m_ClusterCenters[cluster] + zone.Center;
+			m_ClusterCounts[cluster] = m_ClusterCounts[cluster] + 1;
+		}
+
+		for (int c = 0; c < m_ClusterKeys.Count; c++)
+		{
+			Vector3 center = m_ClusterCenters[c] / Mathf.Max(1, m_ClusterCounts[c]);
+			Vector3 approach = Flatten(_approachPoint - center);
+			if (approach.sqrMagnitude < 0.04f)
+				approach = Flatten(_clickPoint - center);
+			if (approach.sqrMagnitude < 0.0001f)
+				approach = Vector3.forward;
+			else
+				approach.Normalize();
+			m_ClusterApproaches.Add(approach);
+			m_ClusterBestNormals.Add(Vector3.zero);
+			m_ClusterBestDots.Add(-2f);
+		}
+
+		for (int z = 0; z < m_CandidateZones.Count; z++)
+		{
+			ProtectionZone zone = m_CandidateZones[z];
+			int cluster = FindClusterIndex(CoverClusterKey(zone));
+			if (cluster < 0)
 				continue;
-			if (!TryCollectActiveSideSlots(zone, slots, _clickPoint, _approachPoint, _results))
+			Vector3 approach = m_ClusterApproaches[cluster];
+			if (!IsZoneApproachable(zone, approach))
 				continue;
+			List<CoverSlot> slots = GetZoneSlotsForApproach(zone, approach);
+			for (int s = 0; s < slots.Count; s++)
+			{
+				Vector3 normal = GetSlotSideNormal(slots[s]);
+				if (normal.sqrMagnitude < 0.0001f)
+					continue;
+				float dot = Vector3.Dot(normal, approach);
+				if (dot > m_ClusterBestDots[cluster] + 0.0001f)
+				{
+					m_ClusterBestDots[cluster] = dot;
+					m_ClusterBestNormals[cluster] = normal;
+				}
+			}
+		}
+
+		for (int z = 0; z < m_CandidateZones.Count; z++)
+		{
+			ProtectionZone zone = m_CandidateZones[z];
+			int cluster = FindClusterIndex(CoverClusterKey(zone));
+			if (cluster < 0)
+				continue;
+			Vector3 approach = m_ClusterApproaches[cluster];
+			if (!IsZoneApproachable(zone, approach))
+				continue;
+			Vector3 bestNormal = m_ClusterBestNormals[cluster];
+			if (bestNormal.sqrMagnitude < 0.0001f)
+				continue;
+			List<CoverSlot> slots = GetZoneSlotsForApproach(zone, approach);
+			for (int s = 0; s < slots.Count; s++)
+			{
+				Vector3 normal = GetSlotSideNormal(slots[s]);
+				if (normal.sqrMagnitude < 0.0001f)
+					continue;
+				if (Vector3.Dot(normal, bestNormal) < 0.85f)
+					continue;
+				_results.Add(slots[s]);
+			}
+		}
+
+		for (int i = 1; i < _results.Count; i++)
+		{
+			CoverSlot current = _results[i];
+			int currentKey = current.ClusterId > 0 ? current.ClusterId : 1000000 + current.ZoneId;
+			int j = i - 1;
+			while (j >= 0)
+			{
+				CoverSlot other = _results[j];
+				int otherKey = other.ClusterId > 0 ? other.ClusterId : 1000000 + other.ZoneId;
+				bool swap = otherKey > currentKey ||
+				            (otherKey == currentKey &&
+				             (other.ZoneId > current.ZoneId ||
+				              (other.ZoneId == current.ZoneId && other.SlotId > current.SlotId)));
+				if (!swap)
+					break;
+				_results[j + 1] = _results[j];
+				j--;
+			}
+
+			_results[j + 1] = current;
 		}
 
 		return _results.Count;
+	}
+
+	private List<CoverSlot> GetZoneSlotsForApproach(ProtectionZone _zone, Vector3 _approach)
+	{
+		if (_zone.GeometryType != ProtectionZoneType.Corner)
+			return EnsureZoneSlots(_zone);
+		m_ApproachSlotsScratch.Clear();
+		m_Resolver.ResolveCornerForApproach(_zone, _approach, m_ApproachSlotsScratch);
+		return m_ApproachSlotsScratch;
+	}
+
+	private static int CoverClusterKey(ProtectionZone _zone)
+	{
+		return _zone.ClusterId > 0 ? _zone.ClusterId : 1000000 + _zone.ZoneId;
+	}
+
+	private int FindClusterIndex(int _key)
+	{
+		for (int i = 0; i < m_ClusterKeys.Count; i++)
+		{
+			if (m_ClusterKeys[i] == _key)
+				return i;
+		}
+
+		return -1;
+	}
+
+	private int FindOrAddCluster(int _key)
+	{
+		int index = FindClusterIndex(_key);
+		if (index >= 0)
+			return index;
+		index = m_ClusterKeys.Count;
+		m_ClusterKeys.Add(_key);
+		m_ClusterCenters.Add(Vector3.zero);
+		m_ClusterCounts.Add(0);
+		return index;
+	}
+
+	private static bool IsZoneApproachable(ProtectionZone _zone, Vector3 _approach)
+	{
+		if (_zone.GeometryType != ProtectionZoneType.Wall && _zone.GeometryType != ProtectionZoneType.Edge)
+			return true;
+		if (!TryPlanar(_zone.SurfaceNormal, out Vector3 normal))
+			return false;
+		return Vector3.Dot(normal, _approach) >= -0.15f;
+	}
+
+	private static Vector3 GetSlotSideNormal(CoverSlot _slot)
+	{
+		Vector3 normal = _slot.ZoneType == ProtectionZoneType.Corner ? _slot.Facing : -_slot.Facing;
+		normal.y = 0f;
+		if (normal.sqrMagnitude < 0.0001f)
+			return Vector3.zero;
+		normal.Normalize();
+		return normal;
 	}
 
 	public bool TrySelectTargetZone(Vector3 _point, float _radius, out CoverSlotTarget _target)
@@ -643,109 +874,6 @@ public sealed class CoverSlotService
 		}
 
 		m_CandidateZones[i] = _zone;
-	}
-
-	private bool TryCollectActiveSideSlots(
-		ProtectionZone _zone,
-		List<CoverSlot> _slots,
-		Vector3 _clickPoint,
-		Vector3 _approachPoint,
-		List<CoverSlot> _results)
-	{
-		Vector3 approach = Flatten(_approachPoint - _zone.Center);
-		if (approach.sqrMagnitude < 0.04f)
-			approach = Flatten(_clickPoint - _zone.Center);
-		if (approach.sqrMagnitude < 0.0001f)
-			approach = Vector3.forward;
-		else
-			approach.Normalize();
-
-		if (_zone.GeometryType == ProtectionZoneType.Corner)
-		{
-			for (int i = 0; i < _slots.Count; i++)
-				_results.Add(_slots[i]);
-			return _slots.Count > 0;
-		}
-
-		m_SideNormalsScratch.Clear();
-		switch (_zone.GeometryType)
-		{
-			case ProtectionZoneType.Obstacle:
-			{
-				Vector3 axis;
-				if (!TryPlanar(_zone.Axis, out axis))
-					axis = Vector3.right;
-				Vector3 side = Vector3.Cross(Vector3.up, axis);
-				side.y = 0f;
-				side = side.sqrMagnitude < 0.0001f ? Vector3.right : side.normalized;
-				m_SideNormalsScratch.Add(axis);
-				m_SideNormalsScratch.Add(side);
-				m_SideNormalsScratch.Add(-axis);
-				m_SideNormalsScratch.Add(-side);
-				break;
-			}
-			case ProtectionZoneType.Opening:
-			case ProtectionZoneType.Window:
-			{
-				Vector3 normal;
-				if (!TryPlanar(_zone.SurfaceNormal, out normal))
-					return false;
-				m_SideNormalsScratch.Add(normal);
-				m_SideNormalsScratch.Add(-normal);
-				break;
-			}
-			default:
-			{
-				Vector3 normal;
-				if (!TryPlanar(_zone.SurfaceNormal, out normal) && !TryPlanar(-_slots[0].Facing, out normal))
-					return false;
-				m_SideNormalsScratch.Add(normal);
-				break;
-			}
-		}
-
-		for (int i = 1; i < m_SideNormalsScratch.Count; i++)
-		{
-			Vector3 current = m_SideNormalsScratch[i];
-			float currentDot = Vector3.Dot(current, approach);
-			int j = i - 1;
-			while (j >= 0 && Vector3.Dot(m_SideNormalsScratch[j], approach) < currentDot - 0.0001f)
-			{
-				m_SideNormalsScratch[j + 1] = m_SideNormalsScratch[j];
-				j--;
-			}
-
-			m_SideNormalsScratch[j + 1] = current;
-		}
-
-		bool singleFace = _zone.GeometryType != ProtectionZoneType.Obstacle &&
-		                  _zone.GeometryType != ProtectionZoneType.Opening &&
-		                  _zone.GeometryType != ProtectionZoneType.Window;
-		for (int n = 0; n < m_SideNormalsScratch.Count; n++)
-		{
-			Vector3 normal = m_SideNormalsScratch[n];
-			if (singleFace && Vector3.Dot(approach, normal) < -0.15f)
-				return false;
-			m_SideSlotsScratch.Clear();
-			for (int s = 0; s < _slots.Count; s++)
-			{
-				CoverSlot slot = _slots[s];
-				Vector3 outward = Flatten(-slot.Facing);
-				if (outward.sqrMagnitude < 0.0001f)
-					continue;
-				outward.Normalize();
-				if (Vector3.Dot(outward, normal) >= 0.7f)
-					m_SideSlotsScratch.Add(slot);
-			}
-
-			if (m_SideSlotsScratch.Count == 0)
-				continue;
-			for (int s = 0; s < m_SideSlotsScratch.Count; s++)
-				_results.Add(m_SideSlotsScratch[s]);
-			return true;
-		}
-
-		return false;
 	}
 
 	private List<CoverSlot> EnsureZoneSlots(ProtectionZone _zone)

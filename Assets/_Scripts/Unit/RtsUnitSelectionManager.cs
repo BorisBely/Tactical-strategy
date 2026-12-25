@@ -187,13 +187,23 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	private readonly List<Vector3> m_CoverBaseDestinations = new List<Vector3>(16);
 	private readonly List<Vector3> m_CoverDestinations = new List<Vector3>(16);
 	private readonly List<float> m_CoverFacingAngles = new List<float>(16);
+	private readonly List<UnitCoverGhostVisual> m_CoverGhostVisuals = new List<UnitCoverGhostVisual>(16);
+	private readonly RaycastHit[] m_CoverCommandHits = new RaycastHit[16];
 	private CoverAssignmentService m_CoverPlanAssignments;
+	private int m_CoverPreviewSessionToken;
 	private bool m_CoverPlanActive;
 	private bool m_CoverPlanHasAssignment;
 	private bool m_CoverGestureActive;
+	private bool m_CoverDragCapable;
+	private bool m_CoverGestureLocked;
 	private float m_CoverSearchRadius;
+	private float m_CoverClickRadius;
 	private Vector3 m_CoverClickPoint;
+	private Vector3 m_CoverDragAnchor;
+	private Vector3 m_CoverFormationCenter;
+	private Vector3 m_CoverDragLastCursorPoint;
 	private Vector3 m_CoverApproachPoint;
+	private const int c_CoverCommandRayMask = (1 << 0) | (1 << 9) | (1 << 11);
 	private GameObject m_MovePreviewFacingArrow;
 	private bool m_IsHoveringPathSegment;
 	private float m_PathHoverStartTime;
@@ -324,7 +334,25 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	#region Public Properties
 	public static RtsUnitSelectionManager Instance => s_Instance;
 	public int SelectedUnitCount => m_SelectedUnits != null ? m_SelectedUnits.Count : 0;
-	public bool IsMovePreviewing => m_IsPreviewingMove || m_PreviewPending;
+	public bool IsMovePreviewing =>
+		m_IsPreviewingMove || m_PreviewPending || m_IsAwaitingDoubleClick || m_CoverPlanActive;
+	public int CoverPreviewGhostCount => m_CoverGhostVisuals.Count;
+	public bool HasCoverPreviewPlan => m_CoverPlanActive;
+	public float CoverPreviewSearchRadius => m_CoverSearchRadius;
+	public Vector3 CoverPreviewClickPoint => m_CoverClickPoint;
+	public int CoverPreviewAssignedCount
+	{
+		get
+		{
+			int count = 0;
+			for (int i = 0; i < m_CoverResults.Count; i++)
+			{
+				if (m_CoverResults[i].HasSlot)
+					count++;
+			}
+			return count;
+		}
+	}
 	public bool HasSelectedUnits => SelectedUnitCount > 0;
 	public bool HasAnySelection => HasSelectedUnits || HasSelectedVehicle;
 	public bool ShouldPinActiveExchangeInventory =>
@@ -5278,11 +5306,26 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 				Vector2 mousePos = Mouse.current.position.ReadValue();
 				float facingDragThreshold = GetMoveFacingDragThresholdPixels();
 				bool movedPastThreshold = (mousePos - m_RmbDownMousePos).magnitude >= facingDragThreshold;
-				bool coverDragPotential = m_CoverPlanActive &&
-				                          (m_CoverGestureActive ||
-				                           (movedPastThreshold &&
-				                            TryResolveGroundClickPoint(mousePos, out Vector3 dragPoint) &&
-				                            HasCoverCandidateInDragRadius(dragPoint)));
+				bool coverDragPotential = false;
+				if (m_CoverDragCapable && !IsCoverGestureSuppressedByQueueModifiers())
+				{
+					if (m_CoverGestureLocked)
+					{
+						coverDragPotential = true;
+					}
+					else if (movedPastThreshold &&
+					         TryResolveGroundClickPoint(mousePos, out Vector3 dragPoint))
+					{
+						Vector3 dragDelta = dragPoint - m_CoverDragAnchor;
+						dragDelta.y = 0f;
+						float radius = Mathf.Max(m_CoverClickRadius, dragDelta.magnitude);
+						coverDragPotential = HasCoverCandidateInDragRadius(dragPoint, radius);
+					}
+				}
+
+				if (coverDragPotential && m_IsQuickRotateFacing)
+					ExitMoveFacingMode();
+
 				if (!m_IsQuickRotateFacing && movedPastThreshold && !coverDragPotential)
 					EnterQuickRotateMode();
 
@@ -5682,6 +5725,47 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		return false;
 	}
 
+	private bool TryResolveCoverSearchCenter(Vector2 _screenPoint, Vector3 _groundPoint, out Vector3 _center)
+	{
+		_center = _groundPoint;
+		if (m_SelectionCamera == null)
+			return false;
+		Ray ray = m_SelectionCamera.ScreenPointToRay(_screenPoint);
+		float groundDistance = Vector3.Distance(m_SelectionCamera.transform.position, _groundPoint);
+		int count = Physics.RaycastNonAlloc(
+			ray,
+			m_CoverCommandHits,
+			500f,
+			c_CoverCommandRayMask,
+			QueryTriggerInteraction.Ignore);
+		float bestDistance = float.MaxValue;
+		RaycastHit bestHit = default;
+		bool found = false;
+		int limit = Mathf.Min(count, m_CoverCommandHits.Length);
+		for (int i = 0; i < limit; i++)
+		{
+			RaycastHit hit = m_CoverCommandHits[i];
+			Collider collider = hit.collider;
+			if (collider == null || collider.isTrigger)
+				continue;
+			if (TacticalTransparency.IsMarked(collider))
+				continue;
+			if (PhysicsCoverGeometrySource.IsCharacterOrVehicle(collider))
+				continue;
+			if (hit.distance >= bestDistance)
+				continue;
+			bestDistance = hit.distance;
+			bestHit = hit;
+			found = true;
+		}
+
+		if (!found || bestDistance > groundDistance + 0.05f)
+			return false;
+		_center = bestHit.point;
+		_center.y = 0f;
+		return true;
+	}
+
 	private bool IsSprintModifierHeld()
 	{
 		return Keyboard.current != null && Keyboard.current[m_SprintModifierKey].isPressed;
@@ -5829,6 +5913,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		}
 
 		List<RtsUnitMember> validUnits = GetValidSelectedUnits();
+		for (int i = 0; i < validUnits.Count; i++)
+			validUnits[i]?.ClearQueuedArrivalStance();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 		TraceInput(
 			"COMMIT_PREVIEW",
@@ -5865,15 +5951,18 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			return;
 		}
 
-		if (m_CoverPlanActive && validUnits.Count > 0)
+		bool shiftEnqueue = m_PreviewShiftEnqueueLatched;
+		bool planEnqueue = m_PreviewPlanLatched || IsAltHeld();
+		bool useCoverPlan = m_CoverPlanActive && !shiftEnqueue && !planEnqueue && !m_IsInPlaceFacingPreview;
+		if (useCoverPlan && validUnits.Count > 0)
 			RefreshCoverPlan(validUnits, m_CoverClickPoint, m_CoverApproachPoint, m_CoverSearchRadius);
-		if (m_CoverPlanActive && m_CoverPlanAssignments != null && m_CoverWorld != null)
+		if (useCoverPlan && m_CoverPlanAssignments != null && m_CoverWorld != null)
 			m_CoverPlanAssignments.CommitPreview(m_CoverResults, m_CoverWorld.GeometryVersion, Time.time);
-		else if (!m_CoverPlanActive && !m_IsInPlaceFacingPreview)
+		else if (!useCoverPlan && !m_IsInPlaceFacingPreview)
 			ReleaseCoverAssignmentsForUnits(validUnits);
 
 		List<Vector3> resolvedDestinations = null;
-		if (m_CoverPlanActive && m_CoverDestinations.Count == validUnits.Count)
+		if (useCoverPlan && m_CoverDestinations.Count == validUnits.Count)
 			resolvedDestinations = new List<Vector3>(m_CoverDestinations);
 		else if (isGroup && m_GroupMovePreview.IsBuilt && m_GroupMovePreview.UnitCount == validUnits.Count)
 			resolvedDestinations = new List<Vector3>(m_GroupMovePreview.SlotWorldDestinations);
@@ -5890,7 +5979,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 				: RtsUnitMember.FacingArrowMode.TurnOverDistance)
 			: null;
 		List<float> facingAngles = useMoveFacing ? m_PreviewFacingAngles : null;
-		if (!useMoveFacing && m_CoverPlanActive && m_CoverPlanHasAssignment &&
+		if (!useMoveFacing && useCoverPlan && m_CoverPlanHasAssignment &&
 		    m_CoverFacingAngles.Count == validUnits.Count)
 		{
 			facingAngles = new List<float>(m_CoverFacingAngles);
@@ -5905,8 +5994,6 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		UnitClickToMove.MoveTier moveTier = m_PreviewMoveTier;
 		bool startedOnSelectedUnit = m_RmbStartedOnSelectedUnit;
 
-		bool shiftEnqueue = m_PreviewShiftEnqueueLatched;
-		bool planEnqueue = m_PreviewPlanLatched || IsAltHeld();
 		if (shiftEnqueue && hasGroupFormationFacing && IsPreviewCtrlFormationFacingActive())
 			isGroupCtrlFormationSector = true;
 
@@ -5962,7 +6049,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			resolvedDestinations,
 			groupOrder);
 
-		if (m_CoverPlanActive && m_CoverPlanHasAssignment)
+		if (useCoverPlan && m_CoverPlanHasAssignment)
 		{
 			for (int i = 0; i < validUnits.Count && i < m_CoverResults.Count; i++)
 			{
@@ -6081,13 +6168,18 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			m_PreviewOffsets = built.Offsets;
 		}
 
-		if (!_rmbStartedOnSelectedUnit)
+		if (!_rmbStartedOnSelectedUnit && !IsCoverGestureSuppressedByQueueModifiers())
 		{
-			RefreshCoverPlan(
-				validUnits,
-				_centerPoint,
-				_centerPoint,
-				CoverSystemSettings.ClickSearchRadius(validUnits.Count));
+			Vector3 searchCenter = _centerPoint;
+			if (TryResolveCoverSearchCenter(_mouseDownScreen, _centerPoint, out Vector3 coverCenter))
+				searchCenter = coverCenter;
+			m_CoverClickRadius = CoverSystemSettings.ClickSearchRadius(validUnits.Count);
+			m_CoverDragAnchor = _centerPoint;
+			m_CoverFormationCenter = _centerPoint;
+			m_CoverDragCapable = true;
+			RefreshCoverPlan(validUnits, searchCenter, searchCenter, m_CoverClickRadius);
+			m_CoverGestureLocked = m_CoverGestureActive;
+			m_CoverDragLastCursorPoint = _centerPoint;
 		}
 
 		BeginMovePreviewForUnits();
@@ -6153,31 +6245,60 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		if (!Physics.Raycast(ray, out RaycastHit hit, 2000f, m_CommandGroundMask, QueryTriggerInteraction.Ignore))
 			return;
 
-		Vector3 anchor = m_CoverPlanActive ? m_CoverClickPoint : m_PreviewCenterPoint;
-		Vector3 delta = hit.point - anchor;
-		delta.y = 0f;
 		float anchorThreshold = Mathf.Max(0.01f, m_GroupPreviewAnchorThreshold);
-		if (delta.sqrMagnitude < anchorThreshold * anchorThreshold * 0.25f)
+		List<RtsUnitMember> validUnits = GetValidSelectedUnits();
+		if (validUnits.Count == 0)
 			return;
 
-		List<RtsUnitMember> validUnits = GetValidSelectedUnits();
-		if (m_CoverPlanActive && validUnits.Count > 0)
+		if (m_CoverDragCapable && !IsCoverGestureSuppressedByQueueModifiers())
 		{
-			float dragRadius = delta.magnitude;
-			float clickRadius = CoverSystemSettings.ClickSearchRadius(validUnits.Count);
-			bool hasDrag = dragRadius > Mathf.Max(0.01f, anchorThreshold);
-			float radius = hasDrag ? dragRadius : clickRadius;
-			Vector3 approach = hasDrag ? hit.point : anchor;
-			RefreshCoverPlan(validUnits, anchor, approach, radius);
-			if (m_CoverPlanActive && m_CoverGestureActive)
+			Vector3 dragDelta = hit.point - m_CoverDragAnchor;
+			dragDelta.y = 0f;
+			float dragLen = dragDelta.magnitude;
+			bool coverGesture = m_CoverGestureLocked;
+			if (!coverGesture && dragLen > anchorThreshold * 0.5f)
 			{
-				m_PreviewCenterPoint = anchor;
+				float probeRadius = Mathf.Max(m_CoverClickRadius, dragLen);
+				coverGesture = HasCoverCandidateInDragRadius(hit.point, probeRadius);
+			}
+
+			if (coverGesture)
+			{
+				if (m_CoverGestureLocked &&
+				    (hit.point - m_CoverDragLastCursorPoint).sqrMagnitude < 0.0001f)
+					return;
+				m_CoverDragLastCursorPoint = hit.point;
+				if (!m_CoverGestureLocked)
+				{
+					m_CoverGestureLocked = true;
+					m_IsQuickRotateFacing = false;
+					m_PreviewCenterPoint = m_CoverFormationCenter;
+					if (validUnits.Count >= 2)
+					{
+						FormationLayoutUtility.FormationBuildResult rebuilt =
+							BuildFormationLayout(validUnits, m_PreviewCenterPoint, null, _forceRebuildBindings: true);
+						m_PreviewOffsets = rebuilt.Offsets;
+					}
+					else
+					{
+						m_GroupMovePreview.Reset();
+						m_PreviewOffsets = new List<Vector3>(1) { Vector3.zero };
+					}
+				}
+
+				float radius = Mathf.Max(m_CoverClickRadius, dragLen);
+				Vector3 approach = dragLen > anchorThreshold * 0.5f ? hit.point : m_CoverDragAnchor;
+				RefreshCoverPlan(validUnits, m_CoverClickPoint, approach, radius);
+				m_PreviewCenterPoint = m_CoverFormationCenter;
 				ApplyPreviewPathLines();
 				return;
 			}
-
-			ClearCoverPlan();
 		}
+
+		Vector3 delta = hit.point - m_PreviewCenterPoint;
+		delta.y = 0f;
+		if (delta.sqrMagnitude < anchorThreshold * anchorThreshold * 0.25f)
+			return;
 
 		m_PreviewCenterPoint = hit.point;
 
@@ -6186,6 +6307,9 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		FormationLayoutUtility.FormationBuildResult built =
 			BuildFormationLayout(validUnits, m_PreviewCenterPoint, null);
 		m_PreviewOffsets = built.Offsets;
+
+		if (m_CoverPlanActive)
+			ApplyFlatOldPointCoverPlan(validUnits);
 
 		if (!isGroupPreview || m_GroupMovePreview.Revision != revisionBefore)
 		{
@@ -6330,11 +6454,12 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		return _slots != null && _assignments != null;
 	}
 
-	private void ClearCoverPlan()
+	private void ReleaseCoverPlanData()
 	{
 		if (m_CoverPlanAssignments != null)
-			m_CoverPlanAssignments.ReleasePreview();
+			m_CoverPlanAssignments.ReleasePreview(m_CoverPreviewSessionToken);
 		m_CoverPlanAssignments = null;
+		m_CoverPreviewSessionToken = 0;
 		m_CoverPlanActive = false;
 		m_CoverPlanHasAssignment = false;
 		m_CoverGestureActive = false;
@@ -6344,6 +6469,24 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		m_CoverBaseDestinations.Clear();
 		m_CoverDestinations.Clear();
 		m_CoverFacingAngles.Clear();
+	}
+
+	private void ResetCoverPlanState()
+	{
+		ReleaseCoverPlanData();
+		m_CoverDragCapable = false;
+		m_CoverGestureLocked = false;
+		m_CoverClickRadius = 0f;
+		m_CoverClickPoint = default;
+		m_CoverDragAnchor = default;
+		m_CoverFormationCenter = default;
+		m_CoverApproachPoint = default;
+		m_CoverDragLastCursorPoint = default;
+	}
+
+	private void ClearCoverPlan()
+	{
+		ResetCoverPlanState();
 		HideCoverPreviewGhosts();
 	}
 
@@ -6351,21 +6494,23 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	{
 		if (m_CoverGhostPool != null)
 			m_CoverGhostPool.HideAll();
+		m_CoverGhostVisuals.Clear();
 	}
 
-	private bool HasCoverCandidateInDragRadius(Vector3 _cursorPoint)
+	private bool HasCoverCandidateInDragRadius(Vector3 _cursorPoint, float _radius)
 	{
+		if (_radius <= 0f)
+			return false;
 		if (!TryGetCoverServices(out _, out CoverSlotService slots, out _))
 			return false;
-		Vector3 delta = _cursorPoint - m_CoverClickPoint;
-		delta.y = 0f;
-		float threshold = Mathf.Max(0.01f, m_GroupPreviewAnchorThreshold);
-		if (delta.sqrMagnitude < threshold * threshold)
-			return false;
-		float radius = delta.magnitude;
 		m_CoverProbeScratch.Clear();
-		slots.CollectCoverSideSlots(m_CoverClickPoint, radius, _cursorPoint, m_CoverProbeScratch);
+		slots.CollectCoverSideSlots(m_CoverClickPoint, _radius, _cursorPoint, m_CoverProbeScratch);
 		return m_CoverProbeScratch.Count > 0;
+	}
+
+	private bool IsCoverGestureSuppressedByQueueModifiers()
+	{
+		return m_PreviewShiftEnqueueLatched || m_PreviewPlanLatched;
 	}
 
 	private void ReleaseCoverAssignmentForUnit(RtsUnitMember _unit)
@@ -6395,7 +6540,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		Vector3 _approachPoint,
 		float _searchRadius)
 	{
-		ClearCoverPlan();
+		ReleaseCoverPlanData();
 		if (_validUnits == null || _validUnits.Count == 0)
 			return false;
 		if (!TryGetCoverServices(out TacticalWorld world, out CoverSlotService slots, out CoverAssignmentService assignments))
@@ -6403,7 +6548,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		if (_searchRadius <= 0f)
 			return false;
 
-		CollectCoverBaseDestinations(_validUnits, _clickPoint);
+		CollectCoverBaseDestinations(_validUnits);
 		m_CoverRequests.Clear();
 		for (int i = 0; i < _validUnits.Count; i++)
 		{
@@ -6411,9 +6556,13 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			if (member == null)
 				continue;
 			CoverAppearanceSignature signature = CoverAppearanceSignature.Compute(member.gameObject);
+			int unitId = ResolveSessionUnitId(member);
+			if (assignments.TryGetAssignment(unitId, out _) &&
+			    !assignments.IsAssignmentValid(unitId, slots.GeometryVersion, signature.Hash))
+				assignments.ReleaseUnit(unitId);
 			m_CoverRequests.Add(new CoverAssignmentRequest
 			{
-				UnitId = ResolveSessionUnitId(member),
+				UnitId = unitId,
 				ProfileSignature = signature.Hash,
 				StartPoint = member.transform.position,
 				EndPoint = i < m_CoverBaseDestinations.Count ? m_CoverBaseDestinations[i] : _clickPoint
@@ -6432,19 +6581,21 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			Time.time,
 			CoverSlotSpec.PreviewTtlSeconds,
 			m_CoverResults);
+		m_CoverPreviewSessionToken = assignments.PreviewSessionToken;
 		m_CoverPlanActive = true;
+		m_CoverPlanHasAssignment = false;
 		m_CoverGestureActive = assignments.CandidateCount > 0;
 		m_CoverSearchRadius = _searchRadius;
 		m_CoverClickPoint = _clickPoint;
 		m_CoverApproachPoint = _approachPoint;
 
-		Vector3 forward = FormationLayoutUtility.ResolveFormationForward(_validUnits, _clickPoint, null);
+		Vector3 forward = FormationLayoutUtility.ResolveFormationForward(_validUnits, m_PreviewCenterPoint, null);
 		float fallbackYaw = FormationLayoutUtility.ResolveFormationForwardYawDegrees(forward);
 		m_CoverDestinations.Clear();
 		m_CoverFacingAngles.Clear();
 		for (int i = 0; i < _validUnits.Count; i++)
 		{
-			Vector3 baseDestination = i < m_CoverBaseDestinations.Count ? m_CoverBaseDestinations[i] : _clickPoint;
+			Vector3 baseDestination = i < m_CoverBaseDestinations.Count ? m_CoverBaseDestinations[i] : m_PreviewCenterPoint;
 			float yaw = m_GroupMovePreview.IsBuilt && i < m_GroupMovePreview.FacingAngles.Count
 				? m_GroupMovePreview.FacingAngles[i]
 				: fallbackYaw;
@@ -6466,7 +6617,37 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		return true;
 	}
 
-	private void CollectCoverBaseDestinations(List<RtsUnitMember> _validUnits, Vector3 _clickPoint)
+	private void ApplyFlatOldPointCoverPlan(List<RtsUnitMember> _validUnits)
+	{
+		if (!m_CoverPlanActive || _validUnits == null)
+			return;
+		if (m_CoverPlanAssignments != null)
+			m_CoverPlanAssignments.ReleasePreview(m_CoverPreviewSessionToken);
+		m_CoverPreviewSessionToken = 0;
+		m_CoverRequests.Clear();
+		m_CoverResults.Clear();
+		m_CoverPlanHasAssignment = false;
+		m_CoverGestureActive = false;
+		m_CoverSearchRadius = 0f;
+		CollectCoverBaseDestinations(_validUnits);
+		Vector3 forward = FormationLayoutUtility.ResolveFormationForward(_validUnits, m_PreviewCenterPoint, null);
+		float fallbackYaw = FormationLayoutUtility.ResolveFormationForwardYawDegrees(forward);
+		m_CoverDestinations.Clear();
+		m_CoverFacingAngles.Clear();
+		for (int i = 0; i < _validUnits.Count; i++)
+		{
+			Vector3 baseDestination = i < m_CoverBaseDestinations.Count ? m_CoverBaseDestinations[i] : m_PreviewCenterPoint;
+			float yaw = m_GroupMovePreview.IsBuilt && i < m_GroupMovePreview.FacingAngles.Count
+				? m_GroupMovePreview.FacingAngles[i]
+				: fallbackYaw;
+			if (m_IsQuickRotateFacing && m_PreviewFacingAngles != null && i < m_PreviewFacingAngles.Count)
+				yaw = m_PreviewFacingAngles[i];
+			m_CoverDestinations.Add(baseDestination);
+			m_CoverFacingAngles.Add(yaw);
+		}
+	}
+
+	private void CollectCoverBaseDestinations(List<RtsUnitMember> _validUnits)
 	{
 		m_CoverBaseDestinations.Clear();
 		for (int i = 0; i < _validUnits.Count; i++)
@@ -6480,7 +6661,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			Vector3 offset = m_PreviewOffsets != null && i < m_PreviewOffsets.Count
 				? m_PreviewOffsets[i]
 				: Vector3.zero;
-			m_CoverBaseDestinations.Add(ResolveFormationDestination(_clickPoint, offset));
+			m_CoverBaseDestinations.Add(ResolveFormationDestination(m_PreviewCenterPoint, offset));
 		}
 	}
 
@@ -6498,14 +6679,34 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			m_CoverGhostPool.SetParent(transform);
 		}
 
-		m_CoverGhostPool.HideAll();
-		for (int i = 0; i < _validUnits.Count && i < m_CoverDestinations.Count; i++)
+		int count = Mathf.Min(_validUnits.Count, m_CoverDestinations.Count);
+		for (int i = 0; i < count; i++)
 		{
 			RtsUnitMember member = _validUnits[i];
+			UnitCoverGhostVisual ghost = i < m_CoverGhostVisuals.Count ? m_CoverGhostVisuals[i] : null;
 			if (member == null)
+			{
+				if (ghost != null)
+					m_CoverGhostPool.Hide(ghost);
+				if (i < m_CoverGhostVisuals.Count)
+					m_CoverGhostVisuals[i] = null;
 				continue;
+			}
+
 			CoverAppearanceSignature signature = CoverAppearanceSignature.Compute(member.gameObject);
-			UnitCoverGhostVisual ghost = m_CoverGhostPool.Acquire(signature.Hash, member.transform);
+			if (ghost != null && (ghost.Root == null || ghost.SignatureHash != signature.Hash))
+			{
+				m_CoverGhostPool.Hide(ghost);
+				ghost = null;
+			}
+			if (ghost == null)
+			{
+				ghost = m_CoverGhostPool.Acquire(signature.Hash, member.transform);
+				if (i < m_CoverGhostVisuals.Count)
+					m_CoverGhostVisuals[i] = ghost;
+				else
+					m_CoverGhostVisuals.Add(ghost);
+			}
 			if (ghost == null)
 				continue;
 			Vector3 position = m_CoverDestinations[i];
@@ -6520,6 +6721,14 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 				: BuildFlatHideState(position, rotation * Vector3.forward);
 			ghost.Show(position, rotation, peekState, hideState, false);
 		}
+
+		for (int i = count; i < m_CoverGhostVisuals.Count; i++)
+		{
+			if (m_CoverGhostVisuals[i] != null)
+				m_CoverGhostPool.Hide(m_CoverGhostVisuals[i]);
+		}
+		if (m_CoverGhostVisuals.Count > count)
+			m_CoverGhostVisuals.RemoveRange(count, m_CoverGhostVisuals.Count - count);
 	}
 
 	private static CoverPeekState BuildFlatPeekState(Vector3 _position, Vector3 _direction)
@@ -7537,7 +7746,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			hasFormationSlotArrivalYaw[i] = allowArrivalFormationFacing &&
 			                                formationFacingAngles != null &&
 			                                i < formationFacingAngles.Count;
-			inPlaceFacing[i] = hasFacing &&
+			bool coverAssigned = m_CoverPlanActive && i < m_CoverResults.Count && m_CoverResults[i].HasSlot;
+			inPlaceFacing[i] = hasFacing && !coverAssigned &&
 			                   (forceInPlace || IsNearMoveDestination(validUnits[i].transform.position, dest));
 
 			if (inPlaceFacing[i])
@@ -7822,11 +8032,13 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 
 	public void NotifyUnitBecameNonControllable(RtsUnitMember _unit)
 	{
-		if (_unit == null || !m_SelectedUnits.Contains(_unit))
+		if (_unit == null)
+			return;
+		ReleaseCoverAssignmentForUnit(_unit);
+		if (!m_SelectedUnits.Contains(_unit))
 			return;
 
 		_unit.SetSelected(false);
-		ReleaseCoverAssignmentForUnit(_unit);
 		m_SelectedUnits.Remove(_unit);
 		RefreshSelectionState();
 	}

@@ -56,6 +56,14 @@ public sealed class UnitCoverGhostPool
 		return created;
 	}
 
+	public void Hide(UnitCoverGhostVisual _visual)
+	{
+		if (_visual == null)
+			return;
+		_visual.Hide();
+		m_Active.Remove(_visual);
+	}
+
 	public void HideAll()
 	{
 		for (int i = 0; i < m_Active.Count; i++)

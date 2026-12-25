@@ -28,6 +28,64 @@ public sealed class CoverSlotResolver
 	#endregion
 
 	#region Public Methods
+	public int ResolveCornerForApproach(
+		ProtectionZone _zone,
+		Vector3 _approachDirection,
+		List<CoverSlot> _destination)
+	{
+		_destination.Clear();
+		if (_zone == null || _zone.GeometryType != ProtectionZoneType.Corner)
+			return 0;
+		if (!ZonePositionCornerMath.TryCreateDomain(_zone, out CornerPositionDomain domain))
+			return 0;
+		if (!TryResolveHidePose(_zone.ProtectionHeight, out bool useLowHide))
+			return 0;
+		if (!ZonePositionCornerMath.TryBuildUnitRadius(in domain, CoverSlotSpec.CapsuleRadius, CoverSlotSpec.ClearanceMeters,
+			    out float radiusMin, out float radiusMax))
+			return 0;
+		float radius = Mathf.Clamp(radiusMin + CoverSlotSpec.CornerAnchorExtra, radiusMin, radiusMax);
+		Vector3 facing = domain.Facing;
+		Vector3 anchor = domain.Point(radius, 0f);
+		if (!m_Validator.TryValidate(anchor, out Vector3 snapped))
+			return 0;
+		float peekAngle = Mathf.Min(CoverSlotSpec.CornerPeekYawDegrees, domain.HalfAngleDegrees);
+		Vector3 approach = _approachDirection;
+		approach.y = 0f;
+		if (approach.sqrMagnitude < 0.0001f)
+			approach = facing;
+		else
+			approach.Normalize();
+
+		Vector3 rightPoint = domain.Point(radius, peekAngle);
+		Vector3 leftPoint = domain.Point(radius, -peekAngle);
+		bool rightValid = m_Validator.TryValidate(rightPoint, out Vector3 rightSnapped);
+		bool leftValid = m_Validator.TryValidate(leftPoint, out Vector3 leftSnapped);
+		if (!rightValid && !leftValid)
+			return 0;
+		Vector3 rightDirection = PlanarDirection(rightSnapped - domain.Vertex, facing);
+		Vector3 leftDirection = PlanarDirection(leftSnapped - domain.Vertex, facing);
+		bool preferRight = !leftValid || (rightValid && Vector3.Dot(rightDirection, approach) >= Vector3.Dot(leftDirection, approach));
+		if (preferRight)
+		{
+			Vector3 direction = rightDirection;
+			CoverSlot slot = CreateSlot(_zone, snapped, facing, CoverPeekKind.SideRight, CoverStance.Standing,
+				rightSnapped, direction, useLowHide);
+			slot.SlotOrdinal = 0;
+			slot.Capacity = 1;
+			_destination.Add(slot);
+			return 1;
+		}
+		else
+		{
+			CoverSlot slot = CreateSlot(_zone, snapped, facing, CoverPeekKind.SideLeft, CoverStance.Standing,
+				leftSnapped, leftDirection, useLowHide);
+			slot.SlotOrdinal = 0;
+			slot.Capacity = 1;
+			_destination.Add(slot);
+			return 1;
+		}
+	}
+
 	public int ResolveZone(ProtectionZone _zone, List<CoverSlot> _destination)
 	{
 		if (_zone == null || _destination == null)
@@ -410,6 +468,7 @@ public sealed class CoverSlotResolver
 		{
 			SlotId = _zone.ZoneId * c_SlotIdZoneScale,
 			ZoneId = _zone.ZoneId,
+			ClusterId = _zone.ClusterId,
 			ZoneType = _zone.GeometryType,
 			GeometryVersion = _zone.GeometryVersion,
 			Anchor = _anchor,
