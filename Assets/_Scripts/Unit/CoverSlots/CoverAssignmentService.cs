@@ -41,8 +41,9 @@ public struct UnitCoverAssignment
 
 /// <summary>
 /// Group slot assignment, preview session and committed cache (stage 2).
-/// Priority: explicit player choice -> primary cover zone (candidate list order from CoverSlotService) ->
-/// nearest end point within that zone -> group/order index -> UnitId.
+/// Priority: explicit player choice -> primary cover zone in candidate list order from CoverSlotService
+/// (primary zone -> distance to cursor/query point -> SlotId) -> group/order index -> UnitId.
+/// Request EndPoint selects the nearest local fallback position within the chosen cover.
 /// Search is limited to passed candidates + that cover's local fallbacks; there is no global cover search.
 /// </summary>
 public sealed class CoverAssignmentService

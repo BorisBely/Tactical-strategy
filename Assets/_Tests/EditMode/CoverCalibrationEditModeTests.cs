@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -146,6 +147,8 @@ public sealed class CoverCalibrationEditModeTests
 			}
 		};
 		var roots = new List<GameObject>();
+		Scene otherScene = EditorSceneManager.NewPreviewScene();
+		GameObject otherSceneRoot = null;
 		try
 		{
 			Transform zWall = CreateRoot("Wall_Z_Test", new Vector3(0f, 0f, 0f), scene, roots);
@@ -155,6 +158,10 @@ public sealed class CoverCalibrationEditModeTests
 			CreateMarker(xWall, "Window_X", new Vector3(0f, 0f, 0f), ArenaCoverPiece.Kind.WallWindow, 1.2f);
 			Transform misc = CreateRoot("MiscWall", new Vector3(2f, 0f, 2f), scene, roots);
 			CreateMarker(misc, "Door_UnknownParent", Vector3.zero, ArenaCoverPiece.Kind.WallDoor, 1.6f);
+			otherSceneRoot = new GameObject("Wall_Z_OtherScene");
+			otherSceneRoot.transform.position = new Vector3(3f, 0f, 3f);
+			CreateMarker(otherSceneRoot.transform, "Door_OtherScene", Vector3.zero, ArenaCoverPiece.Kind.WallDoor, 1.6f);
+			SceneManager.MoveGameObjectToScene(otherSceneRoot, otherScene);
 
 			var bounds = new Bounds(new Vector3(2f, 0f, 0f), new Vector3(20f, 10f, 20f));
 			LogAssert.Expect(LogType.Warning, new Regex("unrecognized wall parent"));
@@ -194,6 +201,9 @@ public sealed class CoverCalibrationEditModeTests
 		}
 		finally
 		{
+			if (otherSceneRoot != null)
+				Object.DestroyImmediate(otherSceneRoot);
+			EditorSceneManager.ClosePreviewScene(otherScene);
 			for (int i = 0; i < roots.Count; i++)
 			{
 				if (roots[i] != null)

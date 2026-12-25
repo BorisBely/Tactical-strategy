@@ -182,6 +182,22 @@ public static class TacticalWorldBaker
 			_classSettings,
 			out CoverProtectionProfile standing,
 			out CoverProtectionProfile crouch);
+		float rear = 0f;
+		float side = 0f;
+		if (_occlusion != null)
+		{
+			Vector3 hip = center + Vector3.up * 1f;
+			rear = _occlusion.IsBlocked(hip, hip - normal * 0.85f) ? 1f : 0f;
+			Vector3 tangent = Vector3.Cross(Vector3.up, normal);
+			if (tangent.sqrMagnitude > 0.01f)
+			{
+				tangent.Normalize();
+				float a = _occlusion.IsBlocked(hip, hip + tangent * 0.85f) ? 1f : 0f;
+				float b = _occlusion.IsBlocked(hip, hip - tangent * 0.85f) ? 1f : 0f;
+				side = Mathf.Max(a, b);
+			}
+		}
+
 		bool navMeshValid = NavMesh.SamplePosition(center + normal * 0.45f, out _, 1.5f, NavMesh.AllAreas) ||
 		                    NavMesh.SamplePosition(center - normal * 0.45f, out _, 1.5f, NavMesh.AllAreas);
 		var zone = new ProtectionZone
@@ -207,8 +223,8 @@ public static class TacticalWorldBaker
 				HeightMeters = 2f,
 				Standing = standing,
 				Crouch = crouch,
-				RearProtection = 0f,
-				SideProtection = 0f
+				RearProtection = rear,
+				SideProtection = side
 			}
 		};
 		if (_window)

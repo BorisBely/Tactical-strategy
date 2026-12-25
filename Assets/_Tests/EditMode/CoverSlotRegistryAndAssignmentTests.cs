@@ -300,8 +300,8 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void QuerySlotsNear_PrimaryZoneSlotsComeBeforeSecondaryZone()
 	{
-		ProtectionZone zoneA = LowWall(30, new Vector3(0f, 0f, 0f));
-		ProtectionZone zoneB = LowWall(31, new Vector3(2f, 0f, 0f));
+		ProtectionZone zoneA = LowWall(30, new Vector3(0f, 0f, 0f), 4f);
+		ProtectionZone zoneB = LowWall(31, new Vector3(-1.05f, 0f, 1.30f), 1f);
 		var records = new List<BakedProtectionZoneRecord>
 		{
 			BakedProtectionZoneRecord.FromZone(zoneA),
@@ -310,22 +310,24 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		var service = new CoverSlotService(records, 1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
 		var results = new List<CoverSlot>(8);
 
-		service.QuerySlotsNear(new Vector3(-0.35f, 0f, 0.55f), CoverSlotSpec.HoverRadius, results);
+		service.QuerySlotsNear(new Vector3(-1.05f, 0f, 0.55f), CoverSlotSpec.HoverRadius, results);
 
-		Assert.That(results.Count, Is.EqualTo(4), "two 3 m low walls give two slots each");
+		Assert.That(results.Count, Is.EqualTo(5), "4 m low wall gives 4 slots, secondary 1 m wall gives 1 slot");
 		Assert.That(results[0].ZoneId, Is.EqualTo(30), "cover under cursor is the primary zone");
-		Assert.That(results[1].ZoneId, Is.EqualTo(30));
-		int firstSecondary = -1;
-		for (int i = 0; i < results.Count; i++)
-		{
-			if (results[i].ZoneId == 31)
-			{
-				firstSecondary = i;
-				break;
-			}
-		}
+		for (int i = 0; i < 4; i++)
+			Assert.That(results[i].ZoneId, Is.EqualTo(30), "all primary-zone slots must precede a closer secondary-zone slot");
+		Assert.That(results[4].ZoneId, Is.EqualTo(31));
+		Assert.That(PlanarDistance(results[2].Peek.Position, new Vector3(-1.05f, 0f, 0.55f)), Is.EqualTo(Mathf.Sqrt(1.4f * 1.4f + 0.1f * 0.1f)).Within(0.001f),
+			"far primary-zone slot");
+		Assert.That(PlanarDistance(results[4].Peek.Position, new Vector3(-1.05f, 0f, 0.55f)), Is.EqualTo(1.2f).Within(0.001f),
+			"secondary slot is closer than the far primary-zone slot and outside primary band");
+	}
 
-		Assert.That(firstSecondary, Is.EqualTo(2), "all primary-zone slots must precede secondary-zone slots");
+	private static float PlanarDistance(Vector3 _a, Vector3 _b)
+	{
+		float dx = _a.x - _b.x;
+		float dz = _a.z - _b.z;
+		return Mathf.Sqrt(dx * dx + dz * dz);
 	}
 
 	[Test]
@@ -395,7 +397,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		Assert.That(results[0].Peek.Kind, Is.EqualTo(CoverPeekKind.Window));
 	}
 
-	private static ProtectionZone LowWall(int _zoneId, Vector3 _center)
+	private static ProtectionZone LowWall(int _zoneId, Vector3 _center, float _width = 3f)
 	{
 		return new ProtectionZone
 		{
@@ -403,7 +405,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 			GeometryType = ProtectionZoneType.Wall,
 			Center = _center,
 			Axis = Vector3.right,
-			Width = 3f,
+			Width = _width,
 			Depth = 0.65f,
 			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
 			SurfaceNormal = Vector3.forward,
