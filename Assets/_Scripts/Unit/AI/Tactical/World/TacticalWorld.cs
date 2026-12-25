@@ -299,7 +299,7 @@ public sealed class TacticalWorld : MonoBehaviour
 			return;
 		m_CoverSlots = new CoverSlotService(this, new PhysicsCoverSlotValidator());
 		m_CoverRegistry = new CoverSlotRegistry();
-		m_CoverAssignments = new CoverAssignmentService(m_CoverRegistry, m_CoverSlots);
+		m_CoverAssignments = new CoverAssignmentService(m_CoverRegistry, m_CoverSlots, new NavMeshCoverPathProbe());
 	}
 
 	private void InvalidateCoverServices()

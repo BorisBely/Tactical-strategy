@@ -236,6 +236,8 @@ public sealed class CoverDemoPlayModeTests
 		Assert.That(m_Demo.Results[1].HasSlot, Is.True);
 		Assert.That(m_Demo.Results[0].SlotId, Is.Not.EqualTo(m_Demo.Results[1].SlotId));
 		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(2), "one ghost per selected unit");
+		Assert.That(m_Demo.Results[0].ZoneId, Is.EqualTo(target.ZoneId), "both units stay on the target cover side");
+		Assert.That(m_Demo.Results[1].ZoneId, Is.EqualTo(target.ZoneId), "no mixing with neighbouring covers");
 		Assert.That(m_Demo.GhostCreatedCount, Is.GreaterThanOrEqualTo(2), "different weapons => separate appearance signatures");
 
 		int firstSignature = CoverAppearanceSignature.Compute(first.gameObject).Hash;
@@ -255,6 +257,57 @@ public sealed class CoverDemoPlayModeTests
 
 		Assert.That(hashes.Count, Is.EqualTo(2), "two different weapon signatures expected");
 		Assert.That(hashes.SetEquals(expectedHashes), Is.True, "ghost signatures must match the two selected units");
+		yield return null;
+	}
+
+	[UnityTest]
+	public IEnumerator Hover_InteriorCover_GroupOverflow_UsesLocalFallbackRows()
+	{
+		m_Controller.SpawnPlayers10();
+		yield return null;
+		yield return null;
+		List<RtsUnitMember> players = GetArenaPlayers();
+		Assert.That(players.Count, Is.EqualTo(10));
+		m_Selection.SetSelection(players);
+		yield return null;
+		yield return null;
+
+		List<CoverSlot> slots = LoadSlots();
+		CoverSlot target = default;
+		bool found = false;
+		for (int i = 0; i < slots.Count; i++)
+		{
+			CoverSlot slot = slots[i];
+			if (slot.Peek.Kind != CoverPeekKind.CrouchOver || slot.Capacity < 4)
+				continue;
+			if (Mathf.Abs(slot.Peek.Position.x) > 20f || Mathf.Abs(slot.Peek.Position.z) > 20f)
+				continue;
+			target = slot;
+			found = true;
+			break;
+		}
+
+		Assert.That(found, Is.True, "interior low cover with 4 slots expected");
+		Assert.That(m_Demo.EvaluateHover(target.Peek.Position), Is.True);
+		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(10), "all 10 selected units get ghosts");
+		int fallback = 0;
+		int ordinary = 0;
+		for (int i = 0; i < m_Demo.Results.Count; i++)
+		{
+			CoverAssignmentResult result = m_Demo.Results[i];
+			Assert.That(result.HasSlot, Is.True);
+			if (result.IsFallback)
+			{
+				fallback++;
+				Assert.That(result.ZoneId, Is.EqualTo(target.ZoneId), "fallback stays on the target cover side");
+			}
+
+			if (result.IsOrdinaryPoint)
+				ordinary++;
+		}
+
+		Assert.That(fallback, Is.GreaterThan(0), "overflow uses local fallback rows behind the target cover");
+		Assert.That(fallback + ordinary, Is.EqualTo(6), "4 cover slots + 6 overflow positions for 10 units");
 		yield return null;
 	}
 
@@ -420,19 +473,21 @@ public sealed class CoverDemoPlayModeTests
 				" createdDuring=" + createdDuring + " createdTotal=" + m_Demo.GhostCreatedCount +
 				" cacheRepeatHeapDelta=" + cacheHeapDelta);
 			Assert.That(results, Is.EqualTo(n), "every selected unit gets a result");
-			Assert.That(activeGhosts, Is.EqualTo(hasSlot), "one active ghost per assigned slot/fallback");
-			if (n == 1)
+			Assert.That(activeGhosts, Is.EqualTo(n), "one active ghost per selected unit (slot, fallback or ordinary point)");
+			Assert.That(hasSlot, Is.EqualTo(n), "every selected unit gets a position");
+			for (int gi = 0; gi < m_Demo.Results.Count; gi++)
 			{
-				Assert.That(hasSlot, Is.EqualTo(1));
-				Assert.That(activeGhosts, Is.EqualTo(1));
-			}
-			else if (n == 10)
-			{
-				Assert.That(hasSlot, Is.EqualTo(10), "10 selected units fit the local slots/fallbacks");
-			}
-			else
-			{
-				Assert.That(hasSlot, Is.GreaterThanOrEqualTo(10), "24 selected units get local slots/fallbacks without global search");
+				CoverAssignmentResult current = m_Demo.Results[gi];
+				Assert.That(current.HasSlot, Is.True);
+				for (int gj = gi + 1; gj < m_Demo.Results.Count; gj++)
+				{
+					Vector3 a = current.Slot.Peek.Position;
+					Vector3 b = m_Demo.Results[gj].Slot.Peek.Position;
+					float dx = a.x - b.x;
+					float dz = a.z - b.z;
+					Assert.That(Mathf.Sqrt(dx * dx + dz * dz), Is.GreaterThanOrEqualTo(0.69f),
+						"ghost positions must not overlap: N=" + n);
+				}
 			}
 
 			Assert.That(createdDuring, Is.GreaterThanOrEqualTo(0));

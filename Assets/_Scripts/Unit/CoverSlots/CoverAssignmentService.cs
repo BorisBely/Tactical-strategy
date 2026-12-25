@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -8,11 +9,12 @@ public struct CoverAssignmentRequest
 {
 	public int UnitId;
 	public int ProfileSignature;
+	public Vector3 StartPoint;
 	public Vector3 EndPoint;
 }
 
 /// <summary>
-/// One unit's assigned slot (or local fallback). HasSlot=false means no local place was found.
+/// One unit's assigned slot (or local fallback/ordinary point). HasSlot=false means no cover was found.
 /// </summary>
 public struct CoverAssignmentResult
 {
@@ -21,6 +23,7 @@ public struct CoverAssignmentResult
 	public int SlotId;
 	public int ZoneId;
 	public bool IsFallback;
+	public bool IsOrdinaryPoint;
 	public bool HasSlot;
 	public bool FromCache;
 	public CoverSlot Slot;
@@ -41,21 +44,59 @@ public struct UnitCoverAssignment
 
 /// <summary>
 /// Group slot assignment, preview session and committed cache (stage 2).
-/// Priority: explicit player choice -> primary cover zone in candidate list order from CoverSlotService
-/// (primary zone -> distance to cursor/query point -> SlotId) -> group/order index -> UnitId.
-/// Request EndPoint selects the nearest local fallback position within the chosen cover.
-/// Search is limited to passed candidates + that cover's local fallbacks; there is no global cover search.
+/// One target cover face/object is chosen by CoverSlotService; units fill that side's slots in cursor order,
+/// then local fallback rows of the same side, then ordinary points. Every unit gets a position.
+/// Route budget rejects slots that require a long detour (e.g. around a long wall).
+/// Search is limited to the target cover's side + local fallbacks; there is no global cover search.
 /// </summary>
 public sealed class CoverAssignmentService
 {
+	#region Nested
+	private struct PathCacheKey : IEquatable<PathCacheKey>
+	{
+		public int UnitId;
+		public int SlotId;
+		public int GeometryVersion;
+		public int StartX;
+		public int StartZ;
+
+		public bool Equals(PathCacheKey _other)
+		{
+			return UnitId == _other.UnitId && SlotId == _other.SlotId && GeometryVersion == _other.GeometryVersion &&
+			       StartX == _other.StartX && StartZ == _other.StartZ;
+		}
+
+		public override bool Equals(object _obj)
+		{
+			return _obj is PathCacheKey other && Equals(other);
+		}
+
+		public override int GetHashCode()
+		{
+			unchecked
+			{
+				int hash = UnitId;
+				hash = (hash * 397) ^ SlotId;
+				hash = (hash * 397) ^ GeometryVersion;
+				hash = (hash * 397) ^ StartX;
+				hash = (hash * 397) ^ StartZ;
+				return hash;
+			}
+		}
+	}
+	#endregion
+
 	#region Private Fields
 	private readonly CoverSlotRegistry m_Registry;
 	private readonly CoverSlotService m_Slots;
+	private readonly ICoverPathProbe m_PathProbe;
 	private readonly Dictionary<int, UnitCoverAssignment> m_Commitments = new Dictionary<int, UnitCoverAssignment>(32);
 	private readonly List<int> m_PreviewSlotIds = new List<int>(32);
 	private readonly List<int> m_PreviewOwners = new List<int>(32);
-	private readonly List<CoverSlot> m_FallbackScratch = new List<CoverSlot>(8);
+	private readonly List<CoverSlot> m_FallbackScratch = new List<CoverSlot>(CoverSlotSpec.FallbackBatch);
 	private readonly List<int> m_UsedFallbackIds = new List<int>(8);
+	private readonly List<Vector3> m_UsedPositions = new List<Vector3>(32);
+	private readonly Dictionary<PathCacheKey, float> m_PathCache = new Dictionary<PathCacheKey, float>(128);
 	private int m_PreviewGeometryVersion;
 	#endregion
 
@@ -67,13 +108,24 @@ public sealed class CoverAssignmentService
 
 	#region Public Constructors
 	public CoverAssignmentService(CoverSlotRegistry _registry, CoverSlotService _slots)
+		: this(_registry, _slots, null)
+	{
+	}
+
+	public CoverAssignmentService(CoverSlotRegistry _registry, CoverSlotService _slots, ICoverPathProbe _pathProbe)
 	{
 		m_Registry = _registry ?? new CoverSlotRegistry();
 		m_Slots = _slots;
+		m_PathProbe = _pathProbe ?? LinearCoverPathProbe.Instance;
 	}
 	#endregion
 
 	#region Public Methods
+	public void ClearPathCache()
+	{
+		m_PathCache.Clear();
+	}
+
 	public int BuildPreview(
 		IReadOnlyList<CoverAssignmentRequest> _requests,
 		IReadOnlyList<CoverSlot> _candidates,
@@ -82,20 +134,60 @@ public sealed class CoverAssignmentService
 		float _previewTtlSeconds,
 		List<CoverAssignmentResult> _results)
 	{
+		return BuildPreview(_requests, _candidates, _geometryVersion, _now, _previewTtlSeconds, _results, default);
+	}
+
+	public int BuildPreview(
+		IReadOnlyList<CoverAssignmentRequest> _requests,
+		IReadOnlyList<CoverSlot> _candidates,
+		int _geometryVersion,
+		float _now,
+		float _previewTtlSeconds,
+		List<CoverAssignmentResult> _results,
+		Vector3 _activeNormal)
+	{
 		ReleasePreview();
 		_results.Clear();
+		m_UsedPositions.Clear();
 		if (_requests == null || _requests.Count == 0)
 			return 0;
+
+		int targetZoneId = 0;
+		Vector3 activeNormal = _activeNormal;
+		if (_candidates != null)
+		{
+			for (int i = 0; i < _candidates.Count; i++)
+			{
+				CoverSlot candidate = _candidates[i];
+				if (candidate.IsFallback)
+					continue;
+				targetZoneId = candidate.ZoneId;
+				if (activeNormal.sqrMagnitude < 0.0001f)
+				{
+					activeNormal = -candidate.Facing;
+					activeNormal.y = 0f;
+				}
+
+				break;
+			}
+		}
+
+		if (activeNormal.sqrMagnitude < 0.0001f)
+			activeNormal = Vector3.forward;
+		else
+			activeNormal.Normalize();
 
 		int assigned = 0;
 		m_UsedFallbackIds.Clear();
 		for (int r = 0; r < _requests.Count; r++)
 		{
 			CoverAssignmentRequest request = _requests[r];
-			int bestIndex = FindFirstFreeCandidate(_candidates);
+			float clickLength = ResolveClickLength(request);
 			CoverSlot selected = default;
 			bool hasSlot = false;
 			bool isFallback = false;
+			bool isOrdinaryPoint = false;
+			int bestIndex = FindFirstEligibleFreeCandidate(request, _candidates, clickLength, _geometryVersion);
 			if (bestIndex >= 0)
 			{
 				selected = _candidates[bestIndex];
@@ -105,23 +197,28 @@ public sealed class CoverAssignmentService
 					m_PreviewSlotIds.Add(selected.SlotId);
 					m_PreviewOwners.Add(request.UnitId);
 					m_PreviewGeometryVersion = _geometryVersion;
+					m_UsedPositions.Add(selected.Peek.Position);
 				}
 			}
 
-			if (!hasSlot && _candidates != null && _candidates.Count > 0 && m_Slots != null)
+			if (!hasSlot && targetZoneId != 0 && m_Slots != null)
+				hasSlot = TryTakeFallback(request, targetZoneId, activeNormal, clickLength, _geometryVersion, _now, _previewTtlSeconds, out selected, out isFallback);
+
+			if (!hasSlot && targetZoneId != 0)
 			{
-				int zoneCandidate = bestIndex >= 0 ? bestIndex : FindFirstCandidateIndex(_candidates);
-				if (zoneCandidate >= 0)
-					hasSlot = TryTakeFallback(request, _candidates[zoneCandidate].ZoneId, _geometryVersion, _now, _previewTtlSeconds, out selected, out isFallback);
+				hasSlot = TryTakeOrdinaryPoint(request, activeNormal, out selected);
+				isOrdinaryPoint = hasSlot;
+				isFallback = false;
 			}
 
 			_results.Add(new CoverAssignmentResult
 			{
 				UnitId = request.UnitId,
 				ProfileSignature = request.ProfileSignature,
-				SlotId = hasSlot ? selected.SlotId : 0,
-				ZoneId = hasSlot ? selected.ZoneId : 0,
+				SlotId = hasSlot && !isOrdinaryPoint ? selected.SlotId : 0,
+				ZoneId = hasSlot && !isOrdinaryPoint ? selected.ZoneId : 0,
 				IsFallback = isFallback,
+				IsOrdinaryPoint = isOrdinaryPoint,
 				HasSlot = hasSlot,
 				FromCache = false,
 				Slot = selected
@@ -159,6 +256,8 @@ public sealed class CoverAssignmentService
 			if (!result.HasSlot)
 				continue;
 			if (result.IsFallback)
+				continue;
+			if (result.IsOrdinaryPoint)
 				continue;
 			if (m_Commitments.ContainsKey(result.UnitId))
 				ReleaseUnit(result.UnitId);
@@ -230,6 +329,7 @@ public sealed class CoverAssignmentService
 
 	public int InvalidateOnGeometry(int _geometryVersion)
 	{
+		m_PathCache.Clear();
 		if (m_Commitments.Count == 0)
 			return 0;
 		m_UsedFallbackIds.Clear();
@@ -262,12 +362,17 @@ public sealed class CoverAssignmentService
 		m_PreviewSlotIds.Clear();
 		m_PreviewOwners.Clear();
 		m_UsedFallbackIds.Clear();
+		m_PathCache.Clear();
 		m_Registry.Reset();
 	}
 	#endregion
 
 	#region Private Methods
-	private int FindFirstFreeCandidate(IReadOnlyList<CoverSlot> _candidates)
+	private int FindFirstEligibleFreeCandidate(
+		CoverAssignmentRequest _request,
+		IReadOnlyList<CoverSlot> _candidates,
+		float _clickLength,
+		int _geometryVersion)
 	{
 		if (_candidates == null || _candidates.Count == 0)
 			return -1;
@@ -279,28 +384,69 @@ public sealed class CoverAssignmentService
 			CoverSlotState state = m_Registry.GetState(candidate.SlotId, 0f);
 			if (state != CoverSlotState.Free)
 				continue;
+			if (!IsPathEligible(_request, candidate.SlotId, candidate.Peek.Position, _clickLength, _geometryVersion))
+				continue;
 			return i;
 		}
 
 		return -1;
 	}
 
-	private static int FindFirstCandidateIndex(IReadOnlyList<CoverSlot> _candidates)
+	private float ResolveClickLength(CoverAssignmentRequest _request)
 	{
-		if (_candidates == null)
-			return -1;
-		for (int i = 0; i < _candidates.Count; i++)
+		if (m_PathProbe.TryGetLength(_request.StartPoint, _request.EndPoint, out float pathLength))
+			return pathLength;
+		return PlanarDistance(_request.StartPoint, _request.EndPoint);
+	}
+
+	private bool IsPathEligible(
+		CoverAssignmentRequest _request,
+		int _slotId,
+		Vector3 _targetPosition,
+		float _clickLength,
+		int _geometryVersion)
+	{
+		float pathLength;
+		if (_slotId > 0)
 		{
-			if (!_candidates[i].IsFallback)
-				return i;
+			var key = new PathCacheKey
+			{
+				UnitId = _request.UnitId,
+				SlotId = _slotId,
+				GeometryVersion = _geometryVersion,
+				StartX = Mathf.RoundToInt(_request.StartPoint.x * 10f),
+				StartZ = Mathf.RoundToInt(_request.StartPoint.z * 10f)
+			};
+			if (!m_PathCache.TryGetValue(key, out pathLength))
+			{
+				if (!m_PathProbe.TryGetLength(_request.StartPoint, _targetPosition, out pathLength))
+					return false;
+				if (m_PathCache.Count > 4096)
+					m_PathCache.Clear();
+				m_PathCache[key] = pathLength;
+			}
+		}
+		else if (!m_PathProbe.TryGetLength(_request.StartPoint, _targetPosition, out pathLength))
+		{
+			return false;
 		}
 
-		return -1;
+		float direct = PlanarDistance(_request.StartPoint, _targetPosition);
+		float maxDetour = Mathf.Max(
+			direct * CoverSlotSpec.PathDetourRatio + CoverSlotSpec.PathDetourAllowance,
+			CoverSlotSpec.PathMinLocalDistance);
+		if (pathLength > maxDetour + 0.001f)
+			return false;
+		if (pathLength > _clickLength + CoverSlotSpec.PathClickAllowance + 0.001f)
+			return false;
+		return true;
 	}
 
 	private bool TryTakeFallback(
 		CoverAssignmentRequest _request,
 		int _zoneId,
+		Vector3 _activeNormal,
+		float _clickLength,
 		int _geometryVersion,
 		float _now,
 		float _previewTtlSeconds,
@@ -310,13 +456,13 @@ public sealed class CoverAssignmentService
 		_slot = default;
 		_isFallback = false;
 		m_FallbackScratch.Clear();
-		if (m_Slots.GetFallbackSlots(_zoneId, CoverSlotSpec.FallbackBatch, m_FallbackScratch) == 0)
+		if (m_Slots.GetFallbackSlots(_zoneId, _activeNormal, CoverSlotSpec.FallbackBatch, m_FallbackScratch) == 0)
 			return false;
 
 		CoverSlot chosen = default;
 		bool found = false;
 		int best = -1;
-		float bestDistance = float.MaxValue;
+		float bestPath = float.MaxValue;
 		for (int i = 0; i < m_FallbackScratch.Count; i++)
 		{
 			CoverSlot fallback = m_FallbackScratch[i];
@@ -324,12 +470,14 @@ public sealed class CoverAssignmentService
 				continue;
 			if (m_UsedFallbackIds.Contains(fallback.SlotId))
 				continue;
-			float dx = fallback.Peek.Position.x - _request.EndPoint.x;
-			float dz = fallback.Peek.Position.z - _request.EndPoint.z;
-			float distance = dx * dx + dz * dz;
-			if (distance < bestDistance)
+			if (!IsPathEligible(_request, fallback.SlotId, fallback.Peek.Position, _clickLength, _geometryVersion))
+				continue;
+			if (TooCloseToUsed(fallback.Peek.Position))
+				continue;
+			float pathLength = CachedPathLength(_request, fallback.SlotId, fallback.Peek.Position, _geometryVersion);
+			if (pathLength < bestPath)
 			{
-				bestDistance = distance;
+				bestPath = pathLength;
 				best = i;
 			}
 		}
@@ -342,6 +490,7 @@ public sealed class CoverAssignmentService
 				m_PreviewSlotIds.Add(chosen.SlotId);
 				m_PreviewOwners.Add(_request.UnitId);
 				m_UsedFallbackIds.Add(chosen.SlotId);
+				m_UsedPositions.Add(chosen.Peek.Position);
 				found = true;
 			}
 		}
@@ -350,6 +499,128 @@ public sealed class CoverAssignmentService
 		_slot = chosen;
 		_isFallback = found;
 		return found;
+	}
+
+	private float CachedPathLength(
+		CoverAssignmentRequest _request,
+		int _slotId,
+		Vector3 _targetPosition,
+		int _geometryVersion)
+	{
+		var key = new PathCacheKey
+		{
+			UnitId = _request.UnitId,
+			SlotId = _slotId,
+			GeometryVersion = _geometryVersion,
+			StartX = Mathf.RoundToInt(_request.StartPoint.x * 10f),
+			StartZ = Mathf.RoundToInt(_request.StartPoint.z * 10f)
+		};
+		if (m_PathCache.TryGetValue(key, out float pathLength))
+			return pathLength;
+		if (!m_PathProbe.TryGetLength(_request.StartPoint, _targetPosition, out pathLength))
+			pathLength = float.MaxValue;
+		else if (m_PathCache.Count <= 4096)
+			m_PathCache[key] = pathLength;
+		return pathLength;
+	}
+
+	private bool TryTakeOrdinaryPoint(
+		CoverAssignmentRequest _request,
+		Vector3 _activeNormal,
+		out CoverSlot _slot)
+	{
+		_slot = default;
+		Vector3 center = Flatten(_request.EndPoint);
+		Vector3 facing = -_activeNormal;
+		facing.y = 0f;
+		if (facing.sqrMagnitude < 0.0001f)
+			facing = Vector3.forward;
+		else
+			facing.Normalize();
+		ICoverSlotValidator validator = m_Slots != null ? m_Slots.Resolver.Validator : NullCoverSlotValidator.Instance;
+		for (int ring = 0; ring <= 4; ring++)
+		{
+			for (int dx = -ring; dx <= ring; dx++)
+			{
+				for (int dz = -ring; dz <= ring; dz++)
+				{
+					if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != ring)
+						continue;
+					Vector3 candidate = center + new Vector3(dx, 0f, dz) * CoverSlotSpec.OrdinaryPointStep;
+					candidate.y = 0f;
+					if (!validator.TryValidate(candidate, out Vector3 snapped))
+						continue;
+					if (TooCloseToUsed(snapped))
+						continue;
+					_slot = CreateOrdinarySlot(snapped, facing);
+					m_UsedPositions.Add(snapped);
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	private static CoverSlot CreateOrdinarySlot(Vector3 _position, Vector3 _facing)
+	{
+		return new CoverSlot
+		{
+			SlotId = 0,
+			ZoneId = 0,
+			ZoneType = ProtectionZoneType.Wall,
+			Anchor = _position,
+			Facing = _facing,
+			ProtectionHeight = 0f,
+			IsFallback = false,
+			Peek = new CoverPeekState
+			{
+				Position = _position,
+				Stance = CoverStance.Standing,
+				PoseId = CoverPoseIds.DirectStanding,
+				Kind = CoverPeekKind.None,
+				Direction = _facing,
+				ObservationPoint = _position + Vector3.up * CoverSlotSpec.StandingEyeHeight,
+				MuzzlePoint = _position + _facing * CoverSlotSpec.MuzzleForwardOffset +
+				               Vector3.up * ArenaCoverSpec.StandAimingMuzzleHeight
+			},
+			Hide = new CoverHideState
+			{
+				Position = _position,
+				Stance = CoverStance.Crouch,
+				PoseId = CoverPoseIds.HideCrouch,
+				HidePoseId = CoverPoseIds.HideCrouch,
+				Direction = _facing,
+				Exposure = CoverExposure.Hidden
+			}
+		};
+	}
+
+	private bool TooCloseToUsed(Vector3 _position)
+	{
+		float minSqr = CoverSlotSpec.OrdinaryPointStep * CoverSlotSpec.OrdinaryPointStep - 0.0001f;
+		for (int i = 0; i < m_UsedPositions.Count; i++)
+		{
+			float dx = m_UsedPositions[i].x - _position.x;
+			float dz = m_UsedPositions[i].z - _position.z;
+			if (dx * dx + dz * dz < minSqr)
+				return true;
+		}
+
+		return false;
+	}
+
+	private static float PlanarDistance(Vector3 _a, Vector3 _b)
+	{
+		float dx = _a.x - _b.x;
+		float dz = _a.z - _b.z;
+		return Mathf.Sqrt(dx * dx + dz * dz);
+	}
+
+	private static Vector3 Flatten(Vector3 _value)
+	{
+		_value.y = 0f;
+		return _value;
 	}
 	#endregion
 }

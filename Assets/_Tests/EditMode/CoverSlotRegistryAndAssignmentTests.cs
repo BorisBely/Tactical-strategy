@@ -298,10 +298,10 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	}
 
 	[Test]
-	public void QuerySlotsNear_PrimaryZoneSlotsComeBeforeSecondaryZone()
+	public void QuerySlotsNear_SelectsSingleTargetZone_AllSideSlots()
 	{
 		ProtectionZone zoneA = LowWall(30, new Vector3(0f, 0f, 0f), 4f);
-		ProtectionZone zoneB = LowWall(31, new Vector3(-1.05f, 0f, 1.30f), 1f);
+		ProtectionZone zoneB = LowWall(31, new Vector3(-1.55f, 0f, 1.30f), 1f);
 		var records = new List<BakedProtectionZoneRecord>
 		{
 			BakedProtectionZoneRecord.FromZone(zoneA),
@@ -310,17 +310,75 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		var service = new CoverSlotService(records, 1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
 		var results = new List<CoverSlot>(8);
 
-		service.QuerySlotsNear(new Vector3(-1.05f, 0f, 0.55f), CoverSlotSpec.HoverRadius, results);
+		service.QuerySlotsNear(new Vector3(-1.55f, 0f, 0.55f), CoverSlotSpec.HoverRadius, results);
 
-		Assert.That(results.Count, Is.EqualTo(5), "4 m low wall gives 4 slots, secondary 1 m wall gives 1 slot");
-		Assert.That(results[0].ZoneId, Is.EqualTo(30), "cover under cursor is the primary zone");
-		for (int i = 0; i < 4; i++)
-			Assert.That(results[i].ZoneId, Is.EqualTo(30), "all primary-zone slots must precede a closer secondary-zone slot");
-		Assert.That(results[4].ZoneId, Is.EqualTo(31));
-		Assert.That(PlanarDistance(results[2].Peek.Position, new Vector3(-1.05f, 0f, 0.55f)), Is.EqualTo(Mathf.Sqrt(1.4f * 1.4f + 0.1f * 0.1f)).Within(0.001f),
-			"far primary-zone slot");
-		Assert.That(PlanarDistance(results[4].Peek.Position, new Vector3(-1.05f, 0f, 0.55f)), Is.EqualTo(1.2f).Within(0.001f),
-			"secondary slot is closer than the far primary-zone slot and outside primary band");
+		Assert.That(results.Count, Is.EqualTo(5), "4 m wall gives five slots; secondary zone is not mixed in");
+		for (int i = 0; i < results.Count; i++)
+			Assert.That(results[i].ZoneId, Is.EqualTo(30));
+		Assert.That(results[0].Anchor.x, Is.EqualTo(-1.55f).Within(0.001f), "slot nearest cursor comes first");
+	}
+
+	[Test]
+	public void QuerySlotsNear_Obstacle_SelectsOnlyCursorFacingSide()
+	{
+		var zone = new ProtectionZone
+		{
+			ZoneId = 40,
+			GeometryType = ProtectionZoneType.Obstacle,
+			Center = Vector3.zero,
+			Axis = Vector3.forward,
+			Width = 1.0f,
+			Depth = 0.65f,
+			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
+			ObstacleExtents = new Vector3(1.0f, ArenaCoverSpec.LowFenceHeight, 1.0f),
+			Capabilities = ProtectionCapabilities.CanPeek,
+			GeometryVersion = 1
+		};
+		var records = new List<BakedProtectionZoneRecord> { BakedProtectionZoneRecord.FromZone(zone) };
+		var service = new CoverSlotService(records, 1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
+		var results = new List<CoverSlot>(8);
+
+		service.QuerySlotsNear(new Vector3(0f, 0f, 1.2f), CoverSlotSpec.HoverRadius, results);
+
+		Assert.That(results.Count, Is.EqualTo(1), "1 m crate uses only the face facing the cursor, not all four faces");
+		Assert.That(results[0].ZoneId, Is.EqualTo(40));
+		Assert.That(results[0].Anchor.z, Is.GreaterThan(0.9f));
+	}
+
+	[Test]
+	public void QuerySlotsNear_Opening_ChoosesCursorSide()
+	{
+		var zone = new ProtectionZone
+		{
+			ZoneId = 41,
+			GeometryType = ProtectionZoneType.Opening,
+			Center = Vector3.zero,
+			OpeningCenter = Vector3.zero,
+			Axis = Vector3.right,
+			OpeningAxis = Vector3.right,
+			SurfaceNormal = Vector3.forward,
+			Width = 1.6f,
+			OpeningWidth = 1.6f,
+			LeftOffset = 0.8f,
+			RightOffset = 0.8f,
+			Depth = 0.65f,
+			ProtectionHeight = 2f,
+			Capabilities = ProtectionCapabilities.CanStepLeft | ProtectionCapabilities.CanStepRight | ProtectionCapabilities.CanPeek,
+			GeometryVersion = 1
+		};
+		var records = new List<BakedProtectionZoneRecord> { BakedProtectionZoneRecord.FromZone(zone) };
+		var service = new CoverSlotService(records, 1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
+		var results = new List<CoverSlot>(8);
+
+		service.QuerySlotsNear(new Vector3(0f, 0f, 1.0f), CoverSlotSpec.HoverRadius, results);
+		Assert.That(results.Count, Is.EqualTo(1));
+		Assert.That(results[0].Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff).Within(0.001f));
+		Assert.That(results[0].Facing.z, Is.EqualTo(-1f).Within(0.001f));
+
+		service.QuerySlotsNear(new Vector3(0f, 0f, -1.0f), CoverSlotSpec.HoverRadius, results);
+		Assert.That(results.Count, Is.EqualTo(1));
+		Assert.That(results[0].Anchor.z, Is.EqualTo(-CoverSlotSpec.Standoff).Within(0.001f));
+		Assert.That(results[0].Facing.z, Is.EqualTo(1f).Within(0.001f));
 	}
 
 	private static float PlanarDistance(Vector3 _a, Vector3 _b)
@@ -331,70 +389,73 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	}
 
 	[Test]
-	public void QuerySlotsNear_DeduplicatesChain_ByPriorityWithoutLeftoverDuplicate()
+	public void Preview_PathGate_RejectsDetour_AndFallsBackToOrdinaryPoint()
 	{
-		ProtectionZone sideZone = new ProtectionZone
+		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var registry = new CoverSlotRegistry();
+		var probe = new ForcedDetourPathProbe { ClickPoint = new Vector3(0f, 0f, 0.9f), ClickPath = 0.9f, OtherPath = 20f };
+		var assignments = new CoverAssignmentService(registry, service, probe);
+		var requests = new List<CoverAssignmentRequest>
 		{
-			ZoneId = 20,
-			GeometryType = ProtectionZoneType.Wall,
-			Center = Vector3.zero,
-			Axis = Vector3.right,
-			Width = 1.0f,
-			Depth = 0.65f,
-			ProtectionHeight = ArenaCoverSpec.TallWallHeight,
-			SurfaceNormal = Vector3.forward,
-			GeometryVersion = 1
+			new CoverAssignmentRequest { UnitId = 710, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.9f) }
 		};
-		ProtectionZone directZone = new ProtectionZone
-		{
-			ZoneId = 21,
-			GeometryType = ProtectionZoneType.Wall,
-			Center = new Vector3(0.3f, 0f, 0f),
-			Axis = Vector3.right,
-			Width = 1.0f,
-			Depth = 0.65f,
-			ProtectionHeight = 1.0f,
-			SurfaceNormal = Vector3.forward,
-			GeometryVersion = 1
-		};
-		Vector3 windowCenter = new Vector3(0f, 0f, 0.30f);
-		ProtectionZone windowZone = new ProtectionZone
-		{
-			ZoneId = 22,
-			GeometryType = ProtectionZoneType.Window,
-			Center = windowCenter,
-			Axis = Vector3.right,
-			Width = 1.0f,
-			Depth = 0.65f,
-			ProtectionHeight = 2.0f,
-			SurfaceNormal = Vector3.forward,
-			OpeningCenter = windowCenter,
-			OpeningAxis = Vector3.right,
-			OpeningWidth = 1.0f,
-			LeftOffset = 0.5f,
-			RightOffset = 0.5f,
-			WindowCenter = windowCenter,
-			WindowAxis = Vector3.right,
-			WindowWidth = 1.0f,
-			HasTransparentPane = true,
-			Capabilities = ProtectionCapabilities.CanPeek | ProtectionCapabilities.CanObserveThrough,
-			GeometryVersion = 1
-		};
-		var records = new List<BakedProtectionZoneRecord>
-		{
-			BakedProtectionZoneRecord.FromZone(sideZone),
-			BakedProtectionZoneRecord.FromZone(directZone),
-			BakedProtectionZoneRecord.FromZone(windowZone)
-		};
-		var service = new CoverSlotService(records, 1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
-		var results = new List<CoverSlot>(8);
+		var results = new List<CoverAssignmentResult>(2);
 
-		service.QuerySlotsNear(new Vector3(0f, 0f, -10f), 12f, results);
+		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
 
-		Assert.That(results.Count, Is.EqualTo(1),
-			"chain Side@-0.3 -> Direct@0.6 -> Window@0.3 must leave no pair closer than DuplicateSlotRadius");
-		Assert.That(results[0].ZoneId, Is.EqualTo(22));
-		Assert.That(results[0].Peek.Kind, Is.EqualTo(CoverPeekKind.Window));
+		Assert.That(results[0].HasSlot, Is.True, "every selected unit still gets a ghost position");
+		Assert.That(results[0].IsOrdinaryPoint, Is.True, "a long detour around a wall must not claim cover");
+		Assert.That(results[0].IsFallback, Is.False);
+		Assert.That(results[0].SlotId, Is.EqualTo(0));
+		Assert.That(PlanarDistance(results[0].Slot.Peek.Position, new Vector3(0f, 0f, 0.9f)), Is.LessThan(0.1f));
+		Assert.That(registry.CountState(CoverSlotState.Preview, 0f), Is.EqualTo(0));
+	}
+
+	[Test]
+	public void Preview_TwentyFourUnits_AllGetSlotFallbackOrOrdinaryPoint()
+	{
+		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = new List<CoverAssignmentRequest>(24);
+		for (int i = 0; i < 24; i++)
+		{
+			requests.Add(new CoverAssignmentRequest
+			{
+				UnitId = 1000 + i,
+				ProfileSignature = 1,
+				StartPoint = new Vector3(-2f + i * 0.1f, 0f, -3f),
+				EndPoint = new Vector3(0f, 0f, 0.9f)
+			});
+		}
+
+		var results = new List<CoverAssignmentResult>(24);
+		int assigned = assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
+		int ordinary = 0;
+		for (int i = 0; i < results.Count; i++)
+		{
+			Assert.That(results[i].HasSlot, Is.True, "all selected units get a position");
+			if (results[i].IsOrdinaryPoint)
+				ordinary++;
+		}
+
+		Assert.That(assigned, Is.EqualTo(24));
+		Assert.That(results.Count, Is.EqualTo(24));
+		Assert.That(ordinary, Is.GreaterThan(0), "small cover overflows to ordinary points instead of dropping ghosts");
+		Assert.That(ordinary + 2 + 12, Is.EqualTo(24), "2 wall slots + 12 local fallback positions + 10 ordinary points");
+	}
+
+	private sealed class ForcedDetourPathProbe : ICoverPathProbe
+	{
+		public Vector3 ClickPoint;
+		public float ClickPath;
+		public float OtherPath;
+
+		public bool TryGetLength(Vector3 _from, Vector3 _to, out float _length)
+		{
+			_length = (_to - ClickPoint).sqrMagnitude < 0.01f ? ClickPath : OtherPath;
+			return true;
+		}
 	}
 
 	private static ProtectionZone LowWall(int _zoneId, Vector3 _center, float _width = 3f)
@@ -441,7 +502,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 			GeometryType = ProtectionZoneType.Wall,
 			Center = Vector3.zero,
 			Axis = Vector3.right,
-			Width = 3f,
+			Width = 2f,
 			Depth = 0.65f,
 			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
 			SurfaceNormal = Vector3.forward,

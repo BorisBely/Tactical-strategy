@@ -21,6 +21,8 @@ public sealed class CoverDemoController : MonoBehaviour
 	private const float c_ClickEpsilonSqr = 0.0001f;
 	private const float c_PanelWidth = 320f;
 	private const float c_PanelHeight = 286f;
+	private const int c_CoverRayCapacity = 16;
+	private const int c_CoverRayMask = (1 << 0) | (1 << 9) | (1 << 11);
 	private static Rect s_PanelGuiRect;
 	private static bool s_PanelVisible;
 	#endregion
@@ -39,6 +41,7 @@ public sealed class CoverDemoController : MonoBehaviour
 	private readonly List<CoverAssignmentRequest> m_Requests = new List<CoverAssignmentRequest>(16);
 	private readonly List<CoverAssignmentResult> m_EmptyResults = new List<CoverAssignmentResult>(0);
 	private readonly List<CoverSlot> m_DebugSlots = new List<CoverSlot>(64);
+	private readonly RaycastHit[] m_CoverHits = new RaycastHit[c_CoverRayCapacity];
 	private List<CoverSlot> m_LegacyDebugSlots;
 	private CoverSlotService m_LegacyDebugService;
 	private int m_DebugGeometryVersion = int.MinValue;
@@ -211,6 +214,15 @@ public sealed class CoverDemoController : MonoBehaviour
 
 	public bool EvaluateHover(Vector3 _worldPoint)
 	{
+		return EvaluateHoverInternal(_worldPoint, false, default, default);
+	}
+
+	private bool EvaluateHoverInternal(
+		Vector3 _worldPoint,
+		bool _hasHint,
+		Vector3 _hintPoint,
+		Vector3 _hintNormal)
+	{
 		if (!m_DemoEnabled)
 			return false;
 		if (m_World == null)
@@ -234,13 +246,17 @@ public sealed class CoverDemoController : MonoBehaviour
 			{
 				UnitId = unitId,
 				ProfileSignature = signature.Hash,
+				StartPoint = member.transform.position,
 				EndPoint = _worldPoint
 			});
 			selectionHash = selectionHash * 31 + unitId;
 			selectionHash = selectionHash * 31 + signature.Hash;
 		}
 
-		bool hasSlots = m_Hover.Evaluate(_worldPoint, m_Requests, selectionHash, Time.time, out bool updated);
+		Camera cam = ResolveCamera();
+		Vector3 viewPoint = cam != null ? cam.transform.position : _worldPoint + Vector3.up * 10f;
+		bool hasSlots = m_Hover.Evaluate(_worldPoint, m_Requests, selectionHash, Time.time, out bool updated,
+			viewPoint, _hasHint, _hintPoint, _hintNormal);
 		if (updated || m_PoseDirty)
 		{
 			m_PoseDirty = false;
@@ -283,13 +299,13 @@ public sealed class CoverDemoController : MonoBehaviour
 		if (cam == null)
 			return;
 		Ray ray = cam.ScreenPointToRay(screen);
-		if (!TryRaycastGround(ray, out Vector3 point))
+		if (!TryResolveCursorTarget(ray, out Vector3 point, out bool hasHint, out Vector3 hintPoint, out Vector3 hintNormal))
 		{
 			ClearPreviewInternal();
 			return;
 		}
 
-		EvaluateHover(point);
+		EvaluateHoverInternal(point, hasHint, hintPoint, hintNormal);
 	}
 	#endregion
 
@@ -520,12 +536,56 @@ public sealed class CoverDemoController : MonoBehaviour
 		return m_Camera;
 	}
 
-	private bool TryRaycastGround(Ray _ray, out Vector3 _point)
+	private bool TryResolveCursorTarget(
+		Ray _ray,
+		out Vector3 _point,
+		out bool _hasHint,
+		out Vector3 _hintPoint,
+		out Vector3 _hintNormal)
 	{
 		_point = default;
-		if (Physics.Raycast(_ray, out RaycastHit hit, 500f, m_GroundMask, QueryTriggerInteraction.Ignore))
+		_hasHint = false;
+		_hintPoint = default;
+		_hintNormal = default;
+		int count = Physics.RaycastNonAlloc(_ray, m_CoverHits, 500f, c_CoverRayMask, QueryTriggerInteraction.Ignore);
+		float bestDistance = float.MaxValue;
+		RaycastHit bestHit = default;
+		bool hasCoverHit = false;
+		int limit = Mathf.Min(count, m_CoverHits.Length);
+		for (int i = 0; i < limit; i++)
 		{
-			_point = hit.point;
+			RaycastHit hit = m_CoverHits[i];
+			Collider collider = hit.collider;
+			if (collider == null || collider.isTrigger)
+				continue;
+			if (TacticalTransparency.IsMarked(collider))
+				continue;
+			if (PhysicsCoverGeometrySource.IsCharacterOrVehicle(collider))
+				continue;
+			if (hit.distance >= bestDistance)
+				continue;
+			bestDistance = hit.distance;
+			bestHit = hit;
+			hasCoverHit = true;
+		}
+
+		if (hasCoverHit)
+		{
+			_hasHint = true;
+			_hintPoint = bestHit.point;
+			_hintNormal = bestHit.normal;
+		}
+
+		if (Physics.Raycast(_ray, out RaycastHit groundHit, 500f, m_GroundMask, QueryTriggerInteraction.Ignore))
+		{
+			_point = groundHit.point;
+			_point.y = 0f;
+			return true;
+		}
+
+		if (_hasHint)
+		{
+			_point = _hintPoint;
 			_point.y = 0f;
 			return true;
 		}
@@ -569,7 +629,9 @@ public sealed class CoverDemoController : MonoBehaviour
 			Vector3 screen = cam.WorldToScreenPoint(world);
 			if (screen.z <= 0f)
 				continue;
-			string label = CoverSlotDebugDraw.FormatSlotLabel(slot, state) + (result.IsFallback ? " (fallback)" : string.Empty);
+			string label = (result.IsOrdinaryPoint
+				? "точка"
+				: CoverSlotDebugDraw.FormatSlotLabel(slot, state)) + (result.IsFallback ? " (fallback)" : string.Empty);
 			GUI.Label(new Rect(screen.x - 90f, Screen.height - screen.y - 12f, 240f, 22f), label);
 			drawn++;
 		}

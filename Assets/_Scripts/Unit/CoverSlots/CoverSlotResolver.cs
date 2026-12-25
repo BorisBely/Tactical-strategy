@@ -10,12 +10,12 @@ public sealed class CoverSlotResolver
 	#region Constants
 	private const int c_SlotIdZoneScale = 1000;
 	private const int c_FallbackOrdinalBase = 500;
-	private const float c_FallbackOverlapFactor = 0.75f;
 	#endregion
 
 	#region Private Fields
 	private readonly ICoverSlotValidator m_Validator;
-	private readonly List<float> m_Centers = new List<float>(8);
+	private readonly List<float> m_Centers = new List<float>(16);
+	private readonly List<float> m_FallbackCenters = new List<float>(16);
 	#endregion
 
 	#region Public Properties
@@ -73,60 +73,72 @@ public sealed class CoverSlotResolver
 		return added;
 	}
 
-	public int ResolveFallback(ProtectionZone _zone, IReadOnlyList<CoverSlot> _zoneSlots, int _maxCount, List<CoverSlot> _destination)
+	public int ResolveFallbackSide(
+		ProtectionZone _zone,
+		IReadOnlyList<CoverSlot> _sideSlots,
+		Vector3 _activeNormal,
+		int _maxCount,
+		List<CoverSlot> _destination)
 	{
-		if (_zone == null || _zoneSlots == null || _zoneSlots.Count == 0 || _destination == null || _maxCount <= 0)
+		if (_zone == null || _sideSlots == null || _sideSlots.Count == 0 || _destination == null || _maxCount <= 0)
 			return 0;
-
-		CoverSlot reference = _zoneSlots[0];
-		if (!TryPlanar(reference.Facing, out Vector3 facing))
+		Vector3 activeNormal;
+		if (!TryPlanar(_activeNormal, out activeNormal) && !TryPlanar(-_sideSlots[0].Facing, out activeNormal))
 			return 0;
-		Vector3 right = Vector3.Cross(Vector3.up, facing);
-		Vector3 baseAnchor = reference.Anchor;
-		bool tangent = UsesTangentFallback(_zone.GeometryType);
-		int added = 0;
-		int attempts = 0;
-		int maxRing = Mathf.Max(1, Mathf.CeilToInt(CoverSlotSpec.FallbackMaxRadius / CoverSlotSpec.FallbackStep));
-		int maxAttempts = Mathf.Min(_maxCount * 4, maxRing * 2);
-		while (added < _maxCount && attempts < maxAttempts)
+		Vector3 facing = -activeNormal;
+		Vector3 lateral = Vector3.Cross(Vector3.up, activeNormal);
+		if (lateral.sqrMagnitude < 0.0001f)
 		{
-			attempts++;
-			float side = (attempts & 1) == 1 ? 1f : -1f;
-			int ring = (attempts + 1) / 2;
-			Vector3 candidate = tangent
-				? baseAnchor + right * (side * ring * CoverSlotSpec.FallbackStep)
-				: baseAnchor - facing * (ring * CoverSlotSpec.FallbackStep * 0.75f) + right * (side * ring * CoverSlotSpec.FallbackStep * 0.5f);
-			candidate.y = baseAnchor.y;
-			if (!m_Validator.TryValidate(candidate, out Vector3 snapped))
-				continue;
-			if (TooCloseToZone(snapped, _zoneSlots, _destination))
-				continue;
+			if (!TryPlanar(_zone.Axis, out lateral))
+				lateral = Vector3.right;
+		}
+		else
+		{
+			lateral.Normalize();
+		}
 
-			int ordinal = c_FallbackOrdinalBase + added;
-			_destination.Add(new CoverSlot
+		Vector3 faceCenter;
+		float width;
+		if (!TryResolveFallbackFace(_zone, activeNormal, _sideSlots, out faceCenter, out width))
+		{
+			faceCenter = Flatten(_zone.Center);
+			width = Mathf.Max(_zone.Width, CoverSlotSpec.SlotWidth);
+		}
+		faceCenter.y = 0f;
+		float span0 = Mathf.Max(0f, width - 2f * CoverSlotSpec.EndCenterMargin);
+		int added = 0;
+		for (int row = 1; row <= CoverSlotSpec.FallbackRowCount && added < _maxCount; row++)
+		{
+			float span = span0 + row * CoverSlotSpec.FallbackStep;
+			BuildFaceSlotCentersRaw(span, CoverSlotSpec.FallbackStep, m_FallbackCenters);
+			Vector3 rowOrigin = faceCenter + activeNormal * (CoverSlotSpec.Standoff + row * CoverSlotSpec.FallbackStep);
+			rowOrigin.y = 0f;
+			for (int c = 0; c < m_FallbackCenters.Count && added < _maxCount; c++)
 			{
-				SlotId = _zone.ZoneId * c_SlotIdZoneScale + ordinal,
-				ZoneId = _zone.ZoneId,
-				ZoneType = _zone.GeometryType,
-				GeometryVersion = _zone.GeometryVersion,
-				Anchor = snapped,
-				Facing = facing,
-				ProtectionHeight = 0f,
-				SlotOrdinal = ordinal,
-				Capacity = _zoneSlots.Count,
-				IsFallback = true,
-				Peek = BuildPeek(snapped, facing, CoverPeekKind.None, CoverStance.Standing),
-				Hide = new CoverHideState
+				Vector3 candidate = rowOrigin + lateral * m_FallbackCenters[c];
+				candidate.y = 0f;
+				if (!m_Validator.TryValidate(candidate, out Vector3 snapped))
+					continue;
+				if (TooCloseToExisting(snapped, _sideSlots, _destination))
+					continue;
+				int ordinal = c_FallbackOrdinalBase + added;
+				_destination.Add(new CoverSlot
 				{
-					Position = snapped,
-					Stance = CoverStance.Crouch,
-					PoseId = CoverPoseIds.HideCrouch,
-					HidePoseId = CoverPoseIds.HideCrouch,
-					Direction = facing,
-					Exposure = CoverExposure.Exposed
-				}
-			});
-			added++;
+					SlotId = _zone.ZoneId * c_SlotIdZoneScale + ordinal,
+					ZoneId = _zone.ZoneId,
+					ZoneType = _zone.GeometryType,
+					GeometryVersion = _zone.GeometryVersion,
+					Anchor = snapped,
+					Facing = facing,
+					ProtectionHeight = 0f,
+					SlotOrdinal = ordinal,
+					Capacity = _sideSlots.Count,
+					IsFallback = true,
+					Peek = BuildPeek(snapped, facing, CoverPeekKind.None, CoverStance.Standing),
+					Hide = BuildHide(snapped, facing, false)
+				});
+				added++;
+			}
 		}
 
 		return added;
@@ -151,9 +163,7 @@ public sealed class CoverSlotResolver
 			return;
 		}
 
-		if (!TryBuildSlotInterval(width, out float tMin, out float tMax))
-			return;
-		int count = BuildSlotCenters(tMin, tMax, m_Centers);
+		int count = BuildFaceSlotCenters(width, m_Centers);
 		if (count == 0)
 			return;
 
@@ -320,9 +330,7 @@ public sealed class CoverSlotResolver
 				continue;
 			}
 
-			if (!TryBuildSlotInterval(halfLength * 2f, out float tMin, out float tMax))
-				continue;
-			int count = BuildSlotCenters(tMin, tMax, m_Centers);
+			int count = BuildFaceSlotCenters(halfLength * 2f, m_Centers);
 			if (count == 0)
 				continue;
 			Vector3 lineOrigin = faceCenter + normal * standoff;
@@ -413,7 +421,6 @@ public sealed class CoverSlotResolver
 				continue;
 			facing.Normalize();
 			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.DirectStanding, CoverStance.Standing, snapped, facing, useLowHide));
-			return;
 		}
 	}
 
@@ -439,7 +446,6 @@ public sealed class CoverSlotResolver
 				continue;
 			facing.Normalize();
 			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.Window, CoverStance.Standing, snapped, facing, useLowHide));
-			return;
 		}
 	}
 	#endregion
@@ -579,51 +585,98 @@ public sealed class CoverSlotResolver
 		return false;
 	}
 
-	private static int BuildSlotCenters(float _tMin, float _tMax, List<float> _centers)
+	private static int BuildFaceSlotCenters(float _width, List<float> _centers)
 	{
 		_centers.Clear();
-		if (_tMin > _tMax)
+		if (_width < CoverSlotSpec.SlotWidth)
 			return 0;
-		float halfSlot = CoverSlotSpec.SlotWidth * 0.5f;
-		float cMin = _tMin + halfSlot;
-		float cMax = _tMax - halfSlot;
-		int count;
-		if (cMin <= cMax)
-		{
-			count = 1 + Mathf.FloorToInt((cMax - cMin) / CoverSlotSpec.SlotStep + 0.0001f);
-		}
-		else
-		{
-			count = 1;
-		}
+		float span = Mathf.Max(0f, _width - 2f * CoverSlotSpec.EndCenterMargin);
+		return BuildFaceSlotCentersRaw(span, CoverSlotSpec.SlotStep, _centers);
+	}
 
-		if (count <= 1)
+	private static int BuildFaceSlotCentersRaw(float _span, float _step, List<float> _centers)
+	{
+		_centers.Clear();
+		if (_span <= 0.0001f)
 		{
-			_centers.Add((_tMin + _tMax) * 0.5f);
+			_centers.Add(0f);
 			return 1;
 		}
 
-		float span = cMax - cMin;
-		float spacing = Mathf.Min(CoverSlotSpec.SlotStep, span / (count - 1));
-		float start = (cMin + cMax) * 0.5f - spacing * (count - 1) * 0.5f;
+		int count = Mathf.FloorToInt(_span / _step + 0.0001f) + 1;
+		if (count <= 1)
+		{
+			_centers.Add(0f);
+			return 1;
+		}
+
+		float spacing = _span / (count - 1);
+		float start = -_span * 0.5f;
 		for (int i = 0; i < count; i++)
 			_centers.Add(start + i * spacing);
 		return count;
 	}
 
-	private static bool TooCloseToZone(Vector3 _candidate, IReadOnlyList<CoverSlot> _zoneSlots, List<CoverSlot> _destination)
+	private static bool TryResolveFallbackFace(
+		ProtectionZone _zone,
+		Vector3 _activeNormal,
+		IReadOnlyList<CoverSlot> _sideSlots,
+		out Vector3 _faceCenter,
+		out float _width)
 	{
-		float minDistance = CoverSlotSpec.FallbackStep * c_FallbackOverlapFactor;
-		float minSqr = minDistance * minDistance;
-		for (int i = 0; i < _zoneSlots.Count; i++)
+		if (_zone.GeometryType == ProtectionZoneType.Obstacle)
 		{
-			if (PlanarSqr(_candidate, _zoneSlots[i].Anchor) < minSqr)
+			Vector3 axis;
+			if (!TryPlanar(_zone.Axis, out axis))
+				axis = Vector3.right;
+			Vector3 side = Vector3.Cross(Vector3.up, axis).normalized;
+			Vector3 extents = _zone.ObstacleExtents;
+			float dotAxis = Vector3.Dot(_activeNormal, axis);
+			float dotSide = Vector3.Dot(_activeNormal, side);
+			if (Mathf.Abs(dotAxis) >= Mathf.Abs(dotSide))
+			{
+				float sign = dotAxis >= 0f ? 1f : -1f;
+				_faceCenter = Flatten(_zone.Center + axis * (sign * Mathf.Max(0f, extents.z) * 0.5f));
+				_width = Mathf.Max(0f, extents.x);
+			}
+			else
+			{
+				float sign = dotSide >= 0f ? 1f : -1f;
+				_faceCenter = Flatten(_zone.Center + side * (sign * Mathf.Max(0f, extents.x) * 0.5f));
+				_width = Mathf.Max(0f, extents.z);
+			}
+
+			return true;
+		}
+
+		if (_zone.GeometryType == ProtectionZoneType.Corner)
+		{
+			Vector3 anchor = Flatten(_sideSlots[0].Anchor);
+			_faceCenter = anchor - _activeNormal * CoverSlotSpec.Standoff;
+			_faceCenter.y = 0f;
+			_width = 1.0f;
+			return true;
+		}
+
+		_faceCenter = Flatten(_zone.Center);
+		_width = Mathf.Max(0f, _zone.Width);
+		return true;
+	}
+
+	private static bool TooCloseToExisting(Vector3 _candidate, IReadOnlyList<CoverSlot> _sideSlots, List<CoverSlot> _destination)
+	{
+		float minDistance = CoverSlotSpec.FallbackStep - 0.001f;
+		float minSqr = minDistance * minDistance;
+		for (int i = 0; i < _sideSlots.Count; i++)
+		{
+			if (PlanarSqr(_candidate, _sideSlots[i].Anchor) < minSqr)
 				return true;
 		}
 
+		int zoneId = _sideSlots[0].ZoneId;
 		for (int i = 0; i < _destination.Count; i++)
 		{
-			if (_destination[i].ZoneId != _zoneSlots[0].ZoneId)
+			if (_destination[i].ZoneId != zoneId)
 				continue;
 			if (PlanarSqr(_candidate, _destination[i].Anchor) < minSqr)
 				return true;
@@ -632,16 +685,17 @@ public sealed class CoverSlotResolver
 		return false;
 	}
 
+	private static Vector3 Flatten(Vector3 _value)
+	{
+		_value.y = 0f;
+		return _value;
+	}
+
 	private static float PlanarSqr(Vector3 _a, Vector3 _b)
 	{
 		float dx = _a.x - _b.x;
 		float dz = _a.z - _b.z;
 		return dx * dx + dz * dz;
-	}
-
-	private static bool UsesTangentFallback(ProtectionZoneType _type)
-	{
-		return _type == ProtectionZoneType.Wall || _type == ProtectionZoneType.Obstacle;
 	}
 
 	private static CoverPeekKind ClassifyWallPeek(float _height, out CoverStance _stance)
@@ -658,22 +712,6 @@ public sealed class CoverSlotResolver
 		if (_height <= ArenaCoverSpec.StandingOverheadFireMaxHeight)
 			return CoverPeekKind.OverTop;
 		return CoverPeekKind.None;
-	}
-
-	private static bool TryBuildSlotInterval(float _width, out float _tMin, out float _tMax)
-	{
-		_tMin = 0f;
-		_tMax = 0f;
-		if (_width <= 0f)
-			return false;
-		if (ZonePositionSurfaceMath.TryBuildInterval(_width, CoverSlotSpec.CapsuleRadius, CoverSlotSpec.ClearanceMeters,
-			    CoverSlotSpec.EndMargin, out _tMin, out _tMax))
-			return true;
-		if (_width < CoverSlotSpec.SlotWidth)
-			return false;
-		_tMin = -_width * 0.5f;
-		_tMax = _width * 0.5f;
-		return true;
 	}
 
 	private static Vector3 RotatePlanar(Vector3 _direction, float _degrees)

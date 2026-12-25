@@ -15,6 +15,9 @@ public sealed class CoverHoverPreview
 	private Vector3 m_LastPoint;
 	private int m_LastSelectionHash;
 	private int m_LastGeometryVersion;
+	private int m_LastTargetZoneId;
+	private Vector3 m_LastTargetNormal;
+	private bool m_HasTarget;
 	private bool m_HasCache;
 	private int m_QueryCount;
 	private int m_CacheHitCount;
@@ -55,7 +58,11 @@ public sealed class CoverHoverPreview
 		IReadOnlyList<CoverAssignmentRequest> _requests,
 		int _selectionHash,
 		float _now,
-		out bool _updated)
+		out bool _updated,
+		Vector3 _viewPoint = default,
+		bool _hasHint = false,
+		Vector3 _hintPoint = default,
+		Vector3 _hintNormal = default)
 	{
 		_updated = false;
 		if (m_Slots == null || m_Assignments == null)
@@ -86,7 +93,28 @@ public sealed class CoverHoverPreview
 			return false;
 		}
 
-		m_Slots.QuerySlotsNear(_cursorPoint, CoverSlotSpec.HoverRadius, m_Candidates);
+		Vector3 viewPoint = _viewPoint.sqrMagnitude > 0.0001f ? _viewPoint : _cursorPoint + Vector3.up * 10f;
+		if (!m_Slots.TrySelectTargetZone(_cursorPoint, CoverSlotSpec.HoverRadius, viewPoint, _hasHint, _hintPoint, _hintNormal,
+			    out CoverSlotTarget target))
+		{
+			m_HasTarget = false;
+			m_Assignments.ReleasePreview();
+			m_Results.Clear();
+			_updated = true;
+			return false;
+		}
+
+		if (!m_HasTarget || m_LastTargetZoneId != target.ZoneId ||
+		    (m_LastTargetNormal - target.ActiveNormal).sqrMagnitude > 0.0001f)
+		{
+			m_HasTarget = true;
+			m_LastTargetZoneId = target.ZoneId;
+			m_LastTargetNormal = target.ActiveNormal;
+			m_Assignments.ClearPathCache();
+		}
+
+		m_Candidates.Clear();
+		m_Slots.QueryTargetSlots(target, _cursorPoint, m_Candidates);
 		if (m_Candidates.Count == 0)
 		{
 			m_Assignments.ReleasePreview();
@@ -95,7 +123,8 @@ public sealed class CoverHoverPreview
 			return false;
 		}
 
-		m_Assignments.BuildPreview(_requests, m_Candidates, geometryVersion, _now, CoverSlotSpec.PreviewTtlSeconds, m_Results);
+		m_Assignments.BuildPreview(_requests, m_Candidates, geometryVersion, _now, CoverSlotSpec.PreviewTtlSeconds, m_Results,
+			target.ActiveNormal);
 		_updated = true;
 		return m_Results.Count > 0;
 	}
