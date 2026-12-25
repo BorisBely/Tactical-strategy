@@ -20,7 +20,6 @@ public class AnimatorHandIk : MonoBehaviour
 	[SerializeField] private WeaponGripResolver m_GripResolver;
 	[Tooltip("Поза оружия relaxed/ready; вес IK правой руки берётся отсюда.")]
 	[SerializeField] private UnitEquippedWeaponPose m_EquippedWeaponPose;
-	[SerializeField] private UnitWeaponAiming m_WeaponAiming;
 	[Tooltip("Пока идёт ручная зарядка магазина (T), IK рук отключается.")]
 	[SerializeField] private UnitMagazineLoadingController m_MagazineLoading;
 	[Tooltip("Пока идёт перезарядка оружия (R), IK рук отключается.")]
@@ -305,11 +304,6 @@ public class AnimatorHandIk : MonoBehaviour
 
 		EnsureTurretReloadEvents();
 		TickHandIkPipeline();
-
-		if (m_WeaponAiming == null)
-			m_WeaponAiming = GetComponentInParent<UnitWeaponAiming>();
-		if (m_WeaponAiming != null)
-			m_WeaponAiming.ApplyWeaponVisualAimCorrection();
 
 		if (m_ClearHandIkOnNextAnimatorIkPass)
 		{

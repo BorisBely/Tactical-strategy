@@ -3207,12 +3207,19 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 					    out float desiredBarrelYaw))
 					return 0f;
 
-				// When the spine aim is active it already rotates the weapon
-				// toward the target. Compensating the live body↔barrel offset
-				// here would double-count the spine and create a feedback loop.
-				_context.DesiredBodyYaw = _context.SpineActive
-					? desiredBarrelYaw
-					: ResolveHorizontalFacingBodyYaw(desiredBarrelYaw);
+				// При активном измеримом прицеле корпус доворачивается так, чтобы
+				// натуральный ствол (без процедурной доводки спины) смотрел в цель;
+				// спина добирает только остаток. Иначе Offset текущего ствола
+				// содержал бы саму доводку и создавал самоподдерживающийся перекос.
+				if (_context.SpineActive)
+				{
+					float naturalOffset = m_SpineHorizontalAim != null
+						? m_SpineHorizontalAim.NaturalBarrelYawOffsetDegrees
+						: 0f;
+					_context.DesiredBodyYaw = desiredBarrelYaw - naturalOffset;
+				}
+				else
+					_context.DesiredBodyYaw = ResolveHorizontalFacingBodyYaw(desiredBarrelYaw);
 				_context.HasDesiredBodyYaw = true;
 				float barrelError = Mathf.Abs(Mathf.DeltaAngle(transform.eulerAngles.y, _context.DesiredBodyYaw));
 				if (barrelError <= m_EngageFacingDeadZoneDegrees)

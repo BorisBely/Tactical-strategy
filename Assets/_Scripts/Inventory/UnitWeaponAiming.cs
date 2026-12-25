@@ -1,14 +1,13 @@
 using UnityEngine;
 
 /// <summary>
-/// Aim solver: desired aim direction, animator <c>AimPitch</c> / layers <c>Aim_Point_U90-D90</c> and
-/// <c>AimPitchTorso</c>, residual and AimQuality.
-/// The upper-body aim layer is enabled for Aiming/HipFire (idle and movement) and for
-/// HighReady/LowReady while moving. Vertical aim is enabled only for Aiming and HipFire;
-/// HighReady/LowReady keep AimPitch at neutral.
-/// Horizontal facing is root + <see cref="UnitSpineHorizontalAim"/> (±35°, recenter at the limit).
+/// Aim solver: desired aim direction, animator <c>AimPitch</c> / layers <c>Aim_Point_U90-D90</c>,
+/// measured barrel feedback and bounded wrist residual for Aiming/HipFire.
+/// Animation supplies pose/grip only; <c>weaponRoot.localRotation</c> stays authored on screen
+/// (offscreen fallback only when renderers are invisible and the Animator is culling).
+/// Horizontal body aim follows the measured barrel via <see cref="UnitSpineHorizontalAim"/> (±35°).
+/// <c>AimPitchTorso</c> is disabled for infantry Aiming/HipFire.
 /// Does not write equipped weapon local TRS in gameplay — BASE is <see cref="UnitEquippedWeaponPose"/>.
-/// Direct <c>weaponRoot.localRotation</c> only if the pose component is missing.
 /// AimQuality is visual alignment, not <c>AimProgress</c> (fire readiness).
 /// </summary>
 [DisallowMultipleComponent]
@@ -98,8 +97,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	[SerializeField] private string m_AimTorsoLayerName = "AimPitchTorso";
 	[Tooltip("До этого угла вертикаль ведёт процедурная спина.")]
 	[SerializeField, Range(5f, 75f)] private float m_SpineAimMaxDegrees = 45f;
-	[Tooltip("Полный диапазон торс-деревьев U90/D90 (для маппинга остатка угла).")]
-	[SerializeField, Range(45f, 95f)] private float m_TorsoTreeFullAimDegrees = 90f;
 	[Tooltip("Доля остаточной ошибки ствола, добавляемая к желаемому углу за кадр.")]
 	[SerializeField, Range(0f, 1f)] private float m_AimTrimGain = 0.6f;
 	[SerializeField, Min(0f)] private float m_AimTrimPitchMaxDegrees = 10f;
@@ -107,12 +104,17 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	[SerializeField, Min(0.01f)] private float m_AimTrimSmoothTime = 0.12f;
 
 	[Header("Weapon visual aim (Aiming / HipFire)")]
-	[Tooltip("В Aiming и HipFire доворачивать визуал оружия в точке прицела, если кисть/анимация не совпадает со стволом.")]
+	[Tooltip("В Aiming и HipFire вести наведение по замеренному стволу (корпус/спина) и ограниченно доворачивать кисть на остаточную ошибку.")]
 	[SerializeField] private bool m_ApplyWeaponVisualAim = true;
-	[Tooltip("В HipFire доворачивать визуал оружия так же, как в Aiming. Выключено — только Aiming.")]
+	[Tooltip("В HipFire использовать тот же measured-путь, как в Aiming. Выключено — только Aiming.")]
 	[SerializeField] private bool m_ApplyWeaponVisualAimInHipFire = true;
 	[SerializeField] private string m_WeaponVisualChildName = "Visual";
 	[SerializeField, Min(0f)] private float m_WeaponVisualAimSmoothTime = 0.05f;
+	[Header("Ограниченный остаточный доворот кисти")]
+	[Tooltip("Жёсткий лимит остаточной доводки кисти (Hand_R) в градусах; 0 — выключить.")]
+	[SerializeField, Range(0f, 12f)] private float m_WristResidualMaxDegrees = 10f;
+	[Tooltip("Порог включения остаточной доводки кисти, градусы.")]
+	[SerializeField, Min(0f)] private float m_WristResidualMinDegrees = 2f;
 
 	[Header("Лимиты остаточной диагностики (spin-лог)")]
 	[Tooltip("Порог spin-лога по горизонту (yaw), в градусах.")]
@@ -186,8 +188,12 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	[SerializeField, Range(0f, 1f)] private float m_DebugAimLayerWeight;
 	[Tooltip("Доводка визуала ствола реально применена в этом кадре (Aiming/HipFire).")]
 	[SerializeField] private bool m_DebugWeaponVisualAimActive;
-	[Tooltip("Угол доводки визуала ствола в этом кадре (градусы).")]
+	[Tooltip("Угол применённой ограниченной доводки кисти в этом кадре (градусы).")]
 	[SerializeField] private float m_DebugWeaponVisualAimAngleDegrees;
+	[Tooltip("Натуральная остаточная ошибка ствола до ограниченной доводки кисти (yaw, градусы).")]
+	[SerializeField] private float m_DebugNaturalResidualYawDegrees;
+	[Tooltip("Натуральная остаточная ошибка ствола до ограниченной доводки кисти (pitch, градусы).")]
+	[SerializeField] private float m_DebugNaturalResidualPitchDegrees;
 
 	[Header("Инспектор раздельного торс-прицела")]
 	[Tooltip("Pitch от дула/плеча до точки прицела (градусы).")]
@@ -216,7 +222,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	private static readonly int s_AimTorsoPitch = Animator.StringToHash("AimTorsoPitch");
 
 	private ItemDefinition m_LastEquippedDefinition;
-	private Quaternion m_BaseWeaponLocalRotation = Quaternion.identity;
 	private Transform m_BarrelTransform;
 
 	private Transform m_LastValidAimPointTarget;
@@ -234,18 +239,24 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	private Transform m_WeaponAimRoot;
 	private Quaternion m_WeaponAimRootAuthoredLocal = Quaternion.identity;
 	private Quaternion m_WeaponVisualLocalToRoot = Quaternion.identity;
-	private bool m_WeaponVisualAimApplied;
-	private int m_LastWeaponVisualAimFrame = -1;
-	private bool m_NoTargetAimSettled;
-	private float m_NoTargetAimSettledBodyYaw;
-	private WeaponPoseState m_NoTargetAimSettledPose;
-	private float m_NoTargetAimLastApplyTime;
-	private const float c_NoTargetAimSettleDegrees = 1.25f;
-	private const float c_NoTargetAimBodyYawTolerance = 0.35f;
-	private const float c_NoTargetAimMovingRefreshSeconds = 0.2f;
-	private int m_CachedWeaponVisualAimFrame = -1;
-	private Transform m_CachedWeaponVisualAimTarget;
-	private Vector3 m_CachedWeaponVisualAimPoint;
+	private bool m_OffscreenFallbackApplied;
+	private Renderer[] m_VisibilityRenderers;
+	private bool m_VisibilityResolved;
+	private int m_VisibilityFrame = -1;
+	private bool m_VisibilityCached;
+	private int m_MeasuredRefreshFrame = -1;
+	private int m_MeasuredPointFrame = -1;
+	private bool m_MeasuredAimActive;
+	private Transform m_MeasuredAimTarget;
+	private Vector3 m_MeasuredAimPointWorld;
+	private bool m_MeasuredAimBodyForward;
+	private float m_SmoothedWristAngleDegrees;
+	private Quaternion m_WristBaseHandWorld = Quaternion.identity;
+	private Quaternion m_WristAppliedWorld = Quaternion.identity;
+	private int m_WristAppliedFrame = -1;
+	private int m_WristAssistFrame = -1;
+	private float m_NaturalResidualYawDegrees;
+	private float m_NaturalResidualPitchDegrees;
 	private float m_SmoothedPitch01;
 	private float m_SmoothedLayerWeight;
 	private float m_DesiredAimYawDegrees;
@@ -393,12 +404,21 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		m_AimTrimYawDegrees = 0f;
 		m_AimTorsoPitch01 = 0f;
 		m_AimTorsoLayerWeight = 0f;
-		m_LastWeaponVisualAimFrame = -1;
-		m_CachedWeaponVisualAimFrame = -1;
-		m_CachedWeaponVisualAimTarget = null;
+		m_MeasuredAimActive = false;
+		m_MeasuredAimTarget = null;
+		m_MeasuredAimPointWorld = Vector3.zero;
+		m_MeasuredAimBodyForward = false;
+		m_SmoothedWristAngleDegrees = 0f;
+		m_WristAppliedFrame = -1;
+		m_WristAppliedWorld = Quaternion.identity;
+		m_WristAssistFrame = -1;
+		m_NaturalResidualYawDegrees = 0f;
+		m_NaturalResidualPitchDegrees = 0f;
 		m_DebugWeaponVisualAimActive = false;
 		m_DebugWeaponVisualAimAngleDegrees = 0f;
-		RestoreWeaponVisualAim();
+		m_DebugNaturalResidualYawDegrees = 0f;
+		m_DebugNaturalResidualPitchDegrees = 0f;
+		RestoreWristAssist();
 		m_WeaponVisualTransform = null;
 		m_BodyYawErrorDegrees = 0f;
 		m_WasReloadPresentationBusy = false;
@@ -440,7 +460,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	private void OnDisable()
 	{
 		ClearLastValidAimPoint();
+		m_MeasuredAimActive = false;
+		m_DebugWeaponVisualAimActive = false;
 		RestoreWeaponVisualAim();
+		RestoreWristAssist();
 	}
 
 	private void Update()
@@ -460,6 +483,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	{
 		if (PerformanceIsolation.DisableAnimationIk)
 			return;
+		m_MeasuredRefreshFrame = -1;
 		FadeStationaryAimOverlay();
 		if (m_PresentationHub == null)
 			m_PresentationHub = UnitPresentationHub.Ensure(gameObject);
@@ -470,7 +494,11 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		if (hub != null && !hub.TryBeginAim() && !rocketOrderNeedsAim)
 			return;
 		if (IsBlockedByRagdoll())
+		{
+			m_MeasuredAimActive = false;
+			m_DebugWeaponVisualAimActive = false;
 			return;
+		}
 
 		try
 		{
@@ -498,7 +526,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			return;
 
 		if (m_UnitEquipment.IsWeaponHeldForBoltCycle)
+		{
+			m_MeasuredAimActive = false;
 			return;
+		}
 
 		Transform aimWeaponRoot = m_UnitEquipment.MainWeaponRoot;
 		ItemDefinition aimDef = m_UnitEquipment.EquippedDefinition;
@@ -506,7 +537,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			return;
 
 		if (!TrySyncWeaponDefinition(aimWeaponRoot, aimDef) || m_BarrelTransform == null)
+		{
+			m_MeasuredAimActive = false;
 			return;
+		}
 
 		m_HasLastLeanAimLocal = false;
 		m_HasLastAimHandWorld = false;
@@ -605,9 +639,20 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			return;
 		try
 		{
-			ApplyWeaponVisualAimCorrection(true);
-			TickAimResidualAfterBody();
+			RefreshMeasuredAimState();
+			TickNaturalResidualForTrim();
 			UpdateAimTrim();
+			if (ShouldUseOffscreenFallback())
+			{
+				ApplyOffscreenFallback();
+				RestoreWristAssist();
+			}
+			else
+			{
+				RestoreOffscreenFallback();
+				ApplyWristResidualAssist(false);
+			}
+			TickAimResidualAfterBody();
 
 			if (m_SpineLean == null)
 				m_SpineLean = GetComponent<UnitSpineLean>();
@@ -626,6 +671,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	public float DesiredAimPitchDegrees => m_DesiredAimPitchDegrees;
 	public float ResidualYawDegrees => m_ResidualYawDegrees;
 	public float ResidualPitchDegrees => m_ResidualPitchDegrees;
+	public float NaturalResidualYawDegrees => m_NaturalResidualYawDegrees;
+	public float NaturalResidualPitchDegrees => m_NaturalResidualPitchDegrees;
 	public float AimQuality01 => m_AimQuality01;
 	public AimSaturation CurrentAimSaturation => m_AimSaturation;
 	public float WalkPitchCompensationDegrees => m_DebugWalkPitchCompensationDegrees;
@@ -858,6 +905,52 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		m_DebugAimPointWorld = Vector3.zero;
 	}
 
+	/// <summary>
+	/// Естественная ошибка ствола до ограниченного доворота кисти. Она ведёт замкнутый trim
+	/// и не маскируется визуальной поправкой (в отличие от Residual после доводки).
+	/// </summary>
+	private void TickNaturalResidualForTrim()
+	{
+		m_NaturalResidualYawDegrees = 0f;
+		m_NaturalResidualPitchDegrees = 0f;
+
+		bool hasTarget = m_TargetSelector != null &&
+		                 m_TargetSelector.SelectedTarget != null &&
+		                 m_AimAtVisibleTarget;
+		if (!hasTarget || m_BarrelTransform == null ||
+		    !TryGetAimPointWorld(m_TargetSelector.SelectedTarget, out Vector3 aimPoint))
+		{
+			m_DebugNaturalResidualYawDegrees = 0f;
+			m_DebugNaturalResidualPitchDegrees = 0f;
+			return;
+		}
+
+		Vector3 barrelFwd = GetAimBarrelForward();
+		Vector3 toTarget = aimPoint - m_BarrelTransform.position;
+		if (toTarget.sqrMagnitude < 1e-6f || barrelFwd.sqrMagnitude < 1e-6f)
+		{
+			m_DebugNaturalResidualYawDegrees = 0f;
+			m_DebugNaturalResidualPitchDegrees = 0f;
+			return;
+		}
+
+		Vector3 barrelXZ = barrelFwd;
+		barrelXZ.y = 0f;
+		Vector3 toTargetXZ = toTarget;
+		toTargetXZ.y = 0f;
+		if (barrelXZ.sqrMagnitude > 1e-6f && toTargetXZ.sqrMagnitude > 1e-6f)
+			m_NaturalResidualYawDegrees = Vector3.SignedAngle(barrelXZ.normalized, toTargetXZ.normalized, Vector3.up);
+
+		float barrelHoriz = Mathf.Sqrt(barrelFwd.x * barrelFwd.x + barrelFwd.z * barrelFwd.z);
+		float barrelPitch = Mathf.Atan2(barrelFwd.y, Mathf.Max(1e-6f, barrelHoriz)) * Mathf.Rad2Deg;
+		float targetHoriz = Mathf.Sqrt(toTarget.x * toTarget.x + toTarget.z * toTarget.z);
+		float targetPitch = Mathf.Atan2(toTarget.y, Mathf.Max(1e-6f, targetHoriz)) * Mathf.Rad2Deg;
+		m_NaturalResidualPitchDegrees = barrelPitch - targetPitch;
+
+		m_DebugNaturalResidualYawDegrees = m_NaturalResidualYawDegrees;
+		m_DebugNaturalResidualPitchDegrees = m_NaturalResidualPitchDegrees;
+	}
+
 	private void TickAimResidualAfterBody()
 	{
 		m_ResidualYawDegrees = 0f;
@@ -942,11 +1035,11 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	{
 		float smooth = Mathf.Max(0.01f, m_AimTrimSmoothTime);
 		float pitchTarget = Mathf.Clamp(
-			-m_ResidualPitchDegrees * m_AimTrimGain,
+			-m_NaturalResidualPitchDegrees * m_AimTrimGain,
 			-m_AimTrimPitchMaxDegrees,
 			m_AimTrimPitchMaxDegrees);
 		float yawTarget = Mathf.Clamp(
-			m_ResidualYawDegrees * m_AimTrimGain,
+			m_NaturalResidualYawDegrees * m_AimTrimGain,
 			-m_AimTrimYawMaxDegrees,
 			m_AimTrimYawMaxDegrees);
 		m_AimTrimPitchDegrees = SmoothExp(m_AimTrimPitchDegrees, pitchTarget, smooth);
@@ -1175,13 +1268,6 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		    (m_TargetSelector == null || !m_TargetSelector.HasSelectedAimPoint))
 			return false;
 		return IsMovingForAimOverlay();
-	}
-
-	private bool PoseWantsWeaponVisualAim(WeaponPoseState _pose)
-	{
-		if (_pose == WeaponPoseState.Aiming)
-			return true;
-		return _pose == WeaponPoseState.HipFire && m_ApplyWeaponVisualAimInHipFire;
 	}
 
 	private WeaponPoseState ResolveAimPointPose()
@@ -1957,6 +2043,13 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		m_AimTrimYawDegrees = 0f;
 		m_AimTorsoPitch01 = 0f;
 		m_AimTorsoLayerWeight = 0f;
+		m_MeasuredAimActive = false;
+		m_MeasuredAimPointWorld = Vector3.zero;
+		m_MeasuredAimBodyForward = false;
+		m_NaturalResidualYawDegrees = 0f;
+		m_NaturalResidualPitchDegrees = 0f;
+		m_DebugNaturalResidualYawDegrees = 0f;
+		m_DebugNaturalResidualPitchDegrees = 0f;
 		if (m_Animator != null && m_AimTorsoLayerIndex >= 0)
 		{
 			m_Animator.SetFloat(s_AimTorsoPitch, 0f);
@@ -1984,6 +2077,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		m_AimTorsoLayerWeight = 0f;
 		m_AimTrimPitchDegrees = 0f;
 		m_AimTrimYawDegrees = 0f;
+		m_MeasuredAimActive = false;
+		m_MeasuredAimPointWorld = Vector3.zero;
+		m_MeasuredAimBodyForward = false;
+		RestoreWristAssist();
 		if (m_Animator != null && m_AimTorsoLayerIndex >= 0)
 		{
 			m_Animator.SetFloat(s_AimTorsoPitch, 0f);
@@ -2044,13 +2141,11 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			ResolveWeaponVisualTransform(_weaponRoot);
 		}
 
-		m_BaseWeaponLocalRotation = ResolveBaseWeaponLocalRotation(_def);
 		return m_BarrelTransform != null;
 	}
 
 	private void ResolveWeaponVisualTransform(Transform _weaponRoot)
 	{
-		RestoreWeaponVisualAim();
 		m_WeaponVisualTransform = null;
 
 		if (_weaponRoot == null)
@@ -2083,168 +2178,369 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		m_WeaponAimRoot = _weaponRoot;
 		if (m_WeaponAimRoot != null)
 		{
+			// Оружие в кисти — неизменяемый authored-инвариант: наведение идёт корпусом/спиной,
+			// остаточный доворот — только кистью (Hand_R), не weaponRoot.
 			m_WeaponAimRootAuthoredLocal = m_WeaponAimRoot.localRotation;
-			m_WeaponVisualLocalToRoot = Quaternion.Inverse(m_WeaponAimRoot.rotation) * m_WeaponVisualTransform.rotation;
+			m_WeaponVisualLocalToRoot =
+				Quaternion.Inverse(m_WeaponAimRoot.rotation) * m_WeaponVisualTransform.rotation;
 		}
-		m_CachedWeaponVisualAimFrame = -1;
-		m_CachedWeaponVisualAimTarget = null;
-		m_NoTargetAimSettled = false;
-		m_WeaponVisualAimApplied = false;
 	}
 
 	private void RestoreWeaponVisualAim()
 	{
-		if (m_WeaponAimRoot != null && m_WeaponVisualAimApplied)
+		RestoreOffscreenFallback();
+		if (m_WeaponAimRoot != null && m_WeaponAimRoot.localRotation != m_WeaponAimRootAuthoredLocal)
 			m_WeaponAimRoot.localRotation = m_WeaponAimRootAuthoredLocal;
-		m_WeaponVisualAimApplied = false;
-		m_NoTargetAimSettled = false;
+		RestoreWristApplied();
+		m_SmoothedWristAngleDegrees = 0f;
+		m_WristAssistFrame = -1;
+		m_DebugWeaponVisualAimAngleDegrees = 0f;
+	}
+
+	private bool HasVisibleRenderer()
+	{
+		if (m_VisibilityFrame == Time.frameCount)
+			return m_VisibilityCached;
+		m_VisibilityFrame = Time.frameCount;
+		m_VisibilityCached = ComputeVisibleRenderer();
+		return m_VisibilityCached;
+	}
+
+	private bool ComputeVisibleRenderer()
+	{
+		if (!m_VisibilityResolved)
+		{
+			m_VisibilityResolved = true;
+			m_VisibilityRenderers = GetComponentsInChildren<Renderer>(true);
+		}
+
+		if (m_VisibilityRenderers == null)
+			return false;
+		for (int i = 0; i < m_VisibilityRenderers.Length; i++)
+		{
+			Renderer r = m_VisibilityRenderers[i];
+			if (r != null && r.enabled && r.gameObject.activeInHierarchy && r.isVisible)
+				return true;
+		}
+
+		return false;
+	}
+
+	private bool ShouldUseOffscreenFallback()
+	{
+		return HasMeasuredAimForFrame &&
+		       m_Animator != null &&
+		       m_Animator.cullingMode != AnimatorCullingMode.AlwaysAnimate &&
+		       !HasVisibleRenderer();
 	}
 
 	/// <summary>
-	/// Visual-only barrel aim inside the IK pass. The current hand/arm animation can hold the
-	/// weapon roll/yaw off the bore; this aligns the weapon model to the same aim point used by
-	/// the fire gate and shot. Applies in Aiming and (optionally) HipFire; restores the authored
-	/// local rotation in every other pose or when there is no visible target.
+	/// Невидимый юнит с culled-аниматором (CullUpdateTransforms) держит скелет в bind-позе;
+	/// процедурная спина в анатомических лимитах не достаёт до цели. Для геймплейного
+	/// barrel-gate/выстрела (и оффскрин-симуляции) возвращаем прежнюю look-at поправку
+	/// только для невидимых; на экране она не применяется.
+	/// </summary>
+	private void ApplyOffscreenFallback()
+	{
+		if (!ShouldUseOffscreenFallback())
+		{
+			RestoreOffscreenFallback();
+			return;
+		}
+
+		if (m_WeaponAimRoot == null || m_BarrelTransform == null || m_WeaponVisualTransform == null)
+			return;
+		if (!TryGetMeasuredAimPointWorld(out Vector3 aimPoint))
+		{
+			RestoreOffscreenFallback();
+			return;
+		}
+
+		Vector3 dir = aimPoint - m_BarrelTransform.position;
+		if (dir.sqrMagnitude < 1e-6f)
+			return;
+
+		Vector3 up = transform.up;
+		if (Mathf.Abs(Vector3.Dot(dir.normalized, up)) > 0.985f)
+			up = transform.forward;
+		Quaternion desiredVisualWorld = Quaternion.LookRotation(dir.normalized, up);
+		Quaternion desiredRootWorld = desiredVisualWorld * Quaternion.Inverse(m_WeaponVisualLocalToRoot);
+		Transform parent = m_WeaponAimRoot.parent;
+		m_WeaponAimRoot.localRotation = parent != null
+			? Quaternion.Inverse(parent.rotation) * desiredRootWorld
+			: desiredRootWorld;
+		m_OffscreenFallbackApplied = true;
+	}
+
+	private void RestoreOffscreenFallback()
+	{
+		if (!m_OffscreenFallbackApplied)
+			return;
+		if (m_WeaponAimRoot != null)
+			m_WeaponAimRoot.localRotation = m_WeaponAimRootAuthoredLocal;
+		m_OffscreenFallbackApplied = false;
+	}
+
+	private void RestoreWristApplied()
+	{
+		if (m_WristAppliedFrame < 0)
+			return;
+		if (m_UnitEquipment != null && m_UnitEquipment.RightHandAnchor != null)
+		{
+			Transform hand = m_UnitEquipment.RightHandAnchor;
+			bool sameFrame = m_WristAppliedFrame == Time.frameCount;
+			if (sameFrame || QuaternionNearEqual(hand.rotation, m_WristAppliedWorld))
+				hand.rotation = m_WristBaseHandWorld;
+		}
+		m_WristAppliedFrame = -1;
+	}
+
+	private void RestoreWristAssist()
+	{
+		RestoreWristApplied();
+		m_SmoothedWristAngleDegrees = 0f;
+		m_DebugWeaponVisualAimAngleDegrees = 0f;
+	}
+
+	private static bool QuaternionNearEqual(Quaternion _a, Quaternion _b)
+	{
+		return Mathf.Abs(Quaternion.Dot(_a, _b)) > 0.999999f;
+	}
+
+	/// <summary>
+	/// Ограниченный остаточный доворот кисти (Hand_R) после корпуса/спины. Оружие в кисти
+	/// не вращается; лимит жёсткий (m_WristResidualMaxDegrees), включается только при
+	/// остатке больше порога. Публичный вход для диагностических тестов.
 	/// </summary>
 	public void ApplyWeaponVisualAimCorrection(bool _force = false)
 	{
-		if (!m_ApplyWeaponVisualAim || m_WeaponVisualTransform == null || m_BarrelTransform == null)
+		ApplyWristResidualAssist(_force);
+	}
+
+	/// <summary>
+	/// Единый расчёт активного измеренного прицела (цель/вдоль корпуса) и его гейтов.
+	/// Вызывается из Update-пути и из LateUpdate-исполнителей (спина/кисть), чтобы
+	/// троттлинг презентации не сбрасывал прицел между кадрами оценки.
+	/// </summary>
+	public void RefreshMeasuredAimState()
+	{
+		if (m_MeasuredRefreshFrame == Time.frameCount)
 			return;
-		if (!_force && m_LastWeaponVisualAimFrame == Time.frameCount)
-			return;
-		m_LastWeaponVisualAimFrame = Time.frameCount;
+		m_MeasuredRefreshFrame = Time.frameCount;
 
-		WeaponPoseState pose = ResolveAimPointPose();
-		bool active = PoseWantsWeaponVisualAim(pose) &&
-		              m_DebugCombatAimActive &&
-		              m_AimAtVisibleTarget &&
-		              !ShouldHoldAimLayerForRocketLauncher() &&
-		              (m_UnitEquipment == null || !m_UnitEquipment.IsOperatingVehicleTurret);
-		Transform target = active && m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
-		active = active && target != null;
-
-		// Aiming without a target must still point the model along the body.
-		// The aim-body layer fixes the torso/head, but the animated hand/socket can
-		// still hold the weapon visibly off the bore.
-		bool noTargetAim = !active &&
-		                   pose == WeaponPoseState.Aiming &&
-		                   m_ReadyHands != null &&
-		                   m_ReadyHands.IsWeaponEquippedAndReady() &&
-		                   !IsAimBlockedByStanceOrReload() &&
-		                   !IsRunOrSprintMoveNow();
-
-		m_DebugWeaponVisualAimActive = active || noTargetAim;
-		if (!active && !noTargetAim)
+		if (!isActiveAndEnabled || PerformanceIsolation.DisableAnimationIk ||
+		    !m_ApplyWeaponVisualAim || IsBlockedByRagdoll())
 		{
-			m_DebugWeaponVisualAimAngleDegrees = 0f;
-			RestoreWeaponVisualAim();
+			ClearMeasuredAimState();
 			return;
 		}
 
-		if (noTargetAim && m_NoTargetAimSettled && !_force)
+		if (m_PresentationHub == null)
+			m_PresentationHub = UnitPresentationHub.Ensure(gameObject);
+		if (m_PresentationHub != null && !PresentationLodPolicy.AllowsAim(m_PresentationHub.LodBand))
 		{
-			float bodyYaw = transform.eulerAngles.y;
-			bool bodyStill =
-				m_NoTargetAimSettledPose == pose &&
-				Mathf.Abs(Mathf.DeltaAngle(bodyYaw, m_NoTargetAimSettledBodyYaw)) <= c_NoTargetAimBodyYawTolerance;
-			bool refreshDue = IsLocomotionMovingNow() &&
-			                  Time.time - m_NoTargetAimLastApplyTime >= c_NoTargetAimMovingRefreshSeconds;
-			bool aligned = false;
-			if (UnitHorizontalFacingUtility.TryGetBarrelForwardXZ(m_UnitEquipment, out Vector3 barrelFwd))
-			{
-				Vector3 bodyFwd = transform.forward;
-				bodyFwd.y = 0f;
-				aligned = bodyFwd.sqrMagnitude > 1e-6f &&
-				          Vector3.Angle(bodyFwd.normalized, barrelFwd) <= c_NoTargetAimSettleDegrees;
-			}
+			ClearMeasuredAimState();
+			return;
+		}
 
-			if (bodyStill && aligned && !refreshDue)
+		if (m_SpineHorizontalAim == null)
+			m_SpineHorizontalAim = GetComponent<UnitSpineHorizontalAim>();
+		if (m_EquippedWeaponPose == null)
+			m_EquippedWeaponPose = GetComponent<UnitEquippedWeaponPose>();
+
+		bool stanceBlocks = m_BlockAimDuringStanceTransition && m_BusyState != null && m_BusyState.IsBusy &&
+		                    (m_BusyState.Reasons & UnitBusyState.BusyReason.StanceTransition) != 0;
+		bool reloadBlocks = m_BlockCombatAimDuringReload && m_ReloadController != null &&
+		                    m_ReloadController.IsReloadBusy;
+		bool throwBlocks = m_GrenadeThrowController != null && m_GrenadeThrowController.IsThrowAnimPlaying;
+		bool magazineLoadingBlocks = m_MagazineLoadingController != null &&
+		                             m_MagazineLoadingController.IsLoadingMagazine;
+		bool facingSuppressed = m_SpineHorizontalAim != null && m_SpineHorizontalAim.IsAimSuppressedByFacingOrState;
+		bool feedbackBlocked = stanceBlocks || reloadBlocks || throwBlocks || magazineLoadingBlocks ||
+		                       IsRunOrSprintMoveNow() ||
+		                       (m_UnitEquipment != null && m_UnitEquipment.IsWeaponHeldForBoltCycle) ||
+		                       ShouldHoldAimLayerForRocketLauncher() ||
+		                       (m_UnitEquipment != null && m_UnitEquipment.IsOperatingVehicleTurret) ||
+		                       facingSuppressed;
+		if (feedbackBlocked)
+		{
+			ClearMeasuredAimState();
+			return;
+		}
+
+		WeaponPoseState feedbackPose = ResolveAimPointPose();
+		bool poseAllowsFeedback = m_EquippedWeaponPose != null
+			? m_EquippedWeaponPose.CurrentPose.CanShootFromPose() &&
+			  m_EquippedWeaponPose.TargetPose.CanShootFromPose()
+			: PoseUsesAimPitch(feedbackPose);
+		bool poseWantsFeedback = feedbackPose == WeaponPoseState.Aiming ||
+		                         (feedbackPose == WeaponPoseState.HipFire && m_ApplyWeaponVisualAimInHipFire);
+		if (!poseAllowsFeedback || !poseWantsFeedback)
+		{
+			ClearMeasuredAimState();
+			return;
+		}
+
+		Transform target = m_TargetSelector != null ? m_TargetSelector.SelectedTarget : null;
+		Vector3 aimPoint = Vector3.zero;
+		bool hasAimPoint = target != null && TryGetAimPointWorld(target, out aimPoint) &&
+		                   aimPoint != Vector3.zero;
+		bool targetMeasured = target != null && hasAimPoint && m_AimAtVisibleTarget;
+		if (targetMeasured)
+		{
+			m_MeasuredAimActive = true;
+			m_MeasuredPointFrame = Time.frameCount;
+			m_MeasuredAimTarget = target;
+			m_MeasuredAimPointWorld = aimPoint;
+			m_MeasuredAimBodyForward = false;
+		}
+		else
+		{
+			bool bodyMeasured = feedbackPose == WeaponPoseState.Aiming &&
+			                    m_ReadyHands != null && m_ReadyHands.IsWeaponEquippedAndReady();
+			if (!bodyMeasured)
 			{
-				m_DebugWeaponVisualAimAngleDegrees = 0f;
+				ClearMeasuredAimState();
 				return;
 			}
+
+			m_MeasuredAimActive = true;
+			m_MeasuredAimTarget = null;
+			m_MeasuredAimPointWorld = Vector3.zero;
+			m_MeasuredAimBodyForward = true;
 		}
 
-		Vector3 aimPoint = active
-			? GetCachedTargetAimPointWorld(target)
-			: m_BarrelTransform.position + transform.forward * 10f;
-		if (aimPoint == Vector3.zero)
+		m_DebugWeaponVisualAimActive = m_MeasuredAimActive;
+	}
+
+	private void ClearMeasuredAimState()
+	{
+		m_MeasuredAimActive = false;
+		m_MeasuredAimTarget = null;
+		m_MeasuredPointFrame = -1;
+		m_MeasuredAimPointWorld = Vector3.zero;
+		m_MeasuredAimBodyForward = false;
+		m_DebugWeaponVisualAimActive = false;
+	}
+
+	public bool HasMeasuredAimForFrame => m_MeasuredAimActive;
+
+	public bool TryGetMeasuredAimPointWorld(out Vector3 _point)
+	{
+		_point = Vector3.zero;
+		if (!m_MeasuredAimActive || m_BarrelTransform == null)
+			return false;
+
+		if (m_MeasuredAimBodyForward)
+		{
+			_point = m_BarrelTransform.position + transform.forward * 10f;
+			return true;
+		}
+
+		// Цель может двигаться/потерять engageable-точку между троттлинг-кадрами Update:
+		// обновляем точку (или frozen-кэш) один раз на кадр, не дублируя запросы спины/кисти.
+		if (m_MeasuredAimTarget != null && m_MeasuredPointFrame != Time.frameCount)
+		{
+			m_MeasuredPointFrame = Time.frameCount;
+			if (TryGetAimPointWorld(m_MeasuredAimTarget, out Vector3 livePoint) &&
+			    livePoint != Vector3.zero)
+				m_MeasuredAimPointWorld = livePoint;
+		}
+		_point = m_MeasuredAimPointWorld;
+		return _point != Vector3.zero;
+	}
+
+	private void ApplyWristResidualAssist(bool _force)
+	{
+		if (!m_ApplyWeaponVisualAim || m_BarrelTransform == null || m_WeaponVisualTransform == null)
+		{
+			RestoreWristAssist();
+			return;
+		}
+
+		RefreshMeasuredAimState();
+		if (ShouldUseOffscreenFallback())
+		{
+			RestoreWristAssist();
+			ApplyOffscreenFallback();
+			return;
+		}
+
+		RestoreOffscreenFallback();
+		if (!HasMeasuredAimForFrame)
+		{
+			RestoreWristAssist();
+			m_DebugWeaponVisualAimActive = false;
+			return;
+		}
+
+		m_DebugWeaponVisualAimActive = true;
+		if (m_WristAssistFrame == Time.frameCount)
+			return;
+		m_WristAssistFrame = Time.frameCount;
+		RestoreWristApplied();
+
+		if (m_SpineHorizontalAim == null)
+			m_SpineHorizontalAim = GetComponent<UnitSpineHorizontalAim>();
+		if (m_SpineHorizontalAim != null && m_SpineHorizontalAim.IsAimSuppressedByFacingOrState)
 		{
 			m_DebugWeaponVisualAimActive = false;
+			RestoreWristAssist();
+			return;
+		}
+
+		Transform hand = m_UnitEquipment != null ? m_UnitEquipment.RightHandAnchor : null;
+		if (hand == null || !TryGetMeasuredAimPointWorld(out Vector3 aimPoint))
+		{
+			RestoreWristAssist();
+			return;
+		}
+
+		float maxAngle = Mathf.Max(0f, m_WristResidualMaxDegrees);
+		if (maxAngle <= 0.0001f)
+		{
+			RestoreWristAssist();
+			return;
+		}
+
+		Vector3 currentFwd = GetAimBarrelForward();
+		Vector3 dir = aimPoint - m_BarrelTransform.position;
+		if (dir.sqrMagnitude < 1e-6f || currentFwd.sqrMagnitude < 1e-6f)
+		{
+			RestoreWristAssist();
+			return;
+		}
+
+		float errorAngle = Vector3.Angle(currentFwd, dir);
+		float targetAngle = Mathf.Min(errorAngle, maxAngle);
+		if (targetAngle <= c_WeaponVisualAimWriteThresholdDegrees ||
+		    (!_force && targetAngle <= m_WristResidualMinDegrees))
+		{
+			m_SmoothedWristAngleDegrees = 0f;
 			m_DebugWeaponVisualAimAngleDegrees = 0f;
-			RestoreWeaponVisualAim();
 			return;
 		}
 
-		Transform aimRoot = m_WeaponAimRoot ?? m_WeaponVisualTransform.parent ?? m_WeaponVisualTransform;
-		Quaternion startLocal = aimRoot.localRotation;
-		Quaternion targetLocal = startLocal;
+		if (_force || m_WeaponVisualAimSmoothTime <= 0.0001f)
+			m_SmoothedWristAngleDegrees = targetAngle;
+		else
+			m_SmoothedWristAngleDegrees = SmoothExp(m_SmoothedWristAngleDegrees, targetAngle, m_WeaponVisualAimSmoothTime);
 
-		for (int pass = 0; pass < 2; pass++)
+		float appliedAngle = Mathf.Min(m_SmoothedWristAngleDegrees, maxAngle);
+		if (appliedAngle <= c_WeaponVisualAimWriteThresholdDegrees)
 		{
-			Vector3 dir = aimPoint - m_BarrelTransform.position;
-			if (dir.sqrMagnitude < 1e-6f)
-				return;
-
-			Vector3 up = transform.up;
-			if (Mathf.Abs(Vector3.Dot(dir.normalized, up)) > 0.985f)
-				up = transform.forward;
-			Quaternion desiredVisualWorld = Quaternion.LookRotation(dir.normalized, up);
-			Quaternion desiredRootWorld = desiredVisualWorld * Quaternion.Inverse(m_WeaponVisualLocalToRoot);
-			Quaternion desiredLocal = aimRoot.parent != null
-				? Quaternion.Inverse(aimRoot.parent.rotation) * desiredRootWorld
-				: desiredRootWorld;
-			targetLocal = desiredLocal;
-			aimRoot.localRotation = desiredLocal;
-		}
-
-		if (!_force && m_WeaponVisualAimSmoothTime > 0.0001f)
-		{
-			float t = 1f - Mathf.Exp(-Time.deltaTime / m_WeaponVisualAimSmoothTime);
-			targetLocal = Quaternion.Slerp(startLocal, targetLocal, t);
-		}
-
-		m_DebugWeaponVisualAimAngleDegrees = Quaternion.Angle(startLocal, targetLocal);
-		if (m_DebugWeaponVisualAimAngleDegrees < c_WeaponVisualAimWriteThresholdDegrees)
-		{
-			aimRoot.localRotation = startLocal;
-			if (noTargetAim)
-				MarkNoTargetAimSettled(pose);
+			m_DebugWeaponVisualAimAngleDegrees = 0f;
 			return;
 		}
 
-		aimRoot.localRotation = targetLocal;
-		m_WeaponVisualAimApplied = true;
-		if (noTargetAim)
-			MarkNoTargetAimSettled(pose);
-	}
-
-	private void MarkNoTargetAimSettled(WeaponPoseState _pose)
-	{
-		m_NoTargetAimSettled = true;
-		m_NoTargetAimSettledBodyYaw = transform.eulerAngles.y;
-		m_NoTargetAimSettledPose = _pose;
-		m_NoTargetAimLastApplyTime = Time.time;
-	}
-
-	private Vector3 GetCachedTargetAimPointWorld(Transform _targetRoot)
-	{
-		if (m_CachedWeaponVisualAimFrame == Time.frameCount &&
-		    m_CachedWeaponVisualAimTarget == _targetRoot)
-			return m_CachedWeaponVisualAimPoint;
-
-		m_CachedWeaponVisualAimFrame = Time.frameCount;
-		m_CachedWeaponVisualAimTarget = _targetRoot;
-		m_CachedWeaponVisualAimPoint = GetTargetAimPointWorld(_targetRoot);
-		return m_CachedWeaponVisualAimPoint;
-	}
-
-	private Quaternion ResolveBaseWeaponLocalRotation(ItemDefinition _def)
-	{
-		if (m_EquippedWeaponPose != null)
-			return m_EquippedWeaponPose.CurrentBaseWeaponLocalRotation;
-
-		return _def != null ? _def.RightHandLocalRotation : Quaternion.identity;
+		Quaternion baseWorld = hand.rotation;
+		Quaternion desiredWorld = Quaternion.FromToRotation(currentFwd, dir.normalized) * baseWorld;
+		Quaternion appliedWorld = Quaternion.RotateTowards(baseWorld, desiredWorld, appliedAngle);
+		m_WristBaseHandWorld = baseWorld;
+		m_WristAppliedWorld = appliedWorld;
+		m_WristAppliedFrame = Time.frameCount;
+		hand.rotation = appliedWorld;
+		m_DebugWeaponVisualAimAngleDegrees = Quaternion.Angle(baseWorld, appliedWorld);
 	}
 
 	private void ApplyAnimatorAimParameters()
@@ -2376,7 +2672,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		                     canUseAimLayerForStance &&
 		                     !rocketLauncherNeedsAimLayer;
 
-		float torsoWeightTarget = splitTorsoAim ? 1f : 0f;
+		float torsoWeightTarget = 0f;
 		float torsoWeightStep = Time.deltaTime / Mathf.Max(0.0001f, m_LayerWeightSmoothSeconds);
 		m_AimTorsoLayerWeight = Mathf.MoveTowards(m_AimTorsoLayerWeight, torsoWeightTarget, torsoWeightStep);
 		if (m_AimTorsoLayerIndex >= 0)
@@ -2402,9 +2698,8 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			{
 				float desiredPitch = m_DesiredAimPitchDegrees + m_AimTrimPitchDegrees;
 				spineAimTarget = Mathf.Clamp(desiredPitch, -m_SpineAimMaxDegrees, m_SpineAimMaxDegrees);
-				float treeRange = Mathf.Max(1f, m_TorsoTreeFullAimDegrees - m_SpineAimMaxDegrees);
-				float treeExcess = Mathf.Clamp(desiredPitch - spineAimTarget, -treeRange, treeRange);
-				m_AimTorsoPitch01 = Mathf.Clamp(treeExcess / treeRange, -1f, 1f);
+				// Вертикаль ведёт процедурная спина/грудь (измеренная ошибка ствола), не Animator-деревья.
+				m_AimTorsoPitch01 = 0f;
 				spineAimActive = true;
 				m_SmoothedPitch01 = 0f;
 				m_DebugWalkPitchCompensationDegrees = 0f;
@@ -2445,10 +2740,14 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		m_Animator.SetFloat(s_AimPitch, m_SmoothedPitch01);
 		if (m_AimTorsoLayerIndex >= 0)
 			m_Animator.SetFloat(s_AimTorsoPitch, m_AimTorsoPitch01);
+		bool facingSuppressed = m_SpineHorizontalAim != null && m_SpineHorizontalAim.IsAimSuppressedByFacingOrState;
+		bool spineDebugActive = spineAimActive && !facingSuppressed;
 		m_SpineHorizontalAim?.SetCombatAimPitch(
-			spineAimActive ? spineAimTarget : 0f,
-			spineAimActive,
-			spineAimActive ? m_AimTrimYawDegrees : 0f);
+			spineDebugActive ? spineAimTarget : 0f,
+			spineDebugActive,
+			spineDebugActive ? m_AimTrimYawDegrees : 0f);
+
+		RefreshMeasuredAimState();
 
 		m_DebugCombatAimActive = combatAim;
 		m_DebugCurrentStance = currentStance;

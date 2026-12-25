@@ -1111,9 +1111,11 @@ public sealed class FacingContinuityTests
 			$"nav={animator.GetFloat("NavSpeed"):F2}");
 
 		Assert.That(aimWeight, Is.GreaterThan(0.9f), "HipFire walk must hold the aim upper-body layer");
-		Assert.That(aiming.AimTorsoLayerWeight, Is.GreaterThan(0.5f), "HipFire walk torso pitch layer not active");
-		Assert.That(aiming.AimTorsoPitch01, Is.GreaterThan(0.1f), "HipFire walk U90/D90 torso tree did not engage");
-		Assert.That(torsoPitch, Is.GreaterThan(0.1f), "HipFire walk AimTorsoPitch did not reach the animator");
+		Assert.That(aiming.AimTorsoLayerWeight, Is.LessThan(0.01f),
+			"HipFire walk must not drive AimPitchTorso animation; vertical aim is procedural spine");
+		Assert.That(Mathf.Abs(aiming.AimTorsoPitch01), Is.LessThan(0.05f),
+			"HipFire walk U90/D90 torso tree must stay neutral");
+		Assert.That(Mathf.Abs(torsoPitch), Is.LessThan(0.05f), "HipFire walk AimTorsoPitch did not stay neutral");
 		Assert.That(spine != null && spine.CombatAimPitchActive, "HipFire walk must drive spine aim pitch");
 		Assert.That(aiming.SpineAimTargetDegrees, Is.GreaterThan(0f), "HipFire walk spine pitch target is not positive");
 		Assert.That(Mathf.Abs(aimPitch), Is.LessThan(0.02f), "HipFire walk split torso must keep AimPitch neutral");
@@ -3069,6 +3071,9 @@ public sealed class FacingContinuityTests
 		go.name = "TestFacingArmedUnit";
 		m_Spawned.Add(go);
 		go.SetActive(true);
+		Animator facingAimAnimator = go.GetComponentInChildren<Animator>(true);
+		if (facingAimAnimator != null)
+			facingAimAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 		ConfigureLikeSpawner(go, UnitTeamId.Player, BuildStarterBasedLoadout(m_ArmedTemplate));
 		return go;
 	}
@@ -3204,6 +3209,9 @@ public sealed class FacingContinuityTests
 		go.name = "TestFacingArmedUnitIfak";
 		m_Spawned.Add(go);
 		go.SetActive(true);
+		Animator facingAimIfakAnimator = go.GetComponentInChildren<Animator>(true);
+		if (facingAimIfakAnimator != null)
+			facingAimIfakAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
 		UnitSpawnLoadout loadout = BuildStarterBasedLoadout(m_ArmedTemplate);
 		ItemDefinition ifak = LoadIfakForTests();

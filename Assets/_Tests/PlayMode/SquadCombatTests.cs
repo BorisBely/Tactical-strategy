@@ -146,6 +146,22 @@ public sealed class SquadCombatTests
 		}
 
 		Vector3 aimPoint = pair.EnemyRoot.transform.position + Vector3.up * 25f;
+		Animator aimAnimator = pair.ShooterRoot.GetComponentInChildren<Animator>(true);
+		if (aimAnimator != null)
+			aimAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+		UnitWeaponReadyHandsLayer aimReady =
+			pair.ShooterRoot.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		UnitEquippedWeaponPose aimPose =
+			pair.ShooterRoot.GetComponentInChildren<UnitEquippedWeaponPose>(true);
+		if (aimReady != null)
+			aimReady.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		yield return WaitUntil(
+			() => aimReady != null &&
+			      aimReady.EffectivePoseState == WeaponPoseState.Aiming &&
+			      aimPose != null &&
+			      aimPose.TargetPose == WeaponPoseState.Aiming &&
+			      !aimPose.IsPoseBlendAnimating,
+			"aiming pose settle", 5f);
 		UnitWeaponAimProgressController earlyAimProgress =
 			pair.ShooterRoot.GetComponentInChildren<UnitWeaponAimProgressController>(true);
 		if (earlyAimProgress != null)
@@ -153,7 +169,8 @@ public sealed class SquadCombatTests
 		pair.Shooter.Selector.SetSelectedTargetForDiagnostics(pair.Enemy.transform, aimPoint);
 		pair.Shooter.Selector.enabled = false;
 
-		for (int i = 0; i < 120; i++)
+		yield return new WaitForSeconds(0.35f);
+		for (int i = 0; i < 10; i++)
 			yield return null;
 
 		aiming.ApplyWeaponVisualAimCorrection(true);
@@ -204,9 +221,12 @@ public sealed class SquadCombatTests
 			$"handEuler={(hand != null ? hand.eulerAngles : Vector3.zero)} " +
 			$"weaponEuler={(weaponRoot != null ? weaponRoot.eulerAngles : Vector3.zero)}");
 
-		Assert.That(aiming.AimTorsoLayerWeight, Is.GreaterThan(0.5f), "torso layer not active");
+		Assert.That(aiming.AimTorsoLayerWeight, Is.LessThan(0.01f),
+			"Aiming/HipFire vertical aim must be procedural spine, not AimPitchTorso animation");
 		Assert.That(Mathf.Abs(aiming.ResidualPitchDegrees), Is.LessThan(5f), "pitch residual");
 		Assert.That(Mathf.Abs(aiming.ResidualYawDegrees), Is.LessThan(5f), "yaw residual");
+		Assert.That(Mathf.Abs(aiming.NaturalResidualPitchDegrees), Is.LessThan(5f),
+			"natural pitch residual must converge by spine/chest without wrist twist");
 		Assert.That(barrelAngle, Is.LessThan(5f), "barrel did not converge to the aim point");
 
 		Vector3 highAimPoint = pair.EnemyRoot.transform.position + Vector3.up * 40f;
@@ -221,7 +241,10 @@ public sealed class SquadCombatTests
 			$"spine={aiming.SpineAimTargetDegrees:F1} residual={aiming.ResidualPitchDegrees:F1}/{aiming.ResidualYawDegrees:F1} " +
 			$"quality={aiming.AimQuality01:F2} barrelAngle={highBarrelAngle:F1} " +
 			$"targetDir={Direction(highToTarget)} aimFwd={Direction(equipped.AimForward)}");
-		Assert.That(aiming.AimTorsoPitch01, Is.GreaterThan(0.1f), "U90/D90 torso tree did not engage above the spine range");
+		Assert.That(aiming.AimTorsoLayerWeight, Is.LessThan(0.01f),
+			"high pitch must be procedural spine/chest, not AimPitchTorso animation");
+		Assert.That(Mathf.Abs(aiming.NaturalResidualPitchDegrees), Is.LessThan(5f),
+			"high natural pitch residual did not converge by spine/chest");
 		Assert.That(Mathf.Abs(aiming.ResidualPitchDegrees), Is.LessThan(5f), "high pitch residual");
 		Assert.That(highBarrelAngle, Is.LessThan(5f), "high barrel did not converge");
 
@@ -565,12 +588,77 @@ public sealed class SquadCombatTests
 			$"barrelAngle={barrelAngle:F1} residualPitch={aiming.ResidualPitchDegrees:F1}");
 
 		Assert.That(aimWeight, Is.GreaterThan(0.9f), "HipFire must hold the aim upper-body layer");
-		Assert.That(aiming.AimTorsoLayerWeight, Is.GreaterThan(0.5f), "HipFire torso pitch layer not active");
+		Assert.That(aiming.AimTorsoLayerWeight, Is.LessThan(0.01f),
+			"HipFire must not drive AimPitchTorso animation; vertical aim is procedural spine");
 		Assert.That(spine != null && spine.CombatAimPitchActive, "HipFire must drive spine aim pitch");
 		Assert.That(aiming.SpineAimTargetDegrees, Is.GreaterThan(0f), "HipFire spine pitch target is not positive");
 		Assert.That(Mathf.Abs(aimPitch), Is.LessThan(0.02f), "HipFire split torso must keep AimPitch neutral");
+		Assert.That(Mathf.Abs(torsoPitch), Is.LessThan(0.05f), "HipFire must keep AimTorsoPitch neutral");
 		Assert.That(barrelAngle, Is.LessThan(5f), "HipFire barrel did not converge to the elevated aim point");
 		Assert.That(Mathf.Abs(aiming.ResidualPitchDegrees), Is.LessThan(5f), "HipFire pitch residual");
+	}
+
+	[UnityTest]
+	public IEnumerator Aim_WeaponLocalInvariant_WithLean_AndBoundedWristResidual()
+	{
+		EnemyPair pair = SpawnFaceoff();
+		yield return null;
+		yield return null;
+
+		UnitWeaponReadyHandsLayer readyHands =
+			pair.ShooterRoot.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
+		UnitEquippedWeaponPose equippedPose =
+			pair.ShooterRoot.GetComponentInChildren<UnitEquippedWeaponPose>(true);
+		UnitWeaponAiming aiming = pair.ShooterRoot.GetComponentInChildren<UnitWeaponAiming>(true);
+		UnitEquipment equipment = pair.ShooterRoot.GetComponentInChildren<UnitEquipment>(true);
+		UnitSpineLean lean = pair.ShooterRoot.GetComponentInChildren<UnitSpineLean>(true);
+		Assert.That(readyHands, Is.Not.Null);
+		Assert.That(equippedPose, Is.Not.Null);
+		Assert.That(aiming, Is.Not.Null);
+		Assert.That(equipment, Is.Not.Null);
+
+		ForceNearPresentation(pair.ShooterRoot);
+		UnitWeaponAimProgressController earlyProgress =
+			pair.ShooterRoot.GetComponentInChildren<UnitWeaponAimProgressController>(true);
+		if (earlyProgress != null)
+			earlyProgress.enabled = false;
+
+		readyHands.SetPoseModeWanted(WeaponPoseMode.Aiming, true);
+		yield return WaitUntil(
+			() => readyHands.EffectivePoseState == WeaponPoseState.Aiming &&
+			      equippedPose.TargetPose == WeaponPoseState.Aiming &&
+			      !equippedPose.IsPoseBlendAnimating,
+			"aiming pose settle", 5f);
+
+		EquippedWeapon equipped = equipment.EquippedWeapon;
+		Assert.That(equipped, Is.Not.Null, "no equipped weapon");
+		Transform weaponRoot = equipment.MainWeaponRoot;
+		Assert.That(weaponRoot, Is.Not.Null, "no weapon root");
+		Quaternion authoredLocal = weaponRoot.localRotation;
+
+		Vector3 highAimPoint = pair.EnemyRoot.transform.position + Vector3.up * 25f;
+		pair.Shooter.Selector.SetSelectedTargetForDiagnostics(pair.Enemy.transform, highAimPoint);
+		pair.Shooter.Selector.enabled = false;
+		if (lean != null)
+			lean.SetLeanLevel(3, 1);
+
+		for (int i = 0; i < 120; i++)
+			yield return null;
+
+		Assert.That(Quaternion.Angle(authoredLocal, weaponRoot.localRotation), Is.LessThan(0.01f),
+			"weapon must stay rigidly authored inside the hand (no weapon-root aim twist)");
+		Assert.That(aiming.DebugWeaponVisualAimActive, Is.True, "measured aim must be active while Aiming");
+		Assert.That(aiming.DebugWeaponVisualAimAngleDegrees, Is.LessThanOrEqualTo(10.01f),
+			"wrist residual correction exceeded its strict 10° limit");
+		Assert.That(Mathf.Abs(aiming.NaturalResidualPitchDegrees), Is.LessThan(5f),
+			"natural pitch residual should be handled by spine/chest, not wrist");
+
+		float barrelAngle = Vector3.Angle(equipped.AimForward, highAimPoint - equipped.FireOriginTransform.position);
+		Assert.That(barrelAngle, Is.LessThan(5f),
+			$"barrel did not converge with lean + elevated target (angle={barrelAngle:F1})");
+
+		if (lean != null)
+			lean.SetLeanLevel(0, 0);
 	}
 
 	[UnityTest]
@@ -618,9 +706,16 @@ public sealed class SquadCombatTests
 
 		yield return new WaitForSeconds(1.5f);
 
-		Assert.That(Mathf.Abs(Mathf.DeltaAngle(spine.CurrentAbsorbedYawDegrees, 20f)), Is.LessThan(3f),
-			"stationary torso stopped tracking a side target; root yaw=" +
-			pair.ShooterRoot.transform.eulerAngles.y + ", spine yaw=" + spine.CurrentAbsorbedYawDegrees);
+		EquippedWeapon sideWeapon = pair.ShooterRoot.GetComponentInChildren<UnitEquipment>(true).EquippedWeapon;
+		Assert.That(sideWeapon, Is.Not.Null, "no equipped weapon");
+		Vector3 sideToTarget = aimPoint - sideWeapon.BarrelTransform.position;
+		sideToTarget.y = 0f;
+		float targetYaw = Mathf.Atan2(sideToTarget.x, sideToTarget.z) * Mathf.Rad2Deg;
+		Assert.That(Mathf.Abs(Mathf.DeltaAngle(pair.ShooterRoot.transform.eulerAngles.y, 0f)), Is.LessThan(1f),
+			"root must stay facing forward while torso absorbs the side target");
+		Assert.That(Mathf.Abs(Mathf.DeltaAngle(GetBarrelYaw(sideWeapon), targetYaw)), Is.LessThan(3f),
+			"stationary torso stopped tracking a side target; barrelYaw=" + GetBarrelYaw(sideWeapon) +
+			" targetYaw=" + targetYaw + " spineYaw=" + spine.CurrentAbsorbedYawDegrees);
 	}
 
 	[UnityTest]
@@ -646,22 +741,24 @@ public sealed class SquadCombatTests
 		UnitSpineHorizontalAim spine = pair.ShooterRoot.GetComponent<UnitSpineHorizontalAim>();
 		Assert.That(spine, Is.Not.Null);
 
-		// Exclude initial pose acquisition; measure only steady-state persistent smoothing.
-		yield return null;
-		yield return null;
-		float previousYaw = spine.CurrentAbsorbedYawDegrees;
+		// Exclude initial animation/pose acquisition; verify persistent per-frame aim at Normal LOD.
+		yield return new WaitForSeconds(0.5f);
+		EquippedWeapon sideWeapon = pair.ShooterRoot.GetComponentInChildren<UnitEquipment>(true).EquippedWeapon;
+		Vector3 toTarget = pair.EnemyRoot.transform.position + Vector3.up * 1.2f -
+		                   sideWeapon.BarrelTransform.position;
+		toTarget.y = 0f;
+		float targetYaw = Mathf.Atan2(toTarget.x, toTarget.z) * Mathf.Rad2Deg;
 		int skippedFrames = 0;
 		for (int frame = 0; frame < 20; frame++)
 		{
 			yield return null;
-			float currentYaw = spine.CurrentAbsorbedYawDegrees;
-			if (Mathf.Abs(Mathf.DeltaAngle(previousYaw, currentYaw)) < 0.0001f)
+			float barrelYaw = GetBarrelYaw(sideWeapon);
+			if (Mathf.Abs(Mathf.DeltaAngle(barrelYaw, targetYaw)) > 3f)
 				skippedFrames++;
-			previousYaw = currentYaw;
 		}
 
 		Assert.That(skippedFrames, Is.Zero,
-			"persistent torso smoothing is restarted by the shared aim throttle; skipped=" + skippedFrames);
+			"measured torso aim skipped frames at Normal LOD; skipped=" + skippedFrames);
 	}
 
 	/// <summary>
@@ -690,6 +787,9 @@ public sealed class SquadCombatTests
 		// then configure immediately вЂ” no raw frames in between.
 		shooterGo.SetActive(true);
 		enemyGo.SetActive(true);
+		Animator shooterAnimator = shooterGo.GetComponentInChildren<Animator>(true);
+		if (shooterAnimator != null)
+			shooterAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 		ConfigureLikeSpawner(shooterGo, UnitTeamId.Player, BuildStarterBasedLoadout(m_ArmedTemplate));
 		ConfigureLikeSpawner(enemyGo, UnitTeamId.Enemy, new UnitSpawnLoadout());
 
@@ -783,6 +883,13 @@ public sealed class SquadCombatTests
 		return new UnitSpawnLoadout(
 			weapon, null, null, bagMags,
 			System.Array.Empty<ItemDefinition>(), ammo, -1, true);
+	}
+
+	private static float GetBarrelYaw(EquippedWeapon _weapon)
+	{
+		Transform barrel = _weapon != null ? _weapon.BarrelTransform : null;
+		Vector3 forward = barrel != null ? barrel.forward : Vector3.forward;
+		return Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
 	}
 
 	private static int MagazineAmmo(UnitWeaponRuntime _runtime)
