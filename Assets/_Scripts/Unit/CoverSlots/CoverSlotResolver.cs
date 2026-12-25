@@ -97,7 +97,7 @@ public sealed class CoverSlotResolver
 			lateral.Normalize();
 		}
 
-		if (!SupportsFallbackRows(_zone, _sideSlots))
+		if (!SupportsFallbackRows(_zone))
 			return 0;
 		Vector3 faceCenter;
 		float width;
@@ -622,7 +622,7 @@ public sealed class CoverSlotResolver
 		return count;
 	}
 
-	private static bool SupportsFallbackRows(ProtectionZone _zone, IReadOnlyList<CoverSlot> _sideSlots)
+	private static bool SupportsFallbackRows(ProtectionZone _zone)
 	{
 		if (_zone.GeometryType == ProtectionZoneType.Obstacle)
 			return _zone.ProtectionHeight <= ArenaCoverSpec.StandingOverheadFireMaxHeight;

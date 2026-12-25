@@ -513,6 +513,57 @@ public sealed class CoverSlotResolverTests
 		resolver.ResolveZone(tallWall, slots);
 		Assert.That(resolver.ResolveFallbackSide(tallWall, slots, Vector3.forward, 12, fallbacks), Is.EqualTo(0),
 			"tall wall has only end side-peek slots; overflow goes to ordinary points");
+		slots.Clear();
+		var corner = CornerZone(94);
+		resolver.ResolveZone(corner, slots);
+		Assert.That(resolver.ResolveFallbackSide(corner, slots, Vector3.forward, 12, fallbacks), Is.EqualTo(0),
+			"corner overflow goes to ordinary points");
+		slots.Clear();
+		var opening = new ProtectionZone
+		{
+			ZoneId = 95,
+			GeometryType = ProtectionZoneType.Opening,
+			Center = Vector3.zero,
+			OpeningCenter = Vector3.zero,
+			Axis = Vector3.right,
+			OpeningAxis = Vector3.right,
+			SurfaceNormal = Vector3.forward,
+			Width = 1.6f,
+			OpeningWidth = 1.6f,
+			LeftOffset = 0.8f,
+			RightOffset = 0.8f,
+			Depth = 0.65f,
+			ProtectionHeight = 2f,
+			Capabilities = ProtectionCapabilities.CanStepLeft | ProtectionCapabilities.CanStepRight | ProtectionCapabilities.CanPeek
+		};
+		resolver.ResolveZone(opening, slots);
+		Assert.That(resolver.ResolveFallbackSide(opening, slots, Vector3.forward, 12, fallbacks), Is.EqualTo(0),
+			"doorway overflow goes to ordinary points");
+		slots.Clear();
+		var window = new ProtectionZone
+		{
+			ZoneId = 96,
+			GeometryType = ProtectionZoneType.Window,
+			Center = Vector3.zero,
+			OpeningCenter = Vector3.zero,
+			Axis = Vector3.right,
+			OpeningAxis = Vector3.right,
+			SurfaceNormal = Vector3.forward,
+			Width = 1.2f,
+			OpeningWidth = 1.2f,
+			LeftOffset = 0.6f,
+			RightOffset = 0.6f,
+			Depth = 0.65f,
+			ProtectionHeight = 2f,
+			WindowCenter = Vector3.zero,
+			WindowAxis = Vector3.right,
+			WindowWidth = 1.2f,
+			HasTransparentPane = true,
+			Capabilities = ProtectionCapabilities.CanObserveThrough | ProtectionCapabilities.CanPeek
+		};
+		resolver.ResolveZone(window, slots);
+		Assert.That(resolver.ResolveFallbackSide(window, slots, Vector3.forward, 12, fallbacks), Is.EqualTo(0),
+			"window overflow goes to ordinary points");
 	}
 
 	[Test]

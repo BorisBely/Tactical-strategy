@@ -278,7 +278,7 @@ public sealed class CoverDemoPlayModeTests
 		for (int i = 0; i < slots.Count; i++)
 		{
 			CoverSlot slot = slots[i];
-			if (slot.Peek.Kind != CoverPeekKind.CrouchOver || slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity < 4)
+			if (slot.Peek.Kind != CoverPeekKind.CrouchOver || slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity != 4)
 				continue;
 			if (Mathf.Abs(slot.Peek.Position.x) > 20f || Mathf.Abs(slot.Peek.Position.z) > 20f)
 				continue;

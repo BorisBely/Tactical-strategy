@@ -24,9 +24,9 @@
 
 ## Проверки
 
-- EditMode targeted `Tools/gate.ps1 -Filter "CoverSlotResolverTests;CoverSlotRegistryAndAssignmentTests;CoverCalibrationEditModeTests;CoverTestArenaSceneTests;TacticalWorldCoverSlotsTests;UnitAnimControllerCoverHideTests;ArenaCoverSpecTests" -EditModeOnly` → `TestResults/gate/20261225-171544`: **61/61 passed** (резолвер 20, реестр/назначения 20, калибровка 3, мир 4, hide 2, ArenaCoverSpec 11, сцена 1), 0 failed/skipped.
-- PlayMode targeted `CoverPoseMeasurementPlayModeTests;CoverDemoPlayModeTests;CoverTestArenaPlayModeTests;RunSprintLayerProbePlayModeTests` → `TestResults/gate/20261225-171715`: **20/20 passed** (17 cover Long + 3 RunSprint), 0 failed/skipped.
-- `Tools/test-tiers.json`: full EditMode 973 / PlayMode 403, quick 973 / 226, long 0 / 177 (с учётом +2 EditMode/+2 PlayMode от пакета коллайдеров, +4 EditMode occupancy и +1 Long occupancy).
+- EditMode targeted `Tools/gate.ps1 -Filter "CoverSlotResolverTests;CoverSlotRegistryAndAssignmentTests;CoverCalibrationEditModeTests;CoverTestArenaSceneTests;TacticalWorldCoverSlotsTests;UnitAnimControllerCoverHideTests;ArenaCoverSpecTests" -EditModeOnly` → `TestResults/gate/20261225-173145`: **62/62 passed** (резолвер 20, реестр/назначения 21, калибровка 3, мир 4, hide 2, ArenaCoverSpec 11, сцена 1), 0 failed/skipped.
+- PlayMode targeted `CoverPoseMeasurementPlayModeTests;CoverDemoPlayModeTests;CoverTestArenaPlayModeTests;RunSprintLayerProbePlayModeTests` → `TestResults/gate/20261225-171715`: **20/20 passed** (17 cover Long + 3 RunSprint), 0 failed/skipped; CoverDemo recheck `20261225-173239` 9/9.
+- `Tools/test-tiers.json`: full EditMode 974 / PlayMode 403, quick 974 / 226, long 0 / 177 (с учётом +2 EditMode/+2 PlayMode от пакета коллайдеров, +5 EditMode occupancy и +1 Long occupancy).
 
 ## Ограничения / не проверено
 

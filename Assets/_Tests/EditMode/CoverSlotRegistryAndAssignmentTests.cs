@@ -525,6 +525,50 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		}
 	}
 
+	[Test]
+	public void Preview_TwoPass_PathRejectedUnitDoesNotOccupySlotWithOrdinaryPoint()
+	{
+		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var registry = new CoverSlotRegistry();
+		var probe = new PerStartPathProbe { BlockedStart = new Vector3(0f, 0f, -5f), BlockedPath = 20f };
+		var assignments = new CoverAssignmentService(registry, service, probe);
+		var requests = new List<CoverAssignmentRequest>
+		{
+			new CoverAssignmentRequest { UnitId = 801, ProfileSignature = 1, StartPoint = new Vector3(0f, 0f, -5f), EndPoint = new Vector3(0f, 0f, 0.9f) },
+			new CoverAssignmentRequest { UnitId = 802, ProfileSignature = 1, StartPoint = new Vector3(0f, 0f, 0.9f), EndPoint = new Vector3(0f, 0f, 0.9f) }
+		};
+		var results = new List<CoverAssignmentResult>(2);
+
+		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
+
+		Assert.That(results[0].IsOrdinaryPoint, Is.True, "unit 801 path is blocked, gets ordinary point");
+		Assert.That(results[1].IsOrdinaryPoint, Is.False, "unit 802 gets a real cover slot");
+		Assert.That(results[1].HasSlot, Is.True);
+		Assert.That(results[0].HasSlot, Is.True);
+		Assert.That(PlanarDistance(results[0].Slot.Peek.Position, results[1].Slot.Peek.Position), Is.GreaterThanOrEqualTo(0.69f),
+			"ordinary point must not overlap the slot taken by the next unit");
+	}
+
+	private sealed class PerStartPathProbe : ICoverPathProbe
+	{
+		public Vector3 BlockedStart;
+		public float BlockedPath;
+
+		public bool TryGetLength(Vector3 _from, Vector3 _to, out float _length)
+		{
+			if ((_from - BlockedStart).sqrMagnitude < 0.01f)
+			{
+				_length = BlockedPath;
+				return true;
+			}
+
+			float dx = _from.x - _to.x;
+			float dz = _from.z - _to.z;
+			_length = Mathf.Sqrt(dx * dx + dz * dz);
+			return true;
+		}
+	}
+
 	private sealed class ForcedDetourPathProbe : ICoverPathProbe
 	{
 		public Vector3 ClickPoint;
