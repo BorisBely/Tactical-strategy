@@ -79,7 +79,6 @@ public struct CoverSlot
 	public float ProtectionHeight;
 	public int SlotOrdinal;
 	public int Capacity;
-	public bool IsFallback;
 	public CoverPeekState Peek;
 	public CoverHideState Hide;
 }

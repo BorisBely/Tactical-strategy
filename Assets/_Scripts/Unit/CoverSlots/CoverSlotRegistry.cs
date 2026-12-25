@@ -66,7 +66,7 @@ public sealed class CoverSlotRegistry
 
 	public bool TryPreview(int _slotId, int _ownerId, int _geometryVersion, float _now, float _ttlSeconds)
 	{
-		if (!CanEnter(_slotId, _ownerId, CoverSlotState.Preview))
+		if (!CanEnter(_slotId, _ownerId, CoverSlotState.Preview, _now))
 			return false;
 		m_Entries[_slotId] = new Entry
 		{
@@ -80,7 +80,7 @@ public sealed class CoverSlotRegistry
 
 	public bool TryReserve(int _slotId, int _ownerId, int _geometryVersion, float _now)
 	{
-		if (!CanEnter(_slotId, _ownerId, CoverSlotState.Reserved))
+		if (!CanEnter(_slotId, _ownerId, CoverSlotState.Reserved, _now))
 			return false;
 		m_Entries[_slotId] = new Entry
 		{
@@ -94,7 +94,7 @@ public sealed class CoverSlotRegistry
 
 	public bool TryOccupy(int _slotId, int _ownerId, int _geometryVersion)
 	{
-		if (!CanEnter(_slotId, _ownerId, CoverSlotState.Occupied))
+		if (!CanEnter(_slotId, _ownerId, CoverSlotState.Occupied, 0f))
 			return false;
 		m_Entries[_slotId] = new Entry
 		{
@@ -223,9 +223,11 @@ public sealed class CoverSlotRegistry
 	#endregion
 
 	#region Private Methods
-	private bool CanEnter(int _slotId, int _ownerId, CoverSlotState _target)
+	private bool CanEnter(int _slotId, int _ownerId, CoverSlotState _target, float _now)
 	{
 		if (!m_Entries.TryGetValue(_slotId, out Entry entry))
+			return true;
+		if (entry.State == CoverSlotState.Preview && entry.ExpiresAt <= _now && entry.OwnerId != _ownerId)
 			return true;
 		if (entry.OwnerId != _ownerId)
 			return false;

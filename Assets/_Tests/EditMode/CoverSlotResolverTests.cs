@@ -62,8 +62,7 @@ public sealed class CoverSlotResolverTests
 			Assert.That(slot.SlotId, Is.EqualTo(10 * 1000 + i));
 			Assert.That(slot.SlotOrdinal, Is.EqualTo(i));
 			Assert.That(slot.Capacity, Is.EqualTo(3));
-			Assert.That(slot.IsFallback, Is.False);
-			Assert.That(slot.Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff).Within(0.001f));
+				Assert.That(slot.Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff).Within(0.001f));
 			Assert.That(slot.Facing.z, Is.EqualTo(-1f).Within(0.001f));
 			Assert.That(slot.Peek.Kind, Is.EqualTo(CoverPeekKind.CrouchOver));
 			Assert.That(slot.Peek.Stance, Is.EqualTo(CoverStance.Crouch));
@@ -440,55 +439,6 @@ public sealed class CoverSlotResolverTests
 			Assert.That(PlanarDistance(slot.Peek.Position, slot.Anchor), Is.EqualTo(CoverSlotSpec.SidePeekOffset).Within(0.001f));
 			Assert.That(slot.Hide.Exposure, Is.EqualTo(CoverExposure.Hidden));
 		}
-	}
-
-	[Test]
-	public void Fallback_OneRowForLowCover_DisabledForDoorWindowCornerTall()
-	{
-		var resolver = new CoverSlotResolver(NullCoverSlotValidator.Instance);
-		var slots = new List<CoverSlot>();
-		var fallbacks = new List<CoverSlot>();
-		var lowWall = Wall(90, ArenaCoverSpec.LowFenceHeight, 3f);
-		resolver.ResolveZone(lowWall, slots);
-		Assert.That(slots.Count, Is.EqualTo(3));
-		Assert.That(resolver.ResolveFallbackSide(lowWall, slots, Vector3.forward, 12, fallbacks), Is.EqualTo(3),
-			"one fallback row with the same width as the 3 m cover");
-		for (int i = 0; i < fallbacks.Count; i++)
-		{
-			Assert.That(fallbacks[i].Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff + CoverSlotSpec.FallbackStep).Within(0.001f));
-			Assert.That(fallbacks[i].Hide.Exposure, Is.EqualTo(CoverExposure.Exposed));
-			Assert.That(fallbacks[i].IsFallback, Is.True);
-		}
-
-		slots.Clear();
-		fallbacks.Clear();
-		var tallWall = Wall(93, ArenaCoverSpec.TallWallHeight, 6f);
-		resolver.ResolveZone(tallWall, slots);
-		Assert.That(resolver.ResolveFallbackSide(tallWall, slots, Vector3.forward, 12, fallbacks), Is.EqualTo(0));
-		slots.Clear();
-		var corner = CornerZone(94);
-		resolver.ResolveZone(corner, slots);
-		Assert.That(resolver.ResolveFallbackSide(corner, slots, Vector3.forward, 12, fallbacks), Is.EqualTo(0));
-		slots.Clear();
-		var opening = new ProtectionZone
-		{
-			ZoneId = 95,
-			GeometryType = ProtectionZoneType.Opening,
-			Center = Vector3.zero,
-			OpeningCenter = Vector3.zero,
-			Axis = Vector3.right,
-			OpeningAxis = Vector3.right,
-			SurfaceNormal = Vector3.forward,
-			Width = 1.6f,
-			OpeningWidth = 1.6f,
-			LeftOffset = 0.8f,
-			RightOffset = 0.8f,
-			Depth = 0.65f,
-			ProtectionHeight = 2f,
-			Capabilities = ProtectionCapabilities.CanStepLeft | ProtectionCapabilities.CanStepRight | ProtectionCapabilities.CanPeek
-		};
-		resolver.ResolveZone(opening, slots);
-		Assert.That(resolver.ResolveFallbackSide(opening, slots, Vector3.forward, 12, fallbacks), Is.EqualTo(0));
 	}
 
 	private static ProtectionZone CornerZone(int _zoneId)

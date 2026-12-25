@@ -32,7 +32,7 @@ public static class CoverSlotDebugDraw
 	public static string FormatSlotLabel(in CoverSlot _slot, CoverSlotState _state)
 	{
 		return "Z" + _slot.ZoneId +
-		       ( _slot.IsFallback ? " fallback" : " s" + _slot.SlotOrdinal) +
+		       " s" + _slot.SlotOrdinal +
 		       " " + _slot.ZoneType +
 		       " " + _slot.Peek.Kind +
 		       " " + _slot.Peek.Stance +

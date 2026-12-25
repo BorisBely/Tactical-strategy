@@ -2,22 +2,19 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Hover planner for the cover demo (stage 2): local slot query near the cursor, preview
-/// assignment for every selected unit and a same-point cache so a stationary cursor does no work.
+/// Hover/demo planner (revision 4): plans all covers in the dynamic radius around the cursor
+/// for the selected units. Event-driven with a same-point cache; no Update.
 /// </summary>
 public sealed class CoverHoverPreview
 {
 	#region Private Fields
 	private readonly CoverSlotService m_Slots;
 	private readonly CoverAssignmentService m_Assignments;
-	private readonly List<CoverSlot> m_Candidates = new List<CoverSlot>(32);
 	private readonly List<CoverAssignmentResult> m_Results = new List<CoverAssignmentResult>(16);
 	private Vector3 m_LastPoint;
 	private int m_LastSelectionHash;
 	private int m_LastGeometryVersion;
-	private int m_LastTargetZoneId;
-	private Vector3 m_LastTargetNormal;
-	private bool m_HasTarget;
+	private float m_LastRadius;
 	private bool m_HasCache;
 	private int m_QueryCount;
 	private int m_CacheHitCount;
@@ -29,7 +26,7 @@ public sealed class CoverHoverPreview
 	public CoverAssignmentService Assignments => m_Assignments;
 	public IReadOnlyList<CoverAssignmentResult> Results => m_Results;
 	public int ResultCount => m_Results.Count;
-	public int CandidateCount => m_Candidates.Count;
+	public int CandidateCount => m_Assignments != null ? m_Assignments.CandidateCount : 0;
 	public int QueryCount => m_QueryCount;
 	public int CacheHitCount => m_CacheHitCount;
 	public int EvaluationCount => m_EvaluationCount;
@@ -49,7 +46,6 @@ public sealed class CoverHoverPreview
 		if (m_Assignments != null)
 			m_Assignments.ReleasePreview();
 		m_Results.Clear();
-		m_Candidates.Clear();
 		m_HasCache = false;
 	}
 
@@ -68,15 +64,18 @@ public sealed class CoverHoverPreview
 		if (m_Slots == null || m_Assignments == null)
 			return false;
 		int geometryVersion = m_Slots.GeometryVersion;
+		int unitCount = _requests != null ? _requests.Count : 0;
+		float radius = CoverSystemSettings.ClickSearchRadius(unitCount);
 		if (m_HasCache &&
 		    m_LastSelectionHash == _selectionHash &&
 		    m_LastGeometryVersion == geometryVersion &&
+		    Mathf.Abs(m_LastRadius - radius) <= 0.0001f &&
 		    PlanarSqr(_cursorPoint, m_LastPoint) <= 0.0001f)
 		{
 			m_CacheHitCount++;
 			if (m_Assignments.PreviewCount > 0)
 				m_Assignments.RefreshPreview(_now, CoverSlotSpec.PreviewTtlSeconds);
-			return m_Results.Count > 0;
+			return HasAnySlot();
 		}
 
 		m_EvaluationCount++;
@@ -84,6 +83,7 @@ public sealed class CoverHoverPreview
 		m_HasCache = true;
 		m_LastSelectionHash = _selectionHash;
 		m_LastGeometryVersion = geometryVersion;
+		m_LastRadius = radius;
 		m_LastPoint = _cursorPoint;
 		if (_requests == null || _requests.Count == 0)
 		{
@@ -93,40 +93,30 @@ public sealed class CoverHoverPreview
 			return false;
 		}
 
-		Vector3 viewPoint = _viewPoint.sqrMagnitude > 0.0001f ? _viewPoint : _cursorPoint + Vector3.up * 10f;
-		if (!m_Slots.TrySelectTargetZone(_cursorPoint, CoverSlotSpec.HoverRadius, viewPoint, _hasHint, _hintPoint, _hintNormal,
-			    out CoverSlotTarget target))
-		{
-			m_HasTarget = false;
-			m_Assignments.ReleasePreview();
+		m_Assignments.BuildOrderPlan(
+			_requests,
+			_cursorPoint,
+			radius,
+			_cursorPoint,
+			geometryVersion,
+			_now,
+			CoverSlotSpec.PreviewTtlSeconds,
+			m_Results);
+		if (!HasAnySlot())
 			m_Results.Clear();
-			_updated = true;
-			return false;
-		}
-
-		if (!m_HasTarget || m_LastTargetZoneId != target.ZoneId ||
-		    (m_LastTargetNormal - target.ActiveNormal).sqrMagnitude > 0.0001f)
-		{
-			m_HasTarget = true;
-			m_LastTargetZoneId = target.ZoneId;
-			m_LastTargetNormal = target.ActiveNormal;
-			m_Assignments.ClearPathCache();
-		}
-
-		m_Candidates.Clear();
-		m_Slots.QueryTargetSlots(target, _cursorPoint, m_Candidates);
-		if (m_Candidates.Count == 0)
-		{
-			m_Assignments.ReleasePreview();
-			m_Results.Clear();
-			_updated = true;
-			return false;
-		}
-
-		m_Assignments.BuildPreview(_requests, m_Candidates, geometryVersion, _now, CoverSlotSpec.PreviewTtlSeconds, m_Results,
-			target.ActiveNormal);
 		_updated = true;
-		return m_Results.Count > 0;
+		return HasAnySlot();
+	}
+
+	private bool HasAnySlot()
+	{
+		for (int i = 0; i < m_Results.Count; i++)
+		{
+			if (m_Results[i].HasSlot)
+				return true;
+		}
+
+		return false;
 	}
 	#endregion
 

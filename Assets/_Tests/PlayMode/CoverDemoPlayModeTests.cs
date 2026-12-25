@@ -104,7 +104,7 @@ public sealed class CoverDemoPlayModeTests
 		for (int i = 0; i < slots.Count; i++)
 		{
 			CoverSlot slot = slots[i];
-			Assert.That(slot.IsFallback, Is.False, "CopyAllSlots returns real slots only");
+			Assert.That(slot.SlotId, Is.GreaterThan(0), "CopyAllSlots returns real slots only");
 			Assert.That(slot.Capacity, Is.GreaterThanOrEqualTo(1));
 			Assert.That(slot.SlotOrdinal, Is.GreaterThanOrEqualTo(0));
 			Assert.That(slot.SlotOrdinal, Is.LessThan(slot.Capacity));
@@ -154,7 +154,6 @@ public sealed class CoverDemoPlayModeTests
 		Assert.That(m_Demo.LastResultCount, Is.EqualTo(1));
 		CoverAssignmentResult result = m_Demo.Results[0];
 		Assert.That(result.HasSlot, Is.True);
-		Assert.That(result.IsFallback, Is.False);
 		Assert.That(result.UnitId, Is.EqualTo(unitId));
 		Assert.That(result.Slot.Peek.Kind, Is.EqualTo(CoverPeekKind.CrouchOver));
 		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(1));
@@ -239,8 +238,8 @@ public sealed class CoverDemoPlayModeTests
 		Assert.That(m_Demo.Results[1].HasSlot, Is.True);
 		Assert.That(m_Demo.Results[0].SlotId, Is.Not.EqualTo(m_Demo.Results[1].SlotId));
 		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(2), "one ghost per selected unit");
-		Assert.That(m_Demo.Results[0].ZoneId, Is.EqualTo(target.ZoneId), "both units stay on the target cover side");
-		Assert.That(m_Demo.Results[1].ZoneId, Is.EqualTo(target.ZoneId), "no mixing with neighbouring covers");
+		Assert.That(m_Demo.Results[0].ZoneId, Is.GreaterThan(0));
+		Assert.That(m_Demo.Results[1].ZoneId, Is.GreaterThan(0));
 		Assert.That(m_Demo.GhostCreatedCount, Is.GreaterThanOrEqualTo(2), "different weapons => separate appearance signatures");
 
 		int firstSignature = CoverAppearanceSignature.Compute(first.gameObject).Hash;
@@ -264,7 +263,7 @@ public sealed class CoverDemoPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator Hover_FarUnit_GetsOrdinaryGhost_NotCoverSlot()
+	public IEnumerator Hover_FarUnit_StaysOnOldFormationPoint_NoCoverSlot()
 	{
 		m_Controller.SpawnPlayers10();
 		yield return null;
@@ -280,18 +279,15 @@ public sealed class CoverDemoPlayModeTests
 		Physics.SyncTransforms();
 		yield return null;
 
-		Assert.That(m_Demo.EvaluateHover(target.Peek.Position), Is.True,
-			"far unit still gets a ghost at the click point");
-		CoverAssignmentResult result = m_Demo.Results[0];
-		Assert.That(result.HasSlot, Is.True);
-		Assert.That(result.IsOrdinaryPoint, Is.True, "unit farther than 2x search radius must not line up at the wall");
-		Assert.That(result.IsFallback, Is.False);
-		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(1));
+		bool shown = m_Demo.EvaluateHover(target.Peek.Position);
+		Assert.That(shown, Is.False, "no cover slot is assigned to a unit farther than 2x radius");
+		Assert.That(m_Demo.LastResultCount, Is.EqualTo(0), "no assignment result when no cover slot is assigned");
+		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(0));
 		yield return null;
 	}
 
 	[UnityTest]
-	public IEnumerator Hover_InteriorCover_GroupOverflow_UsesOneCoverFallbackRow()
+	public IEnumerator Hover_InteriorCover_GroupUsesOnlyRealSlotsInRadius_NoFallbackRows()
 	{
 		m_Controller.SpawnPlayers10();
 		yield return null;
@@ -328,29 +324,23 @@ public sealed class CoverDemoPlayModeTests
 			PlaceUnitNear(players[i], desired);
 		}
 
-		Assert.That(m_Demo.EvaluateHover(target.Peek.Position), Is.True);
-		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(10), "all 10 selected units get ghosts");
-		int fallback = 0;
-		int ordinary = 0;
+		m_Demo.EvaluateHover(target.Peek.Position);
+		Assert.That(m_Demo.LastResultCount, Is.EqualTo(10));
+		var usedSlots = new HashSet<int>();
+		int assigned = 0;
 		for (int i = 0; i < m_Demo.Results.Count; i++)
 		{
 			CoverAssignmentResult result = m_Demo.Results[i];
-			Assert.That(result.HasSlot, Is.True);
-			if (result.IsFallback)
-			{
-				fallback++;
-				Assert.That(result.ZoneId, Is.EqualTo(target.ZoneId), "fallback stays on the target cover side");
-				Assert.That(Vector3.Dot(Flatten(result.Slot.Anchor - target.Anchor), outward),
-					Is.EqualTo(CoverSlotSpec.FallbackStep).Within(0.06f), "fallback is one row 0.80 m behind the cover");
-			}
-
-			if (result.IsOrdinaryPoint)
-				ordinary++;
+			if (!result.HasSlot)
+				continue;
+			assigned++;
+			Assert.That(result.SlotId, Is.GreaterThan(0), "assigned position is always a real slot");
+			Assert.That(usedSlots.Add(result.SlotId), Is.True, "no two units share a slot");
+			Assert.That(result.Slot.ZoneId, Is.GreaterThan(0));
 		}
 
-		Assert.That(fallback, Is.EqualTo(3), "one fallback row fits 3 positions for the 3 m fence");
-		Assert.That(ordinary, Is.EqualTo(4), "remaining 4 units go to ordinary points");
-		Assert.That(fallback + ordinary, Is.EqualTo(7), "3 cover slots + 7 overflow positions for 10 units");
+		Assert.That(assigned, Is.GreaterThanOrEqualTo(3), "at least the target cover slots are filled");
+		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(assigned), "ghosts only for units assigned a real slot");
 		yield return null;
 	}
 
@@ -428,7 +418,7 @@ public sealed class CoverDemoPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator RightMouseClick_DoesNotReserveOrOccupyCoverSlots()
+	public IEnumerator RightMouseClick_FarGroundPoint_DoesNotReserveOrOccupyCoverSlots()
 	{
 		m_Controller.SpawnPlayers10();
 		yield return null;
@@ -436,13 +426,16 @@ public sealed class CoverDemoPlayModeTests
 
 		List<CoverSlot> slots = LoadSlots();
 		CoverSlot target = FindSlot(slots, CoverPeekKind.CrouchOver, 1);
+		RtsUnitMember selected = GetSingleSelectedMember();
+		Assert.That(selected, Is.Not.Null);
+		PlaceUnitNear(selected, target.Peek.Position + (-target.Facing) * 1.0f);
 		Assert.That(m_Demo.EvaluateHover(target.Peek.Position), Is.True);
 		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(1));
 		Assert.That(m_World.CoverAssignments.CommitmentCount, Is.EqualTo(0));
 
 		Camera cam = Camera.main;
 		Assert.That(cam, Is.Not.Null);
-		m_Input.Set(m_Mouse.position, cam.WorldToScreenPoint(new Vector3(0f, 0f, -10f)));
+		m_Input.Set(m_Mouse.position, cam.WorldToScreenPoint(new Vector3(200f, 0f, 200f)));
 		yield return null;
 		m_Input.Press(m_Mouse.rightButton);
 		yield return null;
@@ -451,7 +444,7 @@ public sealed class CoverDemoPlayModeTests
 		yield return null;
 
 		Assert.That(m_World.CoverSlotRegistry.CountState(CoverSlotState.Reserved, Time.time), Is.EqualTo(0),
-			"stage 2 has no RMB cover orders: no Reserved slots");
+			"a far ground point with no covers in radius keeps zero reservations");
 		Assert.That(m_World.CoverSlotRegistry.CountState(CoverSlotState.Occupied, Time.time), Is.EqualTo(0));
 		Assert.That(m_World.CoverAssignments.CommitmentCount, Is.EqualTo(0));
 		Assert.That(m_Selection.SelectedUnitCount, Is.EqualTo(1), "RMB must not change selection");
@@ -529,17 +522,11 @@ public sealed class CoverDemoPlayModeTests
 			int createdDuring = m_Demo.GhostCreatedCount - createdBefore;
 			int results = m_Demo.LastResultCount;
 			int hasSlot = 0;
-			int fallback = 0;
-			int ordinary = 0;
 			for (int i = 0; i < m_Demo.Results.Count; i++)
 			{
 				CoverAssignmentResult result = m_Demo.Results[i];
 				if (result.HasSlot)
 					hasSlot++;
-				if (result.IsFallback)
-					fallback++;
-				if (result.IsOrdinaryPoint)
-					ordinary++;
 			}
 
 			int activeGhosts = m_Demo.ActiveGhostCount;
@@ -549,21 +536,27 @@ public sealed class CoverDemoPlayModeTests
 			long cacheHeapDelta = cacheTotalAfter - cacheTotalBefore;
 			Debug.Log("[CoverHoverPerf] N=" + n + " evalMs=" + watch.Elapsed.TotalMilliseconds.ToString("F2") +
 				" coldHeapDelta=" + (totalAfter - totalBefore) +
-				" results=" + results + " hasSlot=" + hasSlot + " fallback=" + fallback + " ordinary=" + ordinary +
+				" results=" + results + " hasSlot=" + hasSlot +
 				" activeGhosts=" + activeGhosts + " poolVisuals=" + m_Demo.GhostVisualCount +
 				" createdDuring=" + createdDuring + " createdTotal=" + m_Demo.GhostCreatedCount +
 				" cacheRepeatHeapDelta=" + cacheHeapDelta);
 			Assert.That(results, Is.EqualTo(n), "every selected unit gets a result");
-			Assert.That(activeGhosts, Is.EqualTo(n), "one active ghost per selected unit (slot, fallback or ordinary point)");
-			Assert.That(hasSlot, Is.EqualTo(n), "every selected unit gets a position");
+			Assert.That(activeGhosts, Is.EqualTo(hasSlot), "one active ghost per unit assigned a real slot");
+			Assert.That(hasSlot, Is.GreaterThan(0));
+			var usedSlots = new HashSet<int>();
 			for (int gi = 0; gi < m_Demo.Results.Count; gi++)
 			{
 				CoverAssignmentResult current = m_Demo.Results[gi];
-				Assert.That(current.HasSlot, Is.True);
+				if (!current.HasSlot)
+					continue;
+				Assert.That(usedSlots.Add(current.SlotId), Is.True, "no two units share a slot: N=" + n);
 				for (int gj = gi + 1; gj < m_Demo.Results.Count; gj++)
 				{
+					CoverAssignmentResult other = m_Demo.Results[gj];
+					if (!other.HasSlot)
+						continue;
 					Vector3 a = current.Slot.Peek.Position;
-					Vector3 b = m_Demo.Results[gj].Slot.Peek.Position;
+					Vector3 b = other.Slot.Peek.Position;
 					float dx = a.x - b.x;
 					float dz = a.z - b.z;
 					Assert.That(Mathf.Sqrt(dx * dx + dz * dz), Is.GreaterThanOrEqualTo(0.79f),
@@ -578,11 +571,227 @@ public sealed class CoverDemoPlayModeTests
 		yield return null;
 	}
 
+	[UnityTest]
+	public IEnumerator RightMouseClick_NearCover_ReservesSlotsForSelectedGroup()
+	{
+		m_Controller.SpawnPlayers10();
+		yield return null;
+		yield return null;
+		List<RtsUnitMember> players = GetArenaPlayers();
+		Assert.That(players.Count, Is.GreaterThanOrEqualTo(2));
+		var selection = new List<RtsUnitMember>(2) { players[0], players[1] };
+		m_Selection.SetSelection(selection);
+		yield return null;
+		CoverSlot target = FindStableSlot(CoverPeekKind.CrouchOver, 2);
+		Vector3 outward = -target.Facing;
+		outward.y = 0f;
+		outward.Normalize();
+		Vector3 lateral = Vector3.Cross(Vector3.up, outward);
+		PlaceUnitNear(players[0], target.Peek.Position + outward * 1.0f + lateral * 0.2f);
+		PlaceUnitNear(players[1], target.Peek.Position + outward * 1.2f - lateral * 0.2f);
+		Vector3 clickPoint = target.Peek.Position + outward * 0.1f;
+		clickPoint.y = 0f;
+		Camera cam = Camera.main;
+		Assert.That(cam, Is.Not.Null);
+		m_Input.Set(m_Mouse.position, cam.WorldToScreenPoint(clickPoint));
+		yield return null;
+		m_Input.Press(m_Mouse.rightButton);
+		yield return null;
+		m_Input.Release(m_Mouse.rightButton);
+		yield return new WaitForSecondsRealtime(1.2f);
+
+		Assert.That(m_World.CoverAssignments.CommitmentCount, Is.EqualTo(2),
+			"two selected units near a cover reserve two slots with dynamic click radius 2 m");
+		var slotIds = new HashSet<int>();
+		for (int i = 0; i < selection.Count; i++)
+		{
+			int unitId = selection[i].GetEntityId().GetHashCode();
+			Assert.That(m_World.CoverAssignments.TryGetAssignment(unitId, out UnitCoverAssignment assignment), Is.True,
+				"selected unit must get a cover assignment");
+			Assert.That(slotIds.Add(assignment.SlotId), Is.True, "units must occupy distinct slots");
+			CoverSlotState state = m_World.CoverSlotRegistry.GetState(assignment.SlotId, Time.time);
+			Assert.That(state == CoverSlotState.Reserved || state == CoverSlotState.Occupied, Is.True,
+				"committed slot must be reserved or occupied: " + state);
+		}
+	}
+
+	[UnityTest]
+	public IEnumerator RightMouseClick_NearCover_ToggleOff_LeavesSlotsFree()
+	{
+		m_Controller.SpawnPlayers10();
+		yield return null;
+		yield return null;
+		m_World.SetCoverOccupationEnabled(false);
+		List<RtsUnitMember> players = GetArenaPlayers();
+		Assert.That(players.Count, Is.GreaterThanOrEqualTo(2));
+		var selection = new List<RtsUnitMember>(2) { players[0], players[1] };
+		m_Selection.SetSelection(selection);
+		yield return null;
+		CoverSlot target = FindStableSlot(CoverPeekKind.CrouchOver, 2);
+		Vector3 outward = -target.Facing;
+		outward.y = 0f;
+		outward.Normalize();
+		Vector3 lateral = Vector3.Cross(Vector3.up, outward);
+		PlaceUnitNear(players[0], target.Peek.Position + outward * 1.0f + lateral * 0.2f);
+		PlaceUnitNear(players[1], target.Peek.Position + outward * 1.2f - lateral * 0.2f);
+		Vector3 clickPoint = target.Peek.Position + outward * 0.1f;
+		clickPoint.y = 0f;
+		Camera cam = Camera.main;
+		Assert.That(cam, Is.Not.Null);
+		m_Input.Set(m_Mouse.position, cam.WorldToScreenPoint(clickPoint));
+		yield return null;
+		m_Input.Press(m_Mouse.rightButton);
+		yield return null;
+		m_Input.Release(m_Mouse.rightButton);
+		yield return new WaitForSecondsRealtime(1.2f);
+
+		Assert.That(m_World.CoverAssignments.CommitmentCount, Is.EqualTo(0), "toggle OFF keeps old behavior without cover slots");
+		Assert.That(m_World.CoverSlotRegistry.CountState(CoverSlotState.Reserved, Time.time), Is.EqualTo(0));
+		Assert.That(m_World.CoverSlotRegistry.CountState(CoverSlotState.Occupied, Time.time), Is.EqualTo(0));
+	}
+
+	[UnityTest]
+	public IEnumerator RightMouseDrag_ExpandsRadiusAndAssignsCoverForGroup()
+	{
+		m_Controller.SpawnPlayers10();
+		yield return null;
+		yield return null;
+		List<RtsUnitMember> players = GetArenaPlayers();
+		Assert.That(players.Count, Is.GreaterThanOrEqualTo(2));
+		var selection = new List<RtsUnitMember>(2) { players[0], players[1] };
+		m_Selection.SetSelection(selection);
+		yield return null;
+		Camera cam = Camera.main;
+		Assert.That(cam, Is.Not.Null);
+		Assert.That(
+			TryFindVisibleDragSetup(cam, out CoverSlot target, out Vector3 anchor, out Vector3 dragPoint),
+			Is.True,
+			"need an interior cover with anchor and drag point inside the camera viewport");
+		Vector3 outward = -target.Facing;
+		outward.y = 0f;
+		outward.Normalize();
+		Vector3 lateral = Vector3.Cross(Vector3.up, outward);
+		PlaceUnitNear(players[0], target.Peek.Position + outward * 1.0f + lateral * 0.2f);
+		PlaceUnitNear(players[1], target.Peek.Position + outward * 1.2f - lateral * 0.2f);
+		Vector3 anchorScreen = cam.WorldToScreenPoint(anchor);
+		Vector3 dragScreen = cam.WorldToScreenPoint(dragPoint);
+		m_Input.Set(m_Mouse.position, anchorScreen);
+		yield return null;
+		m_Input.Press(m_Mouse.rightButton);
+		yield return null;
+		m_Input.Set(m_Mouse.position, dragScreen);
+		yield return null;
+		yield return null;
+		Assert.That(m_World.CoverSlotRegistry.CountState(CoverSlotState.Preview, Time.time), Is.GreaterThan(0),
+			"drag radius grows with cursor distance and previews cover slots");
+		m_Input.Release(m_Mouse.rightButton);
+		yield return new WaitForSecondsRealtime(1.2f);
+
+		Assert.That(m_World.CoverAssignments.CommitmentCount, Is.EqualTo(2),
+			"drag radius 3.5 m covers the wall beyond the 2 m click radius");
+	}
+
+	[UnityTest]
+	public IEnumerator RightMouseClick_NearCover_StanceCommandReleasesSlots()
+	{
+		m_Controller.SpawnPlayers10();
+		yield return null;
+		yield return null;
+		List<RtsUnitMember> players = GetArenaPlayers();
+		Assert.That(players.Count, Is.GreaterThanOrEqualTo(2));
+		var selection = new List<RtsUnitMember>(2) { players[0], players[1] };
+		m_Selection.SetSelection(selection);
+		yield return null;
+		CoverSlot target = FindStableSlot(CoverPeekKind.CrouchOver, 2);
+		Vector3 outward = -target.Facing;
+		outward.y = 0f;
+		outward.Normalize();
+		Vector3 lateral = Vector3.Cross(Vector3.up, outward);
+		PlaceUnitNear(players[0], target.Peek.Position + outward * 1.0f + lateral * 0.2f);
+		PlaceUnitNear(players[1], target.Peek.Position + outward * 1.2f - lateral * 0.2f);
+		Vector3 clickPoint = target.Peek.Position + outward * 0.1f;
+		clickPoint.y = 0f;
+		Camera cam = Camera.main;
+		Assert.That(cam, Is.Not.Null);
+		m_Input.Set(m_Mouse.position, cam.WorldToScreenPoint(clickPoint));
+		yield return null;
+		m_Input.Press(m_Mouse.rightButton);
+		yield return null;
+		m_Input.Release(m_Mouse.rightButton);
+		yield return new WaitForSecondsRealtime(1.2f);
+		Assert.That(m_World.CoverAssignments.CommitmentCount, Is.EqualTo(2));
+
+		m_Selection.CommandSelectedStanding();
+		yield return null;
+
+		Assert.That(m_World.CoverAssignments.CommitmentCount, Is.EqualTo(0), "manual Z/C stance releases cover slots");
+		Assert.That(m_World.CoverSlotRegistry.CountState(CoverSlotState.Reserved, Time.time), Is.EqualTo(0));
+		Assert.That(m_World.CoverSlotRegistry.CountState(CoverSlotState.Occupied, Time.time), Is.EqualTo(0));
+	}
+
 	private List<CoverSlot> LoadSlots()
 	{
 		var slots = new List<CoverSlot>(1024);
 		m_World.CoverSlots.CopyAllSlots(slots);
 		return slots;
+	}
+
+	private bool TryFindVisibleDragSetup(
+		Camera _cam,
+		out CoverSlot _target,
+		out Vector3 _anchor,
+		out Vector3 _dragPoint)
+	{
+		_target = default;
+		_anchor = default;
+		_dragPoint = default;
+		List<CoverSlot> slots = LoadSlots();
+		var candidates = new List<CoverSlot>(32);
+		for (int i = 0; i < slots.Count; i++)
+		{
+			CoverSlot slot = slots[i];
+			if (slot.Peek.Kind != CoverPeekKind.CrouchOver || slot.Capacity < 2)
+				continue;
+			if (Mathf.Abs(slot.Peek.Position.x) > 20f || Mathf.Abs(slot.Peek.Position.z) > 20f)
+				continue;
+			m_World.CoverSlots.QuerySlotsNear(slot.Peek.Position, 3f, candidates);
+			if (candidates.Count == 0 || candidates[0].SlotId != slot.SlotId)
+				continue;
+			Vector3 outward = -slot.Facing;
+			outward.y = 0f;
+			outward.Normalize();
+			Vector3 lateral = Vector3.Cross(Vector3.up, outward);
+			Vector3 anchor = slot.Peek.Position + outward * 2.5f;
+			anchor.y = 0f;
+			for (int side = -1; side <= 1; side += 2)
+			{
+				Vector3 drag = anchor + lateral * (side * 3.5f);
+				drag.y = 0f;
+				Vector3 anchorScreen = _cam.WorldToScreenPoint(anchor);
+				Vector3 dragScreen = _cam.WorldToScreenPoint(drag);
+				if (!IsComfortablyOnScreen(anchorScreen) || !IsComfortablyOnScreen(dragScreen))
+					continue;
+				_target = slot;
+				_anchor = anchor;
+				_dragPoint = drag;
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	private static bool IsComfortablyOnScreen(Vector3 _screenPoint)
+	{
+		if (_screenPoint.z <= 0f)
+			return false;
+		if (_screenPoint.x < 40f || _screenPoint.x > Screen.width - 40f)
+			return false;
+		if (_screenPoint.y < 60f || _screenPoint.y > Screen.height - 60f)
+			return false;
+		if (_screenPoint.x > Screen.width - 360f && _screenPoint.y > Screen.height - 320f)
+			return false;
+		return true;
 	}
 
 	private CoverSlot FindStableSlot(CoverPeekKind _kind, int _minCapacity)
@@ -592,9 +801,9 @@ public sealed class CoverDemoPlayModeTests
 		for (int i = 0; i < slots.Count; i++)
 		{
 			CoverSlot slot = slots[i];
-			if (slot.IsFallback || slot.Peek.Kind != _kind || slot.Capacity < _minCapacity)
+			if (slot.Peek.Kind != _kind || slot.Capacity < _minCapacity)
 				continue;
-			m_World.CoverSlots.QuerySlotsNear(slot.Peek.Position, CoverSlotSpec.HoverRadius, candidates);
+			m_World.CoverSlots.QuerySlotsNear(slot.Peek.Position, 3f, candidates);
 			if (candidates.Count > 0 && candidates[0].SlotId == slot.SlotId)
 				return slot;
 		}
@@ -608,7 +817,7 @@ public sealed class CoverDemoPlayModeTests
 		for (int i = 0; i < _slots.Count; i++)
 		{
 			CoverSlot slot = _slots[i];
-			if (slot.Peek.Kind == _kind && slot.Capacity >= _minCapacity && !slot.IsFallback)
+			if (slot.Peek.Kind == _kind && slot.Capacity >= _minCapacity)
 				return slot;
 		}
 
@@ -663,7 +872,16 @@ public sealed class CoverDemoPlayModeTests
 		position.y = 0f;
 		if (NavMesh.SamplePosition(position, out NavMeshHit hit, 3f, NavMesh.AllAreas))
 			position = hit.position;
-		_member.transform.position = position;
+		NavMeshAgent agent = _member.GetComponent<NavMeshAgent>();
+		if (agent != null && agent.enabled && agent.isOnNavMesh)
+		{
+			agent.Warp(position);
+			agent.ResetPath();
+		}
+		else
+		{
+			_member.transform.position = position;
+		}
 		Physics.SyncTransforms();
 	}
 

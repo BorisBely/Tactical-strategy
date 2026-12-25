@@ -27,6 +27,7 @@ public sealed class TacticalWorld : MonoBehaviour
 	[SerializeField] private bool m_DrawBaked = true;
 	[SerializeField] private bool m_EnableZoneTacticalIntegration;
 	[SerializeField] private bool m_UseNewCoverSlots;
+	[SerializeField] private bool m_CoverOccupationEnabled = true;
 	[SerializeField] private int m_GeometryVersion = 1;
 	#endregion
 
@@ -73,13 +74,14 @@ public sealed class TacticalWorld : MonoBehaviour
 	public bool EnableZoneTacticalIntegration => m_EnableZoneTacticalIntegration;
 
 	public bool UseNewCoverSlots => m_UseNewCoverSlots;
+	public bool CoverOccupationEnabled => m_CoverOccupationEnabled;
 	public int GeometryVersion => m_GeometryVersion;
 
 	public CoverSlotRegistry CoverSlotRegistry
 	{
 		get
 		{
-			if (!m_UseNewCoverSlots)
+			if (!m_UseNewCoverSlots && !m_CoverOccupationEnabled)
 				return null;
 			EnsureCoverServices();
 			return m_CoverRegistry;
@@ -90,7 +92,7 @@ public sealed class TacticalWorld : MonoBehaviour
 	{
 		get
 		{
-			if (!m_UseNewCoverSlots)
+			if (!m_UseNewCoverSlots && !m_CoverOccupationEnabled)
 				return null;
 			EnsureCoverServices();
 			return m_CoverSlots;
@@ -101,7 +103,7 @@ public sealed class TacticalWorld : MonoBehaviour
 	{
 		get
 		{
-			if (!m_UseNewCoverSlots)
+			if (!m_UseNewCoverSlots && !m_CoverOccupationEnabled)
 				return null;
 			EnsureCoverServices();
 			return m_CoverAssignments;
@@ -290,6 +292,14 @@ public sealed class TacticalWorld : MonoBehaviour
 		if (m_UseNewCoverSlots == _enabled)
 			return;
 		m_UseNewCoverSlots = _enabled;
+		InvalidateCoverServices();
+	}
+
+	public void SetCoverOccupationEnabled(bool _enabled)
+	{
+		if (m_CoverOccupationEnabled == _enabled)
+			return;
+		m_CoverOccupationEnabled = _enabled;
 		InvalidateCoverServices();
 	}
 

@@ -28,9 +28,11 @@ public sealed class TacticalWorldCoverSlotsTests
 	}
 
 	[Test]
-	public void UseNewCoverSlotsFlag_Off_KeepsServicesAbsent()
+	public void CoverOccupationFlag_DefaultsOn_AndCanDisableServices()
 	{
+		Assert.That(m_World.CoverOccupationEnabled, Is.True, "global cover occupation toggle defaults ON");
 		Assert.That(m_World.UseNewCoverSlots, Is.False);
+		m_World.SetCoverOccupationEnabled(false);
 		Assert.That(m_World.CoverSlots, Is.Null);
 		Assert.That(m_World.CoverSlotRegistry, Is.Null);
 		Assert.That(m_World.CoverAssignments, Is.Null);
@@ -39,6 +41,7 @@ public sealed class TacticalWorldCoverSlotsTests
 	[Test]
 	public void SetUseNewCoverSlots_CreatesServicesLazily_AndStable()
 	{
+		m_World.SetCoverOccupationEnabled(false);
 		m_World.SetUseNewCoverSlots(true);
 		Assert.That(m_World.UseNewCoverSlots, Is.True);
 		CoverSlotService first = m_World.CoverSlots;

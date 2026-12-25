@@ -3,10 +3,12 @@ using NUnit.Framework;
 using UnityEngine;
 
 /// <summary>
-/// Slot lifecycle, preview session, committed cache and group assignment contract (stage 2).
+/// Slot lifecycle, preview session, committed cache and revision-4 group occupancy contract.
 /// </summary>
 public sealed class CoverSlotRegistryAndAssignmentTests
 {
+	private static readonly Vector3 ClickOrigin = new Vector3(0f, 0f, 2.0f);
+
 	[Test]
 	public void Registry_PreviewReserveOccupyRelease_Transitions()
 	{
@@ -28,15 +30,15 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	}
 
 	[Test]
-	public void Registry_PreviewExpiresOnRead_WhenTtlPassed()
+	public void Registry_PreviewExpiresOnRead_AndCanBeTakenByAnotherOwner()
 	{
 		var registry = new CoverSlotRegistry();
 		Assert.That(registry.TryPreview(2501, 7, 1, 10f, 2f), Is.True);
 		Assert.That(registry.GetState(2501, 11.9f), Is.EqualTo(CoverSlotState.Preview));
 		Assert.That(registry.GetState(2501, 12.1f), Is.EqualTo(CoverSlotState.Free), "expired preview reads as Free");
-		Assert.That(registry.TryGetOwner(2501, 12.1f, out _, out _), Is.False);
-		Assert.That(registry.CountState(CoverSlotState.Preview, 12.1f), Is.EqualTo(0));
-		Assert.That(registry.SweepExpired(12.1f), Is.EqualTo(1));
+		Assert.That(registry.TryPreview(2501, 8, 1, 12.1f, 2f), Is.True, "expired preview must not block a new owner");
+		Assert.That(registry.TryGetOwner(2501, 12.1f, out int owner, out _), Is.True);
+		Assert.That(owner, Is.EqualTo(8));
 	}
 
 	[Test]
@@ -45,13 +47,12 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		var registry = new CoverSlotRegistry();
 		Assert.That(registry.TryPreview(2001, 7, 1, 10f, 2f), Is.True);
 		Assert.That(registry.SweepExpired(11.9f), Is.EqualTo(0));
-		Assert.That(registry.GetState(2001, 11.9f), Is.EqualTo(CoverSlotState.Preview));
 		Assert.That(registry.SweepExpired(12.1f), Is.EqualTo(1));
 		Assert.That(registry.GetState(2001, 12.1f), Is.EqualTo(CoverSlotState.Free));
 	}
 
 	[Test]
-	public void Registry_ReleasePreviewSession_KeepsReservedState()
+	public void Registry_ReleaseAllPreviews_KeepsReservedState()
 	{
 		var registry = new CoverSlotRegistry();
 		Assert.That(registry.TryPreview(3001, 8, 1, 0f, 5f), Is.True);
@@ -72,216 +73,367 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	}
 
 	[Test]
-	public void Preview_AssignsNearestSlotsInOrder_ThenLocalFallback()
+	public void ClickRadius_IsTwoMetersPerStartedPair()
 	{
-		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		Assert.That(CoverSystemSettings.ClickSearchRadius(0), Is.EqualTo(0f));
+		Assert.That(CoverSystemSettings.ClickSearchRadius(1), Is.EqualTo(2f));
+		Assert.That(CoverSystemSettings.ClickSearchRadius(2), Is.EqualTo(2f));
+		Assert.That(CoverSystemSettings.ClickSearchRadius(3), Is.EqualTo(4f));
+		Assert.That(CoverSystemSettings.ClickSearchRadius(4), Is.EqualTo(4f));
+		Assert.That(CoverSystemSettings.ClickSearchRadius(5), Is.EqualTo(6f));
+		Assert.That(CoverSystemSettings.ClickSearchRadius(6), Is.EqualTo(6f));
+		Assert.That(CoverSystemSettings.ClickSearchRadius(10), Is.EqualTo(10f));
+		Assert.That(CoverSystemSettings.ClickSearchRadius(24), Is.EqualTo(24f));
+		Assert.That(CoverSystemSettings.DragSearchRadius(new Vector3(0f, 0f, 0f), new Vector3(3f, 0f, 4f)), Is.EqualTo(5f).Within(0.001f));
+		Assert.That(CoverSystemSettings.DragSearchRadius(new Vector3(1f, 0f, 1f), new Vector3(1f, 5f, 1f)), Is.EqualTo(0f).Within(0.001f));
+	}
+
+	[Test]
+	public void CollectCoverSideSlots_ReturnsAllCoversInRadius_AndExcludesOutside()
+	{
+		var service = BuildService(
+			LowWall(10, new Vector3(-2.2f, 0f, 0f), 2f),
+			LowWall(11, new Vector3(2.2f, 0f, 0f), 2f),
+			LowWall(12, new Vector3(20f, 0f, 0f), 2f));
+		var slots = new List<CoverSlot>(32);
+
+		int count = service.CollectCoverSideSlots(new Vector3(0f, 0f, 2f), 4f, new Vector3(0f, 0f, 2f), slots);
+
+		Assert.That(count, Is.EqualTo(4), "both covers in radius contribute two slots each; the far cover is excluded");
+		var zoneIds = new HashSet<int>();
+		for (int i = 0; i < slots.Count; i++)
+			zoneIds.Add(slots[i].ZoneId);
+		Assert.That(zoneIds.SetEquals(new[] { 10, 11 }), Is.True);
+	}
+
+	[Test]
+	public void BuildOrderPlan_WaterFilling_SplitsEvenlyAcrossTwoCovers()
+	{
+		var service = BuildService(
+			LowWall(10, new Vector3(-2f, 0f, 0f), 2.5f),
+			LowWall(11, new Vector3(2f, 0f, 0f), 2.5f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
-		var requests = new List<CoverAssignmentRequest>
-		{
-			new CoverAssignmentRequest { UnitId = 101, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.9f) },
-			new CoverAssignmentRequest { UnitId = 102, ProfileSignature = 2, EndPoint = new Vector3(0f, 0f, 0.9f) },
-			new CoverAssignmentRequest { UnitId = 103, ProfileSignature = 3, EndPoint = new Vector3(0f, 0f, 0.9f) }
-		};
-		var results = new List<CoverAssignmentResult>(4);
+		var requests = BuildRequests(6, new Vector3(0f, 0f, 1f));
+		var results = new List<CoverAssignmentResult>(8);
 
-		int assigned = assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
+		int assigned = assignments.BuildOrderPlan(requests, ClickOrigin, 4f, ClickOrigin, 1, 0f, 2f, results);
 
-		Assert.That(assigned, Is.EqualTo(3), "every selected unit gets a slot or a local fallback");
-		Assert.That(results.Count, Is.EqualTo(3));
-		Assert.That(results[0].HasSlot, Is.True);
-		Assert.That(results[1].HasSlot, Is.True);
-		Assert.That(results[2].HasSlot, Is.True);
-		Assert.That(results[0].IsFallback, Is.False);
-		Assert.That(results[1].IsFallback, Is.False);
-		Assert.That(results[2].IsFallback, Is.True, "third unit overflows to a local fallback");
-		Assert.That(results[0].SlotId, Is.Not.EqualTo(results[1].SlotId));
-		Assert.That(results[2].ZoneId, Is.EqualTo(10));
-		Assert.That(registry.GetState(results[0].SlotId, 0f), Is.EqualTo(CoverSlotState.Preview));
-		Assert.That(registry.GetState(results[1].SlotId, 0f), Is.EqualTo(CoverSlotState.Preview));
-		Assert.That(registry.GetState(results[2].SlotId, 0f), Is.EqualTo(CoverSlotState.Preview));
-
+		Assert.That(assigned, Is.EqualTo(6));
+		AssertSplit(results, 10, 3);
+		AssertSplit(results, 11, 3);
+		Assert.That(registry.CountState(CoverSlotState.Preview, 0f), Is.EqualTo(6));
 		assignments.ReleasePreview();
 		Assert.That(registry.CountState(CoverSlotState.Preview, 0f), Is.EqualTo(0));
 	}
 
 	[Test]
-	public void Preview_SkipsOccupiedSlot_AndDoesNotSearchOtherCovers()
+	public void BuildOrderPlan_WaterFilling_RespectsCapacity_2And6_Gives2And4()
 	{
-		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var service = BuildService(
+			LowWall(10, new Vector3(-2.5f, 0f, 0f), 2.0f),
+			LowWall(11, new Vector3(2.5f, 0f, 0f), 5.0f));
 		var registry = new CoverSlotRegistry();
-		Assert.That(registry.TryOccupy(candidates[0].SlotId, 500, 1), Is.True);
 		var assignments = new CoverAssignmentService(registry, service);
-		var requests = new List<CoverAssignmentRequest>
-		{
-			new CoverAssignmentRequest { UnitId = 201, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.9f) }
-		};
-		var results = new List<CoverAssignmentResult>(2);
-		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
+		var requests = BuildRequests(6, new Vector3(0f, 0f, 1f));
+		var results = new List<CoverAssignmentResult>(8);
 
-		Assert.That(results[0].HasSlot, Is.True);
-		Assert.That(results[0].SlotId, Is.EqualTo(candidates[1].SlotId), "free slot of the same cover must be used");
+		assignments.BuildOrderPlan(requests, ClickOrigin, 4f, ClickOrigin, 1, 0f, 2f, results);
 
-		var empty = new List<CoverSlot>();
-		assignments.BuildPreview(requests, empty, 1, 0f, 2f, results);
-		Assert.That(results.Count, Is.EqualTo(1), "result still present for every selected unit");
-		Assert.That(results[0].HasSlot, Is.False, "no candidates => no global cover search");
+		AssertSplit(results, 10, 2);
+		AssertSplit(results, 11, 4);
 	}
 
 	[Test]
-	public void Commit_PersistsAssignment_AndPreviewDoesNotReplaceIt()
+	public void BuildOrderPlan_WaterFilling_ThreeCovers_Splits3_3_2()
 	{
-		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var service = BuildService(
+			LowWall(10, new Vector3(-3f, 0f, 0f), 2.5f),
+			LowWall(11, new Vector3(0f, 0f, -0.2f), 2.5f),
+			LowWall(12, new Vector3(3f, 0f, 0f), 2.5f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
-		var requests = new List<CoverAssignmentRequest>
-		{
-			new CoverAssignmentRequest { UnitId = 301, ProfileSignature = 11, EndPoint = new Vector3(0f, 0f, 0.9f) }
-		};
-		var results = new List<CoverAssignmentResult>(2);
-		assignments.BuildPreview(requests, candidates, 5, 0f, 2f, results);
-		int committedSlot = results[0].SlotId;
-		Assert.That(assignments.CommitPreview(results, 5, 1f), Is.EqualTo(1));
-		Assert.That(assignments.TryGetAssignment(301, out UnitCoverAssignment assignment), Is.True);
-		Assert.That(assignment.SlotId, Is.EqualTo(committedSlot));
-		Assert.That(registry.GetState(committedSlot, 1f), Is.EqualTo(CoverSlotState.Reserved));
+		var requests = BuildRequests(8, new Vector3(0f, 0f, 1f));
+		var results = new List<CoverAssignmentResult>(8);
 
-		assignments.BuildPreview(requests, candidates, 5, 2f, 2f, results);
+		assignments.BuildOrderPlan(requests, ClickOrigin, 5f, ClickOrigin, 1, 0f, 2f, results);
+
+		AssertSplit(results, 10, 3);
+		AssertSplit(results, 11, 3);
+		AssertSplit(results, 12, 2);
+	}
+
+	[Test]
+	public void BuildOrderPlan_Excess_StaysOnOldPoint_NoFallbackOrOrdinary()
+	{
+		var service = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = BuildRequests(5, new Vector3(0f, 0f, 1f));
+		var results = new List<CoverAssignmentResult>(8);
+
+		int assigned = assignments.BuildOrderPlan(requests, ClickOrigin, 3f, ClickOrigin, 1, 0f, 2f, results);
+
+		Assert.That(assigned, Is.EqualTo(2), "two-slot cover takes only two units");
+		Assert.That(results.Count, Is.EqualTo(5), "result exists for every selected unit");
+		int hasSlot = 0;
+		int noSlot = 0;
+		for (int i = 0; i < results.Count; i++)
+		{
+			if (results[i].HasSlot)
+				hasSlot++;
+			else
+				noSlot++;
+		}
+
+		Assert.That(hasSlot, Is.EqualTo(2));
+		Assert.That(noSlot, Is.EqualTo(3), "excess units stay on old formation points");
+		Assert.That(registry.CountState(CoverSlotState.Preview, 0f), Is.EqualTo(2));
+	}
+
+	[Test]
+	public void BuildOrderPlan_NoCoversInRadius_ReturnsNoSlots()
+	{
+		var service = BuildService(LowWall(10, new Vector3(30f, 0f, 30f), 3f));
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = BuildRequests(2, new Vector3(0f, 0f, 1f));
+		var results = new List<CoverAssignmentResult>(4);
+
+		int assigned = assignments.BuildOrderPlan(requests, ClickOrigin, 2f, ClickOrigin, 1, 0f, 2f, results);
+
+		Assert.That(assigned, Is.EqualTo(0));
+		Assert.That(results[0].HasSlot, Is.False);
+		Assert.That(results[1].HasSlot, Is.False);
+		Assert.That(registry.CountState(CoverSlotState.Preview, 0f), Is.EqualTo(0));
+	}
+
+	[Test]
+	public void BuildOrderPlan_Obstacle_ChoosesApproachSide()
+	{
+		var service = BuildService(Obstacle(40, new Vector3(0f, 0f, 0f), 1f, 1f));
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = BuildRequests(1, new Vector3(0f, 0f, 1.2f));
+		var results = new List<CoverAssignmentResult>(2);
+
+		assignments.BuildOrderPlan(requests, new Vector3(0f, 0f, 2f), 3f, new Vector3(0f, 0f, 2f), 1, 0f, 2f, results);
 		Assert.That(results[0].HasSlot, Is.True);
-		Assert.That(results[0].SlotId, Is.Not.EqualTo(committedSlot), "hover preview skips the committed slot");
-		Assert.That(assignments.TryGetAssignment(301, out assignment), Is.True);
-		Assert.That(assignment.SlotId, Is.EqualTo(committedSlot), "preview does not replace committed cache");
+		Assert.That(results[0].Slot.Anchor.z, Is.GreaterThan(0.9f), "approach from +z uses the +z face");
+		Assert.That(registry.CountState(CoverSlotState.Preview, 0f), Is.EqualTo(1));
+
 		assignments.ReleasePreview();
-		Assert.That(registry.GetState(committedSlot, 2f), Is.EqualTo(CoverSlotState.Reserved));
-		Assert.That(assignments.TryGetAssignment(301, out assignment), Is.True);
-
-		Assert.That(assignments.IsAssignmentValid(301, 5, 11), Is.True);
-		Assert.That(assignments.IsAssignmentValid(301, 6, 11), Is.False);
-		Assert.That(assignments.IsAssignmentValid(301, 5, 12), Is.False);
+		results.Clear();
+		assignments.BuildOrderPlan(requests, new Vector3(0f, 0f, -2f), 3f, new Vector3(0f, 0f, -2f), 1, 0f, 2f, results);
+		Assert.That(results[0].HasSlot, Is.True);
+		Assert.That(results[0].Slot.Anchor.z, Is.LessThan(-0.9f), "approach from -z uses the -z face");
 	}
 
 	[Test]
-	public void Commitment_InvalidatedByProfileGeometryOrderAndOccupies()
+	public void BuildOrderPlan_Opening_ChoosesApproachSide()
 	{
-		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var service = BuildService(Opening(41));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
+		var requests = BuildRequests(1, new Vector3(0f, 0f, 1f));
+		var results = new List<CoverAssignmentResult>(2);
+
+		assignments.BuildOrderPlan(requests, new Vector3(0f, 0f, 1f), 3f, new Vector3(0f, 0f, 1f), 1, 0f, 2f, results);
+		Assert.That(results[0].HasSlot, Is.True);
+		Assert.That(results[0].Slot.Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff).Within(0.001f));
+		assignments.ReleasePreview();
+		results.Clear();
+		assignments.BuildOrderPlan(requests, new Vector3(0f, 0f, -1f), 3f, new Vector3(0f, 0f, -1f), 1, 0f, 2f, results);
+		Assert.That(results[0].HasSlot, Is.True);
+		Assert.That(results[0].Slot.Anchor.z, Is.EqualTo(-CoverSlotSpec.Standoff).Within(0.001f));
+	}
+
+	[Test]
+	public void BuildOrderPlan_PathGate_RejectsDetourAndLeavesOldPoint()
+	{
+		var service = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
+		var registry = new CoverSlotRegistry();
+		var probe = new ScriptedPathProbe();
+		var assignments = new CoverAssignmentService(registry, service, probe);
+		var requests = BuildRequests(1, new Vector3(0f, 0f, 1f));
+		var results = new List<CoverAssignmentResult>(2);
+		probe.PathOverride = 20f;
+
+		int assigned = assignments.BuildOrderPlan(requests, ClickOrigin, 3f, ClickOrigin, 1, 0f, 2f, results);
+
+		Assert.That(assigned, Is.EqualTo(0), "detour/path over budget must not claim cover");
+		Assert.That(results[0].HasSlot, Is.False);
+		Assert.That(registry.CountState(CoverSlotState.Preview, 0f), Is.EqualTo(0));
+	}
+
+	[Test]
+	public void BuildOrderPlan_PathRejection_DoesNotReduceCapacityForOtherUnit()
+	{
+		var service = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
+		var registry = new CoverSlotRegistry();
+		var probe = new PerStartPathProbe { BlockedStart = new Vector3(0f, 0f, -5f), BlockedPath = 20f };
+		var assignments = new CoverAssignmentService(registry, service, probe);
 		var requests = new List<CoverAssignmentRequest>
 		{
-			new CoverAssignmentRequest { UnitId = 401, ProfileSignature = 21, EndPoint = new Vector3(0f, 0f, 0.9f) },
-			new CoverAssignmentRequest { UnitId = 402, ProfileSignature = 22, EndPoint = new Vector3(0f, 0f, 0.9f) }
-		};
-		var results = new List<CoverAssignmentResult>(2);
-		assignments.BuildPreview(requests, candidates, 7, 0f, 2f, results);
-		Assert.That(assignments.CommitPreview(results, 7, 0f), Is.EqualTo(2));
-
-		Assert.That(assignments.InvalidateOnProfile(401, 21), Is.EqualTo(0), "same profile stays valid");
-		Assert.That(assignments.InvalidateOnProfile(401, 99), Is.EqualTo(1), "equipment change invalidates");
-		Assert.That(assignments.TryGetAssignment(401, out _), Is.False);
-		Assert.That(registry.GetState(results[0].SlotId, 0f), Is.EqualTo(CoverSlotState.Free));
-
-		Assert.That(assignments.TryOccupy(402, 1f), Is.True);
-		Assert.That(registry.GetState(results[1].SlotId, 1f), Is.EqualTo(CoverSlotState.Occupied));
-
-		Assert.That(assignments.InvalidateOnGeometry(8), Is.EqualTo(1), "re-bake invalidates old geometry");
-		Assert.That(registry.GetState(results[1].SlotId, 1f), Is.EqualTo(CoverSlotState.Free));
-		Assert.That(assignments.CommitmentCount, Is.EqualTo(0));
-
-		assignments.CommitPreview(results, 7, 0f);
-		assignments.ReleaseUnit(401);
-		Assert.That(assignments.TryGetAssignment(401, out _), Is.False);
-		Assert.That(registry.GetState(results[0].SlotId, 0f), Is.EqualTo(CoverSlotState.Free));
-	}
-
-	[Test]
-	public void CommitPreview_SecondOrder_ReleasesOldSlot()
-	{
-		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
-		var registry = new CoverSlotRegistry();
-		var assignments = new CoverAssignmentService(registry, service);
-		var requests = new List<CoverAssignmentRequest>
-		{
-			new CoverAssignmentRequest { UnitId = 601, ProfileSignature = 31, EndPoint = new Vector3(0f, 0f, 0.9f) }
-		};
-		var results = new List<CoverAssignmentResult>(2);
-		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
-		int firstSlot = results[0].SlotId;
-		Assert.That(assignments.CommitPreview(results, 1, 0f), Is.EqualTo(1));
-
-		assignments.BuildPreview(requests, candidates, 1, 2f, 2f, results);
-		int secondSlot = results[0].SlotId;
-		Assert.That(secondSlot, Is.Not.EqualTo(firstSlot));
-		Assert.That(assignments.CommitPreview(results, 1, 2f), Is.EqualTo(1));
-
-		Assert.That(registry.GetState(firstSlot, 2f), Is.EqualTo(CoverSlotState.Free), "new order releases the old slot");
-		Assert.That(assignments.TryGetAssignment(601, out UnitCoverAssignment assignment), Is.True);
-		Assert.That(assignment.SlotId, Is.EqualTo(secondSlot));
-		Assert.That(assignments.CommitmentCount, Is.EqualTo(1));
-	}
-
-	[Test]
-	public void Commit_SkipsFallbacks()
-	{
-		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
-		var registry = new CoverSlotRegistry();
-		var assignments = new CoverAssignmentService(registry, service);
-		var requests = new List<CoverAssignmentRequest>(3)
-		{
-			new CoverAssignmentRequest { UnitId = 501, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.9f) },
-			new CoverAssignmentRequest { UnitId = 502, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.9f) },
-			new CoverAssignmentRequest { UnitId = 503, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.9f) }
+			new CoverAssignmentRequest { UnitId = 801, ProfileSignature = 1, StartPoint = new Vector3(0f, 0f, -5f), EndPoint = new Vector3(0f, 0f, 1f) },
+			new CoverAssignmentRequest { UnitId = 802, ProfileSignature = 1, StartPoint = new Vector3(0f, 0f, 1f), EndPoint = new Vector3(0f, 0f, 1f) },
+			new CoverAssignmentRequest { UnitId = 803, ProfileSignature = 1, StartPoint = new Vector3(0f, 0f, 1f), EndPoint = new Vector3(0f, 0f, 1f) }
 		};
 		var results = new List<CoverAssignmentResult>(4);
-		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
-		Assert.That(results[2].IsFallback, Is.True);
-		Assert.That(assignments.CommitPreview(results, 1, 0f), Is.EqualTo(2), "fallback is not a committed cover slot");
-		Assert.That(assignments.CommitmentCount, Is.EqualTo(2));
+
+		int assigned = assignments.BuildOrderPlan(requests, ClickOrigin, 3f, ClickOrigin, 1, 0f, 2f, results);
+
+		Assert.That(assigned, Is.EqualTo(2), "blocked unit must not consume capacity from others");
+		Assert.That(results[0].HasSlot, Is.False);
+		Assert.That(results[1].HasSlot, Is.True);
+		Assert.That(results[2].HasSlot, Is.True);
+		Assert.That(registry.CountState(CoverSlotState.Preview, 0f), Is.EqualTo(2));
 	}
 
 	[Test]
-	public void Preview_FollowsCandidateOrder_PrimaryZoneBeforeCloserSecondary()
+	public void BuildOrderPlan_PathGate_RejectsPathLongerThanBaseAllowance()
 	{
-		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var service = BuildService(LowWall(10, new Vector3(6f, 0f, 0f), 2f));
 		var registry = new CoverSlotRegistry();
-		var assignments = new CoverAssignmentService(registry, service);
-		CoverSlot secondary = SyntheticSlot(20, 20000, new Vector3(0f, 0f, 0.45f), CoverPeekKind.Window);
-		var ordered = new List<CoverSlot> { candidates[0], secondary };
+		var probe = new DetourPathProbe { ExtraDetour = 1f };
+		var assignments = new CoverAssignmentService(registry, service, probe);
 		var requests = new List<CoverAssignmentRequest>
 		{
-			new CoverAssignmentRequest { UnitId = 701, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.45f) }
+			new CoverAssignmentRequest
+			{
+				UnitId = 812,
+				ProfileSignature = 1,
+				StartPoint = new Vector3(1f, 0f, 0.45f),
+				EndPoint = new Vector3(1f, 0f, 0.45f)
+			}
 		};
 		var results = new List<CoverAssignmentResult>(2);
 
-		assignments.BuildPreview(requests, ordered, 1, 0f, 2f, results);
+		int assigned = assignments.BuildOrderPlan(requests, new Vector3(6f, 0f, 2f), 4f, new Vector3(6f, 0f, 2f), 1, 0f, 2f, results);
 
+		Assert.That(assigned, Is.EqualTo(0), "path must stay within base point path + 4 m");
+		Assert.That(results[0].HasSlot, Is.False);
+	}
+
+	[Test]
+	public void BuildOrderPlan_UnitFartherThanTwiceRadius_DoesNotTakeCover()
+	{
+		var service = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = new List<CoverAssignmentRequest>
+		{
+			new CoverAssignmentRequest { UnitId = 811, ProfileSignature = 1, StartPoint = new Vector3(0f, 0f, 10f), EndPoint = new Vector3(0f, 0f, 1f) }
+		};
+		var results = new List<CoverAssignmentResult>(2);
+
+		int assigned = assignments.BuildOrderPlan(requests, ClickOrigin, 2f, ClickOrigin, 1, 0f, 2f, results);
+
+		Assert.That(assigned, Is.EqualTo(0), "path limit is 2 x search radius");
+		Assert.That(results[0].HasSlot, Is.False);
+	}
+
+	[Test]
+	public void BuildOrderPlan_DeterministicTieBetweenCovers_PrefersLowerZoneId()
+	{
+		var service = BuildService(
+			LowWall(10, new Vector3(-2f, 0f, 0f), 2.5f),
+			LowWall(11, new Vector3(2f, 0f, 0f), 2.5f));
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = BuildRequests(3, new Vector3(0f, 0f, 1f));
+		var results = new List<CoverAssignmentResult>(4);
+
+		assignments.BuildOrderPlan(requests, ClickOrigin, 4f, ClickOrigin, 1, 0f, 2f, results);
+
+		Assert.That(results[0].HasSlot && results[1].HasSlot && results[2].HasSlot, Is.True);
+		Assert.That(results[0].ZoneId, Is.EqualTo(10));
+		Assert.That(results[1].ZoneId, Is.EqualTo(11));
+		Assert.That(results[2].ZoneId, Is.EqualTo(10), "after 1+1 the tie goes to the lower ZoneId");
+	}
+
+	[Test]
+	public void CommitPreview_ReservesSlots_AndNewOrderReleasesOldAndKeepsCommittedForPreview()
+	{
+		var service = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = BuildRequests(1, new Vector3(0f, 0f, 1f));
+		var results = new List<CoverAssignmentResult>(2);
+
+		assignments.BuildOrderPlan(requests, ClickOrigin, 2f, ClickOrigin, 5, 0f, 2f, results);
+		int firstSlot = results[0].SlotId;
+		Assert.That(assignments.CommitPreview(results, 5, 1f), Is.EqualTo(1));
+		Assert.That(registry.GetState(firstSlot, 1f), Is.EqualTo(CoverSlotState.Reserved));
+		Assert.That(assignments.TryGetAssignment(requests[0].UnitId, out UnitCoverAssignment assignment), Is.True);
+		Assert.That(assignment.SlotId, Is.EqualTo(firstSlot));
+
+		assignments.BuildOrderPlan(requests, ClickOrigin, 2f, ClickOrigin, 5, 2f, 2f, results);
 		Assert.That(results[0].HasSlot, Is.True);
-		Assert.That(results[0].IsFallback, Is.False);
-		Assert.That(results[0].ZoneId, Is.EqualTo(10), "primary candidate list order must beat a nearer secondary slot");
-		Assert.That(results[0].SlotId, Is.EqualTo(candidates[0].SlotId));
+		Assert.That(results[0].SlotId, Is.Not.EqualTo(firstSlot), "preview skips the committed slot");
+		Assert.That(assignments.TryGetAssignment(requests[0].UnitId, out assignment), Is.True);
+		Assert.That(assignment.SlotId, Is.EqualTo(firstSlot), "preview does not replace committed cache");
+		assignments.ReleasePreview();
+		Assert.That(registry.GetState(firstSlot, 2f), Is.EqualTo(CoverSlotState.Reserved));
+
+		int secondSlot = results[0].SlotId;
+		assignments.BuildOrderPlan(requests, ClickOrigin, 2f, ClickOrigin, 5, 3f, 2f, results);
+		int newSlot = results[0].SlotId;
+		Assert.That(assignments.CommitPreview(results, 5, 3f), Is.EqualTo(1));
+		Assert.That(newSlot, Is.Not.EqualTo(firstSlot));
+		Assert.That(registry.GetState(firstSlot, 3f), Is.EqualTo(CoverSlotState.Free), "new order releases the old slot");
+		Assert.That(registry.GetState(newSlot, 3f), Is.EqualTo(CoverSlotState.Reserved));
+		Assert.That(assignments.TryGetAssignment(requests[0].UnitId, out assignment), Is.True);
+		Assert.That(assignment.SlotId, Is.EqualTo(newSlot));
+		Assert.That(secondSlot, Is.EqualTo(newSlot), "the previewed second slot becomes the new commitment");
 	}
 
 	[Test]
-	public void Preview_Fallback_UsesFirstCandidateZone_NotNearest()
+	public void CommitPreview_UnitWithoutNewSlot_ReleasesOldCommitment()
 	{
-		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var near = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
 		var registry = new CoverSlotRegistry();
-		CoverSlot secondary = SyntheticSlot(20, 20000, new Vector3(0f, 0f, 0.45f), CoverPeekKind.Window);
-		Assert.That(registry.TryOccupy(candidates[0].SlotId, 900, 1), Is.True);
-		Assert.That(registry.TryOccupy(candidates[1].SlotId, 901, 1), Is.True);
-		Assert.That(registry.TryOccupy(secondary.SlotId, 902, 1), Is.True);
-		var assignments = new CoverAssignmentService(registry, service);
-		var ordered = new List<CoverSlot> { candidates[0], candidates[1], secondary };
-		var requests = new List<CoverAssignmentRequest>
-		{
-			new CoverAssignmentRequest { UnitId = 702, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.45f) }
-		};
+		var assignments = new CoverAssignmentService(registry, near);
+		var requests = BuildRequests(1, new Vector3(0f, 0f, 1f));
 		var results = new List<CoverAssignmentResult>(2);
+		assignments.BuildOrderPlan(requests, ClickOrigin, 2f, ClickOrigin, 1, 0f, 2f, results);
+		int oldSlot = results[0].SlotId;
+		Assert.That(assignments.CommitPreview(results, 1, 1f), Is.EqualTo(1));
 
-		assignments.BuildPreview(requests, ordered, 1, 0f, 2f, results);
+		assignments.BuildOrderPlan(requests, new Vector3(30f, 0f, 30f), 2f, new Vector3(30f, 0f, 30f), 1, 2f, 2f, results);
+		Assert.That(results[0].HasSlot, Is.False);
+		Assert.That(assignments.CommitPreview(results, 1, 2f), Is.EqualTo(0));
+		Assert.That(registry.GetState(oldSlot, 2f), Is.EqualTo(CoverSlotState.Free));
+		Assert.That(assignments.TryGetAssignment(requests[0].UnitId, out _), Is.False);
+	}
 
-		Assert.That(results[0].HasSlot, Is.True, "local fallback of the primary cover must be used");
-		Assert.That(results[0].IsFallback, Is.True);
-		Assert.That(results[0].ZoneId, Is.EqualTo(10), "fallback zone follows the candidate order, not endpoint distance");
+	[Test]
+	public void Commitment_InvalidatedByProfileGeometryOccupiesAndReleases()
+	{
+		var service = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = BuildRequests(2, new Vector3(0f, 0f, 1f));
+		CoverAssignmentRequest firstRequest = requests[0];
+		CoverAssignmentRequest secondRequest = requests[1];
+		firstRequest.ProfileSignature = 21;
+		secondRequest.ProfileSignature = 22;
+		requests[0] = firstRequest;
+		requests[1] = secondRequest;
+		var results = new List<CoverAssignmentResult>(4);
+		assignments.BuildOrderPlan(requests, ClickOrigin, 2f, ClickOrigin, 7, 0f, 2f, results);
+		Assert.That(assignments.CommitPreview(results, 7, 0f), Is.EqualTo(2));
+
+		Assert.That(assignments.InvalidateOnProfile(requests[0].UnitId, 21), Is.EqualTo(0), "same profile stays valid");
+		Assert.That(assignments.InvalidateOnProfile(requests[0].UnitId, 99), Is.EqualTo(1), "equipment change invalidates");
+		Assert.That(assignments.TryGetAssignment(requests[0].UnitId, out _), Is.False);
+		Assert.That(registry.GetState(results[0].SlotId, 0f), Is.EqualTo(CoverSlotState.Free));
+
+		Assert.That(assignments.TryOccupy(requests[1].UnitId, 1f), Is.True);
+		Assert.That(registry.GetState(results[1].SlotId, 1f), Is.EqualTo(CoverSlotState.Occupied));
+		Assert.That(assignments.InvalidateOnGeometry(8), Is.EqualTo(1));
+		Assert.That(registry.GetState(results[1].SlotId, 1f), Is.EqualTo(CoverSlotState.Free));
+		Assert.That(assignments.CommitmentCount, Is.EqualTo(0));
 	}
 
 	[Test]
@@ -289,15 +441,10 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	{
 		ProtectionZone zoneA = LowWall(30, new Vector3(0f, 0f, 0f), 4f);
 		ProtectionZone zoneB = LowWall(31, new Vector3(-1.55f, 0f, 1.30f), 1f);
-		var records = new List<BakedProtectionZoneRecord>
-		{
-			BakedProtectionZoneRecord.FromZone(zoneA),
-			BakedProtectionZoneRecord.FromZone(zoneB)
-		};
-		var service = new CoverSlotService(records, 1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
+		var service = BuildService(zoneA, zoneB);
 		var results = new List<CoverSlot>(8);
 
-		service.QuerySlotsNear(new Vector3(-1.55f, 0f, 0.55f), CoverSlotSpec.HoverRadius, results);
+		service.QuerySlotsNear(new Vector3(-1.55f, 0f, 0.55f), 3f, results);
 
 		Assert.That(results.Count, Is.EqualTo(4), "4 m wall gives four slots with 0.80 m step; secondary zone is not mixed in");
 		for (int i = 0; i < results.Count; i++)
@@ -308,24 +455,10 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void QuerySlotsNear_Obstacle_SelectsOnlyCursorFacingSide()
 	{
-		var zone = new ProtectionZone
-		{
-			ZoneId = 40,
-			GeometryType = ProtectionZoneType.Obstacle,
-			Center = Vector3.zero,
-			Axis = Vector3.forward,
-			Width = 1.0f,
-			Depth = 0.65f,
-			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
-			ObstacleExtents = new Vector3(1.0f, ArenaCoverSpec.LowFenceHeight, 1.0f),
-			Capabilities = ProtectionCapabilities.CanPeek,
-			GeometryVersion = 1
-		};
-		var records = new List<BakedProtectionZoneRecord> { BakedProtectionZoneRecord.FromZone(zone) };
-		var service = new CoverSlotService(records, 1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
+		var service = BuildService(Obstacle(40, Vector3.zero, 1f, 1f));
 		var results = new List<CoverSlot>(8);
 
-		service.QuerySlotsNear(new Vector3(0f, 0f, 1.2f), CoverSlotSpec.HoverRadius, results);
+		service.QuerySlotsNear(new Vector3(0f, 0f, 1.2f), 3f, results);
 
 		Assert.That(results.Count, Is.EqualTo(1), "1 m crate uses only the face facing the cursor, not all four faces");
 		Assert.That(results[0].ZoneId, Is.EqualTo(40));
@@ -335,34 +468,15 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void QuerySlotsNear_Opening_ChoosesCursorSide()
 	{
-		var zone = new ProtectionZone
-		{
-			ZoneId = 41,
-			GeometryType = ProtectionZoneType.Opening,
-			Center = Vector3.zero,
-			OpeningCenter = Vector3.zero,
-			Axis = Vector3.right,
-			OpeningAxis = Vector3.right,
-			SurfaceNormal = Vector3.forward,
-			Width = 1.6f,
-			OpeningWidth = 1.6f,
-			LeftOffset = 0.8f,
-			RightOffset = 0.8f,
-			Depth = 0.65f,
-			ProtectionHeight = 2f,
-			Capabilities = ProtectionCapabilities.CanStepLeft | ProtectionCapabilities.CanStepRight | ProtectionCapabilities.CanPeek,
-			GeometryVersion = 1
-		};
-		var records = new List<BakedProtectionZoneRecord> { BakedProtectionZoneRecord.FromZone(zone) };
-		var service = new CoverSlotService(records, 1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
+		var service = BuildService(Opening(41));
 		var results = new List<CoverSlot>(8);
 
-		service.QuerySlotsNear(new Vector3(0f, 0f, 1.0f), CoverSlotSpec.HoverRadius, results);
+		service.QuerySlotsNear(new Vector3(0f, 0f, 1.0f), 3f, results);
 		Assert.That(results.Count, Is.EqualTo(1));
 		Assert.That(results[0].Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff).Within(0.001f));
 		Assert.That(results[0].Facing.z, Is.EqualTo(-1f).Within(0.001f));
 
-		service.QuerySlotsNear(new Vector3(0f, 0f, -1.0f), CoverSlotSpec.HoverRadius, results);
+		service.QuerySlotsNear(new Vector3(0f, 0f, -1.0f), 3f, results);
 		Assert.That(results.Count, Is.EqualTo(1));
 		Assert.That(results[0].Anchor.z, Is.EqualTo(-CoverSlotSpec.Standoff).Within(0.001f));
 		Assert.That(results[0].Facing.z, Is.EqualTo(1f).Within(0.001f));
@@ -371,24 +485,9 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void TrySelectTargetZone_HintTop_ChoosesCameraFacingObstacleWindowAndWall()
 	{
-		var obstacle = new ProtectionZone
-		{
-			ZoneId = 42,
-			GeometryType = ProtectionZoneType.Obstacle,
-			Center = Vector3.zero,
-			Axis = Vector3.forward,
-			Width = 1.0f,
-			Depth = 0.65f,
-			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
-			ObstacleExtents = new Vector3(1.0f, ArenaCoverSpec.LowFenceHeight, 1.0f),
-			Capabilities = ProtectionCapabilities.CanPeek,
-			GeometryVersion = 1
-		};
-		var obstacleService = new CoverSlotService(
-			new List<BakedProtectionZoneRecord> { BakedProtectionZoneRecord.FromZone(obstacle) },
-			1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
+		var obstacleService = BuildService(Obstacle(42, Vector3.zero, 1f, 1f));
 		var results = new List<CoverSlot>(8);
-		Assert.That(obstacleService.TrySelectTargetZone(new Vector3(0f, 0f, 2f), CoverSlotSpec.HoverRadius,
+		Assert.That(obstacleService.TrySelectTargetZone(new Vector3(0f, 0f, 2f), 3f,
 			new Vector3(0f, 0f, -5f), true, new Vector3(0f, 0.75f, 0f), Vector3.up, out CoverSlotTarget obstacleTarget), Is.True);
 		Assert.That(obstacleTarget.ActiveNormal.z, Is.EqualTo(-1f).Within(0.001f), "top hit must pick camera side, not ground side behind");
 		obstacleService.QueryTargetSlots(obstacleTarget, new Vector3(0f, 0f, 2f), results);
@@ -417,129 +516,151 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 			Capabilities = ProtectionCapabilities.CanObserveThrough | ProtectionCapabilities.CanPeek,
 			GeometryVersion = 1
 		};
-		var windowService = new CoverSlotService(
-			new List<BakedProtectionZoneRecord> { BakedProtectionZoneRecord.FromZone(windowZone) },
-			1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
-		Assert.That(windowService.TrySelectTargetZone(new Vector3(0f, 0f, 2f), CoverSlotSpec.HoverRadius,
+		var windowService = BuildService(windowZone);
+		Assert.That(windowService.TrySelectTargetZone(new Vector3(0f, 0f, 2f), 3f,
 			new Vector3(0f, 0f, -5f), true, new Vector3(0f, 1f, 0f), Vector3.up, out CoverSlotTarget windowTarget), Is.True);
 		Assert.That(windowTarget.ActiveNormal.z, Is.EqualTo(-1f).Within(0.001f), "window top hit must use camera side");
 		windowService.QueryTargetSlots(windowTarget, new Vector3(0f, 0f, 2f), results);
 		Assert.That(results.Count, Is.EqualTo(1));
 		Assert.That(results[0].Anchor.z, Is.EqualTo(-CoverSlotSpec.Standoff).Within(0.001f));
 
-		var wallNear = LowWall(44, new Vector3(0f, 0f, 0.2f), 4f);
-		var wallFar = LowWall(45, new Vector3(0f, 0f, -0.2f), 4f);
+		ProtectionZone wallNear = LowWall(44, new Vector3(0f, 0f, 0.2f), 4f);
+		ProtectionZone wallFar = LowWall(45, new Vector3(0f, 0f, -0.2f), 4f);
 		wallFar.SurfaceNormal = Vector3.back;
-		var wallService = new CoverSlotService(
-			new List<BakedProtectionZoneRecord>
-			{
-				BakedProtectionZoneRecord.FromZone(wallNear),
-				BakedProtectionZoneRecord.FromZone(wallFar)
-			},
-			1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
-		Assert.That(wallService.TrySelectTargetZone(new Vector3(0f, 0f, 3f), CoverSlotSpec.HoverRadius,
+		var wallService = BuildService(wallNear, wallFar);
+		Assert.That(wallService.TrySelectTargetZone(new Vector3(0f, 0f, 3f), 3f,
 			new Vector3(0f, 0f, -5f), true, new Vector3(0f, 0.75f, 0f), Vector3.up, out CoverSlotTarget wallTarget), Is.True);
 		Assert.That(wallTarget.ZoneId, Is.EqualTo(45), "top hit tie between opposite wall faces must prefer camera-facing face");
 		Assert.That(wallTarget.ActiveNormal.z, Is.EqualTo(-1f).Within(0.001f));
 	}
 
-	private static float PlanarDistance(Vector3 _a, Vector3 _b)
+	private static void AssertSplit(List<CoverAssignmentResult> _results, int _zoneId, int _expected)
 	{
-		float dx = _a.x - _b.x;
-		float dz = _a.z - _b.z;
-		return Mathf.Sqrt(dx * dx + dz * dz);
-	}
-
-	[Test]
-	public void Preview_PathGate_RejectsDetour_AndFallsBackToOrdinaryPoint()
-	{
-		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
-		var registry = new CoverSlotRegistry();
-		var probe = new ForcedDetourPathProbe { ClickPoint = new Vector3(0f, 0f, 0.9f), ClickPath = 20f, OtherPath = 20f };
-		var assignments = new CoverAssignmentService(registry, service, probe);
-		var requests = new List<CoverAssignmentRequest>
+		int count = 0;
+		for (int i = 0; i < _results.Count; i++)
 		{
-			new CoverAssignmentRequest { UnitId = 710, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.9f) }
-		};
-		var results = new List<CoverAssignmentResult>(2);
+			if (_results[i].HasSlot && _results[i].ZoneId == _zoneId)
+				count++;
+		}
 
-		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
-
-		Assert.That(results[0].HasSlot, Is.True, "every selected unit still gets a ghost position");
-		Assert.That(results[0].IsOrdinaryPoint, Is.True, "a long detour around a wall must not claim cover");
-		Assert.That(results[0].IsFallback, Is.False);
-		Assert.That(results[0].SlotId, Is.EqualTo(0));
-		Assert.That(PlanarDistance(results[0].Slot.Peek.Position, new Vector3(0f, 0f, 0.9f)), Is.LessThan(0.1f));
-		Assert.That(registry.CountState(CoverSlotState.Preview, 0f), Is.EqualTo(0));
+		Assert.That(count, Is.EqualTo(_expected), $"zone {_zoneId} must receive {_expected} units");
 	}
 
-	[Test]
-	public void Preview_TwentyFourUnits_AllGetSlotFallbackOrOrdinaryPoint()
+	private static List<CoverAssignmentRequest> BuildRequests(int _count, Vector3 _start)
 	{
-		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
-		var registry = new CoverSlotRegistry();
-		var assignments = new CoverAssignmentService(registry, service);
-		var requests = new List<CoverAssignmentRequest>(24);
-		for (int i = 0; i < 24; i++)
+		var requests = new List<CoverAssignmentRequest>(_count);
+		for (int i = 0; i < _count; i++)
 		{
 			requests.Add(new CoverAssignmentRequest
 			{
 				UnitId = 1000 + i,
 				ProfileSignature = 1,
-				StartPoint = new Vector3(-2f + i * 0.1f, 0f, -3f),
-				EndPoint = new Vector3(0f, 0f, 0.9f)
+				StartPoint = _start + new Vector3((i % 4) * 0.25f, 0f, (i / 4) * 0.25f),
+				EndPoint = _start
 			});
 		}
 
-		var results = new List<CoverAssignmentResult>(24);
-		int assigned = assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
-		int ordinary = 0;
-		int fallback = 0;
-		for (int i = 0; i < results.Count; i++)
-		{
-			Assert.That(results[i].HasSlot, Is.True, "all selected units get a position");
-			if (results[i].IsOrdinaryPoint)
-				ordinary++;
-			if (results[i].IsFallback)
-				fallback++;
-		}
+		return requests;
+	}
 
-		Assert.That(assigned, Is.EqualTo(24));
-		Assert.That(results.Count, Is.EqualTo(24));
-		Assert.That(ordinary, Is.GreaterThan(0), "small cover overflows to ordinary points instead of dropping ghosts");
-		Assert.That(ordinary + fallback + 2, Is.EqualTo(24), "2 wall slots + one cover fallback row + ordinary points");
-		Assert.That(fallback, Is.EqualTo(2), "one fallback row: 2 positions for the 2 m wall");
-		for (int i = 0; i < results.Count; i++)
+	private static ProtectionZone LowWall(int _zoneId, Vector3 _center, float _width)
+	{
+		return new ProtectionZone
 		{
-			if (results[i].IsOrdinaryPoint)
-				Assert.That(results[i].Slot.Hide.Exposure, Is.EqualTo(CoverExposure.Exposed), "ordinary point is not cover Hide");
-			if (results[i].IsFallback)
-				Assert.That(results[i].Slot.Hide.Exposure, Is.EqualTo(CoverExposure.Exposed), "fallback point is not cover Hide");
+			ZoneId = _zoneId,
+			GeometryType = ProtectionZoneType.Wall,
+			Center = _center,
+			Axis = Vector3.right,
+			Width = _width,
+			Depth = 0.65f,
+			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
+			SurfaceNormal = Vector3.forward,
+			GeometryVersion = 1
+		};
+	}
+
+	private static ProtectionZone Obstacle(int _zoneId, Vector3 _center, float _width, float _depth)
+	{
+		return new ProtectionZone
+		{
+			ZoneId = _zoneId,
+			GeometryType = ProtectionZoneType.Obstacle,
+			Center = _center,
+			Axis = Vector3.forward,
+			Width = _width,
+			Depth = _depth,
+			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
+			ObstacleExtents = new Vector3(_width, ArenaCoverSpec.LowFenceHeight, _depth),
+			Capabilities = ProtectionCapabilities.CanPeek,
+			GeometryVersion = 1
+		};
+	}
+
+	private static ProtectionZone Opening(int _zoneId)
+	{
+		return new ProtectionZone
+		{
+			ZoneId = _zoneId,
+			GeometryType = ProtectionZoneType.Opening,
+			Center = Vector3.zero,
+			OpeningCenter = Vector3.zero,
+			Axis = Vector3.right,
+			OpeningAxis = Vector3.right,
+			SurfaceNormal = Vector3.forward,
+			Width = 1.6f,
+			OpeningWidth = 1.6f,
+			LeftOffset = 0.8f,
+			RightOffset = 0.8f,
+			Depth = 0.65f,
+			ProtectionHeight = 2f,
+			Capabilities = ProtectionCapabilities.CanStepLeft | ProtectionCapabilities.CanStepRight | ProtectionCapabilities.CanPeek,
+			GeometryVersion = 1
+		};
+	}
+
+	private static CoverSlotService BuildService(params ProtectionZone[] _zones)
+	{
+		var records = new List<BakedProtectionZoneRecord>(_zones.Length);
+		for (int i = 0; i < _zones.Length; i++)
+			records.Add(BakedProtectionZoneRecord.FromZone(_zones[i]));
+		return new CoverSlotService(
+			records,
+			1,
+			NullCoverSlotValidator.Instance,
+			new Bounds(Vector3.zero, new Vector3(80f, 4f, 80f)));
+	}
+
+	private sealed class ScriptedPathProbe : ICoverPathProbe
+	{
+		public float PathOverride = -1f;
+
+		public bool TryGetLength(Vector3 _from, Vector3 _to, out float _length)
+		{
+			if (PathOverride >= 0f)
+			{
+				_length = PathOverride;
+				return true;
+			}
+
+			float dx = _from.x - _to.x;
+			float dz = _from.z - _to.z;
+			_length = Mathf.Sqrt(dx * dx + dz * dz);
+			return true;
 		}
 	}
 
-	[Test]
-	public void Preview_TwoPass_PathRejectedUnitDoesNotOccupySlotWithOrdinaryPoint()
+	private sealed class DetourPathProbe : ICoverPathProbe
 	{
-		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
-		var registry = new CoverSlotRegistry();
-		var probe = new PerStartPathProbe { BlockedStart = new Vector3(0f, 0f, -5f), BlockedPath = 20f };
-		var assignments = new CoverAssignmentService(registry, service, probe);
-		var requests = new List<CoverAssignmentRequest>
+		public float ExtraDetour;
+
+		public bool TryGetLength(Vector3 _from, Vector3 _to, out float _length)
 		{
-			new CoverAssignmentRequest { UnitId = 801, ProfileSignature = 1, StartPoint = new Vector3(0f, 0f, -5f), EndPoint = new Vector3(0f, 0f, 0.9f) },
-			new CoverAssignmentRequest { UnitId = 802, ProfileSignature = 1, StartPoint = new Vector3(0f, 0f, 0.9f), EndPoint = new Vector3(0f, 0f, 0.9f) }
-		};
-		var results = new List<CoverAssignmentResult>(2);
-
-		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
-
-		Assert.That(results[0].IsOrdinaryPoint, Is.True, "unit 801 path is blocked, gets ordinary point");
-		Assert.That(results[1].IsOrdinaryPoint, Is.False, "unit 802 gets a real cover slot");
-		Assert.That(results[1].HasSlot, Is.True);
-		Assert.That(results[0].HasSlot, Is.True);
-		Assert.That(PlanarDistance(results[0].Slot.Peek.Position, results[1].Slot.Peek.Position), Is.GreaterThanOrEqualTo(0.69f),
-			"ordinary point must not overlap the slot taken by the next unit");
+			float dx = _from.x - _to.x;
+			float dz = _from.z - _to.z;
+			float direct = Mathf.Sqrt(dx * dx + dz * dz);
+			_length = direct < 0.01f ? 0f : direct + ExtraDetour;
+			return true;
+		}
 	}
 
 	private sealed class PerStartPathProbe : ICoverPathProbe
@@ -560,155 +681,5 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 			_length = Mathf.Sqrt(dx * dx + dz * dz);
 			return true;
 		}
-	}
-
-	[Test]
-	public void Preview_FarUnit_GetsOrdinaryPoint_NotCoverSlot()
-	{
-		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
-		var registry = new CoverSlotRegistry();
-		var assignments = new CoverAssignmentService(registry, service);
-		var requests = new List<CoverAssignmentRequest>
-		{
-			new CoverAssignmentRequest
-			{
-				UnitId = 811,
-				ProfileSignature = 1,
-				StartPoint = new Vector3(0f, 0f, 10f),
-				EndPoint = new Vector3(0f, 0f, 0.9f)
-			}
-		};
-		var results = new List<CoverAssignmentResult>(2);
-
-		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
-
-		Assert.That(results[0].HasSlot, Is.True);
-		Assert.That(results[0].IsOrdinaryPoint, Is.True, "unit farther than 2x search radius must not take a cover slot");
-		Assert.That(results[0].IsFallback, Is.False);
-		Assert.That(results[0].SlotId, Is.EqualTo(0));
-	}
-
-	[Test]
-	public void Preview_OneFallbackRowBehindCover_NotClickRow()
-	{
-		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
-		var registry = new CoverSlotRegistry();
-		var assignments = new CoverAssignmentService(registry, service);
-		Vector3 click = new Vector3(0f, 0f, 2.2f);
-		var requests = new List<CoverAssignmentRequest>(5);
-		for (int i = 0; i < 5; i++)
-		{
-			requests.Add(new CoverAssignmentRequest
-			{
-				UnitId = 820 + i,
-				ProfileSignature = 1,
-				StartPoint = new Vector3(0f, 0f, 1.4f + i * 0.1f),
-				EndPoint = click
-			});
-		}
-
-		var results = new List<CoverAssignmentResult>(8);
-		assignments.BuildPreview(requests, candidates, 1, 0f, 2f, results);
-		int fallback = 0;
-		int ordinary = 0;
-		for (int i = 0; i < results.Count; i++)
-		{
-			CoverAssignmentResult result = results[i];
-			if (result.IsFallback)
-			{
-				fallback++;
-				Assert.That(result.Slot.Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff + CoverSlotSpec.FallbackStep).Within(0.001f),
-					"fallback is one row behind the cover");
-				Assert.That(result.Slot.Hide.Exposure, Is.EqualTo(CoverExposure.Exposed));
-			}
-
-			if (result.IsOrdinaryPoint)
-				ordinary++;
-		}
-
-		Assert.That(fallback, Is.EqualTo(2), "one fallback row: 2 slots for the 2 m wall");
-		Assert.That(ordinary, Is.EqualTo(1), "remaining unit goes to ordinary point");
-		Assert.That(fallback + ordinary, Is.EqualTo(3), "2 cover slots filled first; 3 units remain");
-	}
-
-	private static Vector3 Flatten(Vector3 _value)
-	{
-		_value.y = 0f;
-		return _value;
-	}
-
-	private sealed class ForcedDetourPathProbe : ICoverPathProbe
-	{
-		public Vector3 ClickPoint;
-		public float ClickPath;
-		public float OtherPath;
-
-		public bool TryGetLength(Vector3 _from, Vector3 _to, out float _length)
-		{
-			_length = (_to - ClickPoint).sqrMagnitude < 0.01f ? ClickPath : OtherPath;
-			return true;
-		}
-	}
-
-	private static ProtectionZone LowWall(int _zoneId, Vector3 _center, float _width = 3f)
-	{
-		return new ProtectionZone
-		{
-			ZoneId = _zoneId,
-			GeometryType = ProtectionZoneType.Wall,
-			Center = _center,
-			Axis = Vector3.right,
-			Width = _width,
-			Depth = 0.65f,
-			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
-			SurfaceNormal = Vector3.forward,
-			GeometryVersion = 1
-		};
-	}
-
-	private static CoverSlot SyntheticSlot(int _zoneId, int _slotId, Vector3 _position, CoverPeekKind _kind)
-	{
-		return new CoverSlot
-		{
-			SlotId = _slotId,
-			ZoneId = _zoneId,
-			ZoneType = ProtectionZoneType.Wall,
-			GeometryVersion = 1,
-			Anchor = _position,
-			Facing = Vector3.back,
-			Peek = new CoverPeekState
-			{
-				Position = _position,
-				Direction = Vector3.back,
-				Kind = _kind,
-				PoseId = CoverPoseIds.Window
-			}
-		};
-	}
-
-	private static CoverSlotService BuildTwoSlotWallService(out List<CoverSlot> _candidates)
-	{
-		var zone = new ProtectionZone
-		{
-			ZoneId = 10,
-			GeometryType = ProtectionZoneType.Wall,
-			Center = Vector3.zero,
-			Axis = Vector3.right,
-			Width = 2f,
-			Depth = 0.65f,
-			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
-			SurfaceNormal = Vector3.forward,
-			GeometryVersion = 1
-		};
-		var records = new List<BakedProtectionZoneRecord> { BakedProtectionZoneRecord.FromZone(zone) };
-		var service = new CoverSlotService(
-			records,
-			1,
-			NullCoverSlotValidator.Instance,
-			new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
-		_candidates = new List<CoverSlot>(4);
-		service.QuerySlotsNear(new Vector3(0f, 0f, 0.9f), CoverSlotSpec.HoverRadius, _candidates);
-		Assert.That(_candidates.Count, Is.EqualTo(2), "two-slot wall query");
-		return service;
 	}
 }

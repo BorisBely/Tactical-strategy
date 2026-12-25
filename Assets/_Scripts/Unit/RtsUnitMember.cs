@@ -81,6 +81,8 @@ public sealed class RtsUnitMember : MonoBehaviour
 	private Vector3? m_MovePreviewDestination;
 	private UnitClickToMove.MoveTier m_ActiveMoveTier = UnitClickToMove.MoveTier.Walk;
 	private LocomotionStance m_ActiveRouteStance = LocomotionStance.Standing;
+	private bool m_HasQueuedArrivalStance;
+	private LocomotionStance m_QueuedArrivalStance = LocomotionStance.Standing;
 	private Vector3 m_ActiveRouteSegmentStart;
 	private float m_DestinationSetTime = -1f;
 	private bool m_HasWantedFacing;
@@ -1469,6 +1471,21 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 		if (!m_HasActiveDestination && m_Waypoints.Count == 0 && m_CommandQueue.Count == 0)
 		{
+			TacticalWorld arrivalWorld = TacticalWorld.Find(null);
+			if (arrivalWorld != null)
+			{
+				CoverAssignmentService arrivalAssignments = arrivalWorld.CoverAssignments;
+				if (arrivalAssignments != null)
+					arrivalAssignments.TryOccupy(GetEntityId().GetHashCode(), Time.time);
+			}
+
+			if (m_HasQueuedArrivalStance)
+			{
+				m_HasQueuedArrivalStance = false;
+				if (m_Stance != null)
+					m_Stance.RequestStance(m_QueuedArrivalStance);
+			}
+
 			// Do not cancel a first-frame arrival facing turn. The route may advance
 			// before the arrow-priority turn has had a chance to finish.
 			bool facingTurnActive =
@@ -1667,6 +1684,12 @@ public sealed class RtsUnitMember : MonoBehaviour
 #endif
 	}
 
+	public void QueueArrivalStance(LocomotionStance _stance)
+	{
+		m_HasQueuedArrivalStance = true;
+		m_QueuedArrivalStance = _stance;
+	}
+
 	public void BeginMovePreviewVisual()
 	{
 		m_IsMovePreviewVisualActive = true;
@@ -1719,6 +1742,7 @@ public sealed class RtsUnitMember : MonoBehaviour
 
 	public void SetDestinationDirect(Vector3 _dest, UnitClickToMove.MoveTier _moveTier = UnitClickToMove.MoveTier.Walk)
 	{
+		m_HasQueuedArrivalStance = false;
 		ResetActiveArrowFacingHold();
 		ClearSmoothingArcState();
 		ClearRouteWaitState("SetDestinationDirect");

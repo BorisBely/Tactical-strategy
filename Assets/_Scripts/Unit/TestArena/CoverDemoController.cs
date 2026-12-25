@@ -6,9 +6,9 @@ using UnityEditor;
 #endif
 
 /// <summary>
-/// Stage 2 cover demo controller for CoverTestArena: hover a cover with selected units to see
-/// their Peek (or Hide) ghosts, slot diagnostics and labels. No RMB orders; no per-frame work
-/// when the pointer/selection did not change. Tick is driven by CoverTestArenaController.Update.
+/// Cover occupancy demo controller for CoverTestArena (revision 4): hover a cover with selected units
+/// to see their Peek (or Hide) ghosts using the dynamic click radius. No RMB orders here;
+/// no per-frame work when the pointer/selection did not change. Tick is driven by CoverTestArenaController.Update.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class CoverDemoController : MonoBehaviour
@@ -20,7 +20,7 @@ public sealed class CoverDemoController : MonoBehaviour
 	private const int c_MaxGizmoLabels = 60;
 	private const float c_ClickEpsilonSqr = 0.0001f;
 	private const float c_PanelWidth = 320f;
-	private const float c_PanelHeight = 286f;
+	private const float c_PanelHeight = 310f;
 	private const int c_CoverRayCapacity = 16;
 	private const int c_CoverRayMask = (1 << 0) | (1 << 9) | (1 << 11);
 	private static Rect s_PanelGuiRect;
@@ -280,6 +280,14 @@ public sealed class CoverDemoController : MonoBehaviour
 
 		if (!EnsureRuntime())
 			return;
+		if ((m_Selection != null && m_Selection.IsMovePreviewing) ||
+		    (Mouse.current != null && Mouse.current.rightButton.isPressed))
+		{
+			if (m_HasShownContent)
+				ClearPreviewInternal();
+			return;
+		}
+
 		Mouse mouse = Mouse.current;
 		if (mouse == null)
 			return;
@@ -331,8 +339,17 @@ public sealed class CoverDemoController : MonoBehaviour
 			return;
 		s_PanelVisible = true;
 		s_PanelGuiRect = new Rect(Screen.width - c_PanelWidth - 10f, 10f, c_PanelWidth, c_PanelHeight);
-		GUI.Box(s_PanelGuiRect, "Cover Demo (stage 2)");
+		GUI.Box(s_PanelGuiRect, "Cover Occupancy Demo (rev 4)");
 		GUILayout.BeginArea(new Rect(s_PanelGuiRect.x + 8f, s_PanelGuiRect.y + 22f, s_PanelGuiRect.width - 16f, s_PanelGuiRect.height - 30f));
+		if (m_World != null)
+		{
+			bool occupation = GUILayout.Toggle(m_World.CoverOccupationEnabled, "Занимать укрытия (глобально, default ON)");
+			if (occupation != m_World.CoverOccupationEnabled)
+			{
+				m_World.SetCoverOccupationEnabled(occupation);
+				ClearPreviewInternal(true);
+			}
+		}
 		bool demo = GUILayout.Toggle(m_DemoEnabled, "Демо укрытий включено");
 		if (demo != m_DemoEnabled)
 			SetDemoEnabled(demo);
@@ -483,7 +500,7 @@ public sealed class CoverDemoController : MonoBehaviour
 			if (ghost == null)
 				continue;
 			CoverSlot slot = result.Slot;
-			if (m_HideLayer && !result.IsFallback && !result.IsOrdinaryPoint)
+			if (m_HideLayer)
 			{
 				Quaternion hideRotation = RotationFromDirection(slot.Hide.Direction);
 				ghost.Show(slot.Hide.Position, hideRotation, slot.Peek, slot.Hide, true);
@@ -636,9 +653,7 @@ public sealed class CoverDemoController : MonoBehaviour
 			Vector3 screen = cam.WorldToScreenPoint(world);
 			if (screen.z <= 0f)
 				continue;
-			string label = (result.IsOrdinaryPoint
-				? "точка"
-				: CoverSlotDebugDraw.FormatSlotLabel(slot, state)) + (result.IsFallback ? " (fallback)" : string.Empty);
+			string label = CoverSlotDebugDraw.FormatSlotLabel(slot, state);
 			GUI.Label(new Rect(screen.x - 90f, Screen.height - screen.y - 12f, 240f, 22f), label);
 			drawn++;
 		}
