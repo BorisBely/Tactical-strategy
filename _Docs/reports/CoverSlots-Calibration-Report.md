@@ -1,7 +1,7 @@
 # CoverSlots — калибровка этапа 2 (P0+P1): bake, высоты, двери/окна, узкие грани, дедуп
 
 **Дата:** 2026-12-25
-**Ветка / HEAD:** `main` / `167a78cd` + пост-ревью правки (этот коммит)
+**Ветка / HEAD:** `main` / `c9b18419` (калибровка + пост-ревью pass 1/2)
 **Основание:** замечания владельца по демо этапа 2 («очень сыро»): низкие укрытия пустые, кластеры/дубли у машин, дверей, окон, углов, колонн; ложные `Opening`; mid-height как `OverTop`; side-peek без наклона; hover цепляет соседнее укрытие.
 **Связанные документы:** `_Docs/reports/CoverSlots-Stage2-Report.md`; `_Docs/reviews/CoverSlots-Stage2-review.md`; план `_Docs/plans/NarrowPlaces_Cover_Plan_2026-12-23.md`; контракт `CoverSlot_Orders_Contract_2026-12-24.md`; инструкция `Level_Assembly_Guide.md` §9.1; `OPEN_ITEMS.md` (`D-18`/`D-19`), `PERF_LOG.md`, `PERFORMANCE_AUDIT.md`.
 
