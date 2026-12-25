@@ -453,9 +453,9 @@ public sealed class CoverSlotResolverTests
 		resolver.ResolveZone(zone, slots);
 		Assert.That(slots.Count, Is.EqualTo(4));
 		var fallbacks = new List<CoverSlot>();
-		int added = resolver.ResolveFallbackSide(zone, slots, Vector3.forward, 5, fallbacks);
+		int added = resolver.ResolveFallbackSide(zone, slots, Vector3.forward, 4, fallbacks);
 
-		Assert.That(added, Is.EqualTo(5), "first fallback row of a 3 m fence gives 5 positions");
+		Assert.That(added, Is.EqualTo(4), "first fallback row of a 3 m fence gives 4 positions aligned with cover slots");
 		for (int i = 0; i < fallbacks.Count; i++)
 		{
 			CoverSlot fallback = fallbacks[i];
@@ -463,7 +463,7 @@ public sealed class CoverSlotResolverTests
 			Assert.That(fallback.ZoneId, Is.EqualTo(zone.ZoneId));
 			Assert.That(fallback.ZoneType, Is.EqualTo(ProtectionZoneType.Wall));
 			Assert.That(fallback.Peek.Kind, Is.EqualTo(CoverPeekKind.None));
-			Assert.That(fallback.Hide.Exposure, Is.EqualTo(CoverExposure.Hidden));
+			Assert.That(fallback.Hide.Exposure, Is.EqualTo(CoverExposure.Exposed), "fallback gives no cover Hide protection");
 			Assert.That(fallback.SlotId, Is.EqualTo(zone.ZoneId * 1000 + 500 + i));
 			Assert.That(fallback.Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff + CoverSlotSpec.FallbackStep).Within(0.001f),
 				"first fallback row is 0.70 m behind the cover face");
@@ -475,7 +475,7 @@ public sealed class CoverSlotResolverTests
 	}
 
 	[Test]
-	public void Fallback_RowsGrowByOneSlotPerRow_ForThreeMeterFence()
+	public void Fallback_ThreeConstantWidthRows_ForThreeMeterFence()
 	{
 		var zone = Wall(92, ArenaCoverSpec.LowFenceHeight, 3f);
 		var resolver = new CoverSlotResolver(NullCoverSlotValidator.Instance);
@@ -484,7 +484,7 @@ public sealed class CoverSlotResolverTests
 		var fallbacks = new List<CoverSlot>();
 		int added = resolver.ResolveFallbackSide(zone, slots, Vector3.forward, 24, fallbacks);
 
-		Assert.That(added, Is.EqualTo(18), "3 fallback rows: 5 + 6 + 7 positions");
+		Assert.That(added, Is.EqualTo(12), "3 fallback rows of 4 positions (same width as the cover)");
 		int firstRow = 0;
 		int secondRow = 0;
 		int thirdRow = 0;
@@ -494,11 +494,25 @@ public sealed class CoverSlotResolverTests
 			if (Mathf.Abs(depth - CoverSlotSpec.FallbackStep) < 0.01f) firstRow++;
 			else if (Mathf.Abs(depth - 2f * CoverSlotSpec.FallbackStep) < 0.01f) secondRow++;
 			else if (Mathf.Abs(depth - 3f * CoverSlotSpec.FallbackStep) < 0.01f) thirdRow++;
+			Assert.That(Mathf.Abs(fallbacks[i].Anchor.x), Is.LessThanOrEqualTo(1.5f - CoverSlotSpec.EndCenterMargin + 0.01f),
+				"fallback rows must not extend beyond the cover ends");
 		}
 
-		Assert.That(firstRow, Is.EqualTo(5));
-		Assert.That(secondRow, Is.EqualTo(6));
-		Assert.That(thirdRow, Is.EqualTo(7));
+		Assert.That(firstRow, Is.EqualTo(4));
+		Assert.That(secondRow, Is.EqualTo(4));
+		Assert.That(thirdRow, Is.EqualTo(4));
+	}
+
+	[Test]
+	public void Fallback_DisabledForTallWallsOpeningsCorners()
+	{
+		var resolver = new CoverSlotResolver(NullCoverSlotValidator.Instance);
+		var slots = new List<CoverSlot>();
+		var fallbacks = new List<CoverSlot>();
+		var tallWall = Wall(93, ArenaCoverSpec.TallWallHeight, 6f);
+		resolver.ResolveZone(tallWall, slots);
+		Assert.That(resolver.ResolveFallbackSide(tallWall, slots, Vector3.forward, 12, fallbacks), Is.EqualTo(0),
+			"tall wall has only end side-peek slots; overflow goes to ordinary points");
 	}
 
 	[Test]

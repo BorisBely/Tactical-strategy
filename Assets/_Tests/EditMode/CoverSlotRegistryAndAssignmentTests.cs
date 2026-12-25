@@ -381,6 +381,81 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		Assert.That(results[0].Facing.z, Is.EqualTo(1f).Within(0.001f));
 	}
 
+	[Test]
+	public void TrySelectTargetZone_HintTop_ChoosesCameraFacingObstacleWindowAndWall()
+	{
+		var obstacle = new ProtectionZone
+		{
+			ZoneId = 42,
+			GeometryType = ProtectionZoneType.Obstacle,
+			Center = Vector3.zero,
+			Axis = Vector3.forward,
+			Width = 1.0f,
+			Depth = 0.65f,
+			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
+			ObstacleExtents = new Vector3(1.0f, ArenaCoverSpec.LowFenceHeight, 1.0f),
+			Capabilities = ProtectionCapabilities.CanPeek,
+			GeometryVersion = 1
+		};
+		var obstacleService = new CoverSlotService(
+			new List<BakedProtectionZoneRecord> { BakedProtectionZoneRecord.FromZone(obstacle) },
+			1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
+		var results = new List<CoverSlot>(8);
+		Assert.That(obstacleService.TrySelectTargetZone(new Vector3(0f, 0f, 2f), CoverSlotSpec.HoverRadius,
+			new Vector3(0f, 0f, -5f), true, new Vector3(0f, 0.75f, 0f), Vector3.up, out CoverSlotTarget obstacleTarget), Is.True);
+		Assert.That(obstacleTarget.ActiveNormal.z, Is.EqualTo(-1f).Within(0.001f), "top hit must pick camera side, not ground side behind");
+		obstacleService.QueryTargetSlots(obstacleTarget, new Vector3(0f, 0f, 2f), results);
+		Assert.That(results.Count, Is.EqualTo(1));
+		Assert.That(results[0].Anchor.z, Is.LessThan(-0.9f));
+
+		var windowZone = new ProtectionZone
+		{
+			ZoneId = 43,
+			GeometryType = ProtectionZoneType.Window,
+			Center = Vector3.zero,
+			OpeningCenter = Vector3.zero,
+			Axis = Vector3.right,
+			OpeningAxis = Vector3.right,
+			SurfaceNormal = Vector3.forward,
+			Width = 1.2f,
+			OpeningWidth = 1.2f,
+			LeftOffset = 0.6f,
+			RightOffset = 0.6f,
+			Depth = 0.65f,
+			ProtectionHeight = 2f,
+			WindowCenter = Vector3.zero,
+			WindowAxis = Vector3.right,
+			WindowWidth = 1.2f,
+			HasTransparentPane = true,
+			Capabilities = ProtectionCapabilities.CanObserveThrough | ProtectionCapabilities.CanPeek,
+			GeometryVersion = 1
+		};
+		var windowService = new CoverSlotService(
+			new List<BakedProtectionZoneRecord> { BakedProtectionZoneRecord.FromZone(windowZone) },
+			1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
+		Assert.That(windowService.TrySelectTargetZone(new Vector3(0f, 0f, 2f), CoverSlotSpec.HoverRadius,
+			new Vector3(0f, 0f, -5f), true, new Vector3(0f, 1f, 0f), Vector3.up, out CoverSlotTarget windowTarget), Is.True);
+		Assert.That(windowTarget.ActiveNormal.z, Is.EqualTo(-1f).Within(0.001f), "window top hit must use camera side");
+		windowService.QueryTargetSlots(windowTarget, new Vector3(0f, 0f, 2f), results);
+		Assert.That(results.Count, Is.EqualTo(1));
+		Assert.That(results[0].Anchor.z, Is.EqualTo(-CoverSlotSpec.Standoff).Within(0.001f));
+
+		var wallNear = LowWall(44, new Vector3(0f, 0f, 0.2f), 4f);
+		var wallFar = LowWall(45, new Vector3(0f, 0f, -0.2f), 4f);
+		wallFar.SurfaceNormal = Vector3.back;
+		var wallService = new CoverSlotService(
+			new List<BakedProtectionZoneRecord>
+			{
+				BakedProtectionZoneRecord.FromZone(wallNear),
+				BakedProtectionZoneRecord.FromZone(wallFar)
+			},
+			1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
+		Assert.That(wallService.TrySelectTargetZone(new Vector3(0f, 0f, 3f), CoverSlotSpec.HoverRadius,
+			new Vector3(0f, 0f, -5f), true, new Vector3(0f, 0.75f, 0f), Vector3.up, out CoverSlotTarget wallTarget), Is.True);
+		Assert.That(wallTarget.ZoneId, Is.EqualTo(45), "top hit tie between opposite wall faces must prefer camera-facing face");
+		Assert.That(wallTarget.ActiveNormal.z, Is.EqualTo(-1f).Within(0.001f));
+	}
+
 	private static float PlanarDistance(Vector3 _a, Vector3 _b)
 	{
 		float dx = _a.x - _b.x;
@@ -442,7 +517,12 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		Assert.That(assigned, Is.EqualTo(24));
 		Assert.That(results.Count, Is.EqualTo(24));
 		Assert.That(ordinary, Is.GreaterThan(0), "small cover overflows to ordinary points instead of dropping ghosts");
-		Assert.That(ordinary + 2 + 12, Is.EqualTo(24), "2 wall slots + 12 local fallback positions + 10 ordinary points");
+		Assert.That(ordinary + 2 + 6, Is.EqualTo(24), "2 wall slots + 6 local fallback positions + 16 ordinary points");
+		for (int i = 0; i < results.Count; i++)
+		{
+			if (results[i].IsOrdinaryPoint)
+				Assert.That(results[i].Slot.Hide.Exposure, Is.EqualTo(CoverExposure.Exposed), "ordinary point is not cover Hide");
+		}
 	}
 
 	private sealed class ForcedDetourPathProbe : ICoverPathProbe

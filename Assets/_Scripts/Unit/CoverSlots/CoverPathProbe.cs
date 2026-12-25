@@ -27,7 +27,7 @@ public sealed class LinearCoverPathProbe : ICoverPathProbe
 /// <summary>Full NavMesh route length with a cheap straight-line fast path.</summary>
 public sealed class NavMeshCoverPathProbe : ICoverPathProbe
 {
-	private const float c_SampleFromRadius = 1.0f;
+	private const float c_SampleFromRadius = 1.5f;
 	private const float c_SampleToRadius = 0.75f;
 	private const int c_MaxCorners = 64;
 
@@ -41,8 +41,8 @@ public sealed class NavMeshCoverPathProbe : ICoverPathProbe
 			return false;
 		if (!NavMesh.SamplePosition(_to, out NavMeshHit toHit, c_SampleToRadius, NavMesh.AllAreas))
 			return false;
-		Vector3 a = Flatten(fromHit.position);
-		Vector3 b = Flatten(toHit.position);
+		Vector3 a = fromHit.position;
+		Vector3 b = toHit.position;
 		if (!NavMesh.Raycast(a, b, out _, NavMesh.AllAreas))
 		{
 			_length = PlanarDistance(a, b);
@@ -54,13 +54,13 @@ public sealed class NavMeshCoverPathProbe : ICoverPathProbe
 		if (m_Path.status != NavMeshPathStatus.PathComplete)
 			return false;
 		int count = m_Path.GetCornersNonAlloc(m_Corners);
-		if (count <= 0)
+		if (count <= 0 || count >= m_Corners.Length)
 			return false;
 		float total = 0f;
 		Vector3 previous = a;
 		for (int i = 0; i < count; i++)
 		{
-			Vector3 corner = Flatten(m_Corners[i]);
+			Vector3 corner = m_Corners[i];
 			total += PlanarDistance(previous, corner);
 			previous = corner;
 		}
@@ -68,12 +68,6 @@ public sealed class NavMeshCoverPathProbe : ICoverPathProbe
 		total += PlanarDistance(previous, b);
 		_length = Mathf.Max(total, PlanarDistance(a, b));
 		return true;
-	}
-
-	private static Vector3 Flatten(Vector3 _value)
-	{
-		_value.y = 0f;
-		return _value;
 	}
 
 	private static float PlanarDistance(Vector3 _a, Vector3 _b)

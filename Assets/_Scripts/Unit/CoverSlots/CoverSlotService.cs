@@ -2,8 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Lazy cover slot store and spatial index over baked ProtectionZones (stage 2).
-/// Zones are resolved to slots on first local query; later queries use cached slots and buckets.
+/// Lazy cover slot store over baked ProtectionZones (stage 2): one target cover/active side per query,
+/// side slots sorted by cursor distance, side fallback rows and path-aware assignment support.
 /// No Update, no per-frame work; idle cost is zero.
 /// </summary>
 public sealed class CoverSlotService
@@ -38,6 +38,7 @@ public sealed class CoverSlotService
 
 	#region Public Properties
 	public int GeometryVersion => m_FixedGeometryVersion;
+	public Bounds Bounds => m_Bounds;
 	public CoverSlotResolver Resolver => m_Resolver;
 	public int ZoneCount => m_ZonesById.Count;
 	public int SlotCount => m_TotalSlotCount;
@@ -125,6 +126,8 @@ public sealed class CoverSlotService
 			return false;
 		float bestScore = float.MaxValue;
 		bool found = false;
+		bool horizontalHint = _hasHint && Mathf.Abs(_hintNormal.y) < 0.7f;
+		bool verticalHint = _hasHint && !horizontalHint;
 		for (int z = 0; z < m_ZoneList.Count; z++)
 		{
 			ProtectionZone zone = m_ZoneList[z];
@@ -142,6 +145,23 @@ public sealed class CoverSlotService
 					continue;
 			}
 
+			if (zone.GeometryType == ProtectionZoneType.Wall || zone.GeometryType == ProtectionZoneType.Edge)
+			{
+				if (TryPlanar(zone.SurfaceNormal, out Vector3 wallNormal))
+				{
+					if (verticalHint)
+					{
+						if (Vector3.Dot(wallNormal, Flatten(_viewPoint - zone.Center)) < 0f)
+							score += 0.5f;
+					}
+					else if (!_hasHint)
+					{
+						if (Vector3.Dot(Flatten(_point - zone.Center), wallNormal) < -0.05f)
+							score += 1.0f;
+					}
+				}
+			}
+
 			if (!TryResolveZoneActiveNormal(zone, _point, _viewPoint, _hasHint, _hintPoint, _hintNormal, out Vector3 activeNormal))
 				continue;
 			List<CoverSlot> slots = EnsureZoneSlots(zone);
@@ -155,10 +175,7 @@ public sealed class CoverSlotService
 			_target = new CoverSlotTarget
 			{
 				ZoneId = zone.ZoneId,
-				ZoneType = zone.GeometryType,
 				ActiveNormal = activeNormal,
-				FaceCenter = Flatten(zone.Center),
-				Width = Mathf.Max(0f, zone.Width),
 				IsValid = true
 			};
 			found = true;
@@ -246,6 +263,13 @@ public sealed class CoverSlotService
 
 		Vector3 normal = Flatten(zone.SurfaceNormal);
 		if (normal.sqrMagnitude < 0.0001f)
+		{
+			List<CoverSlot> slots = EnsureZoneSlots(zone);
+			if (slots.Count > 0)
+				normal = Flatten(-slots[0].Facing);
+		}
+
+		if (normal.sqrMagnitude < 0.0001f)
 			normal = Vector3.forward;
 		else
 			normal.Normalize();
@@ -296,6 +320,8 @@ public sealed class CoverSlotService
 		if (sideChanged || cache.ResolvedFor < _maxCount)
 		{
 			int target = Mathf.Max(_maxCount, CoverSlotSpec.FallbackBatch);
+			for (int i = 0; i < cache.Slots.Count; i++)
+				m_SlotIndex.Remove(cache.Slots[i].SlotId);
 			cache.Normal = normal;
 			cache.ResolvedFor = target;
 			cache.Slots.Clear();
@@ -325,6 +351,17 @@ public sealed class CoverSlotService
 			return true;
 		if (ordinal >= 500)
 		{
+			if (m_FallbackByZone.TryGetValue(zoneId, out FallbackSideCache cache))
+			{
+				for (int i = 0; i < cache.Slots.Count; i++)
+				{
+					if (cache.Slots[i].SlotId != _slotId)
+						continue;
+					_slot = cache.Slots[i];
+					return true;
+				}
+			}
+
 			GetFallbackSlots(zoneId, CoverSlotSpec.FallbackBatch, m_QueryScratch);
 			if (m_SlotIndex.TryGetValue(_slotId, out _slot))
 				return true;
@@ -389,6 +426,7 @@ public sealed class CoverSlotService
 		Vector3 toPoint = Flatten(_point - _zone.Center);
 		Vector3 toView = Flatten(_viewPoint - _zone.Center);
 		bool horizontalHint = _hasHint && Mathf.Abs(_hintNormal.y) < 0.7f;
+		bool verticalHint = _hasHint && !horizontalHint;
 		Vector3 hint = horizontalHint ? Flatten(_hintNormal) : Vector3.zero;
 		if (hint.sqrMagnitude > 0.0001f)
 			hint.Normalize();
@@ -416,7 +454,9 @@ public sealed class CoverSlotService
 				Vector3 preferred = hint;
 				if (preferred.sqrMagnitude < 0.0001f)
 				{
-					if (toPoint.sqrMagnitude > 0.04f)
+					if (verticalHint && toView.sqrMagnitude > 0.04f)
+						preferred = toView.normalized;
+					else if (toPoint.sqrMagnitude > 0.04f)
 						preferred = toPoint.normalized;
 					else if (toView.sqrMagnitude > 0.04f)
 						preferred = toView.normalized;
@@ -449,10 +489,10 @@ public sealed class CoverSlotService
 				float sideSign;
 				if (hint.sqrMagnitude > 0.0001f)
 					sideSign = Vector3.Dot(hint, normal) >= 0f ? 1f : -1f;
-				else if (toPoint.sqrMagnitude > 0.04f)
-					sideSign = Vector3.Dot(toPoint, normal) >= 0f ? 1f : -1f;
 				else if (toView.sqrMagnitude > 0.04f)
 					sideSign = Vector3.Dot(toView, normal) >= 0f ? 1f : -1f;
+				else if (toPoint.sqrMagnitude > 0.04f)
+					sideSign = Vector3.Dot(toPoint, normal) >= 0f ? 1f : -1f;
 				else
 					sideSign = 1f;
 				_activeNormal = normal * sideSign;
@@ -465,9 +505,12 @@ public sealed class CoverSlotService
 					return false;
 				if (hint.sqrMagnitude > 0.0001f && Vector3.Dot(hint, normal) < 0.2f)
 					return false;
-				float sideCoord = Vector3.Dot(toPoint, normal);
-				if (sideCoord < -0.15f && Vector3.Dot(toView, normal) < 0.2f)
-					return false;
+				if (!verticalHint)
+				{
+					float sideCoord = Vector3.Dot(toPoint, normal);
+					if (sideCoord < -0.15f && Vector3.Dot(toView, normal) < 0.2f)
+						return false;
+				}
 				_activeNormal = normal;
 				return true;
 			}

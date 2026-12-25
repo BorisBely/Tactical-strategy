@@ -97,20 +97,17 @@ public sealed class CoverSlotResolver
 			lateral.Normalize();
 		}
 
+		if (!SupportsFallbackRows(_zone, _sideSlots))
+			return 0;
 		Vector3 faceCenter;
 		float width;
-		if (!TryResolveFallbackFace(_zone, activeNormal, _sideSlots, out faceCenter, out width))
-		{
-			faceCenter = Flatten(_zone.Center);
-			width = Mathf.Max(_zone.Width, CoverSlotSpec.SlotWidth);
-		}
+		ResolveFallbackFace(_zone, activeNormal, out faceCenter, out width);
 		faceCenter.y = 0f;
 		float span0 = Mathf.Max(0f, width - 2f * CoverSlotSpec.EndCenterMargin);
 		int added = 0;
 		for (int row = 1; row <= CoverSlotSpec.FallbackRowCount && added < _maxCount; row++)
 		{
-			float span = span0 + row * CoverSlotSpec.FallbackStep;
-			BuildFaceSlotCentersRaw(span, CoverSlotSpec.FallbackStep, m_FallbackCenters);
+			BuildFaceSlotCentersRaw(span0, CoverSlotSpec.FallbackStep, m_FallbackCenters);
 			Vector3 rowOrigin = faceCenter + activeNormal * (CoverSlotSpec.Standoff + row * CoverSlotSpec.FallbackStep);
 			rowOrigin.y = 0f;
 			for (int c = 0; c < m_FallbackCenters.Count && added < _maxCount; c++)
@@ -135,7 +132,15 @@ public sealed class CoverSlotResolver
 					Capacity = _sideSlots.Count,
 					IsFallback = true,
 					Peek = BuildPeek(snapped, facing, CoverPeekKind.None, CoverStance.Standing),
-					Hide = BuildHide(snapped, facing, false)
+					Hide = new CoverHideState
+					{
+						Position = snapped,
+						Stance = CoverStance.Crouch,
+						PoseId = CoverPoseIds.HideCrouch,
+						HidePoseId = CoverPoseIds.HideCrouch,
+						Direction = facing,
+						Exposure = CoverExposure.Exposed
+					}
 				});
 				added++;
 			}
@@ -617,10 +622,18 @@ public sealed class CoverSlotResolver
 		return count;
 	}
 
-	private static bool TryResolveFallbackFace(
+	private static bool SupportsFallbackRows(ProtectionZone _zone, IReadOnlyList<CoverSlot> _sideSlots)
+	{
+		if (_zone.GeometryType == ProtectionZoneType.Obstacle)
+			return _zone.ProtectionHeight <= ArenaCoverSpec.StandingOverheadFireMaxHeight;
+		if (_zone.GeometryType == ProtectionZoneType.Wall)
+			return _zone.ProtectionHeight <= ArenaCoverSpec.StandingOverheadFireMaxHeight;
+		return false;
+	}
+
+	private static void ResolveFallbackFace(
 		ProtectionZone _zone,
 		Vector3 _activeNormal,
-		IReadOnlyList<CoverSlot> _sideSlots,
 		out Vector3 _faceCenter,
 		out float _width)
 	{
@@ -646,21 +659,11 @@ public sealed class CoverSlotResolver
 				_width = Mathf.Max(0f, extents.z);
 			}
 
-			return true;
-		}
-
-		if (_zone.GeometryType == ProtectionZoneType.Corner)
-		{
-			Vector3 anchor = Flatten(_sideSlots[0].Anchor);
-			_faceCenter = anchor - _activeNormal * CoverSlotSpec.Standoff;
-			_faceCenter.y = 0f;
-			_width = 1.0f;
-			return true;
+			return;
 		}
 
 		_faceCenter = Flatten(_zone.Center);
 		_width = Mathf.Max(0f, _zone.Width);
-		return true;
 	}
 
 	private static bool TooCloseToExisting(Vector3 _candidate, IReadOnlyList<CoverSlot> _sideSlots, List<CoverSlot> _destination)

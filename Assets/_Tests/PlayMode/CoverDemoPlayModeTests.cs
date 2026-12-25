@@ -278,7 +278,7 @@ public sealed class CoverDemoPlayModeTests
 		for (int i = 0; i < slots.Count; i++)
 		{
 			CoverSlot slot = slots[i];
-			if (slot.Peek.Kind != CoverPeekKind.CrouchOver || slot.Capacity < 4)
+			if (slot.Peek.Kind != CoverPeekKind.CrouchOver || slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity < 4)
 				continue;
 			if (Mathf.Abs(slot.Peek.Position.x) > 20f || Mathf.Abs(slot.Peek.Position.z) > 20f)
 				continue;
@@ -288,6 +288,19 @@ public sealed class CoverDemoPlayModeTests
 		}
 
 		Assert.That(found, Is.True, "interior low cover with 4 slots expected");
+		Vector3 outward = -target.Facing;
+		outward.y = 0f;
+		outward.Normalize();
+		Vector3 lateral = Vector3.Cross(Vector3.up, outward);
+		for (int i = 0; i < players.Count; i++)
+		{
+			Vector3 desired = target.Peek.Position + outward * (1.8f + (i & 1) * 0.8f) +
+			                  lateral * ((i / 2 - 2) * 0.8f);
+			if (NavMesh.SamplePosition(desired, out NavMeshHit hit, 2.5f, NavMesh.AllAreas))
+				desired = hit.position;
+			players[i].transform.position = desired;
+		}
+
 		Assert.That(m_Demo.EvaluateHover(target.Peek.Position), Is.True);
 		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(10), "all 10 selected units get ghosts");
 		int fallback = 0;
@@ -306,8 +319,8 @@ public sealed class CoverDemoPlayModeTests
 				ordinary++;
 		}
 
-		Assert.That(fallback, Is.GreaterThan(0), "overflow uses local fallback rows behind the target cover");
-		Assert.That(fallback + ordinary, Is.EqualTo(6), "4 cover slots + 6 overflow positions for 10 units");
+		Assert.That(fallback, Is.EqualTo(6), "4 cover slots + 6 local fallback rows for 10 units on interior cover");
+		Assert.That(ordinary, Is.EqualTo(0), "interior low cover has enough local fallback rows; no ordinary fallback needed");
 		yield return null;
 	}
 

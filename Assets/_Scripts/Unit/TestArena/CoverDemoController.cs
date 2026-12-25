@@ -483,7 +483,7 @@ public sealed class CoverDemoController : MonoBehaviour
 			if (ghost == null)
 				continue;
 			CoverSlot slot = result.Slot;
-			if (m_HideLayer)
+			if (m_HideLayer && !result.IsFallback && !result.IsOrdinaryPoint)
 			{
 				Quaternion hideRotation = RotationFromDirection(slot.Hide.Direction);
 				ghost.Show(slot.Hide.Position, hideRotation, slot.Peek, slot.Hide, true);
@@ -578,6 +578,13 @@ public sealed class CoverDemoController : MonoBehaviour
 
 		if (Physics.Raycast(_ray, out RaycastHit groundHit, 500f, m_GroundMask, QueryTriggerInteraction.Ignore))
 		{
+			if (_hasHint && groundHit.distance > bestDistance + 0.05f)
+			{
+				_point = _hintPoint;
+				_point.y = 0f;
+				return true;
+			}
+
 			_point = groundHit.point;
 			_point.y = 0f;
 			return true;

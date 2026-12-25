@@ -182,11 +182,20 @@ public sealed class CoverAssignmentService
 		for (int r = 0; r < _requests.Count; r++)
 		{
 			CoverAssignmentRequest request = _requests[r];
+			_results.Add(new CoverAssignmentResult
+			{
+				UnitId = request.UnitId,
+				ProfileSignature = request.ProfileSignature
+			});
+		}
+
+		for (int r = 0; r < _requests.Count; r++)
+		{
+			CoverAssignmentRequest request = _requests[r];
 			float clickLength = ResolveClickLength(request);
 			CoverSlot selected = default;
 			bool hasSlot = false;
 			bool isFallback = false;
-			bool isOrdinaryPoint = false;
 			int bestIndex = FindFirstEligibleFreeCandidate(request, _candidates, clickLength, _geometryVersion);
 			if (bestIndex >= 0)
 			{
@@ -204,27 +213,47 @@ public sealed class CoverAssignmentService
 			if (!hasSlot && targetZoneId != 0 && m_Slots != null)
 				hasSlot = TryTakeFallback(request, targetZoneId, activeNormal, clickLength, _geometryVersion, _now, _previewTtlSeconds, out selected, out isFallback);
 
-			if (!hasSlot && targetZoneId != 0)
-			{
-				hasSlot = TryTakeOrdinaryPoint(request, activeNormal, out selected);
-				isOrdinaryPoint = hasSlot;
-				isFallback = false;
-			}
-
-			_results.Add(new CoverAssignmentResult
+			if (!hasSlot)
+				continue;
+			_results[r] = new CoverAssignmentResult
 			{
 				UnitId = request.UnitId,
 				ProfileSignature = request.ProfileSignature,
-				SlotId = hasSlot && !isOrdinaryPoint ? selected.SlotId : 0,
-				ZoneId = hasSlot && !isOrdinaryPoint ? selected.ZoneId : 0,
+				SlotId = selected.SlotId,
+				ZoneId = selected.ZoneId,
 				IsFallback = isFallback,
-				IsOrdinaryPoint = isOrdinaryPoint,
-				HasSlot = hasSlot,
+				IsOrdinaryPoint = false,
+				HasSlot = true,
 				FromCache = false,
 				Slot = selected
-			});
-			if (hasSlot)
+			};
+			assigned++;
+		}
+
+		if (targetZoneId != 0)
+		{
+			for (int r = 0; r < _requests.Count; r++)
+			{
+				CoverAssignmentResult pending = _results[r];
+				if (pending.HasSlot)
+					continue;
+				CoverAssignmentRequest request = _requests[r];
+				if (!TryTakeOrdinaryPoint(request, activeNormal, out CoverSlot ordinary))
+					continue;
+				_results[r] = new CoverAssignmentResult
+				{
+					UnitId = request.UnitId,
+					ProfileSignature = request.ProfileSignature,
+					SlotId = 0,
+					ZoneId = 0,
+					IsFallback = false,
+					IsOrdinaryPoint = true,
+					HasSlot = true,
+					FromCache = false,
+					Slot = ordinary
+				};
 				assigned++;
+			}
 		}
 
 		return assigned;
@@ -591,7 +620,7 @@ public sealed class CoverAssignmentService
 				PoseId = CoverPoseIds.HideCrouch,
 				HidePoseId = CoverPoseIds.HideCrouch,
 				Direction = _facing,
-				Exposure = CoverExposure.Hidden
+				Exposure = CoverExposure.Exposed
 			}
 		};
 	}
