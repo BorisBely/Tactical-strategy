@@ -108,14 +108,47 @@ public sealed class CoverTestArenaSceneTests
 			bool hasWindow = false;
 			bool hasCorner = false;
 			bool hasObstacle = false;
+			int wallZones = 0;
+			int openingZones = 0;
+			int windowZones = 0;
+			int cornerZones = 0;
+			int obstacleZones = 0;
+			int edgeZones = 0;
+			int narrowOpeningZones = 0;
+			int hallOpeningZones = 0;
 			for (int i = 0; i < world.Zones.Count; i++)
 			{
 				BakedProtectionZoneRecord zone = world.Zones[i];
-				if (zone.GeometryType == ProtectionZoneType.Wall) hasWall = true;
-				if (zone.GeometryType == ProtectionZoneType.Opening) hasOpening = true;
-				if (zone.GeometryType == ProtectionZoneType.Window) hasWindow = true;
-				if (zone.GeometryType == ProtectionZoneType.Corner) hasCorner = true;
-				if (zone.GeometryType == ProtectionZoneType.Obstacle) hasObstacle = true;
+				switch (zone.GeometryType)
+				{
+					case ProtectionZoneType.Wall:
+						hasWall = true;
+						wallZones++;
+						break;
+					case ProtectionZoneType.Opening:
+						hasOpening = true;
+						openingZones++;
+						if (Mathf.Abs(zone.Width - ArenaCoverSpec.RoomDoorWidth) < 0.01f) narrowOpeningZones++;
+						else if (Mathf.Abs(zone.Width - ArenaCoverSpec.HallOpeningWidth) < 0.01f) hallOpeningZones++;
+						Assert.That(IsFullProtection(zone), Is.False, "door opening must not claim full cover protection: Z" + zone.ZoneId);
+						break;
+					case ProtectionZoneType.Window:
+						hasWindow = true;
+						windowZones++;
+						Assert.That(IsFullProtection(zone), Is.False, "window must not claim full cover protection: Z" + zone.ZoneId);
+						break;
+					case ProtectionZoneType.Corner:
+						hasCorner = true;
+						cornerZones++;
+						break;
+					case ProtectionZoneType.Obstacle:
+						hasObstacle = true;
+						obstacleZones++;
+						break;
+					case ProtectionZoneType.Edge:
+						edgeZones++;
+						break;
+				}
 				Assert.That(zone.Center.z, Is.GreaterThan(-50f), "staging platform must not be in cover bake");
 			}
 
@@ -124,6 +157,15 @@ public sealed class CoverTestArenaSceneTests
 			Assert.That(hasWindow, Is.True, "no Window zones baked (window expected)");
 			Assert.That(hasCorner, Is.True, "no Corner zones baked");
 			Assert.That(hasObstacle, Is.True, "no Obstacle zones baked (crates expected)");
+			Assert.That(world.Zones.Count, Is.EqualTo(399), "calibrated arena zone count");
+			Assert.That(wallZones, Is.EqualTo(310), "calibrated Wall zone count");
+			Assert.That(openingZones, Is.EqualTo(13), "exactly one Opening per arena door");
+			Assert.That(narrowOpeningZones, Is.EqualTo(11));
+			Assert.That(hallOpeningZones, Is.EqualTo(2));
+			Assert.That(windowZones, Is.EqualTo(8), "exactly one Window per arena window");
+			Assert.That(cornerZones, Is.EqualTo(54), "calibrated Corner zone count");
+			Assert.That(obstacleZones, Is.EqualTo(14), "calibrated Obstacle zone count");
+			Assert.That(edgeZones, Is.EqualTo(0), "marker calibration removes Edge jamb zones");
 			Assert.That(world.ResolveWorldBakeBounds().Contains(new Vector3(0f, 0f, -800f)), Is.False);
 
 			// Primitive cover pieces and spec values.
@@ -371,6 +413,14 @@ public sealed class CoverTestArenaSceneTests
 			if (opened)
 				EditorSceneManager.CloseScene(scene, true);
 		}
+	}
+
+	private static bool IsFullProtection(BakedProtectionZoneRecord _zone)
+	{
+		return _zone.StandingHead >= 0.99f && _zone.StandingTorso >= 0.99f &&
+		       _zone.StandingPelvis >= 0.99f && _zone.StandingLegs >= 0.99f &&
+		       _zone.CrouchHead >= 0.99f && _zone.CrouchTorso >= 0.99f &&
+		       _zone.CrouchPelvis >= 0.99f && _zone.CrouchLegs >= 0.99f;
 	}
 
 	private static void AssertRoomCover(Scene _scene, string _roomName, int _expectedPieces, bool _expectVehicle, bool _expectPartial, bool _expectColumn)

@@ -41,7 +41,8 @@ public struct UnitCoverAssignment
 
 /// <summary>
 /// Group slot assignment, preview session and committed cache (stage 2).
-/// Priority: explicit player choice -> nearest end point to the slot -> group/order index -> UnitId.
+/// Priority: explicit player choice -> primary cover zone (candidate list order from CoverSlotService) ->
+/// nearest end point within that zone -> group/order index -> UnitId.
 /// Search is limited to passed candidates + that cover's local fallbacks; there is no global cover search.
 /// </summary>
 public sealed class CoverAssignmentService
@@ -90,7 +91,7 @@ public sealed class CoverAssignmentService
 		for (int r = 0; r < _requests.Count; r++)
 		{
 			CoverAssignmentRequest request = _requests[r];
-			int bestIndex = FindBestCandidate(request.EndPoint, _candidates);
+			int bestIndex = FindFirstFreeCandidate(_candidates);
 			CoverSlot selected = default;
 			bool hasSlot = false;
 			bool isFallback = false;
@@ -108,7 +109,7 @@ public sealed class CoverAssignmentService
 
 			if (!hasSlot && _candidates != null && _candidates.Count > 0 && m_Slots != null)
 			{
-				int zoneCandidate = bestIndex >= 0 ? bestIndex : FindNearestCandidateIndex(request.EndPoint, _candidates);
+				int zoneCandidate = bestIndex >= 0 ? bestIndex : FindFirstCandidateIndex(_candidates);
 				if (zoneCandidate >= 0)
 					hasSlot = TryTakeFallback(request, _candidates[zoneCandidate].ZoneId, _geometryVersion, _now, _previewTtlSeconds, out selected, out isFallback);
 			}
@@ -265,12 +266,10 @@ public sealed class CoverAssignmentService
 	#endregion
 
 	#region Private Methods
-	private int FindBestCandidate(Vector3 _endPoint, IReadOnlyList<CoverSlot> _candidates)
+	private int FindFirstFreeCandidate(IReadOnlyList<CoverSlot> _candidates)
 	{
 		if (_candidates == null || _candidates.Count == 0)
 			return -1;
-		int bestIndex = -1;
-		float bestDistance = float.MaxValue;
 		for (int i = 0; i < _candidates.Count; i++)
 		{
 			CoverSlot candidate = _candidates[i];
@@ -279,39 +278,23 @@ public sealed class CoverAssignmentService
 			CoverSlotState state = m_Registry.GetState(candidate.SlotId, 0f);
 			if (state != CoverSlotState.Free)
 				continue;
-			float dx = candidate.Peek.Position.x - _endPoint.x;
-			float dz = candidate.Peek.Position.z - _endPoint.z;
-			float distance = dx * dx + dz * dz;
-			if (distance < bestDistance)
-			{
-				bestDistance = distance;
-				bestIndex = i;
-			}
+			return i;
 		}
 
-		return bestIndex;
+		return -1;
 	}
 
-	private static int FindNearestCandidateIndex(Vector3 _endPoint, IReadOnlyList<CoverSlot> _candidates)
+	private static int FindFirstCandidateIndex(IReadOnlyList<CoverSlot> _candidates)
 	{
-		int bestIndex = -1;
-		float bestDistance = float.MaxValue;
+		if (_candidates == null)
+			return -1;
 		for (int i = 0; i < _candidates.Count; i++)
 		{
-			CoverSlot candidate = _candidates[i];
-			if (candidate.IsFallback)
-				continue;
-			float dx = candidate.Peek.Position.x - _endPoint.x;
-			float dz = candidate.Peek.Position.z - _endPoint.z;
-			float distance = dx * dx + dz * dz;
-			if (distance < bestDistance)
-			{
-				bestDistance = distance;
-				bestIndex = i;
-			}
+			if (!_candidates[i].IsFallback)
+				return i;
 		}
 
-		return bestIndex;
+		return -1;
 	}
 
 	private bool TryTakeFallback(

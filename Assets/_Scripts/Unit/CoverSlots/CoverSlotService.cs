@@ -231,25 +231,33 @@ public sealed class CoverSlotService
 		for (int i = 0; i < _slots.Count; i++)
 		{
 			CoverSlot slot = _slots[i];
-			int conflict = -1;
+			int priority = SlotPriority(slot);
+			bool conflicts = false;
+			bool outranksAllConflicts = true;
 			for (int k = 0; k < m_FilteredScratch.Count; k++)
 			{
-				if (PlanarSqr(m_FilteredScratch[k].Peek.Position, slot.Peek.Position) < duplicateSqr)
+				if (PlanarSqr(m_FilteredScratch[k].Peek.Position, slot.Peek.Position) >= duplicateSqr)
+					continue;
+				conflicts = true;
+				if (SlotPriority(m_FilteredScratch[k]) <= priority)
 				{
-					conflict = k;
+					outranksAllConflicts = false;
 					break;
 				}
 			}
 
-			if (conflict < 0)
-			{
-				m_FilteredScratch.Add(slot);
+			if (conflicts && !outranksAllConflicts)
 				continue;
+			if (conflicts)
+			{
+				for (int k = m_FilteredScratch.Count - 1; k >= 0; k--)
+				{
+					if (PlanarSqr(m_FilteredScratch[k].Peek.Position, slot.Peek.Position) < duplicateSqr)
+						m_FilteredScratch.RemoveAt(k);
+				}
 			}
 
-			CoverSlot kept = m_FilteredScratch[conflict];
-			if (SlotPriority(slot) < SlotPriority(kept))
-				m_FilteredScratch[conflict] = slot;
+			m_FilteredScratch.Add(slot);
 		}
 
 		_slots.Clear();

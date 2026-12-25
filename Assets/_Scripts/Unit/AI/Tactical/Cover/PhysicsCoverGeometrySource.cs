@@ -413,14 +413,15 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 		Vector3 localOrigin = _boxCenter + Vector3.Scale(_localNormal, _boxSize) * 0.5f;
 		Vector3 worldOrigin = _transform.TransformPoint(localOrigin);
 		Vector3 worldNormal = _transform.TransformDirection(_localNormal).normalized;
-		Vector3 worldTangent = _transform.TransformDirection(_localTangent);
-		float length = _transform.TransformVector(Vector3.Scale(_localTangent, _boxSize)).magnitude;
-		float height = _transform.TransformVector(Vector3.Scale(Vector3.up, _boxSize)).magnitude;
+		Vector3 tangentVec = _transform.TransformVector(Vector3.Scale(_localTangent, _boxSize));
+		Vector3 upVec = _transform.TransformVector(Vector3.Scale(Vector3.up, _boxSize));
+		float length = tangentVec.magnitude;
+		float height = Mathf.Abs(tangentVec.y) + Mathf.Abs(upVec.y);
 		float topY = worldOrigin.y + height * 0.5f;
 		TryAppendWorldFace(
 			worldOrigin,
 			worldNormal,
-			worldTangent,
+			Vector3.ProjectOnPlane(tangentVec, worldNormal),
 			length,
 			height,
 			topY,
@@ -438,7 +439,7 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 		float _minimumFaceLength,
 		List<CoverGeometrySurface> _destination)
 	{
-		if (_length < _minimumFaceLength || _height < c_MinFaceHeight)
+		if (_length < _minimumFaceLength || _height < c_MinFaceHeight || _protectionHeight < c_MinFaceHeight)
 			return;
 		if (_normal.sqrMagnitude < 0.01f)
 			return;
@@ -458,7 +459,7 @@ public sealed class PhysicsCoverGeometrySource : ICoverGeometrySource, ICoverObs
 			Normal = normal,
 			Tangent = tangent.normalized,
 			Length = _length,
-			Height = Mathf.Max(_height, _protectionHeight)
+			Height = _protectionHeight
 		});
 	}
 

@@ -251,6 +251,186 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		Assert.That(assignments.CommitmentCount, Is.EqualTo(2));
 	}
 
+	[Test]
+	public void Preview_FollowsCandidateOrder_PrimaryZoneBeforeCloserSecondary()
+	{
+		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		CoverSlot secondary = SyntheticSlot(20, 20000, new Vector3(0f, 0f, 0.45f), CoverPeekKind.Window);
+		var ordered = new List<CoverSlot> { candidates[0], secondary };
+		var requests = new List<CoverAssignmentRequest>
+		{
+			new CoverAssignmentRequest { UnitId = 701, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.45f) }
+		};
+		var results = new List<CoverAssignmentResult>(2);
+
+		assignments.BuildPreview(requests, ordered, 1, 0f, 2f, results);
+
+		Assert.That(results[0].HasSlot, Is.True);
+		Assert.That(results[0].IsFallback, Is.False);
+		Assert.That(results[0].ZoneId, Is.EqualTo(10), "primary candidate list order must beat a nearer secondary slot");
+		Assert.That(results[0].SlotId, Is.EqualTo(candidates[0].SlotId));
+	}
+
+	[Test]
+	public void Preview_Fallback_UsesFirstCandidateZone_NotNearest()
+	{
+		CoverSlotService service = BuildTwoSlotWallService(out List<CoverSlot> candidates);
+		var registry = new CoverSlotRegistry();
+		CoverSlot secondary = SyntheticSlot(20, 20000, new Vector3(0f, 0f, 0.45f), CoverPeekKind.Window);
+		Assert.That(registry.TryOccupy(candidates[0].SlotId, 900, 1), Is.True);
+		Assert.That(registry.TryOccupy(candidates[1].SlotId, 901, 1), Is.True);
+		Assert.That(registry.TryOccupy(secondary.SlotId, 902, 1), Is.True);
+		var assignments = new CoverAssignmentService(registry, service);
+		var ordered = new List<CoverSlot> { candidates[0], candidates[1], secondary };
+		var requests = new List<CoverAssignmentRequest>
+		{
+			new CoverAssignmentRequest { UnitId = 702, ProfileSignature = 1, EndPoint = new Vector3(0f, 0f, 0.45f) }
+		};
+		var results = new List<CoverAssignmentResult>(2);
+
+		assignments.BuildPreview(requests, ordered, 1, 0f, 2f, results);
+
+		Assert.That(results[0].HasSlot, Is.True, "local fallback of the primary cover must be used");
+		Assert.That(results[0].IsFallback, Is.True);
+		Assert.That(results[0].ZoneId, Is.EqualTo(10), "fallback zone follows the candidate order, not endpoint distance");
+	}
+
+	[Test]
+	public void QuerySlotsNear_PrimaryZoneSlotsComeBeforeSecondaryZone()
+	{
+		ProtectionZone zoneA = LowWall(30, new Vector3(0f, 0f, 0f));
+		ProtectionZone zoneB = LowWall(31, new Vector3(2f, 0f, 0f));
+		var records = new List<BakedProtectionZoneRecord>
+		{
+			BakedProtectionZoneRecord.FromZone(zoneA),
+			BakedProtectionZoneRecord.FromZone(zoneB)
+		};
+		var service = new CoverSlotService(records, 1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
+		var results = new List<CoverSlot>(8);
+
+		service.QuerySlotsNear(new Vector3(-0.35f, 0f, 0.55f), CoverSlotSpec.HoverRadius, results);
+
+		Assert.That(results.Count, Is.EqualTo(4), "two 3 m low walls give two slots each");
+		Assert.That(results[0].ZoneId, Is.EqualTo(30), "cover under cursor is the primary zone");
+		Assert.That(results[1].ZoneId, Is.EqualTo(30));
+		int firstSecondary = -1;
+		for (int i = 0; i < results.Count; i++)
+		{
+			if (results[i].ZoneId == 31)
+			{
+				firstSecondary = i;
+				break;
+			}
+		}
+
+		Assert.That(firstSecondary, Is.EqualTo(2), "all primary-zone slots must precede secondary-zone slots");
+	}
+
+	[Test]
+	public void QuerySlotsNear_DeduplicatesChain_ByPriorityWithoutLeftoverDuplicate()
+	{
+		ProtectionZone sideZone = new ProtectionZone
+		{
+			ZoneId = 20,
+			GeometryType = ProtectionZoneType.Wall,
+			Center = Vector3.zero,
+			Axis = Vector3.right,
+			Width = 1.0f,
+			Depth = 0.65f,
+			ProtectionHeight = ArenaCoverSpec.TallWallHeight,
+			SurfaceNormal = Vector3.forward,
+			GeometryVersion = 1
+		};
+		ProtectionZone directZone = new ProtectionZone
+		{
+			ZoneId = 21,
+			GeometryType = ProtectionZoneType.Wall,
+			Center = new Vector3(0.3f, 0f, 0f),
+			Axis = Vector3.right,
+			Width = 1.0f,
+			Depth = 0.65f,
+			ProtectionHeight = 1.0f,
+			SurfaceNormal = Vector3.forward,
+			GeometryVersion = 1
+		};
+		Vector3 windowCenter = new Vector3(0f, 0f, 0.30f);
+		ProtectionZone windowZone = new ProtectionZone
+		{
+			ZoneId = 22,
+			GeometryType = ProtectionZoneType.Window,
+			Center = windowCenter,
+			Axis = Vector3.right,
+			Width = 1.0f,
+			Depth = 0.65f,
+			ProtectionHeight = 2.0f,
+			SurfaceNormal = Vector3.forward,
+			OpeningCenter = windowCenter,
+			OpeningAxis = Vector3.right,
+			OpeningWidth = 1.0f,
+			LeftOffset = 0.5f,
+			RightOffset = 0.5f,
+			WindowCenter = windowCenter,
+			WindowAxis = Vector3.right,
+			WindowWidth = 1.0f,
+			HasTransparentPane = true,
+			Capabilities = ProtectionCapabilities.CanPeek | ProtectionCapabilities.CanObserveThrough,
+			GeometryVersion = 1
+		};
+		var records = new List<BakedProtectionZoneRecord>
+		{
+			BakedProtectionZoneRecord.FromZone(sideZone),
+			BakedProtectionZoneRecord.FromZone(directZone),
+			BakedProtectionZoneRecord.FromZone(windowZone)
+		};
+		var service = new CoverSlotService(records, 1, NullCoverSlotValidator.Instance, new Bounds(Vector3.zero, new Vector3(40f, 4f, 40f)));
+		var results = new List<CoverSlot>(8);
+
+		service.QuerySlotsNear(new Vector3(0f, 0f, -10f), 12f, results);
+
+		Assert.That(results.Count, Is.EqualTo(1),
+			"chain Side@-0.3 -> Direct@0.6 -> Window@0.3 must leave no pair closer than DuplicateSlotRadius");
+		Assert.That(results[0].ZoneId, Is.EqualTo(22));
+		Assert.That(results[0].Peek.Kind, Is.EqualTo(CoverPeekKind.Window));
+	}
+
+	private static ProtectionZone LowWall(int _zoneId, Vector3 _center)
+	{
+		return new ProtectionZone
+		{
+			ZoneId = _zoneId,
+			GeometryType = ProtectionZoneType.Wall,
+			Center = _center,
+			Axis = Vector3.right,
+			Width = 3f,
+			Depth = 0.65f,
+			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
+			SurfaceNormal = Vector3.forward,
+			GeometryVersion = 1
+		};
+	}
+
+	private static CoverSlot SyntheticSlot(int _zoneId, int _slotId, Vector3 _position, CoverPeekKind _kind)
+	{
+		return new CoverSlot
+		{
+			SlotId = _slotId,
+			ZoneId = _zoneId,
+			ZoneType = ProtectionZoneType.Wall,
+			GeometryVersion = 1,
+			Anchor = _position,
+			Facing = Vector3.back,
+			Peek = new CoverPeekState
+			{
+				Position = _position,
+				Direction = Vector3.back,
+				Kind = _kind,
+				PoseId = CoverPoseIds.Window
+			}
+		};
+	}
+
 	private static CoverSlotService BuildTwoSlotWallService(out List<CoverSlot> _candidates)
 	{
 		var zone = new ProtectionZone

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Editor bake of #13.2C ProtectionGeometry into <see cref="TacticalWorld"/>. Play only reads the bake.
@@ -16,6 +17,7 @@ public static class TacticalWorldBaker
 		if (_world == null)
 			return 0;
 		Bounds worldBounds = _world.ResolveWorldBakeBounds();
+		Scene scene = _world.gameObject.scene;
 		Physics.SyncTransforms();
 		var settings = new CoverGenerationSettings { ConfirmSurfaceWithPhysics = true };
 		var generator = new ProtectionZoneGenerator(
@@ -32,7 +34,7 @@ public static class TacticalWorldBaker
 			EditorUtility.DisplayProgressBar("Bake Protection Zones", "collecting geometry", 0.35f);
 			int version = _world.NextGeometryVersion();
 			generator.Generate(worldBounds, version, zones);
-			CalibrateArenaOpenings(zones, version);
+			CalibrateArenaOpenings(zones, version, worldBounds, scene);
 			zones.Sort(ProtectionZoneDedup.Compare);
 			for (int i = 0; i < zones.Count; i++)
 				zones[i].ZoneId = i + 1;
@@ -55,8 +57,14 @@ public static class TacticalWorldBaker
 		return NavMesh.SamplePosition(_worldBounds.center, out _, 8f, NavMesh.AllAreas);
 	}
 
-	private static void CalibrateArenaOpenings(List<ProtectionZone> _zones, int _geometryVersion)
+	public static void CalibrateArenaOpenings(
+		List<ProtectionZone> _zones,
+		int _geometryVersion,
+		Bounds _worldBounds,
+		Scene _scene)
 	{
+		if (_zones == null)
+			return;
 		ArenaCoverPiece[] pieces = Object.FindObjectsByType<ArenaCoverPiece>(FindObjectsInactive.Exclude);
 		var doors = new List<ArenaCoverPiece>(16);
 		var windows = new List<ArenaCoverPiece>(8);
@@ -65,9 +73,23 @@ public static class TacticalWorldBaker
 			ArenaCoverPiece piece = pieces[i];
 			if (piece == null)
 				continue;
+			if (_scene.IsValid() && piece.gameObject.scene != _scene)
+				continue;
+			if (!CoverSpatialMath.ContainsPlanar(_worldBounds, piece.transform.position))
+				continue;
+			if (piece.PieceKind != ArenaCoverPiece.Kind.WallDoor &&
+			    piece.PieceKind != ArenaCoverPiece.Kind.WallWindow)
+				continue;
+			if (!TryGetMarkerAxes(piece, out _, out _))
+			{
+				Debug.LogWarning("[TacticalWorldBaker] Arena opening marker '" + piece.name +
+				                 "' has unrecognized wall parent; skipped.");
+				continue;
+			}
+
 			if (piece.PieceKind == ArenaCoverPiece.Kind.WallDoor)
 				doors.Add(piece);
-			else if (piece.PieceKind == ArenaCoverPiece.Kind.WallWindow)
+			else
 				windows.Add(piece);
 		}
 
@@ -84,10 +106,7 @@ public static class TacticalWorldBaker
 			{
 				for (int w = 0; w < windows.Count && !remove; w++)
 				{
-					Vector3 p = windows[w].transform.position;
-					float dx = zone.Center.x - p.x;
-					float dz = zone.Center.z - p.z;
-					if (dx * dx + dz * dz < 0.25f)
+					if (IsWindowSillObstacle(zone, windows[w]))
 						remove = true;
 				}
 			}
@@ -96,20 +115,59 @@ public static class TacticalWorldBaker
 				_zones.RemoveAt(i);
 		}
 
+		var occlusion = new PhysicsCoverOcclusionProbe();
+		var classSettings = new CoverClassificationSettings();
 		for (int i = 0; i < doors.Count; i++)
-			_zones.Add(CreateMarkerZone(doors[i], false, _geometryVersion));
+			_zones.Add(CreateMarkerZone(doors[i], false, _geometryVersion, occlusion, classSettings));
 		for (int i = 0; i < windows.Count; i++)
-			_zones.Add(CreateMarkerZone(windows[i], true, _geometryVersion));
+			_zones.Add(CreateMarkerZone(windows[i], true, _geometryVersion, occlusion, classSettings));
 	}
 
-	private static ProtectionZone CreateMarkerZone(ArenaCoverPiece _piece, bool _window, int _geometryVersion)
+	private static bool TryGetMarkerAxes(ArenaCoverPiece _piece, out Vector3 _axis, out Vector3 _normal)
+	{
+		Transform parent = _piece.transform.parent;
+		if (parent != null && parent.name.StartsWith("Wall_Z_", System.StringComparison.Ordinal))
+		{
+			_axis = Vector3.right;
+			_normal = Vector3.forward;
+			return true;
+		}
+
+		if (parent != null && parent.name.StartsWith("Wall_X_", System.StringComparison.Ordinal))
+		{
+			_axis = Vector3.forward;
+			_normal = Vector3.right;
+			return true;
+		}
+
+		_axis = default;
+		_normal = default;
+		return false;
+	}
+
+	private static bool IsWindowSillObstacle(ProtectionZone _obstacle, ArenaCoverPiece _window)
+	{
+		Vector3 window = _window.transform.position;
+		float dx = _obstacle.Center.x - window.x;
+		float dz = _obstacle.Center.z - window.z;
+		const float c_MaxSillOffset = 0.15f;
+		if (dx * dx + dz * dz > c_MaxSillOffset * c_MaxSillOffset)
+			return false;
+		if (_obstacle.ProtectionHeight > ArenaCoverSpec.WindowSillHeight + 0.15f)
+			return false;
+		return Mathf.Abs(_obstacle.Width - Mathf.Max(0.5f, _window.Width)) <= 0.3f;
+	}
+
+	private static ProtectionZone CreateMarkerZone(
+		ArenaCoverPiece _piece,
+		bool _window,
+		int _geometryVersion,
+		ICoverOcclusionProbe _occlusion,
+		CoverClassificationSettings _classSettings)
 	{
 		Vector3 center = _piece.transform.position;
 		center.y = 0f;
-		Transform parent = _piece.transform.parent;
-		bool horizontalWall = parent != null && parent.name.StartsWith("Wall_Z_", System.StringComparison.Ordinal);
-		Vector3 axis = horizontalWall ? Vector3.right : Vector3.forward;
-		Vector3 normal = horizontalWall ? Vector3.forward : Vector3.right;
+		TryGetMarkerAxes(_piece, out Vector3 axis, out Vector3 normal);
 		float width = Mathf.Max(0.5f, _piece.Width);
 		float half = width * 0.5f;
 		ProtectionCapabilities capabilities = ProtectionCapabilities.CanPeek |
@@ -117,6 +175,15 @@ public static class TacticalWorldBaker
 		                                      ProtectionCapabilities.CanStepRight;
 		if (_window)
 			capabilities |= ProtectionCapabilities.CanFireThrough | ProtectionCapabilities.CanObserveThrough;
+		CoverClassifier.SampleProtection(
+			center,
+			normal,
+			_occlusion,
+			_classSettings,
+			out CoverProtectionProfile standing,
+			out CoverProtectionProfile crouch);
+		bool navMeshValid = NavMesh.SamplePosition(center + normal * 0.45f, out _, 1.5f, NavMesh.AllAreas) ||
+		                    NavMesh.SamplePosition(center - normal * 0.45f, out _, 1.5f, NavMesh.AllAreas);
 		var zone = new ProtectionZone
 		{
 			GeometryType = _window ? ProtectionZoneType.Window : ProtectionZoneType.Opening,
@@ -134,12 +201,12 @@ public static class TacticalWorldBaker
 			RightOffset = half,
 			GeometryVersion = _geometryVersion,
 			RegionId = CoverSpatialMath.WorldToRegion(center, CoverSpatialMath.DefaultRegionSizeMeters),
-			NavMeshValid = NavMesh.SamplePosition(center + normal * 0.45f, out _, 1.5f, NavMesh.AllAreas),
+			NavMeshValid = navMeshValid,
 			Protection = new ProtectionHeightProfile
 			{
 				HeightMeters = 2f,
-				Standing = new CoverProtectionProfile { Head = 1f, Torso = 1f, Pelvis = 1f, Legs = 1f },
-				Crouch = new CoverProtectionProfile { Head = 1f, Torso = 1f, Pelvis = 1f, Legs = 1f },
+				Standing = standing,
+				Crouch = crouch,
 				RearProtection = 0f,
 				SideProtection = 0f
 			}

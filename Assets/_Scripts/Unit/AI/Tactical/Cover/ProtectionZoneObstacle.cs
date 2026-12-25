@@ -113,7 +113,6 @@ public static class ProtectionZoneObstacle
 		worldZ.y = 0f;
 		float lengthX = worldX.magnitude;
 		float lengthZ = worldZ.magnitude;
-		float height = _transform.TransformVector(new Vector3(0f, size.y, 0f)).magnitude;
 		Vector3 axis;
 		float length;
 		float thickness;
@@ -134,10 +133,15 @@ public static class ProtectionZoneObstacle
 			return false;
 
 		Vector3 center = _transform.TransformPoint(_localBounds.center);
-		float bottomY = center.y - height * 0.5f;
+		Vector3 half = size * 0.5f;
+		float verticalHalf =
+			Mathf.Abs(_transform.TransformVector(new Vector3(half.x, 0f, 0f)).y) +
+			Mathf.Abs(_transform.TransformVector(new Vector3(0f, half.y, 0f)).y) +
+			Mathf.Abs(_transform.TransformVector(new Vector3(0f, 0f, half.z)).y);
+		float bottomY = center.y - verticalHalf;
 		if (bottomY > c_MaxBottomAboveGroundMeters)
 			return false;
-		float topY = Mathf.Max(height, center.y + height * 0.5f);
+		float topY = center.y + verticalHalf;
 		center.y = 0f;
 		if (!FitsSmallObstacle(thickness, topY, length, settings))
 			return false;

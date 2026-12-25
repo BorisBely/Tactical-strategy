@@ -1,7 +1,7 @@
 # CoverSlots — калибровка этапа 2 (P0+P1): bake, высоты, двери/окна, узкие грани, дедуп
 
 **Дата:** 2026-12-25
-**Ветка / HEAD:** `main` / `fce2822b` + пакет калибровки (этот коммит)
+**Ветка / HEAD:** `main` / `167a78cd` + пост-ревью правки (этот коммит)
 **Основание:** замечания владельца по демо этапа 2 («очень сыро»): низкие укрытия пустые, кластеры/дубли у машин, дверей, окон, углов, колонн; ложные `Opening`; mid-height как `OverTop`; side-peek без наклона; hover цепляет соседнее укрытие.
 **Связанные документы:** `_Docs/reports/CoverSlots-Stage2-Report.md`; `_Docs/reviews/CoverSlots-Stage2-review.md`; план `_Docs/plans/NarrowPlaces_Cover_Plan_2026-12-23.md`; контракт `CoverSlot_Orders_Contract_2026-12-24.md`; инструкция `Level_Assembly_Guide.md` §9.1; `OPEN_ITEMS.md` (`D-18`/`D-19`), `PERF_LOG.md`, `PERFORMANCE_AUDIT.md`.
 
@@ -22,40 +22,53 @@
 
 **Bake (`PhysicsCoverGeometrySource`, `ProtectionZoneObstacle`, `TacticalWorldBaker`):**
 - `c_MinFaceHeight` 0.8 → **0.70** (грани 0.75 м пекутся; колёса 0.6 м и lintel 0.2 м — нет).
-- Высота защиты = **верх над землёй** (`worldOrigin.y + height/2` / `maxY` грани; для Obstacle — `center.y + h/2`): hull машины 1.05 → **1.35**, cabin 2.05 → tall (но см. ниже), подоконник 0.75.
+- Высота защиты = **верх грани над землёй** (AABB-проекция наклонённой/утопленной грани `worldOrigin.y + 0.5·(|tangentVec.y|+|upVec.y|)`, для mesh — `maxY`; для Obstacle — мировой верх бокса `center.y + Σ|axisVec.y|`): hull машины 1.05 → **1.35**, cabin 2.05 → tall (но см. ниже), подоконник 0.75. Утопленные объекты с верхом <0.70 пропускаются, а не считаются высокими.
 - **Пропуск приподнятых коллайдеров** (`bounds.min.y > 0.40`): cabin машины (низ 1.3) не даёт ни Obstacle, ни Wall-зон; колёса/линтели отсекаются высотой.
-- `ProtectionZoneObstacle`: приподнятые силуэты (низ >0.40) отклоняются; `Extents.y` = верх над землёй.
-- **Калибровка проёмов по эталону арены** (существующие `ArenaCoverPiece` `Kind.WallDoor`/`WallWindow` в `TacticalWorldBaker.CalibrateArenaOpenings`): удаляются все старые `Opening`/`Window`/`Edge`-зоны и Obstacle-подоконники у окон; создаются ровно **13 `Opening` (11×1.6 + 2×2.4)** и **8 `Window`** по фактическим центрам/ширинам/ориентации стены (родитель `Wall_Z_*` → axis X/normal +Z; `Wall_X_*` → axis Z/normal +X), с protection-профилем/RegionId/NavMeshValid; ID пере-назначаются после сортировки.
+- `ProtectionZoneObstacle`: приподнятые силуэты (низ >0.40) отклоняются; `Extents.y` = верх над землёй (без `Max(height, top)`).
+- **Калибровка проёмов по эталону арены** (существующие `ArenaCoverPiece` `Kind.WallDoor`/`WallWindow` в `TacticalWorldBaker.CalibrateArenaOpenings`): маркеры фильтруются по сцене `TacticalWorld` и `worldBounds`; неизвестный родитель `Wall_Z_*`/`Wall_X_*` — пропуск с предупреждением; удаляются старые `Opening`/`Window`/`Edge`-зоны и только Obstacle-подоконник у окна (центр ≤0.15 м, высота ≤0.9 м, ширина ±0.3 м — соседние ящики сохраняются); создаются ровно **13 `Opening` (11×1.6 + 2×2.4)** и **8 `Window`** по фактическим центрам/ширинам/ориентации стены (родитель `Wall_Z_*` → axis X/normal +Z; `Wall_X_*` → axis Z/normal +X), protection-профиль сэмплится окклюзией (`CoverClassifier.SampleProtection`, не жёсткие единицы), `NavMeshValid` — хотя бы одна сторона, RegionId; ID пере-назначаются после сортировки.
 
 **Резолвер (`CoverSlotResolver`, `CoverSlotSpec`, `CoverSlotService`):**
 - **Полосы высот:** ≤0.755 — `CrouchOver`; 0.755…1.313 (`StandingAimFireCoverMaxHeight`) — `DirectStanding`; 1.313…1.771 — `OverTop`; >1.771 — tall (только боковой пик). Hull 1.35 → `OverTop`, 1.0 → `DirectStanding` (не `OverTop`).
 - **Узкие грани:** если `TryBuildInterval` не помещается, но ширина ≥ `SlotWidth` (0.65) — один слот по центру: ящики 1.0 → по 1 слоту на грань (4 на ящик); 3-м барьер по-прежнему 2 слота.
-- **Tall Wall:** ширина ≥2.0 — 2 торцевых слота (anchor 0.15 от торца, peek 0.45 за торец, доворот 25°); 0.9…2.0 — **1 слот по центру грани** (колонна: 4 вместо 8; `SideRight` с доворотом); <0.9 — пропуск (простенок Partial).
+- **Tall (Wall и Obstacle):** ширина ≥2.0 — 2 торцевых слота (anchor 0.15 от торца, peek 0.45 за торец, доворот 25°); 0.9…2.0 — **1 слот по центру грани** (колонна/ящик: 4 вместо 8; `SideRight` с доворотом); <0.9 — пропуск (простенок Partial).
 - **Углы:** anchor = вершина + facing·`clamp(rMin+0.15)` (≈0.5 м вместо 0.8); side-peek = поворот в секторе на ±min(25°, halfAngle) с направлением от вершины (правая сторона при равенстве).
 - **`Opening`:** 1 слот по центру проёма + `Standoff` (0.45) с выбранной валидной стороны, `DirectStanding`, направление сквозь проём; требует `CanPeek`. `Window` — 1 слот по центру. `Edge`-слоты для новой арены отсутствуют (Edge-зоны удалены калибровкой).
-- **Fallback:** радиус ≤10 м, кэш `m_FallbackResolvedFor` (не перерезолвит при неполном наборе).
-- **Hover-выбор (`CoverSlotService.QuerySlotsNear`):** слоты «первичной» зоны (в пределах `best + 0.9 м`) сортируются первыми, затем по расстоянию к курсору и `SlotId`; **дедупликация** слотов ближе `0.55 м` с приоритетом `Window > Corner > Side > CrouchOver/OverTop > DirectStanding`; дальность 3 м сохранена.
-- **Призрак (`UnitCoverGhostVisual`):** для `SideLeft/SideRight` после позы Animator — наклон корпуса (`Spine_01` 40% / `Spine_02` 60`%, 22° вокруг forward, как в `UnitSpineLean`), направление `PeekState` уже довёрнуто на 25° (для углов — на угол сектора).
+- **Fallback (этап 2, не менялся в `167a78cd`):** радиус ≤10 м, кэш `m_FallbackResolvedFor` (не перерезолвит при неполном наборе).
+- **Hover-выбор (`CoverSlotService.QuerySlotsNear`):** слоты «первичной» зоны (в пределах `best + 0.9 м`) сортируются первыми, затем по расстоянию к курсору и `SlotId`; **дедупликация** слотов ближе `0.55 м` с приоритетом `Window > Corner > Side > CrouchOver/OverTop > DirectStanding`; при замене удаляются все конфликтующие kept-слоты (цепочечных дублей не остаётся); дальность 3 м сохранена. `CoverAssignmentService.BuildPreview` берёт **первый свободный слот в порядке кандидатов** (primary-зона → дистанция → `SlotId`) и зону fallback — из первого кандидата (не по расстоянию endpoint к другому укрытию).
+- **Призрак (`UnitCoverGhostVisual`):** для `SideLeft/SideRight` после позы Animator — наклон корпуса (`Spine_01` 40% / `Spine_02` 60%, 22° вокруг forward, как в `UnitSpineLean`), направление `PeekState` уже довёрнуто на 25° (для углов — на угол сектора).
 
 ## Результат после пересборки арены
 
 - **Bake:** 399 зон: `Wall 310` (h=0.75: 38, h=1.35: 16, h=1.75: 34, h=2.5: 218, h=3: 4), `Opening 13` (точно 11×1.6 + 2×2.4, координаты по эталону), `Window 8`, `Corner 54`, `Obstacle 14` (7 низких ящиков + 7 высоких), `Edge 0`. Ложные проёмы, подоконники-Obstacle, кабины/колёса машин удалены.
-- **Слоты арены:** **470**: `CrouchOver 101` (было 24; теперь низкие заборы/ящики/Partial/подоконники?), `OverTop 136`, `SideLeft 87`, `SideRight 125`, `Window 8`, `DirectStanding 13`.
-- **Замер hover** (`CoverDemoPlayModeTests`, `20261225-024338`, mouse уведён от укрытия): N=1 — 6.91 мс / +155 648 Б (1 новый визуал); N=10 — 86.89 мс / +1 335 296 Б (9 новых); N=24 — 111.05 мс / +1 351 680 Б (9 новых; hasSlot 20, fallback 16, activeGhosts 20); повтор из кэша — 0 Б; idle — 0 Б. По-прежнему ~6–9 мс/~150 КБ на новую сигнатуру (`D-19`).
+- **Слоты арены:** **470**: `CrouchOver 101` (38 стен h=0.75 ×2 слота = 76 + 7 низких ящиков ×4 = 28 → 104 сырых, 101 после валидатора), `OverTop 136`, `SideLeft 87`, `SideRight 125`, `Window 8`, `DirectStanding 13`.
+- **Замер hover** (`CoverDemoPlayModeTests`, `20261225-110349`, mouse уведён от укрытия): N=1 — 6.08 мс / +155 648 Б (1 новый визуал); N=10 — 48.55 мс / +1 433 600 Б (8 новых); N=24 — 53.92 мс / +1 273 856 Б (8 новых; hasSlot 20, fallback 16, activeGhosts 20); повтор из кэша — 0 Б; idle — 0 Б. По-прежнему ~6–9 мс/~150 КБ на новую сигнатуру (`D-19`).
 - **`Crouch_Hide`** не менялся: ствол 0.204 / прицел 0.523 / верх 0.926 м (`D-18` открыт; низкие слоты показываются с текущим клипом).
+
+## Пост-ревью исправления (2026-12-25)
+
+По ревью `_Docs/reviews/CoverSlots-Calibration-review.md` (`NEEDS_WORK`, 2 major + 5 minor):
+
+- **Major №1 (primary-приоритет не доходил до назначения):** `CoverAssignmentService.BuildPreview` теперь выбирает **первый свободный кандидат в порядке списка** (`FindFirstFreeCandidate`) и зону local fallback — по первому кандидату (`FindFirstCandidateIndex`), а не по минимальной дистанции до endpoint; порядок задаёт `CoverSlotService` (primary-зона `best+0.9` → дистанция → `SlotId`). Добавлены EditMode-тесты: порядок кандидатов важнее близости, fallback первичной зоны, primary-сортировка `QuerySlotsNear`, цепочный дедуп.
+- **Major №2 (tall-Obstacle):** `ResolveTallObstacleFace` применяет общее правило 0.9–2.0/≥2.0/<0.9: колонна/ящик 1.0×2.5 м — 1 центр-слот на грань (4 вместо 8); тест `TallObstacle_OneMeterColumn_GivesFourCenteredSidePeekSlots`.
+- **Minor №3 (профиль проёмов):** `CreateMarkerZone` сэмплит `Protection` через `CoverClassifier.SampleProtection` (окклюзия, не жёсткие 1f); `NavMeshValid` — OR обеих сторон; тест сцены проверяет, что ни один Opening/Window не заявляет полную защиту.
+- **Minor №4 (`CalibrateArenaOpenings`):** фильтр по сцене `TacticalWorld` и `worldBounds`, пропуск маркеров с неизвестным родителем (warning), удаление только подоконника у окна (центр ≤0.15 м, высота ≤0.9 м, ширина ±0.3 м), идемпотентность; EditMode-тест `CoverCalibrationEditModeTests` (фильтры, сохранение соседнего ящика, ориентация, профиль, повторный вызов) + проверки сцены (399/310/13/11+2/8/54/14/0).
+- **Minor №5 (высота при наклоне/утоплении):** `PhysicsCoverGeometrySource` считает верх грани как AABB-проекцию (`worldOrigin.y + 0.5·(|tangentVec.y|+|upVec.y|)`), фильтрует по вертикальному выступу и верху ≥0.70, пишет в `Height` верх над землёй; `ProtectionZoneObstacle` считает мировой верх/низ бокса по сумме `|axisVec.y|`; тесты `PhysicsCoverGeometrySource_BoxFaces_UseVerticalFaceTopAboveGround`, `ProtectionZoneObstacle_TiltedAndSunkBoxes_UseWorldTopAndBottom`.
+- **Minor №6 (дедуп после замены):** `SortAndFilterCandidates` удаляет все конфликтующие kept-слоты при замене более приоритетным (цепочек <0.55 м не остаётся); тест `QuerySlotsNear_DeduplicatesChain_ByPriorityWithoutLeftoverDuplicate`.
+- **Minor №7 (доки):** `§9`/§9.1, план, контракт, этот отчёт и `PERF_LOG` приведены к фактическому контракту (без fallback-кэша в списке правок `167a78cd`, без вопроса в разбивке `CrouchOver`, исправлена опечатка `60%`, машины — по высоте верха).
+- **Тесты (после правок):** EditMode targeted `20261225-110319`: **55/55 passed** (resolver 18, registry/assignment 16, calibration 3, мир 4, hide 2, ArenaCoverSpec 11, сцена 1), 0 failed/skipped; PlayMode targeted `20261225-110349`: **19/19 passed** (16 cover Long + 3 RunSprint), 0 failed/skipped; сцена пересобрана: `baked zones=399 navMeshMs=23 zoneBakeMs=656`, слоты 470 без изменений.
 
 ## Проверки
 
-- EditMode targeted `Tools/gate.ps1 -Filter "CoverSlotResolverTests;CoverSlotRegistryAndAssignmentTests;TacticalWorldCoverSlotsTests;UnitAnimControllerCoverHideTests;ArenaCoverSpecTests;CoverTestArenaSceneTests" -EditModeOnly` → `TestResults/gate/20261225-024302`: **47/47 passed** (resolver 17, registry 12, world 4, hide 2, ArenaCoverSpec 11, CoverTestArenaScene 1), 0 failed/skipped.
-- PlayMode targeted `CoverPoseMeasurementPlayModeTests;CoverDemoPlayModeTests;CoverTestArenaPlayModeTests;RunSprintLayerProbePlayModeTests` → `TestResults/gate/20261225-024338`: **19/19 passed** (16 cover Long + 3 RunSprint), 0 failed/skipped.
-- Пересборка арены: `[CoverTestArena] baked zones=399 navMeshMs=24 zoneBakeMs=646 navReachable=True`.
-- `Tools/test-tiers.json`: full EditMode 957 / PlayMode 399, quick 957 / 223, long 0 / 176 (EditMode +3 теста резолвера).
-- `Tools/check-docs.ps1` и `Tools/perf-audit.ps1 -Check` — после правок доков.
+- EditMode targeted `Tools/gate.ps1 -Filter "CoverSlotResolverTests;CoverSlotRegistryAndAssignmentTests;CoverCalibrationEditModeTests;CoverTestArenaSceneTests;TacticalWorldCoverSlotsTests;UnitAnimControllerCoverHideTests;ArenaCoverSpecTests" -EditModeOnly` → `TestResults/gate/20261225-110319`: **55/55 passed**, 0 failed/skipped.
+- PlayMode targeted `CoverPoseMeasurementPlayModeTests;CoverDemoPlayModeTests;CoverTestArenaPlayModeTests;RunSprintLayerProbePlayModeTests` → `TestResults/gate/20261225-110349`: **19/19 passed** (16 cover Long + 3 RunSprint), 0 failed/skipped.
+- Пересборка арены: `[CoverTestArena] baked zones=399 navMeshMs=23 zoneBakeMs=656 navReachable=True`.
+- `Tools/test-tiers.json`: full EditMode 965 / PlayMode 399, quick 965 / 223, long 0 / 176 (EditMode +8 тестов после калибровки/ревью).
+- `Tools/check-docs.ps1` и `Tools/perf-audit.ps1 -Check` — после правок доков; повторное ревью субагентом — после коммита правок.
 
 ## Ограничения / не проверено
 
 - Ручная визуальная приёмка демо владельцем после калибровки — не выполнялась (нужно снова открыть `CoverTestArena`, посмотреть низкие заборы/ящики, машины, двери/окна, углы/колонны, наклон side-peek).
-- `D-18` (низкий `Crouch_Hide`) и `D-19` (холодные 20–24 призрака ~111 мс) остаются открытыми.
+- `D-18` (низкий `Crouch_Hide`) и `D-19` (холодные 20–24 призрака ~54 мс) остаются открытыми.
 - N=24 на одном низком укрытии: 20 из 24 получили слот/fallback в радиусе 10 м (4 — без локального места; при отсутствии локального места по контракту — обычная точка, в демо призрак не создаётся); увеличение локальной ёмкости/второй ряд fallback — этап 3/4.
 - Калибровка дверей/окон для арены опирается на эталонные `ArenaCoverPiece`; генератор проёмов для произвольных уровней (ложные Opening) не переписывался — этап 3.
 - Силуэты машин: теперь только hull-зоны (h=1.35) без cabin/колёс; полноценная модель машины-укрытия по `Q-03` (реальные `VehicleController`, переходы остановка/движение, `GeometryVersion`) — этап 3.

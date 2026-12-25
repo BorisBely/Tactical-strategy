@@ -3,6 +3,7 @@
     "rootNamespace": "",
     "references": [
         "_Scripts",
+        "_Scripts.Editor",
         "Unity.AI.Navigation"
     ],
     "includePlatforms": [

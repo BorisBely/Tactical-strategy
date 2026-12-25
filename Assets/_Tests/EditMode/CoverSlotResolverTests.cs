@@ -403,6 +403,39 @@ public sealed class CoverSlotResolverTests
 	}
 
 	[Test]
+	public void TallObstacle_OneMeterColumn_GivesFourCenteredSidePeekSlots()
+	{
+		var zone = new ProtectionZone
+		{
+			ZoneId = 62,
+			GeometryType = ProtectionZoneType.Obstacle,
+			Center = Vector3.zero,
+			Axis = Vector3.forward,
+			Width = 1.0f,
+			Depth = 0.65f,
+			ProtectionHeight = ArenaCoverSpec.TallWallHeight,
+			ObstacleExtents = new Vector3(1.0f, ArenaCoverSpec.TallWallHeight, 1.0f),
+			Capabilities = ProtectionCapabilities.CanPeek
+		};
+		var resolver = new CoverSlotResolver(NullCoverSlotValidator.Instance);
+		var slots = new List<CoverSlot>();
+		int added = resolver.ResolveZone(zone, slots);
+
+		Assert.That(added, Is.EqualTo(4), "1 m tall column gives one centered side-peek slot per face");
+		for (int i = 0; i < slots.Count; i++)
+		{
+			CoverSlot slot = slots[i];
+			Assert.That(slot.Peek.Kind == CoverPeekKind.SideLeft || slot.Peek.Kind == CoverPeekKind.SideRight, Is.True);
+			Assert.That(slot.Peek.Kind, Is.Not.EqualTo(CoverPeekKind.OverTop));
+			Assert.That(Mathf.Abs(slot.Anchor.x) + Mathf.Abs(slot.Anchor.z), Is.EqualTo(1.0f * 0.5f + CoverSlotSpec.Standoff).Within(0.001f));
+			Assert.That(Mathf.Min(Mathf.Abs(slot.Anchor.x), Mathf.Abs(slot.Anchor.z)), Is.EqualTo(0f).Within(0.001f),
+				"anchor must be centered on the face, not at its end");
+			Assert.That(PlanarDistance(slot.Peek.Position, slot.Anchor), Is.EqualTo(CoverSlotSpec.SidePeekOffset).Within(0.001f));
+			Assert.That(slot.Hide.Exposure, Is.EqualTo(CoverExposure.Hidden));
+		}
+	}
+
+	[Test]
 	public void Fallback_GeneratesLocalPositionsAlongWall_WithoutOverlappingSlots()
 	{
 		var zone = Wall(90, ArenaCoverSpec.LowFenceHeight, 3f);

@@ -348,9 +348,24 @@ public sealed class CoverSlotResolver
 		bool _useLowHide,
 		List<CoverSlot> _destination)
 	{
-		if (_halfLength < 0.45f)
+		float width = _halfLength * 2f;
+		if (width < CoverSlotSpec.TallWallSingleSlotMinWidth)
 			return;
 		Vector3 right = Vector3.Cross(Vector3.up, _facing);
+		if (width < CoverSlotSpec.TallWallEndMinWidth)
+		{
+			Vector3 centerLine = _faceCenter - _facing * _standoff;
+			centerLine.y = 0f;
+			if (m_Validator.TryValidate(centerLine, out Vector3 centerAnchor))
+			{
+				if (TryAddSidePeek(_zone, centerAnchor, _facing, right, 1f, _useLowHide, _destination))
+					return;
+				TryAddSidePeek(_zone, centerAnchor, _facing, right, -1f, _useLowHide, _destination);
+			}
+
+			return;
+		}
+
 		Vector3 lineOrigin = _faceCenter;
 		lineOrigin.y = 0f;
 		float anchorT = Mathf.Max(0f, _halfLength - CoverSlotSpec.TallWallEndInset);
