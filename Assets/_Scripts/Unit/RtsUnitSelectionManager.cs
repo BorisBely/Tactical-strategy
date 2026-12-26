@@ -5748,8 +5748,6 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			Collider collider = hit.collider;
 			if (collider == null || collider.isTrigger)
 				continue;
-			if (TacticalTransparency.IsMarked(collider))
-				continue;
 			if (PhysicsCoverGeometrySource.IsCharacterOrVehicle(collider))
 				continue;
 			if (hit.distance >= bestDistance)
@@ -6177,7 +6175,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			m_CoverDragAnchor = _centerPoint;
 			m_CoverFormationCenter = _centerPoint;
 			m_CoverDragCapable = true;
-			RefreshCoverPlan(validUnits, searchCenter, searchCenter, m_CoverClickRadius);
+			Vector3 groupApproach = ResolveGroupApproachPoint(validUnits, _centerPoint);
+			RefreshCoverPlan(validUnits, searchCenter, groupApproach, m_CoverClickRadius);
 			m_CoverGestureLocked = m_CoverGestureActive;
 			m_CoverDragLastCursorPoint = _centerPoint;
 		}
@@ -6532,6 +6531,29 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			return;
 		for (int i = 0; i < _units.Count; i++)
 			ReleaseCoverAssignmentForUnit(_units[i]);
+	}
+
+	private static Vector3 ResolveGroupApproachPoint(List<RtsUnitMember> _units, Vector3 _fallback)
+	{
+		if (_units == null || _units.Count == 0)
+			return _fallback;
+		Vector3 sum = Vector3.zero;
+		int count = 0;
+		for (int i = 0; i < _units.Count; i++)
+		{
+			if (_units[i] == null)
+				continue;
+			sum += _units[i].transform.position;
+			count++;
+		}
+		if (count == 0)
+			return _fallback;
+		Vector3 average = sum / count;
+		float dx = average.x - _fallback.x;
+		float dz = average.z - _fallback.z;
+		if (dx * dx + dz * dz < 0.04f)
+			return average;
+		return average;
 	}
 
 	private bool RefreshCoverPlan(

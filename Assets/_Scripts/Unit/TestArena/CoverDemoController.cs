@@ -23,6 +23,8 @@ public sealed class CoverDemoController : MonoBehaviour
 	private const float c_PanelHeight = 310f;
 	private const int c_CoverRayCapacity = 16;
 	private const int c_CoverRayMask = (1 << 0) | (1 << 9) | (1 << 11);
+	private const float c_FormationSpacing = 1.2f;
+	private const float c_HoverFootprintSnapRadius = 3f;
 	private static Rect s_PanelGuiRect;
 	private static bool s_PanelVisible;
 	#endregion
@@ -39,6 +41,9 @@ public sealed class CoverDemoController : MonoBehaviour
 	private readonly List<RtsUnitMember> m_SelectedScratch = new List<RtsUnitMember>(16);
 	private readonly List<RtsUnitMember> m_FrozenSelection = new List<RtsUnitMember>(16);
 	private readonly List<CoverAssignmentRequest> m_Requests = new List<CoverAssignmentRequest>(16);
+	private readonly List<Vector3> m_BaseDestinations = new List<Vector3>(16);
+	private readonly List<Vector3> m_BaseForwards = new List<Vector3>(16);
+	private readonly List<Vector3> m_BaseOffsets = new List<Vector3>(16);
 	private readonly List<CoverAssignmentResult> m_EmptyResults = new List<CoverAssignmentResult>(0);
 	private readonly List<CoverSlot> m_DebugSlots = new List<CoverSlot>(64);
 	private readonly RaycastHit[] m_CoverHits = new RaycastHit[c_CoverRayCapacity];
@@ -234,7 +239,32 @@ public sealed class CoverDemoController : MonoBehaviour
 
 		CollectSelection();
 		m_Requests.Clear();
+		m_BaseDestinations.Clear();
+		m_BaseForwards.Clear();
 		int selectionHash = 17;
+		int unitCount = 0;
+		for (int i = 0; i < m_SelectedScratch.Count; i++)
+		{
+			if (m_SelectedScratch[i] != null)
+				unitCount++;
+		}
+		m_BaseOffsets.Clear();
+		if (unitCount > 0)
+		{
+			GroupFormationLayout.BuildSlots(
+				unitCount,
+				GroupFormationLayout.ResolveCompactFrontage(unitCount),
+				c_FormationSpacing,
+				m_BaseOffsets);
+		}
+		Vector3 formationForward = FormationLayoutUtility.ResolveFormationForward(m_SelectedScratch, _worldPoint);
+		formationForward.y = 0f;
+		if (formationForward.sqrMagnitude < 0.0001f)
+			formationForward = Vector3.forward;
+		else
+			formationForward.Normalize();
+		Quaternion formationRotation = Quaternion.LookRotation(formationForward, Vector3.up);
+		int offsetIndex = 0;
 		for (int i = 0; i < m_SelectedScratch.Count; i++)
 		{
 			RtsUnitMember member = m_SelectedScratch[i];
@@ -242,20 +272,30 @@ public sealed class CoverDemoController : MonoBehaviour
 				continue;
 			CoverAppearanceSignature signature = CoverAppearanceSignature.Compute(member.gameObject);
 			int unitId = member.GetEntityId().GetHashCode();
+			Vector3 offset = offsetIndex < m_BaseOffsets.Count ? m_BaseOffsets[offsetIndex] : Vector3.zero;
+			Vector3 baseDestination = _worldPoint + formationRotation * offset;
+			baseDestination.y = 0f;
+			m_BaseDestinations.Add(baseDestination);
+			m_BaseForwards.Add(formationForward);
+			offsetIndex++;
 			m_Requests.Add(new CoverAssignmentRequest
 			{
 				UnitId = unitId,
 				ProfileSignature = signature.Hash,
 				StartPoint = member.transform.position,
-				EndPoint = _worldPoint
+				EndPoint = baseDestination
 			});
 			selectionHash = selectionHash * 31 + unitId;
 			selectionHash = selectionHash * 31 + signature.Hash;
 		}
 
+		Vector3 searchCenter = _worldPoint;
+		if (m_World.CoverSlots != null &&
+		    m_World.CoverSlots.TrySnapToCoverFootprint(_worldPoint, c_HoverFootprintSnapRadius, out Vector3 snappedPoint))
+			searchCenter = snappedPoint;
 		Camera cam = ResolveCamera();
 		Vector3 viewPoint = cam != null ? cam.transform.position : _worldPoint + Vector3.up * 10f;
-		bool hasSlots = m_Hover.Evaluate(_worldPoint, m_Requests, selectionHash, Time.time, out bool updated,
+		bool hasSlots = m_Hover.Evaluate(searchCenter, m_Requests, selectionHash, Time.time, out bool updated,
 			viewPoint, _hasHint, _hintPoint, _hintNormal);
 		if (updated || m_PoseDirty)
 		{
@@ -491,26 +531,75 @@ public sealed class CoverDemoController : MonoBehaviour
 		for (int i = 0; i < results.Count; i++)
 		{
 			CoverAssignmentResult result = results[i];
-			if (!result.HasSlot)
-				continue;
 			RtsUnitMember source = FindSelectedById(result.UnitId);
 			if (source == null)
 				continue;
 			UnitCoverGhostVisual ghost = m_Ghosts.Acquire(result.ProfileSignature, source.transform);
 			if (ghost == null)
 				continue;
-			CoverSlot slot = result.Slot;
-			if (m_HideLayer)
+			if (result.HasSlot)
 			{
-				Quaternion hideRotation = RotationFromDirection(slot.Hide.Direction);
-				ghost.Show(slot.Hide.Position, hideRotation, slot.Peek, slot.Hide, true);
+				CoverSlot slot = result.Slot;
+				if (m_HideLayer)
+				{
+					Quaternion hideRotation = RotationFromDirection(slot.Hide.Direction);
+					ghost.Show(slot.Hide.Position, hideRotation, slot.Peek, slot.Hide, true);
+				}
+				else
+				{
+					Quaternion peekRotation = RotationFromDirection(slot.Peek.Direction);
+					ghost.Show(slot.Peek.Position, peekRotation, slot.Peek, slot.Hide, false);
+				}
 			}
 			else
 			{
-				Quaternion peekRotation = RotationFromDirection(slot.Peek.Direction);
-				ghost.Show(slot.Peek.Position, peekRotation, slot.Peek, slot.Hide, false);
+				if (i >= m_BaseDestinations.Count)
+					continue;
+				Vector3 position = m_BaseDestinations[i];
+				Vector3 direction = i < m_BaseForwards.Count ? m_BaseForwards[i] : Vector3.forward;
+				Quaternion rotation = RotationFromDirection(direction);
+				ghost.Show(
+					position,
+					rotation,
+					BuildFlatPeekState(position, rotation * Vector3.forward),
+					BuildFlatHideState(position, rotation * Vector3.forward),
+					false);
 			}
 		}
+	}
+
+	private static CoverPeekState BuildFlatPeekState(Vector3 _position, Vector3 _direction)
+	{
+		Vector3 direction = _direction;
+		direction.y = 0f;
+		if (direction.sqrMagnitude < 0.0001f)
+			direction = Vector3.forward;
+		else
+			direction.Normalize();
+		return new CoverPeekState
+		{
+			Position = _position,
+			Stance = CoverStance.Standing,
+			PoseId = CoverPoseIds.DirectStanding,
+			Kind = CoverPeekKind.None,
+			Direction = direction,
+			ObservationPoint = _position + Vector3.up * CoverSlotSpec.StandingEyeHeight,
+			MuzzlePoint = _position + direction * CoverSlotSpec.MuzzleForwardOffset +
+			               Vector3.up * ArenaCoverSpec.StandAimingMuzzleHeight
+		};
+	}
+
+	private static CoverHideState BuildFlatHideState(Vector3 _position, Vector3 _direction)
+	{
+		return new CoverHideState
+		{
+			Position = _position,
+			Stance = CoverStance.Crouch,
+			PoseId = CoverPoseIds.HideCrouch,
+			HidePoseId = CoverPoseIds.HideCrouch,
+			Direction = _direction,
+			Exposure = CoverExposure.Exposed
+		};
 	}
 
 	private void RefreshGhostsIfReady()
@@ -542,6 +631,8 @@ public sealed class CoverDemoController : MonoBehaviour
 		m_HasShownContent = false;
 		m_SelectionDirty = false;
 		m_PoseDirty = false;
+		m_BaseDestinations.Clear();
+		m_BaseForwards.Clear();
 		if (_forceNextEvaluate)
 			m_LastMouse = new Vector2(float.NaN, float.NaN);
 	}
@@ -574,8 +665,6 @@ public sealed class CoverDemoController : MonoBehaviour
 			RaycastHit hit = m_CoverHits[i];
 			Collider collider = hit.collider;
 			if (collider == null || collider.isTrigger)
-				continue;
-			if (TacticalTransparency.IsMarked(collider))
 				continue;
 			if (PhysicsCoverGeometrySource.IsCharacterOrVehicle(collider))
 				continue;

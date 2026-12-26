@@ -26,7 +26,10 @@ public sealed class CoverSlotService
 	private readonly List<int> m_GridZoneIndices = new List<int>(32);
 	private readonly HashSet<int> m_GridSeen = new HashSet<int>();
 	private readonly List<ProtectionZone> m_CandidateZones = new List<ProtectionZone>(32);
+	private readonly List<ProtectionZone> m_SeedZones = new List<ProtectionZone>(16);
 	private readonly List<CoverSlot> m_ApproachSlotsScratch = new List<CoverSlot>(4);
+	private readonly HashSet<int> m_CandidateZoneIds = new HashSet<int>();
+	private readonly Dictionary<int, List<int>> m_ZoneClusterMembers = new Dictionary<int, List<int>>(64);
 	private readonly List<int> m_ClusterKeys = new List<int>(16);
 	private readonly List<Vector3> m_ClusterCenters = new List<Vector3>(16);
 	private readonly List<int> m_ClusterCounts = new List<int>(16);
@@ -98,6 +101,22 @@ public sealed class CoverSlotService
 		}
 
 		AssignRuntimeClusterIds();
+		BuildClusterMembers();
+	}
+
+	private void BuildClusterMembers()
+	{
+		m_ZoneClusterMembers.Clear();
+		for (int i = 0; i < m_ZoneList.Count; i++)
+		{
+			int key = CoverClusterKey(m_ZoneList[i]);
+			if (!m_ZoneClusterMembers.TryGetValue(key, out List<int> members))
+			{
+				members = new List<int>(4);
+				m_ZoneClusterMembers[key] = members;
+			}
+			members.Add(i);
+		}
 	}
 
 	private void AssignRuntimeClusterIds()
@@ -154,28 +173,67 @@ public sealed class CoverSlotService
 			ProtectionZone zone = m_ZoneList[z];
 			if (zone.ClusterId != 0)
 				continue;
-			Vector3 sample = zone.GeometryType == ProtectionZoneType.Corner && zone.CornerVertex.sqrMagnitude > 0.0001f
-				? zone.CornerVertex
-				: zone.Center;
-			int best = -1;
-			float bestDistanceSqr = float.MaxValue;
-			for (int p = 0; p < pieces.Length; p++)
+			int matched = -1;
+			bool ambiguous = false;
+			int sampleCount = 0;
+			AccumulateZonePieceMatch(zone.Center, bounds, valid, ref matched, ref ambiguous, ref sampleCount);
+			if (zone.GeometryType == ProtectionZoneType.Corner && zone.CornerVertex.sqrMagnitude > 0.0001f)
+				AccumulateZonePieceMatch(zone.CornerVertex, bounds, valid, ref matched, ref ambiguous, ref sampleCount);
+			if (zone.GeometryType == ProtectionZoneType.Wall || zone.GeometryType == ProtectionZoneType.Edge ||
+			    zone.GeometryType == ProtectionZoneType.Opening || zone.GeometryType == ProtectionZoneType.Window)
 			{
-				if (!valid[p])
-					continue;
-				Bounds b = bounds[p];
-				float dx = sample.x < b.min.x ? b.min.x - sample.x : sample.x > b.max.x ? sample.x - b.max.x : 0f;
-				float dz = sample.z < b.min.z ? b.min.z - sample.z : sample.z > b.max.z ? sample.z - b.max.z : 0f;
-				float distanceSqr = dx * dx + dz * dz;
-				if (distanceSqr >= bestDistanceSqr - 0.0001f)
-					continue;
-				bestDistanceSqr = distanceSqr;
-				best = p;
+				Vector3 axis = TryPlanar(zone.Axis, out Vector3 planarAxis) ? planarAxis : Vector3.right;
+				float half = Mathf.Max(0f, Mathf.Max(zone.Width, zone.OpeningWidth)) * 0.45f;
+				AccumulateZonePieceMatch(zone.Center + axis * half, bounds, valid, ref matched, ref ambiguous, ref sampleCount);
+				AccumulateZonePieceMatch(zone.Center - axis * half, bounds, valid, ref matched, ref ambiguous, ref sampleCount);
 			}
 
-			if (best >= 0 && bestDistanceSqr <= 4f)
-				zone.ClusterId = best + 1;
+			if (!ambiguous && matched >= 0 && sampleCount > 0)
+				zone.ClusterId = matched + 1;
 		}
+	}
+
+	private static void AccumulateZonePieceMatch(
+		Vector3 _sample,
+		Bounds[] _bounds,
+		bool[] _valid,
+		ref int _matched,
+		ref bool _ambiguous,
+		ref int _sampleCount)
+	{
+		_sampleCount++;
+		if (_ambiguous)
+			return;
+		const float tolerance = 0.06f;
+		int found = -1;
+		for (int p = 0; p < _bounds.Length; p++)
+		{
+			if (!_valid[p])
+				continue;
+			Bounds b = _bounds[p];
+			if (_sample.x < b.min.x - tolerance || _sample.x > b.max.x + tolerance ||
+			    _sample.z < b.min.z - tolerance || _sample.z > b.max.z + tolerance)
+				continue;
+			if (found >= 0 && found != p)
+			{
+				_ambiguous = true;
+				return;
+			}
+			found = p;
+		}
+
+		if (found < 0)
+		{
+			_ambiguous = true;
+			return;
+		}
+
+		if (_matched >= 0 && _matched != found)
+		{
+			_ambiguous = true;
+			return;
+		}
+		_matched = found;
 	}
 
 	private void RegisterZoneInGrid(int _index, ProtectionZone _zone)
@@ -293,6 +351,8 @@ public sealed class CoverSlotService
 			return 0;
 
 		m_CandidateZones.Clear();
+		m_SeedZones.Clear();
+		m_CandidateZoneIds.Clear();
 		CollectZonesInGrid(_clickPoint, _radius);
 		for (int i = 0; i < m_GridZoneIndices.Count; i++)
 		{
@@ -301,7 +361,38 @@ public sealed class CoverSlotService
 				continue;
 			if (PlanarDistanceToZoneFootprint(zone, _clickPoint) > _radius + 0.001f)
 				continue;
-			InsertCandidateZoneByZoneId(zone);
+			if (m_CandidateZoneIds.Add(zone.ZoneId))
+				m_SeedZones.Add(zone);
+		}
+
+		m_CandidateZoneIds.Clear();
+		for (int i = 0; i < m_SeedZones.Count; i++)
+		{
+			ProtectionZone seed = m_SeedZones[i];
+			if (m_CandidateZoneIds.Add(seed.ZoneId))
+				m_CandidateZones.Add(seed);
+			int key = CoverClusterKey(seed);
+			if (m_ZoneClusterMembers.TryGetValue(key, out List<int> members))
+			{
+				for (int m = 0; m < members.Count; m++)
+				{
+					ProtectionZone member = m_ZoneList[members[m]];
+					if (member != null && m_CandidateZoneIds.Add(member.ZoneId))
+						m_CandidateZones.Add(member);
+				}
+			}
+		}
+
+		for (int i = 1; i < m_CandidateZones.Count; i++)
+		{
+			ProtectionZone current = m_CandidateZones[i];
+			int j = i - 1;
+			while (j >= 0 && m_CandidateZones[j].ZoneId > current.ZoneId)
+			{
+				m_CandidateZones[j + 1] = m_CandidateZones[j];
+				j--;
+			}
+			m_CandidateZones[j + 1] = current;
 		}
 
 		m_ClusterKeys.Clear();
@@ -461,6 +552,37 @@ public sealed class CoverSlotService
 			return Vector3.zero;
 		normal.Normalize();
 		return normal;
+	}
+
+	public bool TrySnapToCoverFootprint(Vector3 _point, float _maxDistance, out Vector3 _footprintPoint)
+	{
+		_footprintPoint = _point;
+		if (_maxDistance <= 0f)
+			return false;
+		EnsureIndex();
+		if (m_ZoneList.Count == 0)
+			return false;
+		float bestScore = float.MaxValue;
+		bool found = false;
+		Vector3 bestPoint = _point;
+		CollectZonesInGrid(_point, _maxDistance);
+		for (int i = 0; i < m_GridZoneIndices.Count; i++)
+		{
+			ProtectionZone zone = m_ZoneList[m_GridZoneIndices[i]];
+			if (zone == null)
+				continue;
+			float distance = PlanarDistanceToZoneFootprint(zone, _point);
+			if (distance > _maxDistance + 0.001f || distance >= bestScore - 0.0001f)
+				continue;
+			bestScore = distance;
+			bestPoint = ClosestPointOnZoneFootprint(zone, _point);
+			found = true;
+		}
+
+		if (!found)
+			return false;
+		_footprintPoint = bestPoint;
+		return true;
 	}
 
 	public bool TrySelectTargetZone(Vector3 _point, float _radius, out CoverSlotTarget _target)
@@ -790,6 +912,12 @@ public sealed class CoverSlotService
 
 	private static float PlanarDistanceToZoneFootprint(ProtectionZone _zone, Vector3 _point)
 	{
+		Vector3 closest = ClosestPointOnZoneFootprint(_zone, _point);
+		return PlanarDistance(Flatten(_point), closest);
+	}
+
+	private static Vector3 ClosestPointOnZoneFootprint(ProtectionZone _zone, Vector3 _point)
+	{
 		Vector3 p = Flatten(_point);
 		Vector3 center = Flatten(_zone.Center);
 		switch (_zone.GeometryType)
@@ -804,8 +932,7 @@ public sealed class CoverSlotService
 					axis = Vector3.right;
 				float half = Mathf.Max(0f, _zone.Width) * 0.5f;
 				float along = Mathf.Clamp(Vector3.Dot(p - center, axis), -half, half);
-				Vector3 closest = center + axis * along;
-				return PlanarDistance(p, closest);
+				return center + axis * along;
 			}
 			case ProtectionZoneType.Obstacle:
 			{
@@ -823,16 +950,15 @@ public sealed class CoverSlotService
 				float halfAcross = Mathf.Max(0f, _zone.ObstacleExtents.x) * 0.5f;
 				float along = Mathf.Clamp(Vector3.Dot(rel, axis), -halfAlong, halfAlong);
 				float across = Mathf.Clamp(Vector3.Dot(rel, side), -halfAcross, halfAcross);
-				Vector3 closest = center + axis * along + side * across;
-				return PlanarDistance(p, closest);
+				return center + axis * along + side * across;
 			}
 			case ProtectionZoneType.Corner:
 			{
 				Vector3 vertex = _zone.CornerVertex.sqrMagnitude > 0.0001f ? _zone.CornerVertex : _zone.Center;
-				return PlanarDistance(p, Flatten(vertex));
+				return Flatten(vertex);
 			}
 			default:
-				return PlanarDistance(p, center);
+				return center;
 		}
 	}
 

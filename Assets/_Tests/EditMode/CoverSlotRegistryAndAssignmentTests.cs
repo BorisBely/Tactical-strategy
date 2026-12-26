@@ -464,6 +464,63 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	}
 
 	[Test]
+	public void RuntimeClusterAssignment_DoesNotMergeNeighbouringPieces()
+	{
+		GameObject rootA = new GameObject("NeighbourPieceA");
+		GameObject rootB = new GameObject("NeighbourPieceB");
+		try
+		{
+			ArenaCoverPiece pieceA = rootA.AddComponent<ArenaCoverPiece>();
+			pieceA.Configure(ArenaCoverPiece.Kind.LowFence, ArenaCoverSpec.LowFenceHeight, 1f, ArenaCoverSpec.WallThickness);
+			BoxCollider boxA = rootA.AddComponent<BoxCollider>();
+			boxA.size = new Vector3(1f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.WallThickness);
+			rootA.transform.position = new Vector3(0f, ArenaCoverSpec.LowFenceHeight * 0.5f, 0f);
+
+			ArenaCoverPiece pieceB = rootB.AddComponent<ArenaCoverPiece>();
+			pieceB.Configure(ArenaCoverPiece.Kind.LowFence, ArenaCoverSpec.LowFenceHeight, 1f, ArenaCoverSpec.WallThickness);
+			BoxCollider boxB = rootB.AddComponent<BoxCollider>();
+			boxB.size = new Vector3(1f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.WallThickness);
+			rootB.transform.position = new Vector3(1.2f, ArenaCoverSpec.LowFenceHeight * 0.5f, 0f);
+			Physics.SyncTransforms();
+
+			var service = BuildService(
+				WallWithNormal(40, new Vector3(0f, 0f, 0f), Vector3.right, Vector3.forward, 1f, 0),
+				WallWithNormal(41, new Vector3(1.2f, 0f, 0f), Vector3.right, Vector3.forward, 1f, 0));
+			service.EnsureIndex();
+			Assert.That(service.GetZone(40).ClusterId, Is.GreaterThan(0));
+			Assert.That(service.GetZone(41).ClusterId, Is.GreaterThan(0));
+			Assert.That(service.GetZone(40).ClusterId, Is.Not.EqualTo(service.GetZone(41).ClusterId),
+				"each piece keeps its own cluster; nearby pieces must not merge by distance");
+		}
+		finally
+		{
+			Object.DestroyImmediate(rootA);
+			Object.DestroyImmediate(rootB);
+		}
+	}
+
+	[Test]
+	public void CollectCoverSideSlots_IncludesCornerZoneOutsideRadius_AndFacesOutward()
+	{
+		Vector3 diag = new Vector3(0.70710678f, 0f, 0.70710678f);
+		ProtectionZone armX = WallWithNormal(20, new Vector3(0f, 0f, 1.5f), Vector3.forward, Vector3.right, 3f, 7);
+		ProtectionZone armZ = WallWithNormal(21, new Vector3(1.5f, 0f, 0f), Vector3.right, Vector3.forward, 3f, 7);
+		ProtectionZone corner = CornerZoneAt(30, Vector3.zero, diag, 7);
+		var service = BuildService(armX, armZ, corner);
+		var candidates = new List<CoverSlot>(16);
+
+		int count = service.CollectCoverSideSlots(new Vector3(0f, 0f, 1.5f), 0.2f, new Vector3(5f, 0f, 5f), candidates);
+
+		Assert.That(count, Is.GreaterThan(0), "whole cluster must be included when only one arm lies inside radius");
+		Assert.That(candidates[0].ZoneId, Is.EqualTo(30), "approach from the open diagonal selects the corner zone");
+		Assert.That(candidates[0].ZoneType, Is.EqualTo(ProtectionZoneType.Corner));
+		Vector3 outwardFromVertex = Flatten(candidates[0].Peek.Position - corner.CornerVertex).normalized;
+		Assert.That(Vector3.Dot(candidates[0].Peek.Direction, outwardFromVertex), Is.GreaterThan(0.7f),
+			"corner peek must look outward from the corner, not into the vertex");
+		Assert.That(Vector3.Dot(candidates[0].Peek.Direction, diag), Is.GreaterThan(0.7f));
+	}
+
+	[Test]
 	public void BuildOrderPlan_ClusterCorner_ChoosesOneApproachSide()
 	{
 		ProtectionZone zPlusX = WallWithNormal(20, new Vector3(0f, 0f, 1.5f), Vector3.forward, Vector3.right, 3f, 7);
@@ -662,6 +719,42 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		}
 
 		return requests;
+	}
+
+	private static ProtectionZone CornerZoneAt(int _zoneId, Vector3 _vertex, Vector3 _facing, int _clusterId)
+	{
+		Vector3 forward = new Vector3(_facing.x, 0f, _facing.z).normalized;
+		Vector3 shoulderA = Quaternion.Euler(0f, -45f, 0f) * forward;
+		Vector3 shoulderB = Quaternion.Euler(0f, 45f, 0f) * forward;
+		return new ProtectionZone
+		{
+			ZoneId = _zoneId,
+			ClusterId = _clusterId,
+			GeometryType = ProtectionZoneType.Corner,
+			Center = _vertex + forward * 0.35f,
+			Axis = forward,
+			Width = 1.8f,
+			Depth = 0.6f,
+			ProtectionHeight = ArenaCoverSpec.TallWallHeight,
+			SurfaceNormal = forward,
+			Capabilities = ProtectionCapabilities.CanPeek,
+			CornerFacing = forward,
+			CornerNormalA = shoulderA,
+			CornerNormalB = shoulderB,
+			CornerDirectionA = shoulderA,
+			CornerDirectionB = shoulderB,
+			CornerVertex = _vertex,
+			CornerMinRadius = 0.3f,
+			CornerMaxRadius = 0.9f,
+			CornerHalfAngleDegrees = 45f,
+			CornerOrientation = CoverCornerOrientation.Inner
+		};
+	}
+
+	private static Vector3 Flatten(Vector3 _value)
+	{
+		_value.y = 0f;
+		return _value;
 	}
 
 	private static ProtectionZone LowWall(int _zoneId, Vector3 _center, float _width)

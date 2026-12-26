@@ -390,7 +390,117 @@ public sealed class CoverDemoPlayModeTests
 		}
 
 		Assert.That(assigned, Is.GreaterThanOrEqualTo(3), "at least the target cover slots are filled");
-		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(assigned), "ghosts only for units assigned a real slot");
+		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(m_Demo.LastResultCount),
+			"every selected unit keeps a ghost: assigned on a real slot, unassigned on the old formation point");
+		yield return null;
+	}
+
+	[UnityTest]
+	public IEnumerator Hover_MixedPlan_ShowsGhostForUnassignedUnitToo()
+	{
+		m_Controller.SpawnPlayers10();
+		yield return null;
+		yield return null;
+		List<RtsUnitMember> players = GetArenaPlayers();
+		Assert.That(players.Count, Is.GreaterThanOrEqualTo(2));
+		List<CoverSlot> slots = LoadSlots();
+		var probe = new List<CoverSlot>(8);
+		CoverSlot target = default;
+		bool found = false;
+		for (int i = 0; i < slots.Count; i++)
+		{
+			CoverSlot slot = slots[i];
+			if (slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity != 1)
+				continue;
+			Vector3 outward = -slot.Facing;
+			outward.y = 0f;
+			if (outward.sqrMagnitude < 0.0001f)
+				continue;
+			outward.Normalize();
+			int count = m_World.CoverSlots.CollectCoverSideSlots(
+				slot.Peek.Position,
+				CoverSystemSettings.ClickSearchRadius(2),
+				slot.Peek.Position + outward * 1.2f,
+				probe);
+			if (count == 1 && probe[0].SlotId == slot.SlotId)
+			{
+				target = slot;
+				found = true;
+				break;
+			}
+		}
+
+		Assert.That(found, Is.True, "isolated one-slot cover expected for mixed plan test");
+		var selection = new List<RtsUnitMember>(2) { players[0], players[1] };
+		m_Selection.SetSelection(selection);
+		yield return null;
+		yield return null;
+		Vector3 outwardFinal = -target.Facing;
+		outwardFinal.y = 0f;
+		outwardFinal.Normalize();
+		Vector3 lateral = Vector3.Cross(Vector3.up, outwardFinal);
+		PlaceUnitNear(players[0], target.Peek.Position + outwardFinal * 1.0f);
+		PlaceUnitNear(players[1], target.Peek.Position + outwardFinal * 1.3f + lateral * 0.2f);
+		Assert.That(m_Demo.EvaluateHover(target.Peek.Position), Is.True);
+		Assert.That(m_Demo.LastResultCount, Is.EqualTo(2));
+		int assigned = 0;
+		int flatGhosts = 0;
+		for (int i = 0; i < m_Demo.Results.Count; i++)
+		{
+			if (m_Demo.Results[i].HasSlot)
+				assigned++;
+		}
+
+		Assert.That(assigned, Is.EqualTo(1), "one-slot cover fits exactly one unit");
+		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(2),
+			"unassigned unit still shows its ghost on the old formation point");
+		IReadOnlyList<UnitCoverGhostVisual> active = m_Demo.Ghosts.ActiveVisuals;
+		for (int i = 0; i < active.Count; i++)
+		{
+			if (active[i].LastPeekKind == CoverPeekKind.None)
+				flatGhosts++;
+			AssertNoGameplayComponents(active[i].Root);
+		}
+
+		Assert.That(flatGhosts, Is.EqualTo(1), "exactly one ghost is the flat unassigned formation ghost");
+		yield return null;
+	}
+
+	[UnityTest]
+	public IEnumerator Hover_SimpleClick_SelectsSideByUnitApproach_NotCursorSide()
+	{
+		m_Controller.SpawnPlayers10();
+		yield return null;
+		yield return null;
+		List<CoverSlot> slots = LoadSlots();
+		CoverSlot target = default;
+		bool found = false;
+		for (int i = 0; i < slots.Count; i++)
+		{
+			CoverSlot slot = slots[i];
+			if (slot.Peek.Kind != CoverPeekKind.CrouchOver || slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity < 2)
+				continue;
+			if (slot.ClusterId <= 0)
+				continue;
+			target = slot;
+			found = true;
+			break;
+		}
+
+		Assert.That(found, Is.True, "clustered low wall with crouch cover expected");
+		RtsUnitMember selected = GetSingleSelectedMember();
+		Assert.That(selected, Is.Not.Null);
+		Vector3 outward = -target.Facing;
+		outward.y = 0f;
+		outward.Normalize();
+		PlaceUnitNear(selected, target.Peek.Position + outward * 1.0f);
+		Vector3 oppositeCursor = target.Peek.Position + target.Facing * 2.0f;
+		Assert.That(m_Demo.EvaluateHover(oppositeCursor), Is.True,
+			"cover in radius must be found even when cursor is on the opposite side");
+		CoverAssignmentResult result = m_Demo.Results[0];
+		Assert.That(result.HasSlot, Is.True);
+		Assert.That(Vector3.Dot(result.Slot.Peek.Direction, target.Peek.Direction), Is.GreaterThan(0.5f),
+			"simple click/hover uses the units' approach side, not the cursor side");
 		yield return null;
 	}
 
@@ -591,7 +701,7 @@ public sealed class CoverDemoPlayModeTests
 				" createdDuring=" + createdDuring + " createdTotal=" + m_Demo.GhostCreatedCount +
 				" cacheRepeatHeapDelta=" + cacheHeapDelta);
 			Assert.That(results, Is.EqualTo(n), "every selected unit gets a result");
-			Assert.That(activeGhosts, Is.EqualTo(hasSlot), "one active ghost per unit assigned a real slot");
+			Assert.That(activeGhosts, Is.EqualTo(results), "every selected unit gets a ghost (slot or old formation point)");
 			Assert.That(hasSlot, Is.GreaterThan(0));
 			var usedSlots = new HashSet<int>();
 			for (int gi = 0; gi < m_Demo.Results.Count; gi++)

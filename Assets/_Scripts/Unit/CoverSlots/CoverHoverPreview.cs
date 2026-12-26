@@ -12,6 +12,7 @@ public sealed class CoverHoverPreview
 	private readonly CoverAssignmentService m_Assignments;
 	private readonly List<CoverAssignmentResult> m_Results = new List<CoverAssignmentResult>(16);
 	private Vector3 m_LastPoint;
+	private Vector3 m_LastApproach;
 	private int m_LastSelectionHash;
 	private int m_LastGeometryVersion;
 	private float m_LastRadius;
@@ -68,12 +69,14 @@ public sealed class CoverHoverPreview
 		int geometryVersion = m_Slots.GeometryVersion;
 		int unitCount = _requests != null ? _requests.Count : 0;
 		float radius = CoverSystemSettings.ClickSearchRadius(unitCount);
+		Vector3 approach = AverageStartPoint(_requests, _cursorPoint);
 		if (m_HasCache &&
 		    m_LastSelectionHash == _selectionHash &&
 		    m_LastGeometryVersion == geometryVersion &&
 		    m_LastRadius == radius &&
 		    m_PreviewSessionToken == m_Assignments.PreviewSessionToken &&
-		    PlanarSqr(_cursorPoint, m_LastPoint) <= 0.0001f)
+		    PlanarSqr(_cursorPoint, m_LastPoint) <= 0.0001f &&
+		    PlanarSqr(approach, m_LastApproach) <= 0.01f)
 		{
 			m_CacheHitCount++;
 			if (m_Assignments.PreviewCount > 0)
@@ -88,6 +91,7 @@ public sealed class CoverHoverPreview
 		m_LastGeometryVersion = geometryVersion;
 		m_LastRadius = radius;
 		m_LastPoint = _cursorPoint;
+		m_LastApproach = approach;
 		if (_requests == null || _requests.Count == 0)
 		{
 			m_Assignments.ReleasePreview(m_PreviewSessionToken);
@@ -101,7 +105,7 @@ public sealed class CoverHoverPreview
 			_requests,
 			_cursorPoint,
 			radius,
-			_cursorPoint,
+			approach,
 			geometryVersion,
 			_now,
 			CoverSlotSpec.PreviewTtlSeconds,
@@ -126,6 +130,21 @@ public sealed class CoverHoverPreview
 	#endregion
 
 	#region Private Methods
+	private static Vector3 AverageStartPoint(IReadOnlyList<CoverAssignmentRequest> _requests, Vector3 _fallback)
+	{
+		if (_requests == null || _requests.Count == 0)
+			return _fallback;
+		Vector3 sum = Vector3.zero;
+		int count = 0;
+		for (int i = 0; i < _requests.Count; i++)
+		{
+			sum += _requests[i].StartPoint;
+			count++;
+		}
+
+		return count > 0 ? sum / count : _fallback;
+	}
+
 	private static float PlanarSqr(Vector3 _a, Vector3 _b)
 	{
 		float dx = _a.x - _b.x;
