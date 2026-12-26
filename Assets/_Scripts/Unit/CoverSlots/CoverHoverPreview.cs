@@ -65,7 +65,8 @@ public sealed class CoverHoverPreview
 		Vector3 _viewPoint = default,
 		bool _hasHint = false,
 		Vector3 _hintPoint = default,
-		Vector3 _hintNormal = default)
+		Vector3 _hintNormal = default,
+		Component _hitSource = null)
 	{
 		_updated = false;
 		if (m_Slots == null || m_Assignments == null)
@@ -74,9 +75,10 @@ public sealed class CoverHoverPreview
 		int unitCount = _requests != null ? _requests.Count : 0;
 		float radius = CoverSystemSettings.ClickSearchRadius(unitCount);
 		Vector3 approach = AverageStartPoint(_requests, _cursorPoint);
+		Vector3 fallbackApproach = NearestStartPoint(_requests, _cursorPoint);
 		CoverPlanIntent intent = default;
 		if (_hasHint)
-			m_Slots.TryResolveOpeningIntent(_hintPoint, _hintNormal, out intent);
+			m_Slots.TryResolveOpeningIntent(_hintPoint, _hintNormal, _hitSource, out intent);
 		if (m_HasCache &&
 		    m_LastSelectionHash == _selectionHash &&
 		    m_LastGeometryVersion == geometryVersion &&
@@ -121,7 +123,8 @@ public sealed class CoverHoverPreview
 			_now,
 			CoverSlotSpec.PreviewTtlSeconds,
 			m_Results,
-			intent);
+			intent,
+			fallbackApproach);
 		m_PreviewSessionToken = m_Assignments.PreviewSessionToken;
 		if (!HasAnySlot())
 			m_Results.Clear();
@@ -142,6 +145,25 @@ public sealed class CoverHoverPreview
 	#endregion
 
 	#region Private Methods
+	private static Vector3 NearestStartPoint(IReadOnlyList<CoverAssignmentRequest> _requests, Vector3 _fallback)
+	{
+		if (_requests == null || _requests.Count == 0)
+			return _fallback;
+		Vector3 best = _requests[0].StartPoint;
+		float bestSqr = PlanarSqr(best, _fallback);
+		for (int i = 1; i < _requests.Count; i++)
+		{
+			float sqr = PlanarSqr(_requests[i].StartPoint, _fallback);
+			if (sqr < bestSqr)
+			{
+				bestSqr = sqr;
+				best = _requests[i].StartPoint;
+			}
+		}
+
+		return best;
+	}
+
 	private static Vector3 AverageStartPoint(IReadOnlyList<CoverAssignmentRequest> _requests, Vector3 _fallback)
 	{
 		if (_requests == null || _requests.Count == 0)

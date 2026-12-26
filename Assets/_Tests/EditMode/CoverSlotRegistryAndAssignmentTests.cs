@@ -197,6 +197,46 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	}
 
 	[Test]
+	public void BuildOrderPlan_ExplicitOpeningIntent_PathRejectionDoesNotFlipToOppositeSide()
+	{
+		var service = BuildService(Opening(41));
+		var registry = new CoverSlotRegistry();
+		var probe = new SideRejectingPathProbe { BlockedMaxZ = 0f };
+		var assignments = new CoverAssignmentService(registry, service, probe);
+		var requests = BuildRequests(1, new Vector3(0f, 0f, 1f));
+		var results = new List<CoverAssignmentResult>(2);
+		var intent = new CoverPlanIntent
+		{
+			ExplicitZoneId = 41,
+			ExplicitApproachDirection = new Vector3(0f, 0f, -1f)
+		};
+
+		int assigned = assignments.BuildOrderPlan(requests, new Vector3(0f, 0f, -1f), 3f, new Vector3(0f, 0f, 1f), 1, 0f, 2f, results, intent);
+
+		Assert.That(assigned, Is.EqualTo(0), "clicked opening side rejected by path must not silently use opposite side");
+		Assert.That(results[0].HasSlot, Is.False);
+	}
+
+	private sealed class SideRejectingPathProbe : ICoverPathProbe
+	{
+		public float BlockedMaxZ;
+
+		public bool TryGetLength(Vector3 _from, Vector3 _to, out float _length)
+		{
+			if (_to.z <= BlockedMaxZ)
+			{
+				_length = 20f;
+				return true;
+			}
+
+			float dx = _from.x - _to.x;
+			float dz = _from.z - _to.z;
+			_length = Mathf.Sqrt(dx * dx + dz * dz);
+			return true;
+		}
+	}
+
+	[Test]
 	public void BuildOrderPlan_WaterFilling_SplitsEvenlyAcrossTwoCovers()
 	{
 		var service = BuildService(

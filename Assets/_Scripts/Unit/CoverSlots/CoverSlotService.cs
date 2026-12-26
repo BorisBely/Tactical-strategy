@@ -348,7 +348,8 @@ public sealed class CoverSlotService
 		float _radius,
 		Vector3 _approachPoint,
 		List<CoverSlot> _results,
-		CoverPlanIntent _intent)
+		CoverPlanIntent _intent,
+		Vector3 _fallbackApproachPoint = default)
 	{
 		if (_results == null)
 			return 0;
@@ -446,6 +447,8 @@ public sealed class CoverSlotService
 				Vector3 approach = Flatten(_approachPoint - center);
 				if (approach.sqrMagnitude < 0.04f)
 					approach = Flatten(_clickPoint - center);
+				if (approach.sqrMagnitude < 0.04f && _fallbackApproachPoint != default)
+					approach = Flatten(_fallbackApproachPoint - center);
 				if (approach.sqrMagnitude < 0.0001f)
 				{
 					Vector3 best = Vector3.zero;
@@ -611,20 +614,42 @@ public sealed class CoverSlotService
 
 	public bool TryResolveOpeningIntent(Vector3 _hitPoint, Vector3 _hitNormal, out CoverPlanIntent _intent)
 	{
+		return TryResolveOpeningIntent(_hitPoint, _hitNormal, null, out _intent);
+	}
+
+	public bool TryResolveOpeningIntent(Vector3 _hitPoint, Vector3 _hitNormal, Component _hitSource, out CoverPlanIntent _intent)
+	{
 		_intent = default;
 		EnsureIndex();
 		if (m_ZoneList.Count == 0)
 			return false;
+		float tolerance = 0.15f;
+		if (_hitSource != null)
+		{
+			ArenaCoverPiece piece = _hitSource.GetComponentInParent<ArenaCoverPiece>();
+			if (piece != null)
+			{
+				bool openingPiece = piece.PieceKind == ArenaCoverPiece.Kind.WallDoor || piece.PieceKind == ArenaCoverPiece.Kind.WallWindow;
+				if (!openingPiece)
+					return false;
+				tolerance = Mathf.Max(1.25f, CoverSystemSettings.OpeningClickZoneRadius);
+			}
+			else if (TacticalTransparency.IsMarked(_hitSource))
+			{
+				tolerance = Mathf.Max(0.6f, CoverSystemSettings.OpeningClickZoneRadius);
+			}
+		}
+
 		float bestDistance = float.MaxValue;
 		ProtectionZone best = null;
-		CollectZonesInGrid(_hitPoint, CoverSystemSettings.OpeningClickZoneRadius + 0.5f);
+		CollectZonesInGrid(_hitPoint, tolerance + 0.5f);
 		for (int i = 0; i < m_GridZoneIndices.Count; i++)
 		{
 			ProtectionZone zone = m_ZoneList[m_GridZoneIndices[i]];
 			if (zone == null || (zone.GeometryType != ProtectionZoneType.Opening && zone.GeometryType != ProtectionZoneType.Window))
 				continue;
 			float distance = PlanarDistanceToZoneFootprint(zone, _hitPoint);
-			if (distance > CoverSystemSettings.OpeningClickZoneRadius + 0.001f)
+			if (distance > tolerance + 0.001f)
 				continue;
 			if (distance > bestDistance + 0.0001f)
 				continue;

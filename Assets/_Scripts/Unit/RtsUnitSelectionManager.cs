@@ -5770,7 +5770,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			_center = bestHit.point;
 			_center.y = 0f;
 			if (hasCoverServices && slots != null)
-				slots.TryResolveOpeningIntent(bestHit.point, bestHit.normal, out _intent);
+				slots.TryResolveOpeningIntent(bestHit.point, bestHit.normal, bestHit.collider, out _intent);
 			return true;
 		}
 
@@ -6583,6 +6583,31 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		return average;
 	}
 
+	private static Vector3 ResolveNearestUnitPoint(List<RtsUnitMember> _units, Vector3 _point)
+	{
+		if (_units == null || _units.Count == 0)
+			return _point;
+		bool found = false;
+		Vector3 best = _point;
+		float bestSqr = float.MaxValue;
+		for (int i = 0; i < _units.Count; i++)
+		{
+			if (_units[i] == null)
+				continue;
+			Vector3 position = _units[i].transform.position;
+			float dx = position.x - _point.x;
+			float dz = position.z - _point.z;
+			float sqr = dx * dx + dz * dz;
+			if (sqr >= bestSqr)
+				continue;
+			bestSqr = sqr;
+			best = position;
+			found = true;
+		}
+
+		return found ? best : _point;
+	}
+
 	private bool RefreshCoverPlan(
 		List<RtsUnitMember> _validUnits,
 		Vector3 _clickPoint,
@@ -6631,7 +6656,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			Time.time,
 			CoverSlotSpec.PreviewTtlSeconds,
 			m_CoverResults,
-			_intent);
+			_intent,
+			ResolveNearestUnitPoint(_validUnits, _clickPoint));
 		m_CoverPreviewSessionToken = assignments.PreviewSessionToken;
 		m_CoverPlanActive = true;
 		m_CoverPlanHasAssignment = false;

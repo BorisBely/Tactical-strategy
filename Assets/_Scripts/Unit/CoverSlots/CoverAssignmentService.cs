@@ -157,7 +157,8 @@ public sealed class CoverAssignmentService
 		float _now,
 		float _previewTtlSeconds,
 		List<CoverAssignmentResult> _results,
-		CoverPlanIntent _intent = default)
+		CoverPlanIntent _intent = default,
+		Vector3 _fallbackApproachPoint = default)
 	{
 		ReleasePreview();
 		m_PreviewSessionToken = ++m_PreviewSessionCounter;
@@ -192,7 +193,7 @@ public sealed class CoverAssignmentService
 		Vector3 approachPoint = _approachPoint;
 		if (approachPoint == default)
 			approachPoint = _clickPoint;
-		m_Slots.CollectCoverSideSlots(_clickPoint, _searchRadius, approachPoint, m_CandidateSlots, _intent);
+		m_Slots.CollectCoverSideSlots(_clickPoint, _searchRadius, approachPoint, m_CandidateSlots, _intent, _fallbackApproachPoint);
 		BuildGroups(_clickPoint, _geometryVersion);
 		if (m_Groups.Count == 0)
 			return 0;

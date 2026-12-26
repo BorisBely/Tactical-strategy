@@ -219,19 +219,20 @@ public sealed class CoverDemoController : MonoBehaviour
 
 	public bool EvaluateHover(Vector3 _worldPoint)
 	{
-		return EvaluateHoverInternal(_worldPoint, false, default, default);
+		return EvaluateHoverInternal(_worldPoint, false, default, default, null);
 	}
 
 	public bool EvaluateHover(Vector3 _worldPoint, bool _hasHint, Vector3 _hintPoint, Vector3 _hintNormal)
 	{
-		return EvaluateHoverInternal(_worldPoint, _hasHint, _hintPoint, _hintNormal);
+		return EvaluateHoverInternal(_worldPoint, _hasHint, _hintPoint, _hintNormal, null);
 	}
 
 	private bool EvaluateHoverInternal(
 		Vector3 _worldPoint,
 		bool _hasHint,
 		Vector3 _hintPoint,
-		Vector3 _hintNormal)
+		Vector3 _hintNormal,
+		Collider _hitSource)
 	{
 		if (!m_DemoEnabled)
 			return false;
@@ -301,7 +302,7 @@ public sealed class CoverDemoController : MonoBehaviour
 		Camera cam = ResolveCamera();
 		Vector3 viewPoint = cam != null ? cam.transform.position : _worldPoint + Vector3.up * 10f;
 		bool hasSlots = m_Hover.Evaluate(searchCenter, m_Requests, selectionHash, Time.time, out bool updated,
-			viewPoint, _hasHint, _hintPoint, _hintNormal);
+			viewPoint, _hasHint, _hintPoint, _hintNormal, _hitSource);
 		if (updated || m_PoseDirty)
 		{
 			m_PoseDirty = false;
@@ -352,13 +353,13 @@ public sealed class CoverDemoController : MonoBehaviour
 		if (cam == null)
 			return;
 		Ray ray = cam.ScreenPointToRay(screen);
-		if (!TryResolveCursorTarget(ray, out Vector3 point, out bool hasHint, out Vector3 hintPoint, out Vector3 hintNormal))
+		if (!TryResolveCursorTarget(ray, out Vector3 point, out bool hasHint, out Vector3 hintPoint, out Vector3 hintNormal, out Collider hitSource))
 		{
 			ClearPreviewInternal();
 			return;
 		}
 
-		EvaluateHoverInternal(point, hasHint, hintPoint, hintNormal);
+		EvaluateHoverInternal(point, hasHint, hintPoint, hintNormal, hitSource);
 	}
 	#endregion
 
@@ -654,12 +655,14 @@ public sealed class CoverDemoController : MonoBehaviour
 		out Vector3 _point,
 		out bool _hasHint,
 		out Vector3 _hintPoint,
-		out Vector3 _hintNormal)
+		out Vector3 _hintNormal,
+		out Collider _hitSource)
 	{
 		_point = default;
 		_hasHint = false;
 		_hintPoint = default;
 		_hintNormal = default;
+		_hitSource = null;
 		int count = Physics.RaycastNonAlloc(_ray, m_CoverHits, 500f, c_CoverRayMask, QueryTriggerInteraction.Ignore);
 		float bestDistance = float.MaxValue;
 		RaycastHit bestHit = default;
@@ -685,6 +688,7 @@ public sealed class CoverDemoController : MonoBehaviour
 			_hasHint = true;
 			_hintPoint = bestHit.point;
 			_hintNormal = bestHit.normal;
+			_hitSource = bestHit.collider;
 		}
 
 		if (Physics.Raycast(_ray, out RaycastHit groundHit, 500f, m_GroundMask, QueryTriggerInteraction.Ignore))

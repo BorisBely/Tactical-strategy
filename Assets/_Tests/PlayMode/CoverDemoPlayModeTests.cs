@@ -517,7 +517,7 @@ public sealed class CoverDemoPlayModeTests
 		Assert.That(selected, Is.Not.Null);
 		Vector3 unitSide = opening.Center - choice.Normal * 1.4f;
 		PlaceUnitNear(selected, unitSide);
-		Vector3 hintPoint = opening.Center + choice.Normal * 0.2f;
+		Vector3 hintPoint = opening.Center + choice.Normal * 0.05f;
 		Assert.That(m_Demo.EvaluateHover(opening.Center, true, hintPoint, choice.Normal), Is.True);
 		CoverAssignmentResult result = m_Demo.Results[0];
 		Assert.That(result.HasSlot, Is.True);
