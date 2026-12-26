@@ -859,6 +859,81 @@ public sealed class CoverDemoPlayModeTests
 	}
 
 	[UnityTest]
+	public IEnumerator RightMouseClick_MixedPlan_ShowsGhostForUnassignedUnitToo()
+	{
+		m_Controller.SpawnPlayers10();
+		yield return null;
+		yield return null;
+		List<RtsUnitMember> players = GetArenaPlayers();
+		Assert.That(players.Count, Is.GreaterThanOrEqualTo(2));
+		Camera cam = Camera.main;
+		Assert.That(cam, Is.Not.Null);
+		var probe = new List<CoverSlot>(8);
+		var slots = LoadSlots();
+		CoverSlot target = default;
+		bool found = false;
+		Vector3 outward = Vector3.zero;
+		for (int i = 0; i < slots.Count && !found; i++)
+		{
+			CoverSlot slot = slots[i];
+			if (slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity != 1)
+				continue;
+			Vector3 o = -slot.Facing;
+			o.y = 0f;
+			if (o.sqrMagnitude < 0.0001f)
+				continue;
+			o.Normalize();
+			int count = m_World.CoverSlots.CollectCoverSideSlots(
+				slot.Peek.Position,
+				CoverSystemSettings.ClickSearchRadius(2),
+				slot.Peek.Position + o * 1.2f,
+				probe);
+			if (count != 1 || probe[0].SlotId != slot.SlotId)
+				continue;
+			Vector3 click = slot.Peek.Position + o * 0.1f;
+			click.y = 0f;
+			if (!IsComfortablyOnScreen(cam.WorldToScreenPoint(click)))
+				continue;
+			target = slot;
+			outward = o;
+			found = true;
+		}
+
+		Assert.That(found, Is.True, "visible isolated one-slot cover expected");
+		var selection = new List<RtsUnitMember>(2) { players[0], players[1] };
+		m_Selection.SetSelection(selection);
+		yield return null;
+		yield return null;
+		Vector3 lateral = Vector3.Cross(Vector3.up, outward);
+		PlaceUnitNear(players[0], target.Peek.Position + outward * 1.0f);
+		PlaceUnitNear(players[1], target.Peek.Position + outward * 1.3f + lateral * 0.2f);
+		Vector3 clickPoint = target.Peek.Position + outward * 0.1f;
+		clickPoint.y = 0f;
+		m_Input.Set(m_Mouse.position, cam.WorldToScreenPoint(clickPoint));
+		yield return null;
+		m_Input.Press(m_Mouse.rightButton);
+		yield return null;
+		Assert.That(m_Selection.CoverPreviewGhostCount, Is.EqualTo(2),
+			"manager preview shows a flat ghost for the unassigned unit too");
+		Assert.That(m_World.CoverSlotRegistry.CountState(CoverSlotState.Preview, Time.time), Is.EqualTo(1));
+		m_Input.Release(m_Mouse.rightButton);
+		bool committed = false;
+		for (int wait = 0; wait < 40 && !committed; wait++)
+		{
+			yield return new WaitForSecondsRealtime(0.05f);
+			committed = m_World.CoverAssignments.CommitmentCount == 1;
+		}
+
+		Assert.That(m_World.CoverAssignments.CommitmentCount, Is.EqualTo(1),
+			"one-slot cover commits exactly one unit, the second stays on the old point");
+		m_World.CoverAssignments.ReleaseAll();
+		for (int i = 0; i < selection.Count; i++)
+			selection[i].HardStop();
+		m_Selection.SetSelection(new List<RtsUnitMember>(0));
+		yield return null;
+	}
+
+	[UnityTest]
 	public IEnumerator RightMouseClick_NearCover_ToggleOff_LeavesSlotsFree()
 	{
 		m_Controller.SpawnPlayers10();
