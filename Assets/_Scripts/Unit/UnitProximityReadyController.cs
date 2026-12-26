@@ -7,6 +7,8 @@ using UnityEngine;
 /// При обнаружении — блокирует стрельбу через BusyState.ProximityRelax и ставит HighReady
 /// (ствол вверх, не в спину союзнику). LowReady здесь не используется.
 /// При освобождении зоны — автоматически снимает блокировку.
+/// Проверка ленивая: регистрируется в общем <see cref="UnitCombatLifecycleScheduler"/>
+/// только пока оружие поднято/готово или блок активен; собственного Update нет.
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(-10)]
@@ -47,6 +49,10 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 	private Vector3 m_BlockedPosition;
 	private float m_LastUnblockTime;
 	private float m_BlockedTime;
+	private Transform m_BlockedFriendlyRoot;
+	private bool m_MonitoringRegistered;
+	private bool m_Disabling;
+	private UnitAllyFireStepController m_AllyFireStep;
 	#endregion
 
 	#region Unity Lifecycle
@@ -64,24 +70,51 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 
 	private void OnEnable()
 	{
+		m_Disabling = false;
 		m_IsBlocked = false;
+		m_BlockedFriendlyRoot = null;
 		m_NextCheckTime = Time.time + Random.Range(0f, Mathf.Max(0.01f, m_CheckInterval));
 		m_LastUnblockTime = 0f;
+		m_MonitoringRegistered = false;
+		RefreshMonitoringRegistration();
 	}
 
 	private void OnDisable()
 	{
+		m_Disabling = true;
+		if (m_MonitoringRegistered)
+		{
+			m_MonitoringRegistered = false;
+			UnitCombatLifecycleScheduler.UnregisterProximityMonitor(this);
+		}
+
 		if (m_IsBlocked)
 			ClearBlockedState();
+		m_BlockedFriendlyRoot = null;
+		m_Disabling = false;
+	}
+	#endregion
+
+	#region Public Methods
+	/// <summary>Call from pose changes so the lazy scheduler tracks only ready/raised/blocked units.</summary>
+	public void NotifyWeaponStateChanged()
+	{
+		RefreshMonitoringRegistration();
 	}
 
-	private void Update()
+	/// <summary>One lazy cadence call from the shared scheduler (registered only while needed).</summary>
+	public void RunProximityMaintenance(float _now)
 	{
+		if (!m_MonitoringRegistered)
+			return;
 		if (m_BusyState == null || m_Team == null)
 			return;
 
 		if (!ShouldMonitorProximity())
+		{
+			RefreshMonitoringRegistration();
 			return;
+		}
 
 		bool forceCheck = false;
 		if (m_IsBlocked)
@@ -89,21 +122,20 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 			Vector3 delta = transform.position - m_BlockedPosition;
 			delta.y = 0f;
 			if (delta.sqrMagnitude >= m_RetryDistance * m_RetryDistance)
-			{
 				forceCheck = true;
-				if (m_LogProximity)
-					Debug.Log($"[Prox] {name}: force re-check — moved {delta.magnitude:F2}m from block pos", this);
-			}
 		}
 
-		if (!forceCheck && Time.time < m_NextCheckTime)
+		if (!forceCheck && _now < m_NextCheckTime)
 			return;
 
-		m_NextCheckTime = Time.time + m_CheckInterval;
+		m_NextCheckTime = _now + Mathf.Max(0.01f, m_CheckInterval);
 
-		bool foundFriendly = HasFriendlyOrNeutralNearby();
+		bool foundFriendly = HasFriendlyOrNeutralNearby(out Transform friendlyRoot);
+		m_BlockedFriendlyRoot = friendlyRoot;
 		if (foundFriendly)
 		{
+			if (m_LogProximity)
+				Debug.Log($"[Prox] {name}: FOUND '{friendlyRoot?.root.name}' — blocking", this);
 			SetBlocked();
 		}
 		else if (m_IsBlocked)
@@ -111,9 +143,41 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 			SetUnblockedIfDebounced();
 		}
 	}
+
+	public bool IsProximityMonitorRegistered => m_MonitoringRegistered;
+
+	/// <summary>Same cone/radius predicate evaluated at a hypothetical position/facing (step candidate).</summary>
+	public bool WouldBlockFrom(Vector3 _origin, Vector3 _forward)
+	{
+		if (m_Team == null)
+			return false;
+		return HasFriendlyOrNeutralInCone(
+			_origin,
+			_forward,
+			m_CheckRadius,
+			m_CheckHalfAngleDegrees,
+			out _,
+			out _);
+	}
 	#endregion
 
 	#region Private Methods
+	private void RefreshMonitoringRegistration()
+	{
+		if (m_Disabling || !isActiveAndEnabled)
+			return;
+
+		bool shouldMonitor = ShouldMonitorProximity();
+		if (shouldMonitor == m_MonitoringRegistered)
+			return;
+
+		m_MonitoringRegistered = shouldMonitor;
+		if (shouldMonitor)
+			UnitCombatLifecycleScheduler.RegisterProximityMonitor(this);
+		else
+			UnitCombatLifecycleScheduler.UnregisterProximityMonitor(this);
+	}
+
 	private bool ShouldMonitorProximity()
 	{
 		if (m_IsBlocked)
@@ -127,18 +191,34 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 		return pose == WeaponPoseState.LowReady || pose.IsWeaponRaised();
 	}
 
-	private bool HasFriendlyOrNeutralNearby()
+	private bool HasFriendlyOrNeutralNearby(out Transform _friendlyRoot)
 	{
-		Vector3 origin = transform.position;
-		UnitTeamId myTeam = m_Team.Team;
-
 		float radius = m_IsBlocked ? m_HysteresisRadius : m_CheckRadius;
 		float halfAngle = m_IsBlocked ? m_HysteresisHalfAngleDegrees : m_CheckHalfAngleDegrees;
+		return HasFriendlyOrNeutralInCone(
+			transform.position,
+			transform.forward,
+			radius,
+			halfAngle,
+			out _friendlyRoot,
+			out _);
+	}
+
+	private bool HasFriendlyOrNeutralInCone(
+		Vector3 _origin,
+		Vector3 _forward,
+		float _radius,
+		float _halfAngle,
+		out Transform _friendlyRoot,
+		out Transform _firstRoot)
+	{
+		_friendlyRoot = null;
+		_firstRoot = null;
 
 		int hitCount = Physics.OverlapCapsuleNonAlloc(
-			origin,
-			origin + Vector3.up * c_BodyQueryHeight,
-			radius,
+			_origin,
+			_origin + Vector3.up * c_BodyQueryHeight,
+			_radius,
 			m_ProximityHits,
 			m_CheckLayers,
 			m_TriggerInteraction);
@@ -146,12 +226,13 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 		if (hitCount >= c_HitBufferSize && m_LogProximity)
 			Debug.LogWarning($"[Prox] {name}: buffer FULL ({c_HitBufferSize})", this);
 
-		string foundName = null;
-		Vector3 forward = transform.forward;
+		Vector3 forward = _forward;
 		forward.y = 0f;
 		if (forward.sqrMagnitude < 0.0001f)
 			forward = Vector3.forward;
 
+		UnitTeamId myTeam = m_Team.Team;
+		bool foundAny = false;
 		for (int i = 0; i < hitCount; i++)
 		{
 			Collider col = m_ProximityHits[i];
@@ -169,27 +250,34 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 			if (colTeam == null)
 				continue;
 
-			bool isFriendly = colTeam.Team == myTeam || colTeam.Team == UnitTeamId.Neutral;
-			if (!isFriendly)
+			bool isFriendly = colTeam.Team == myTeam;
+			bool isNeutral = colTeam.Team == UnitTeamId.Neutral;
+			if (!isFriendly && !isNeutral)
 				continue;
 
 			if (colTransform.GetComponentInParent<UnitVision>() == null)
 				continue;
 
-			Vector3 toTarget = colTransform.position - origin;
+			Vector3 toTarget = colTransform.position - _origin;
 			toTarget.y = 0f;
 			float angle = Vector3.Angle(forward, toTarget);
-			if (angle > halfAngle)
+			if (angle > _halfAngle)
 				continue;
 
-			foundName = colTransform.root.name;
-			break;
+			if (!foundAny)
+			{
+				foundAny = true;
+				_firstRoot = colTransform.root;
+			}
+
+			if (isFriendly)
+			{
+				_friendlyRoot = colTeam.transform;
+				break;
+			}
 		}
 
-		if (foundName != null && m_LogProximity)
-			Debug.Log($"[Prox] {name}: FOUND '{foundName}' — blocking (r={radius:F1}m cone={halfAngle:F0}° mode={(m_IsBlocked ? "exit" : "entry")})", this);
-
-		return foundName != null;
+		return foundAny;
 	}
 
 	private void SetBlocked()
@@ -210,6 +298,20 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 
 		m_BusyState?.SetReasonActive(UnitBusyState.BusyReason.ProximityRelax, true);
 		m_ReadyHands?.SetProximityReadyBlock(true);
+		RefreshMonitoringRegistration();
+
+		Transform friendlyRoot = m_BlockedFriendlyRoot;
+		if (friendlyRoot != null)
+		{
+			if (m_AllyFireStep == null)
+			{
+				if (!TryGetComponent(out m_AllyFireStep))
+					m_AllyFireStep = gameObject.AddComponent<UnitAllyFireStepController>();
+			}
+
+			if (m_AllyFireStep != null)
+				m_AllyFireStep.TryRequestFromProximity(friendlyRoot);
+		}
 	}
 
 	private void SetUnblockedIfDebounced()
@@ -224,7 +326,7 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 		if (Time.time - m_LastUnblockTime < m_DebounceSeconds)
 		{
 			if (m_LogProximity)
-				Debug.Log($"[Prox] {name}: unblock pending — debounce {m_DebounceSeconds - (Time.time - m_LastUnblockTime):F2}s remaining", this);
+				Debug.Log($"[Prox] {name}: unblock pending — debounce {m_DebounceSeconds - (Time.time - m_LastUnblockTime):F2}s", this);
 			return;
 		}
 
@@ -232,15 +334,18 @@ public sealed class UnitProximityReadyController : MonoBehaviour
 			Debug.Log($"[Prox] {name}: UNBLOCK", this);
 
 		m_IsBlocked = false;
+		m_BlockedFriendlyRoot = null;
 		m_LastUnblockTime = Time.time;
 
 		m_BusyState?.SetReasonActive(UnitBusyState.BusyReason.ProximityRelax, false);
 		m_ReadyHands?.SetProximityReadyBlock(false);
+		RefreshMonitoringRegistration();
 	}
 
 	private void ClearBlockedState()
 	{
 		m_IsBlocked = false;
+		m_BlockedFriendlyRoot = null;
 		m_BusyState?.SetReasonActive(UnitBusyState.BusyReason.ProximityRelax, false);
 		m_ReadyHands?.SetProximityReadyBlock(false);
 	}

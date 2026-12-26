@@ -228,6 +228,9 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	private MoveTier m_LastIssuedTier;
 	private UnitNavigationReason m_LastIssuedReason;
 	private int m_LastIssueFrame = -1;
+	private UnitAllyFireStepController m_AllyFireStep;
+	private bool m_AllyFireStepArrivalPending;
+	private float m_AllyFireStepEarlyStopGraceUntil;
 	private float m_TargetAgentSpeed;
 	public float FormationSpeedMultiplier = 1f;
 	public float StaminaSpeedMultiplier = 1f;
@@ -487,6 +490,55 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 			m_ReadyHands.EndFastMoveReadySuppression(FastMoveExitReason.WalkOrder);
 	}
 
+	internal void RegisterAllyFireStepController(UnitAllyFireStepController _controller)
+	{
+		m_AllyFireStep = _controller;
+	}
+
+	internal void ClearAllyFireStepController(UnitAllyFireStepController _controller)
+	{
+		if (ReferenceEquals(m_AllyFireStep, _controller))
+			m_AllyFireStep = null;
+	}
+
+	private void NotifyAllyFireStepExternalOrder()
+	{
+		m_AllyFireStepArrivalPending = false;
+		if (m_AllyFireStep != null)
+			m_AllyFireStep.NotifyExternalOrder();
+	}
+
+	private void NotifyAllyFireStepArrived()
+	{
+		if (!m_AllyFireStepArrivalPending)
+			return;
+		m_AllyFireStepArrivalPending = false;
+		if (m_AllyFireStep != null)
+			m_AllyFireStep.NotifyStepArrived();
+	}
+
+	/// <summary>Short lazy lateral step issued by <see cref="UnitAllyFireStepController"/>. Not an external order.</summary>
+	public bool IssueAllyFireStep(Vector3 _destination)
+	{
+		if (IsConscious() == false || IsHealingBlocked())
+			return false;
+		if (!IsNavAgentOperational() || IsStanceTransitionMovementBlocked())
+			return false;
+
+		CancelArrivalSettle();
+		InvalidateMoveDirectionCache();
+		m_Mode = MoveTier.Walk;
+		m_Agent.isStopped = false;
+		m_Agent.ResetPath();
+		m_Agent.SetDestination(_destination);
+		m_AllyFireStepArrivalPending = true;
+		m_AllyFireStepEarlyStopGraceUntil = Time.time + 0.25f;
+		ApplyTierSpeed();
+		PrimeAnimatorForMoveStart();
+		ForceNavHotPathRefresh();
+		return true;
+	}
+
 	public bool TrySetDestination(Vector3 _worldPosition)
 	{
 		if (m_Agent == null)
@@ -498,6 +550,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 		if (!NavMesh.SamplePosition(_worldPosition, out NavMeshHit hit, m_NavMeshSampleRadius, NavMesh.AllAreas))
 			return false;
+
+		NotifyAllyFireStepExternalOrder();
 
 		if (IsStanceTransitionMovementBlocked())
 		{
@@ -579,6 +633,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 
 	public void HardStop()
 	{
+		NotifyAllyFireStepExternalOrder();
 		bool hadMove = ClearIssuedNavStateForTransition();
 		m_ReadyHands?.EndFastMoveReadySuppression(FastMoveExitReason.HardStop);
 		StopAgentForTransition(hadMove, _logStop: true);
@@ -590,6 +645,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	/// </summary>
 	public void PauseNavForRouteTransition()
 	{
+		NotifyAllyFireStepExternalOrder();
 		bool hadMove = ClearIssuedNavStateForTransition();
 		StopAgentForTransition(hadMove, _logStop: false);
 	}
@@ -640,6 +696,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	{
 		if (SuppressEarlyArrivalStop)
 			return;
+		if (m_AllyFireStepArrivalPending && Time.time < m_AllyFireStepEarlyStopGraceUntil)
+			return;
 		if (!IsNavAgentOperational() || m_Agent.isStopped)
 			return;
 		if (m_Agent.pathPending)
@@ -668,6 +726,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		m_Agent.ResetPath();
 		InvalidateMoveDirectionCache();
 		TryStartArrivalSettle();
+		NotifyAllyFireStepArrived();
 		if (UnitActionLog.Enabled)
 			LogNavMove("reached", reachedDest, reachedDest, m_Mode, true, "earlyArrival rem=" + UnitActionLog.F2(reachedRem));
 		ForceNavHotPathRefresh();
@@ -1260,6 +1319,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (IsHealingBlocked())
 			return NavIssueResult.Failed;
 
+		NotifyAllyFireStepExternalOrder();
 		_moveTier = NormalizeFastMoveTier(_moveTier);
 		ApplyFastMoveReadyForTier(_moveTier);
 
@@ -1392,6 +1452,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 		if (IsHealingBlocked())
 			return;
 
+		NotifyAllyFireStepExternalOrder();
 		_moveTier = NormalizeFastMoveTier(_moveTier);
 		ApplyFastMoveReadyForTier(_moveTier);
 

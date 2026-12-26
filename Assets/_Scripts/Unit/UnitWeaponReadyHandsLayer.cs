@@ -95,6 +95,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	private WeaponEngagementPoseOutput m_EngagementOutput;
 	private bool m_ObservationRequested;
 	private bool m_DefaultPoseInitialized;
+	private UnitProximityReadyController m_ProximityReady;
+	private UnitAllyFireStepController m_AllyFireStep;
 	private const float c_CombatAlertHoldSeconds = 4f;
 	private const float c_BarrelPitchLevelDeadzoneDeg = 2f;
 	private const float c_AlertFacingDurationSeconds = 2f;
@@ -710,8 +712,19 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 		if (m_Stamina == null)
 			m_Stamina = GetComponentInParent<UnitStamina>();
 
-		if (GetComponent<UnitProximityReadyController>() == null)
-			gameObject.AddComponent<UnitProximityReadyController>();
+		if (m_ProximityReady == null)
+		{
+			m_ProximityReady = GetComponent<UnitProximityReadyController>();
+			if (m_ProximityReady == null)
+				m_ProximityReady = gameObject.AddComponent<UnitProximityReadyController>();
+		}
+
+		if (m_AllyFireStep == null)
+		{
+			m_AllyFireStep = GetComponent<UnitAllyFireStepController>();
+			if (m_AllyFireStep == null)
+				m_AllyFireStep = gameObject.AddComponent<UnitAllyFireStepController>();
+		}
 	}
 
 	private void OnEnable()
@@ -742,6 +755,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 			ApplyPeacefulCarry(WeaponPoseState.NotReady);
 		else
 			ApplyDefaultEquippedPose();
+		if (m_ProximityReady != null)
+			m_ProximityReady.NotifyWeaponStateChanged();
 		if (m_HasStarted)
 			ArmReadyTransitionAudioBaseline();
 	}
@@ -1652,6 +1667,8 @@ public sealed class UnitWeaponReadyHandsLayer : MonoBehaviour
 	{
 		m_EquippedWeaponPose?.OnWeaponReadyStateChanged();
 		m_LeftHandIk?.OnWeaponReadyStateChanged();
+		if (m_ProximityReady != null)
+			m_ProximityReady.NotifyWeaponStateChanged();
 	}
 
 	private void MarkAimPresentationDirty()

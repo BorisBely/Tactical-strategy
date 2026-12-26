@@ -16,7 +16,8 @@
     "VisionServicePerfPlayModeTests",
     "CoverPoseMeasurementPlayModeTests",
     "CoverTestArenaPlayModeTests",
-    "CoverDemoPlayModeTests"
+    "CoverDemoPlayModeTests",
+    "RagdollPerfPlayModeTests"
   ],
   "longTests": [
     "SampleSceneSmokeTest.SampleScene_Runs300Frames_WithoutErrors",
@@ -29,9 +30,9 @@
     "VisionPerceptionTests.PeripheralZone_61Degrees_RespectsRangeBoundary"
   ],
   "expectedCounts": {
-    "full": { "editmode": 979, "playmode": 410 },
-    "quick": { "editmode": 979, "playmode": 226 },
-    "long": { "editmode": 0, "playmode": 184 }
+    "full": { "editmode": 995, "playmode": 428 },
+    "quick": { "editmode": 995, "playmode": 241 },
+    "long": { "editmode": 0, "playmode": 187 }
   },
   "areas": [
     {
@@ -77,7 +78,8 @@
         "VisionServicePerfPlayModeTests",
         "CoverPoseMeasurementPlayModeTests",
         "CoverTestArenaPlayModeTests",
-        "CoverDemoPlayModeTests"
+        "CoverDemoPlayModeTests",
+        "RagdollPerfPlayModeTests"
       ]
     },
     {

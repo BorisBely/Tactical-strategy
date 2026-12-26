@@ -121,6 +121,10 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 	private readonly HashSet<Transform> m_LineOfFireSeenRoots = new HashSet<Transform>();
 	private float m_NextLineOfFireCheckTime;
 	private bool m_LastLineOfFireBlocked;
+	private Transform m_LastLineOfFireBlockerRoot;
+	private float m_LastLineOfFireBlockerDistance = -1f;
+	private bool m_LastLineOfFireBlockerFriendly;
+	private UnitAllyFireStepController m_AllyFireStep;
 	private WeaponShotAttemptResult m_LastLoggedGate = (WeaponShotAttemptResult)(-1);
 	private float m_LastSuccessfulShotTime = -1f;
 	private bool m_LoggedRpmWaitThisTrigger;
@@ -967,6 +971,7 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 
 		if (IsLineOfFireBlocked())
 		{
+			TryRequestAllyFireStepFromLineOfFire();
 			if (m_TargetSelector != null)
 			{
 				m_TargetSelector.SuppressCurrentTargetForLineOfFire(m_LineOfFireBlockedRetrySeconds);
@@ -1084,6 +1089,9 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		m_LineOfFireLayers = _mask;
 		m_NextLineOfFireCheckTime = 0f;
 		m_LastLineOfFireBlocked = false;
+		m_LastLineOfFireBlockerRoot = null;
+		m_LastLineOfFireBlockerDistance = -1f;
+		m_LastLineOfFireBlockerFriendly = false;
 	}
 
 	private bool IsAimedEnoughToFire() =>
@@ -1199,6 +1207,9 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		UnitTeamId myTeam = m_Team != null ? m_Team.Team : UnitTeamId.Player;
 
 		bool blocked = false;
+		m_LastLineOfFireBlockerRoot = null;
+		m_LastLineOfFireBlockerDistance = -1f;
+		m_LastLineOfFireBlockerFriendly = false;
 		m_LineOfFireSeenRoots.Clear();
 		for (int h = 0; h < hitCount; h++)
 		{
@@ -1228,6 +1239,9 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 					continue;
 
 				blocked = true;
+				m_LastLineOfFireBlockerRoot = hitTeam.transform;
+				m_LastLineOfFireBlockerDistance = hit.distance;
+				m_LastLineOfFireBlockerFriendly = hitTeam.Team == myTeam;
 				break;
 			}
 		}
@@ -1236,6 +1250,76 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 		m_LastLineOfFireBlocked = blocked;
 
 		return blocked;
+	}
+
+	private void TryRequestAllyFireStepFromLineOfFire()
+	{
+		if (!m_LastLineOfFireBlockerFriendly || m_LastLineOfFireBlockerRoot == null)
+			return;
+		if (!UnitAllyFireStepPolicy.IsBlockerClose(m_LastLineOfFireBlockerDistance))
+			return;
+
+		if (m_AllyFireStep == null)
+		{
+			if (!TryGetComponent(out m_AllyFireStep))
+				m_AllyFireStep = gameObject.AddComponent<UnitAllyFireStepController>();
+		}
+
+		if (m_AllyFireStep != null)
+			m_AllyFireStep.TryRequestFromLineOfFire(m_LastLineOfFireBlockerRoot, m_LastLineOfFireBlockerDistance);
+	}
+
+	/// <summary>
+	/// Candidate-step LoF check: no friendly/neutral body and no world geometry
+	/// on the ray from a hypothetical shifted fire origin to the aim point.
+	/// </summary>
+	public bool IsLineOfFireClearAt(Vector3 _origin, Vector3 _aimPoint, float _extraSafetyMargin = 0f)
+	{
+		if (m_LineOfFireHits == null)
+			m_LineOfFireHits = new RaycastHit[c_LofHitBufferSize];
+
+		if (IsWorldLineOfFireBlocked(_origin, _aimPoint))
+			return false;
+
+		Vector3 delta = _aimPoint - _origin;
+		float distance = delta.magnitude;
+		if (distance < 0.05f)
+			return true;
+		if (m_LineOfFireLayers.value == 0)
+			return true;
+
+		int hitCount = Physics.SphereCastNonAlloc(
+			_origin,
+			m_LineOfFireSafetyRadius + Mathf.Max(0f, _extraSafetyMargin),
+			delta / distance,
+			m_LineOfFireHits,
+			distance,
+			m_LineOfFireLayers,
+			QueryTriggerInteraction.Ignore);
+		UnitTeamId myTeam = m_Team != null ? m_Team.Team : UnitTeamId.Player;
+		for (int h = 0; h < hitCount; h++)
+		{
+			RaycastHit hit = m_LineOfFireHits[h];
+			Collider hc = hit.collider;
+			if (hc == null)
+				continue;
+
+			Transform hitTransform = hc.transform;
+			if (hitTransform == transform || hitTransform.IsChildOf(transform))
+				continue;
+			if (hc.GetComponent<UnitBodyHitZone>() == null && hc.GetComponentInParent<UnitBodyHitZone>() == null)
+				continue;
+			if (hitTransform.GetComponentInParent<UnitVision>() == null)
+				continue;
+
+			UnitTeam hitTeam = hc.GetComponentInParent<UnitTeam>();
+			if (hitTeam == null)
+				continue;
+			if (hitTeam.Team == myTeam || hitTeam.Team == UnitTeamId.Neutral)
+				return false;
+		}
+
+		return true;
 	}
 
 	private float ResolveMaxBarrelAimErrorDegrees()
@@ -1591,6 +1675,9 @@ public sealed class UnitWeaponFireController : MonoBehaviour
 
 		m_NextLineOfFireCheckTime = 0f;
 		m_LastLineOfFireBlocked = false;
+		m_LastLineOfFireBlockerRoot = null;
+		m_LastLineOfFireBlockerDistance = -1f;
+		m_LastLineOfFireBlockerFriendly = false;
 		Transform previousTarget = m_LastVisibleTargetForFire;
 		m_LastVisibleTargetForFire = engageableTarget;
 

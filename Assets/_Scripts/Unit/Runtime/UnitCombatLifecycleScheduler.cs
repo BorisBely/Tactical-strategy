@@ -12,10 +12,16 @@ public sealed class UnitCombatLifecycleScheduler : MonoBehaviour
 	public const float RefreshIntervalSeconds = 0.25f;
 	#endregion
 
+	#region Public Properties
+	public static int ProximityMonitorCount => s_ProximityReady.Count;
+	#endregion
+
 	#region Private Fields
 	private static UnitCombatLifecycleScheduler s_Instance;
 	private static readonly List<EngagementDecisionController> s_Engagement = new List<EngagementDecisionController>(64);
 	private static readonly List<CombatReadinessController> s_ReadinessFallback = new List<CombatReadinessController>(16);
+	private static readonly List<UnitProximityReadyController> s_ProximityReady = new List<UnitProximityReadyController>(32);
+	private static readonly List<UnitAllyFireStepController> s_FireStepRevalidation = new List<UnitAllyFireStepController>(8);
 	private float m_NextRefreshTime;
 	#endregion
 
@@ -52,10 +58,44 @@ public sealed class UnitCombatLifecycleScheduler : MonoBehaviour
 		TryRelease();
 	}
 
+	public static void RegisterProximityMonitor(UnitProximityReadyController _controller)
+	{
+		if (_controller == null || s_ProximityReady.Contains(_controller))
+			return;
+		s_ProximityReady.Add(_controller);
+		Ensure();
+	}
+
+	public static void UnregisterProximityMonitor(UnitProximityReadyController _controller)
+	{
+		if (_controller == null)
+			return;
+		s_ProximityReady.Remove(_controller);
+		TryRelease();
+	}
+
+	public static void RegisterStepRevalidation(UnitAllyFireStepController _controller)
+	{
+		if (_controller == null || s_FireStepRevalidation.Contains(_controller))
+			return;
+		s_FireStepRevalidation.Add(_controller);
+		Ensure();
+	}
+
+	public static void UnregisterStepRevalidation(UnitAllyFireStepController _controller)
+	{
+		if (_controller == null)
+			return;
+		s_FireStepRevalidation.Remove(_controller);
+		TryRelease();
+	}
+
 	public static void ResetForTests()
 	{
 		s_Engagement.Clear();
 		s_ReadinessFallback.Clear();
+		s_ProximityReady.Clear();
+		s_FireStepRevalidation.Clear();
 		Release();
 	}
 	#endregion
@@ -110,6 +150,34 @@ public sealed class UnitCombatLifecycleScheduler : MonoBehaviour
 				continue;
 			controller.ApplyPeriodicFallback();
 		}
+
+		for (int i = s_ProximityReady.Count - 1; i >= 0; i--)
+		{
+			UnitProximityReadyController controller = s_ProximityReady[i];
+			if (controller == null)
+			{
+				s_ProximityReady.RemoveAt(i);
+				continue;
+			}
+
+			if (!controller.isActiveAndEnabled)
+				continue;
+			controller.RunProximityMaintenance(now);
+		}
+
+		for (int i = s_FireStepRevalidation.Count - 1; i >= 0; i--)
+		{
+			UnitAllyFireStepController controller = s_FireStepRevalidation[i];
+			if (controller == null)
+			{
+				s_FireStepRevalidation.RemoveAt(i);
+				continue;
+			}
+
+			if (!controller.isActiveAndEnabled)
+				continue;
+			controller.RunStepRevalidation(now);
+		}
 	}
 
 	private void OnDestroy()
@@ -133,7 +201,8 @@ public sealed class UnitCombatLifecycleScheduler : MonoBehaviour
 
 	private static void TryRelease()
 	{
-		if (s_Engagement.Count > 0 || s_ReadinessFallback.Count > 0)
+		if (s_Engagement.Count > 0 || s_ReadinessFallback.Count > 0 || s_ProximityReady.Count > 0 ||
+		    s_FireStepRevalidation.Count > 0)
 			return;
 		Release();
 	}
