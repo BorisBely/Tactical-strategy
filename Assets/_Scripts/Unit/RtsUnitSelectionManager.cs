@@ -203,6 +203,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 	private Vector3 m_CoverFormationCenter;
 	private Vector3 m_CoverDragLastCursorPoint;
 	private Vector3 m_CoverApproachPoint;
+	private CoverPlanIntent m_CoverClickIntent;
+	private CoverPlanIntent m_CoverPlanIntent;
 	private const int c_CoverCommandRayMask = (1 << 0) | (1 << 9) | (1 << 11);
 	private GameObject m_MovePreviewFacingArrow;
 	private bool m_IsHoveringPathSegment;
@@ -5725,11 +5727,17 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		return false;
 	}
 
-	private bool TryResolveCoverSearchCenter(Vector2 _screenPoint, Vector3 _groundPoint, out Vector3 _center)
+	private bool TryResolveCoverSearchCenter(
+		Vector2 _screenPoint,
+		Vector3 _groundPoint,
+		out Vector3 _center,
+		out CoverPlanIntent _intent)
 	{
 		_center = _groundPoint;
+		_intent = default;
 		if (m_SelectionCamera == null)
 			return false;
+		bool hasCoverServices = TryGetCoverServices(out _, out CoverSlotService slots, out _);
 		Ray ray = m_SelectionCamera.ScreenPointToRay(_screenPoint);
 		float groundDistance = Vector3.Distance(m_SelectionCamera.transform.position, _groundPoint);
 		int count = Physics.RaycastNonAlloc(
@@ -5757,11 +5765,25 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			found = true;
 		}
 
-		if (!found || bestDistance > groundDistance + 0.05f)
-			return false;
-		_center = bestHit.point;
-		_center.y = 0f;
-		return true;
+		if (found && bestDistance <= groundDistance + 0.05f)
+		{
+			_center = bestHit.point;
+			_center.y = 0f;
+			if (hasCoverServices && slots != null)
+				slots.TryResolveOpeningIntent(bestHit.point, bestHit.normal, out _intent);
+			return true;
+		}
+
+		if (hasCoverServices &&
+		    slots != null &&
+		    slots.TrySnapToCoverFootprint(_groundPoint, CoverSystemSettings.HoverFootprintSnapRadius, out Vector3 snapped))
+		{
+			_center = snapped;
+			_center.y = 0f;
+			return true;
+		}
+
+		return false;
 	}
 
 	private bool IsSprintModifierHeld()
@@ -5953,7 +5975,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		bool planEnqueue = m_PreviewPlanLatched || IsAltHeld();
 		bool useCoverPlan = m_CoverPlanActive && !shiftEnqueue && !planEnqueue && !m_IsInPlaceFacingPreview;
 		if (useCoverPlan && validUnits.Count > 0)
-			RefreshCoverPlan(validUnits, m_CoverClickPoint, m_CoverApproachPoint, m_CoverSearchRadius);
+			RefreshCoverPlan(validUnits, m_CoverClickPoint, m_CoverApproachPoint, m_CoverSearchRadius, m_CoverPlanIntent);
 		if (useCoverPlan && m_CoverPlanAssignments != null && m_CoverWorld != null)
 			m_CoverPlanAssignments.CommitPreview(m_CoverResults, m_CoverWorld.GeometryVersion, Time.time);
 		else if (!useCoverPlan && !m_IsInPlaceFacingPreview)
@@ -6169,14 +6191,16 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		if (!_rmbStartedOnSelectedUnit && !IsCoverGestureSuppressedByQueueModifiers())
 		{
 			Vector3 searchCenter = _centerPoint;
-			if (TryResolveCoverSearchCenter(_mouseDownScreen, _centerPoint, out Vector3 coverCenter))
+			CoverPlanIntent clickIntent = default;
+			if (TryResolveCoverSearchCenter(_mouseDownScreen, _centerPoint, out Vector3 coverCenter, out clickIntent))
 				searchCenter = coverCenter;
 			m_CoverClickRadius = CoverSystemSettings.ClickSearchRadius(validUnits.Count);
 			m_CoverDragAnchor = _centerPoint;
 			m_CoverFormationCenter = _centerPoint;
 			m_CoverDragCapable = true;
+			m_CoverClickIntent = clickIntent;
 			Vector3 groupApproach = ResolveGroupApproachPoint(validUnits, _centerPoint);
-			RefreshCoverPlan(validUnits, searchCenter, groupApproach, m_CoverClickRadius);
+			RefreshCoverPlan(validUnits, searchCenter, groupApproach, m_CoverClickRadius, clickIntent);
 			m_CoverGestureLocked = m_CoverGestureActive;
 			m_CoverDragLastCursorPoint = _centerPoint;
 		}
@@ -6286,8 +6310,9 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 				}
 
 				float radius = Mathf.Max(m_CoverClickRadius, dragLen);
-				Vector3 approach = dragLen > anchorThreshold * 0.5f ? hit.point : m_CoverDragAnchor;
-				RefreshCoverPlan(validUnits, m_CoverClickPoint, approach, radius);
+				bool dragActive = dragLen > anchorThreshold * 0.5f;
+				Vector3 approach = dragActive ? hit.point : m_CoverDragAnchor;
+				RefreshCoverPlan(validUnits, m_CoverClickPoint, approach, radius, dragActive ? default : m_CoverClickIntent);
 				m_PreviewCenterPoint = m_CoverFormationCenter;
 				ApplyPreviewPathLines();
 				return;
@@ -6480,6 +6505,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		m_CoverDragAnchor = default;
 		m_CoverFormationCenter = default;
 		m_CoverApproachPoint = default;
+		m_CoverClickIntent = default;
+		m_CoverPlanIntent = default;
 		m_CoverDragLastCursorPoint = default;
 	}
 
@@ -6560,7 +6587,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		List<RtsUnitMember> _validUnits,
 		Vector3 _clickPoint,
 		Vector3 _approachPoint,
-		float _searchRadius)
+		float _searchRadius,
+		CoverPlanIntent _intent)
 	{
 		ReleaseCoverPlanData();
 		if (_validUnits == null || _validUnits.Count == 0)
@@ -6602,7 +6630,8 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 			slots.GeometryVersion,
 			Time.time,
 			CoverSlotSpec.PreviewTtlSeconds,
-			m_CoverResults);
+			m_CoverResults,
+			_intent);
 		m_CoverPreviewSessionToken = assignments.PreviewSessionToken;
 		m_CoverPlanActive = true;
 		m_CoverPlanHasAssignment = false;
@@ -6610,6 +6639,7 @@ public sealed partial class RtsUnitSelectionManager : MonoBehaviour
 		m_CoverSearchRadius = _searchRadius;
 		m_CoverClickPoint = _clickPoint;
 		m_CoverApproachPoint = _approachPoint;
+		m_CoverPlanIntent = _intent;
 
 		Vector3 forward = FormationLayoutUtility.ResolveFormationForward(_validUnits, m_PreviewCenterPoint, null);
 		float fallbackYaw = FormationLayoutUtility.ResolveFormationForwardYawDegrees(forward);

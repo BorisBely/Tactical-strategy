@@ -340,6 +340,16 @@ public sealed class CoverSlotService
 		Vector3 _approachPoint,
 		List<CoverSlot> _results)
 	{
+		return CollectCoverSideSlots(_clickPoint, _radius, _approachPoint, _results, default);
+	}
+
+	public int CollectCoverSideSlots(
+		Vector3 _clickPoint,
+		float _radius,
+		Vector3 _approachPoint,
+		List<CoverSlot> _results,
+		CoverPlanIntent _intent)
+	{
 		if (_results == null)
 			return 0;
 		_results.Clear();
@@ -349,6 +359,20 @@ public sealed class CoverSlotService
 		EnsureIndex();
 		if (m_ZoneList.Count == 0)
 			return 0;
+		int explicitClusterKey = int.MinValue;
+		Vector3 explicitApproach = Vector3.zero;
+		if (_intent.HasExplicitOpeningSide &&
+		    m_ZonesById.TryGetValue(_intent.ExplicitZoneId, out ProtectionZone explicitZone) &&
+		    explicitZone != null &&
+		    (explicitZone.GeometryType == ProtectionZoneType.Opening || explicitZone.GeometryType == ProtectionZoneType.Window) &&
+		    TryPlanar(_intent.ExplicitApproachDirection, out explicitApproach))
+		{
+			explicitClusterKey = CoverClusterKey(explicitZone);
+		}
+		else
+		{
+			explicitApproach = Vector3.zero;
+		}
 
 		m_CandidateZones.Clear();
 		m_SeedZones.Clear();
@@ -412,15 +436,46 @@ public sealed class CoverSlotService
 
 		for (int c = 0; c < m_ClusterKeys.Count; c++)
 		{
-			Vector3 center = m_ClusterCenters[c] / Mathf.Max(1, m_ClusterCounts[c]);
-			Vector3 approach = Flatten(_approachPoint - center);
-			if (approach.sqrMagnitude < 0.04f)
-				approach = Flatten(_clickPoint - center);
-			if (approach.sqrMagnitude < 0.0001f)
-				approach = Vector3.forward;
+			if (explicitClusterKey != int.MinValue && m_ClusterKeys[c] == explicitClusterKey && explicitApproach.sqrMagnitude > 0.0001f)
+			{
+				m_ClusterApproaches.Add(explicitApproach);
+			}
 			else
-				approach.Normalize();
-			m_ClusterApproaches.Add(approach);
+			{
+				Vector3 center = m_ClusterCenters[c] / Mathf.Max(1, m_ClusterCounts[c]);
+				Vector3 approach = Flatten(_approachPoint - center);
+				if (approach.sqrMagnitude < 0.04f)
+					approach = Flatten(_clickPoint - center);
+				if (approach.sqrMagnitude < 0.0001f)
+				{
+					Vector3 best = Vector3.zero;
+					float bestScore = float.MinValue;
+					for (int z = 0; z < m_CandidateZones.Count; z++)
+					{
+						ProtectionZone zone = m_CandidateZones[z];
+						if (FindClusterIndex(CoverClusterKey(zone)) != c)
+							continue;
+						Vector3 normal = Flatten(zone.SurfaceNormal);
+						if (normal.sqrMagnitude <= 0.0001f)
+							normal = Flatten(zone.CornerFacing);
+						if (normal.sqrMagnitude <= 0.0001f)
+							continue;
+						normal.Normalize();
+						float score = Vector3.Dot(normal, Flatten(_clickPoint - zone.Center));
+						if (score > bestScore)
+						{
+							bestScore = score;
+							best = normal;
+						}
+					}
+					approach = best.sqrMagnitude > 0.0001f ? best : Vector3.forward;
+				}
+				else
+				{
+					approach.Normalize();
+				}
+				m_ClusterApproaches.Add(approach);
+			}
 			m_ClusterBestNormals.Add(Vector3.zero);
 			m_ClusterBestDots.Add(-2f);
 		}
@@ -552,6 +607,56 @@ public sealed class CoverSlotService
 			return Vector3.zero;
 		normal.Normalize();
 		return normal;
+	}
+
+	public bool TryResolveOpeningIntent(Vector3 _hitPoint, Vector3 _hitNormal, out CoverPlanIntent _intent)
+	{
+		_intent = default;
+		EnsureIndex();
+		if (m_ZoneList.Count == 0)
+			return false;
+		float bestDistance = float.MaxValue;
+		ProtectionZone best = null;
+		CollectZonesInGrid(_hitPoint, CoverSystemSettings.OpeningClickZoneRadius + 0.5f);
+		for (int i = 0; i < m_GridZoneIndices.Count; i++)
+		{
+			ProtectionZone zone = m_ZoneList[m_GridZoneIndices[i]];
+			if (zone == null || (zone.GeometryType != ProtectionZoneType.Opening && zone.GeometryType != ProtectionZoneType.Window))
+				continue;
+			float distance = PlanarDistanceToZoneFootprint(zone, _hitPoint);
+			if (distance > CoverSystemSettings.OpeningClickZoneRadius + 0.001f)
+				continue;
+			if (distance > bestDistance + 0.0001f)
+				continue;
+			if (Mathf.Abs(distance - bestDistance) <= 0.0001f && best != null && zone.ZoneId >= best.ZoneId)
+				continue;
+			bestDistance = distance;
+			best = zone;
+		}
+
+		if (best == null)
+			return false;
+		Vector3 normal;
+		if (!TryPlanar(best.SurfaceNormal, out normal))
+		{
+			if (!TryPlanar(best.OpeningAxis, out normal))
+				return false;
+		}
+		float sideSign;
+		Vector3 hitNormalPlanar = Flatten(_hitNormal);
+		if (hitNormalPlanar.sqrMagnitude > 0.0001f && Mathf.Abs(Vector3.Dot(hitNormalPlanar.normalized, normal)) > 0.25f)
+		{
+			sideSign = Vector3.Dot(hitNormalPlanar, normal) >= 0f ? 1f : -1f;
+		}
+		else
+		{
+			float sideCoord = Vector3.Dot(Flatten(_hitPoint - best.Center), normal);
+			sideSign = sideCoord >= 0f ? 1f : -1f;
+		}
+
+		_intent.ExplicitZoneId = best.ZoneId;
+		_intent.ExplicitApproachDirection = normal * sideSign;
+		return true;
 	}
 
 	public bool TrySnapToCoverFootprint(Vector3 _point, float _maxDistance, out Vector3 _footprintPoint)

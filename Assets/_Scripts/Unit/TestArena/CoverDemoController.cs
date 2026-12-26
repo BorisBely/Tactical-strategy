@@ -222,6 +222,11 @@ public sealed class CoverDemoController : MonoBehaviour
 		return EvaluateHoverInternal(_worldPoint, false, default, default);
 	}
 
+	public bool EvaluateHover(Vector3 _worldPoint, bool _hasHint, Vector3 _hintPoint, Vector3 _hintNormal)
+	{
+		return EvaluateHoverInternal(_worldPoint, _hasHint, _hintPoint, _hintNormal);
+	}
+
 	private bool EvaluateHoverInternal(
 		Vector3 _worldPoint,
 		bool _hasHint,

@@ -107,6 +107,96 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	}
 
 	[Test]
+	public void BuildOrderPlan_LocalPriority_FillsNearCoverBeforeFarCover()
+	{
+		var service = BuildService(
+			LowWall(10, new Vector3(0f, 0f, 0f), 2f),
+			LowWall(11, new Vector3(0f, 0f, -4f), 2f));
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = BuildRequests(3, new Vector3(0f, 0f, 1f));
+		var results = new List<CoverAssignmentResult>(4);
+
+		int assigned = assignments.BuildOrderPlan(requests, ClickOrigin, 8f, new Vector3(0f, 0f, 1f), 1, 0f, 2f, results);
+
+		Assert.That(assigned, Is.EqualTo(3));
+		AssertSplit(results, 10, 2, "near cover is filled to capacity first");
+		AssertSplit(results, 11, 1, "only the remaining unit goes to the far cover");
+	}
+
+	[Test]
+	public void BuildOrderPlan_LocalPriority_WaterFillsWithinNearBand()
+	{
+		var service = BuildService(
+			LowWall(10, new Vector3(-2f, 0f, 0f), 2.5f),
+			LowWall(11, new Vector3(2f, 0f, 0f), 2.5f),
+			LowWall(12, new Vector3(0f, 0f, -5f), 2.5f));
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = BuildRequests(2, new Vector3(0f, 0f, 1f));
+		var results = new List<CoverAssignmentResult>(4);
+
+		assignments.BuildOrderPlan(requests, ClickOrigin, 8f, new Vector3(0f, 0f, 1f), 1, 0f, 2f, results);
+
+		AssertSplit(results, 10, 1);
+		AssertSplit(results, 11, 1);
+		AssertSplit(results, 12, 0, "far cover stays untouched while near band has capacity");
+	}
+
+	[Test]
+	public void BuildOrderPlan_LocalPriority_KeepsOwnCommittedSlotOnRepeat()
+	{
+		var service = BuildService(
+			LowWall(10, new Vector3(0f, 0f, 0f), 2f),
+			LowWall(11, new Vector3(0f, 0f, -4f), 2f));
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = new List<CoverAssignmentRequest>
+		{
+			new CoverAssignmentRequest
+			{
+				UnitId = 501,
+				ProfileSignature = 1,
+				StartPoint = new Vector3(0f, 0f, -2.8f),
+				EndPoint = new Vector3(0f, 0f, -2.8f)
+			}
+		};
+		var results = new List<CoverAssignmentResult>(2);
+		Vector3 farClick = new Vector3(0f, 0f, -4f);
+		assignments.BuildOrderPlan(requests, farClick, 8f, new Vector3(0f, 0f, -2.8f), 1, 0f, 2f, results);
+		Assert.That(results[0].HasSlot, Is.True);
+		Assert.That(results[0].ZoneId, Is.EqualTo(11), "initial order takes the far cover near the order point");
+		int ownSlot = results[0].SlotId;
+		Assert.That(assignments.CommitPreview(results, 1, 1f), Is.EqualTo(1));
+
+		assignments.BuildOrderPlan(requests, farClick, 8f, new Vector3(0f, 0f, -2.8f), 1, 2f, 2f, results);
+		Assert.That(results[0].HasSlot, Is.True);
+		Assert.That(results[0].SlotId, Is.EqualTo(ownSlot),
+			"repeat order keeps the unit's own committed slot even when a nearer free cover exists");
+	}
+
+	[Test]
+	public void BuildOrderPlan_ExplicitOpeningIntent_UsesClickedSideNotUnitsSide()
+	{
+		var service = BuildService(Opening(41));
+		var registry = new CoverSlotRegistry();
+		var assignments = new CoverAssignmentService(registry, service);
+		var requests = BuildRequests(1, new Vector3(0f, 0f, 1f));
+		var results = new List<CoverAssignmentResult>(2);
+		var intent = new CoverPlanIntent
+		{
+			ExplicitZoneId = 41,
+			ExplicitApproachDirection = new Vector3(0f, 0f, -1f)
+		};
+
+		assignments.BuildOrderPlan(requests, new Vector3(0f, 0f, -1f), 3f, new Vector3(0f, 0f, 1f), 1, 0f, 2f, results, intent);
+
+		Assert.That(results[0].HasSlot, Is.True);
+		Assert.That(results[0].Slot.Anchor.z, Is.EqualTo(-CoverSlotSpec.Standoff).Within(0.001f),
+			"clicked door/window side overrides the units-side approach");
+	}
+
+	[Test]
 	public void BuildOrderPlan_WaterFilling_SplitsEvenlyAcrossTwoCovers()
 	{
 		var service = BuildService(
@@ -692,7 +782,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		Assert.That(wallTarget.ActiveNormal.z, Is.EqualTo(-1f).Within(0.001f));
 	}
 
-	private static void AssertSplit(List<CoverAssignmentResult> _results, int _zoneId, int _expected)
+	private static void AssertSplit(List<CoverAssignmentResult> _results, int _zoneId, int _expected, string _message = null)
 	{
 		int count = 0;
 		for (int i = 0; i < _results.Count; i++)
@@ -701,7 +791,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 				count++;
 		}
 
-		Assert.That(count, Is.EqualTo(_expected), $"zone {_zoneId} must receive {_expected} units");
+		Assert.That(count, Is.EqualTo(_expected), _message ?? $"zone {_zoneId} must receive {_expected} units");
 	}
 
 	private static List<CoverAssignmentRequest> BuildRequests(int _count, Vector3 _start)

@@ -15,6 +15,8 @@ public sealed class CoverHoverPreview
 	private Vector3 m_LastApproach;
 	private int m_LastSelectionHash;
 	private int m_LastGeometryVersion;
+	private int m_LastExplicitZoneId;
+	private Vector3 m_LastExplicitDirection;
 	private float m_LastRadius;
 	private bool m_HasCache;
 	private int m_PreviewSessionToken;
@@ -50,6 +52,8 @@ public sealed class CoverHoverPreview
 		m_PreviewSessionToken = 0;
 		m_Results.Clear();
 		m_HasCache = false;
+		m_LastExplicitZoneId = 0;
+		m_LastExplicitDirection = Vector3.zero;
 	}
 
 	public bool Evaluate(
@@ -70,10 +74,15 @@ public sealed class CoverHoverPreview
 		int unitCount = _requests != null ? _requests.Count : 0;
 		float radius = CoverSystemSettings.ClickSearchRadius(unitCount);
 		Vector3 approach = AverageStartPoint(_requests, _cursorPoint);
+		CoverPlanIntent intent = default;
+		if (_hasHint)
+			m_Slots.TryResolveOpeningIntent(_hintPoint, _hintNormal, out intent);
 		if (m_HasCache &&
 		    m_LastSelectionHash == _selectionHash &&
 		    m_LastGeometryVersion == geometryVersion &&
 		    m_LastRadius == radius &&
+		    m_LastExplicitZoneId == intent.ExplicitZoneId &&
+		    PlanarSqr(intent.ExplicitApproachDirection, m_LastExplicitDirection) <= 0.01f &&
 		    m_PreviewSessionToken == m_Assignments.PreviewSessionToken &&
 		    PlanarSqr(_cursorPoint, m_LastPoint) <= 0.0001f &&
 		    PlanarSqr(approach, m_LastApproach) <= 0.01f)
@@ -92,6 +101,8 @@ public sealed class CoverHoverPreview
 		m_LastRadius = radius;
 		m_LastPoint = _cursorPoint;
 		m_LastApproach = approach;
+		m_LastExplicitZoneId = intent.ExplicitZoneId;
+		m_LastExplicitDirection = intent.ExplicitApproachDirection;
 		if (_requests == null || _requests.Count == 0)
 		{
 			m_Assignments.ReleasePreview(m_PreviewSessionToken);
@@ -109,7 +120,8 @@ public sealed class CoverHoverPreview
 			geometryVersion,
 			_now,
 			CoverSlotSpec.PreviewTtlSeconds,
-			m_Results);
+			m_Results,
+			intent);
 		m_PreviewSessionToken = m_Assignments.PreviewSessionToken;
 		if (!HasAnySlot())
 			m_Results.Clear();

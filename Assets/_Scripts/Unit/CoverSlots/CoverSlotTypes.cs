@@ -66,6 +66,28 @@ public struct CoverHideState
 }
 
 /// <summary>
+/// Player order intent. ExplicitZoneId/ExplicitApproachDirection lock the clicked side of a
+/// door/window (Opening/Window) for simple click and hover; drag overrides this intent.
+/// </summary>
+public struct CoverPlanIntent
+{
+	public int ExplicitZoneId;
+	public Vector3 ExplicitApproachDirection;
+
+	public bool HasExplicitOpeningSide
+	{
+		get
+		{
+			if (ExplicitZoneId <= 0)
+				return false;
+			Vector3 direction = ExplicitApproachDirection;
+			direction.y = 0f;
+			return direction.sqrMagnitude > 0.0001f;
+		}
+	}
+}
+
+/// <summary>
 /// One deterministic position on a cover zone with Peek and Hide states.
 /// </summary>
 public struct CoverSlot

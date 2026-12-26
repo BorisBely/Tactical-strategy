@@ -9,6 +9,9 @@ public static class CoverSystemSettings
 	public const float MetersPerPair = 2.0f;
 	public const int UnitsPerPair = 2;
 	public const float UnitDistanceRadiusFactor = 2.0f;
+	public const float LocalPriorityBandMeters = 2.0f;
+	public const float HoverFootprintSnapRadius = 3.0f;
+	public const float OpeningClickZoneRadius = 0.35f;
 
 	public static float ClickSearchRadius(int _selectedUnitCount)
 	{

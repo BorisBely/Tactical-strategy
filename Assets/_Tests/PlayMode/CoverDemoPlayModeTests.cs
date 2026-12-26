@@ -467,6 +467,66 @@ public sealed class CoverDemoPlayModeTests
 	}
 
 	[UnityTest]
+	public IEnumerator Hover_NearFootprintSnap_FindsCoverWithinThreeMeters()
+	{
+		m_Controller.SpawnPlayers10();
+		yield return null;
+		yield return null;
+		CoverSlot target = FindStableSlot(CoverPeekKind.CrouchOver, 1);
+		RtsUnitMember selected = GetSingleSelectedMember();
+		Assert.That(selected, Is.Not.Null);
+		Vector3 outward = -target.Facing;
+		outward.y = 0f;
+		outward.Normalize();
+		PlaceUnitNear(selected, target.Peek.Position + outward * 1.0f);
+		Vector3 nearCursor = target.Peek.Position + outward * 1.8f;
+		Assert.That(m_Demo.EvaluateHover(nearCursor), Is.True,
+			"hover within 3 m of the cover footprint snaps to the footprint and finds cover");
+		Assert.That(m_Demo.Results[0].HasSlot, Is.True);
+		yield return null;
+	}
+
+	[UnityTest]
+	public IEnumerator Hover_ExplicitOpeningHint_UsesClickedSide()
+	{
+		m_Controller.SpawnPlayers10();
+		yield return null;
+		yield return null;
+		var zones = new List<ProtectionZone>(64);
+		m_World.CoverSlots.CopyZones(zones);
+		ProtectionZone opening = null;
+		OpeningChoice choice = default;
+		for (int i = 0; i < zones.Count && opening == null; i++)
+		{
+			ProtectionZone zone = zones[i];
+			if (zone.GeometryType != ProtectionZoneType.Opening && zone.GeometryType != ProtectionZoneType.Window)
+				continue;
+			if (m_World.CoverSlots.CountSlotsForZone(zone.ZoneId) < 2)
+				continue;
+			Vector3 normal = zone.SurfaceNormal;
+			normal.y = 0f;
+			if (normal.sqrMagnitude < 0.0001f)
+				continue;
+			normal.Normalize();
+			opening = zone;
+			choice = new OpeningChoice { Normal = normal };
+		}
+
+		Assert.That(opening, Is.Not.Null, "arena must contain an Opening or Window zone with both sides");
+		RtsUnitMember selected = GetSingleSelectedMember();
+		Assert.That(selected, Is.Not.Null);
+		Vector3 unitSide = opening.Center - choice.Normal * 1.4f;
+		PlaceUnitNear(selected, unitSide);
+		Vector3 hintPoint = opening.Center + choice.Normal * 0.2f;
+		Assert.That(m_Demo.EvaluateHover(opening.Center, true, hintPoint, choice.Normal), Is.True);
+		CoverAssignmentResult result = m_Demo.Results[0];
+		Assert.That(result.HasSlot, Is.True);
+		Assert.That(Vector3.Dot(result.Slot.Anchor - opening.Center, choice.Normal), Is.GreaterThan(0.05f),
+			"clicked door/window side must override the units-side approach");
+		yield return null;
+	}
+
+	[UnityTest]
 	public IEnumerator Hover_SimpleClick_SelectsSideByUnitApproach_NotCursorSide()
 	{
 		m_Controller.SpawnPlayers10();
@@ -1046,6 +1106,11 @@ public sealed class CoverDemoPlayModeTests
 		if (_screenPoint.x > Screen.width - 360f && _screenPoint.y > Screen.height - 320f)
 			return false;
 		return true;
+	}
+
+	private struct OpeningChoice
+	{
+		public Vector3 Normal;
 	}
 
 	private CoverSlot FindStableSlot(CoverPeekKind _kind, int _minCapacity)
