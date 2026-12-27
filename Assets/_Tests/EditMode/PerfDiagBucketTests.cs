@@ -81,6 +81,8 @@ public sealed class PerfDiagBucketTests
 		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.EquippedWeaponPose], Is.EqualTo("equippedWeaponPose"));
 		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.WeaponReadyHands], Is.EqualTo("weaponReadyHands"));
 		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.VisualLod], Is.EqualTo("visualLod"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.Ragdoll], Is.EqualTo("ragdoll"));
+		Assert.That(PerfDiagBucket.Names[PerfDiagBucket.RagdollCapture], Is.EqualTo("ragdollCapture"));
 	}
 
 	[Test]

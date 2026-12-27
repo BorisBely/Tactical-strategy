@@ -57,7 +57,9 @@ public static class PerfDiagBucket
 	public const int EquippedWeaponPose = 51;
 	public const int WeaponReadyHands = 52;
 	public const int VisualLod = 53;
-	public const int Count = 54;
+	public const int Ragdoll = 54;
+	public const int RagdollCapture = 55;
+	public const int Count = 56;
 
 	public static readonly string[] Names =
 	{
@@ -114,6 +116,8 @@ public static class PerfDiagBucket
 		"animatorStance",
 		"equippedWeaponPose",
 		"weaponReadyHands",
-		"visualLod"
+		"visualLod",
+		"ragdoll",
+		"ragdollCapture"
 	};
 }

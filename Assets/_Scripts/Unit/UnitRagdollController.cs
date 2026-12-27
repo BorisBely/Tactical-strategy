@@ -42,6 +42,28 @@ public sealed class UnitRagdollController : MonoBehaviour
 		public Rigidbody Body;
 		public RigidbodyInterpolation Interpolation;
 	}
+
+	private struct ToneJointState
+	{
+		public int BodyIndex;
+		public int ConnectedIndex;
+		public Rigidbody Body;
+		public Rigidbody ConnectedBody;
+		public Quaternion RestRelativeRotation;
+		public Quaternion NeutralRelativeRotation;
+		public Vector3 TwistAxisLocal;
+		public float LowTwistLimitDegrees;
+		public float HighTwistLimitDegrees;
+		public float LowTwistSoftDegrees;
+		public float HighTwistSoftDegrees;
+		public float Spring;
+		public float Damper;
+		public float MaxTorque;
+		public float DeadbandRadians;
+		public float LimitSpring;
+		public float LimitDamper;
+		public float LimitMaxTorque;
+	}
 	#endregion
 
 	#region Serialized Fields
@@ -52,37 +74,37 @@ public sealed class UnitRagdollController : MonoBehaviour
 	[SerializeField] private bool m_KeepCombatCollidersEnabled = true;
 
 	[Header("Fall Impulse")]
-	[SerializeField, Min(0f)] private float m_DefaultImpulse = 5f;
-	[SerializeField, Min(0f)] private float m_DefaultUpImpulse = 0.5f;
-	[SerializeField, Min(0f)] private float m_HitBoneImpulseMultiplier = 1f;
-	[SerializeField, Min(0f)] private float m_RootFollowThroughMultiplier = 0.5f;
-	[SerializeField, Range(0f, 1f)] private float m_RandomImpulseVariance = 0.3f;
-	[SerializeField, Min(0f)] private float m_RandomSideImpulse = 0.3f;
+	[SerializeField, Min(0f)] private float m_DefaultImpulse = 1.6f;
+	[SerializeField, Min(0f)] private float m_DefaultUpImpulse = 0f;
+	[SerializeField, Min(0f)] private float m_HitBoneImpulseMultiplier = 0.8f;
+	[SerializeField, Min(0f)] private float m_RootFollowThroughMultiplier = 0.25f;
+	[SerializeField, Range(0f, 1f)] private float m_RandomImpulseVariance = 0.2f;
+	[SerializeField, Min(0f)] private float m_RandomSideImpulse = 0.15f;
 
 	[Header("Ragdoll Stability")]
 	[SerializeField] private bool m_IgnoreSelfCollision = true;
-	[SerializeField, Min(0f)] private float m_RagdollLinearDamping = 0.05f;
-	[SerializeField, Min(0f)] private float m_RagdollAngularDamping = 0.1f;
-	[SerializeField, Min(0.1f)] private float m_MaxRagdollAngularSpeed = 5f;
+	[SerializeField, Min(0f)] private float m_RagdollLinearDamping = 0.35f;
+	[SerializeField, Min(0f)] private float m_RagdollAngularDamping = 4.5f;
+	[SerializeField, Min(0.1f)] private float m_MaxRagdollAngularSpeed = 2.5f;
 	[SerializeField, Min(1f)] private float m_DragLinearDampingMultiplier = 2f;
 	[SerializeField, Min(1f)] private float m_DragAngularDampingMultiplier = 1.6f;
 	[SerializeField, Min(0f)] private float m_AngularDecayPerSecond = 10f;
 	[SerializeField, Min(0f)] private float m_SettleDelay = 0.7f;
 	[SerializeField, Min(0f)] private float m_SettleRequiredSeconds = 0.35f;
-	[SerializeField, Min(0f)] private float m_SleepLinearSpeed = 0.05f;
-	[SerializeField, Min(0f)] private float m_SleepAngularSpeed = 0.1f;
+	[SerializeField, Min(0f)] private float m_SleepLinearSpeed = 0.18f;
+	[SerializeField, Min(0f)] private float m_SleepAngularSpeed = 0.65f;
 	[SerializeField] private bool m_MakeKinematicWhenSettled = true;
 
 	[Header("Weapon During Ragdoll")]
 	[SerializeField] private UnitEquipment m_UnitEquipment;
 	[SerializeField, Min(0f)] private float m_WeaponDropSideOffset = 0.18f;
 	[SerializeField, Min(0f)] private float m_WeaponDropDownOffset = 0.05f;
-	[SerializeField, Min(0f)] private float m_WeaponDropImpulse = 0.8f;
+	[SerializeField, Min(0f)] private float m_WeaponDropImpulse = 0.45f;
 
 	[Header("Transition Blend")]
 	[SerializeField, Min(0f)] private float m_TransitionBlendDuration = 0.4f;
-	[SerializeField, Min(0f)] private float m_TransitionLinearDamping = 0.8f;
-	[SerializeField, Min(0f)] private float m_TransitionAngularDamping = 3f;
+	[SerializeField, Min(0f)] private float m_TransitionLinearDamping = 3f;
+	[SerializeField, Min(0f)] private float m_TransitionAngularDamping = 25f;
 	[SerializeField, Min(0f)] private float m_MaxAnimationVelocity = 10f;
 
 	[Header("Fall Torque")]
@@ -93,6 +115,18 @@ public sealed class UnitRagdollController : MonoBehaviour
 	[SerializeField, Min(0f)] private float m_SoftSettleDuration = 0.6f;
 	[SerializeField, Min(0f)] private float m_SoftSettleLinearDamping = 50f;
 	[SerializeField, Min(0f)] private float m_SoftSettleAngularDamping = 200f;
+	[SerializeField, Min(1f)] private float m_MaxAutoSettleSeconds = 5f;
+	[SerializeField, Min(0f)] private float m_ForceSettleMaxLinearSpeed = 0.8f;
+	[SerializeField, Min(0f)] private float m_ForceSettleMaxAngularSpeed = 2f;
+
+	[Header("Muscle Tone")]
+	[SerializeField, Min(0f)] private float m_DeadToneFadeSeconds = 2f;
+	[SerializeField, Min(0.01f)] private float m_AliveToneRestoreSeconds = 0.25f;
+	[SerializeField] private UnitRagdollJointToneProfile[] m_ToneProfiles;
+
+	[Header("Rotational Impacts")]
+	[SerializeField, Min(0f)] private float m_LimbImpactAngularSpeed = 1.2f;
+	[SerializeField, Range(0f, 1f)] private float m_LimbImpactRandomVariance = 0.35f;
 
 	[Header("Debug")]
 	[SerializeField] private bool m_LogImpulse;
@@ -121,8 +155,21 @@ public sealed class UnitRagdollController : MonoBehaviour
 	private bool m_WeaponRecoilWasEnabled;
 	private bool m_HandIkWasEnabled;
 	private bool m_WeaponDetachedOnKnockout;
-	private Vector3[] m_BonePositionsPrevious;
-	private bool m_HasBonePreviousPositions;
+	private Vector3 m_RootPositionPrevious;
+	private bool m_HasRootPositionPrevious;
+	private const float c_MinAnimationVelocity = 0.05f;
+	private Transform[] m_RootBoneTransforms;
+	private Vector3[] m_RootBoneWorldPositions;
+	private Quaternion[] m_RootBoneWorldRotations;
+	private ToneJointState[] m_ToneJoints;
+	private int m_ToneJointCount;
+	private Vector3[] m_ToneTorqueAccum;
+	private float m_Tone01;
+	private UnitHealth m_Health;
+	private Rigidbody m_ShoulderL;
+	private Rigidbody m_ShoulderR;
+	private Rigidbody m_UpperLegL;
+	private Rigidbody m_UpperLegR;
 	private bool m_KeepWeaponDetachedForAnimatedPose;
 	private float m_NextRootSyncTime;
 	private const float c_ActiveRagdollRootSyncInterval = 0.35f;
@@ -132,6 +179,7 @@ public sealed class UnitRagdollController : MonoBehaviour
 	public bool IsRagdollActive => m_IsRagdollActive;
 	public bool IsRagdollSettled => m_IsRagdollSettled;
 	public bool ShouldBlockWeaponPoseScripts => m_IsRagdollActive || m_KeepWeaponDetachedForAnimatedPose;
+	public float CurrentTone01 => m_Tone01;
 	public Transform RootBone => m_RootBone != null ? m_RootBone : transform;
 	#endregion
 
@@ -140,6 +188,7 @@ public sealed class UnitRagdollController : MonoBehaviour
 	{
 		CacheReferences();
 		CacheInitialPoses();
+		CacheToneJoints();
 		SetRagdollActive(m_StartInRagdoll);
 	}
 
@@ -147,9 +196,24 @@ public sealed class UnitRagdollController : MonoBehaviour
 	{
 		if (!m_IsRagdollActive)
 			return;
+		if (!PerformanceIsolation.CpuSampler || !PerformanceIsolation.RagdollProfiling)
+		{
+			FixedUpdateRagdoll();
+			return;
+		}
 
-		// Keep unit root / SelectionBounds near the body while ragdoll flies or after settle.
-		if (Time.time >= m_NextRootSyncTime)
+		PerfDiagCpu.Begin(PerfDiagBucket.Ragdoll);
+		FixedUpdateRagdoll();
+		PerfDiagCpu.End();
+	}
+
+	private void FixedUpdateRagdoll()
+	{
+		if (!m_IsRagdollActive)
+			return;
+
+		// Keep unit root / SelectionBounds near the body while the ragdoll flies or is dragged.
+		if (!m_IsRagdollSettled && Time.time >= m_NextRootSyncTime)
 		{
 			m_NextRootSyncTime = Time.time + c_ActiveRagdollRootSyncInterval;
 			SyncRootTransformToRootBone();
@@ -166,9 +230,26 @@ public sealed class UnitRagdollController : MonoBehaviour
 
 		DecayRagdollAngularVelocity();
 		UpdateRagdollSettling();
+		if (!m_IsRagdollSettled && m_SoftSettleStartedAt < 0f)
+			UpdateSoftJointSprings();
 	}
 
 	private void LateUpdate()
+	{
+		if (m_IsRagdollActive || !m_HasCached)
+			return;
+		if (!PerformanceIsolation.CpuSampler || !PerformanceIsolation.RagdollProfiling)
+		{
+			LateUpdateRagdoll();
+			return;
+		}
+
+		PerfDiagCpu.Begin(PerfDiagBucket.RagdollCapture);
+		LateUpdateRagdoll();
+		PerfDiagCpu.End();
+	}
+
+	private void LateUpdateRagdoll()
 	{
 		if (!m_IsRagdollActive && m_HasCached)
 			CaptureBonePositions();
@@ -268,6 +349,9 @@ public sealed class UnitRagdollController : MonoBehaviour
 			return;
 		}
 
+		if (_active)
+			SyncKinematicBodiesToTransformsAndReanchorJoints();
+
 		m_IsRagdollActive = _active;
 		m_IsRagdollSettled = false;
 		m_SettleCandidateStartedAt = -1f;
@@ -278,6 +362,7 @@ public sealed class UnitRagdollController : MonoBehaviour
 			m_RagdollActivatedAt = Time.time;
 			m_TransitionBlendStartedAt = Time.time;
 			m_NextRootSyncTime = 0f;
+			m_Tone01 = 1f;
 			if (m_LogImpulse)
 				Debug.Log($"[Ragdoll] {name} | АКТИВАЦИЯ | time={Time.time:F2}", this);
 		}
@@ -286,6 +371,24 @@ public sealed class UnitRagdollController : MonoBehaviour
 		Vector3 navVelocity = m_NavMeshAgent != null && m_NavMeshAgent.enabled && m_NavMeshAgent.isOnNavMesh
 			? m_NavMeshAgent.velocity
 			: Vector3.zero;
+		Vector3 commonVelocity = Vector3.zero;
+		if (_active)
+		{
+			float animDtSafe = animDt > 0.0001f ? animDt : 0f;
+			if (m_HasRootPositionPrevious && animDtSafe > 0f)
+			{
+				commonVelocity = (transform.position - m_RootPositionPrevious) / animDtSafe;
+			}
+			else if (navVelocity.sqrMagnitude > 0.0001f)
+			{
+				commonVelocity = navVelocity;
+			}
+
+			if (commonVelocity.sqrMagnitude > m_MaxAnimationVelocity * m_MaxAnimationVelocity)
+				commonVelocity = commonVelocity.normalized * m_MaxAnimationVelocity;
+			if (commonVelocity.sqrMagnitude < c_MinAnimationVelocity * c_MinAnimationVelocity)
+				commonVelocity = Vector3.zero;
+		}
 
 		if (m_Animator != null)
 			m_Animator.enabled = !_active;
@@ -317,24 +420,15 @@ public sealed class UnitRagdollController : MonoBehaviour
 			{
 				body.isKinematic = false;
 				body.useGravity = true;
+				body.interpolation = RigidbodyInterpolation.Interpolate;
+				body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+				body.maxDepenetrationVelocity = 0.8f;
 				body.linearDamping = m_TransitionBlendDuration > 0f ? m_TransitionLinearDamping : m_RagdollLinearDamping;
 				body.angularDamping = m_TransitionBlendDuration > 0f ? m_TransitionAngularDamping : m_RagdollAngularDamping;
 				body.maxAngularVelocity = m_MaxRagdollAngularSpeed;
 				body.sleepThreshold = 0.08f;
 
-				Vector3 animVelocity = Vector3.zero;
-				if (m_HasBonePreviousPositions && m_BonePositionsPrevious != null && i < m_BonePositionsPrevious.Length)
-				{
-					animVelocity = (body.position - m_BonePositionsPrevious[i]) / animDt;
-					if (animVelocity.sqrMagnitude > m_MaxAnimationVelocity * m_MaxAnimationVelocity)
-						animVelocity = animVelocity.normalized * m_MaxAnimationVelocity;
-				}
-				else if (navVelocity.sqrMagnitude > 0.0001f)
-				{
-					animVelocity = navVelocity;
-				}
-
-				body.linearVelocity = animVelocity;
+				body.linearVelocity = commonVelocity;
 				body.angularVelocity = Vector3.zero;
 				body.WakeUp();
 			}
@@ -348,6 +442,8 @@ public sealed class UnitRagdollController : MonoBehaviour
 
 				body.isKinematic = true;
 				body.useGravity = false;
+				body.interpolation = RigidbodyInterpolation.None;
+				body.collisionDetectionMode = CollisionDetectionMode.Discrete;
 				body.Sleep();
 			}
 		}
@@ -384,6 +480,10 @@ public sealed class UnitRagdollController : MonoBehaviour
 				AlignRootToRagdollPose();
 				RestoreInitialPose();
 			}
+
+			SyncKinematicBodiesToTransformsAndReanchorJoints();
+			m_RootPositionPrevious = transform.position;
+			m_HasRootPositionPrevious = true;
 		}
 
 		RefreshVisionHitZones();
@@ -464,6 +564,7 @@ public sealed class UnitRagdollController : MonoBehaviour
 		m_HasCached = false;
 		CacheReferences();
 		CacheInitialPoses();
+		CacheToneJoints();
 	}
 
 	/// <summary>Подтянуть корень юнита к текущей позе ragdoll (hips). Полезно при перетаскивании.</summary>
@@ -484,6 +585,7 @@ public sealed class UnitRagdollController : MonoBehaviour
 	public void WakeRagdollPhysicsExcept(Rigidbody _gripBody)
 	{
 		CacheReferences();
+		SyncKinematicBodiesToTransformsAndReanchorJoints();
 		m_IsRagdollSettled = false;
 		m_SettleCandidateStartedAt = -1f;
 		m_TransitionBlendStartedAt = -1f;
@@ -505,11 +607,15 @@ public sealed class UnitRagdollController : MonoBehaviour
 
 				body.isKinematic = true;
 				body.useGravity = false;
+				body.interpolation = RigidbodyInterpolation.None;
+				body.collisionDetectionMode = CollisionDetectionMode.Discrete;
 				continue;
 			}
 
 			body.isKinematic = false;
 			body.useGravity = true;
+			body.interpolation = RigidbodyInterpolation.Interpolate;
+			body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
 			body.linearDamping = m_RagdollLinearDamping;
 			body.angularDamping = m_RagdollAngularDamping;
 			body.maxAngularVelocity = m_MaxRagdollAngularSpeed;
@@ -541,6 +647,8 @@ public sealed class UnitRagdollController : MonoBehaviour
 
 			body.isKinematic = true;
 			body.useGravity = false;
+			body.interpolation = RigidbodyInterpolation.None;
+			body.collisionDetectionMode = CollisionDetectionMode.Discrete;
 		}
 	}
 
@@ -589,6 +697,36 @@ public sealed class UnitRagdollController : MonoBehaviour
 		Physics.SyncTransforms();
 	}
 
+	private void SyncKinematicBodiesToTransformsAndReanchorJoints()
+	{
+		for (int i = 0; i < m_Rigidbodies.Count; i++)
+		{
+			Rigidbody body = m_Rigidbodies[i];
+			if (body == null || !body.isKinematic)
+				continue;
+
+			body.position = body.transform.position;
+			body.rotation = body.transform.rotation;
+		}
+
+		ReanchorRagdollJointsFromCurrentBodies();
+	}
+
+	private void ReanchorRagdollJointsFromCurrentBodies()
+	{
+		for (int i = 0; i < m_Rigidbodies.Count; i++)
+		{
+			Rigidbody body = m_Rigidbodies[i];
+			if (body == null || !body.TryGetComponent(out CharacterJoint joint) || joint.connectedBody == null)
+				continue;
+
+			Rigidbody connected = joint.connectedBody;
+			joint.autoConfigureConnectedAnchor = false;
+			Vector3 anchorWorld = body.rotation * joint.anchor + body.position;
+			joint.connectedAnchor = Quaternion.Inverse(connected.rotation) * (anchorWorld - connected.position);
+		}
+	}
+
 	/// <summary>Вернуть dynamic ragdoll после отпускания (ragdoll остаётся активным).</summary>
 	public void RestoreDynamicRagdollAfterDrag()
 	{
@@ -599,6 +737,7 @@ public sealed class UnitRagdollController : MonoBehaviour
 		}
 
 		CacheReferences();
+		SyncKinematicBodiesToTransformsAndReanchorJoints();
 		SetDragControlled(false);
 		m_IsRagdollSettled = false;
 		m_SettleCandidateStartedAt = -1f;
@@ -614,6 +753,8 @@ public sealed class UnitRagdollController : MonoBehaviour
 
 			body.isKinematic = false;
 			body.useGravity = true;
+			body.interpolation = RigidbodyInterpolation.Interpolate;
+			body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
 			body.linearDamping = m_RagdollLinearDamping;
 			body.angularDamping = m_RagdollAngularDamping;
 			body.maxAngularVelocity = m_MaxRagdollAngularSpeed;
@@ -638,6 +779,7 @@ public sealed class UnitRagdollController : MonoBehaviour
 	{
 		RestoreRagdollJointsAfterDrag();
 		SyncTransformsFromRigidbodies();
+		ReanchorRagdollJointsFromCurrentBodies();
 		SetDragControlled(true);
 		CacheReferences();
 		m_IsRagdollSettled = false;
@@ -662,6 +804,8 @@ public sealed class UnitRagdollController : MonoBehaviour
 				body.angularVelocity = Vector3.zero;
 				body.isKinematic = false;
 				body.useGravity = true;
+				body.interpolation = RigidbodyInterpolation.Interpolate;
+				body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
 				body.linearDamping = m_RagdollLinearDamping * m_DragLinearDampingMultiplier;
 				body.angularDamping = m_RagdollAngularDamping * m_DragAngularDampingMultiplier;
 				body.maxAngularVelocity = m_MaxRagdollAngularSpeed;
@@ -677,6 +821,8 @@ public sealed class UnitRagdollController : MonoBehaviour
 
 			body.isKinematic = true;
 			body.useGravity = false;
+			body.interpolation = RigidbodyInterpolation.None;
+			body.collisionDetectionMode = CollisionDetectionMode.Discrete;
 		}
 
 		ApplyContinuousCollisionForDynamicBodies(_gripBody);
@@ -741,35 +887,278 @@ public sealed class UnitRagdollController : MonoBehaviour
 		for (int i = 0; i < rigidbodies.Length; i++)
 		{
 			Rigidbody body = rigidbodies[i];
-			if (body != null && body.transform != transform)
-			{
-				m_Rigidbodies.Add(body);
-				Collider bodyCollider = body.GetComponent<Collider>();
-				if (bodyCollider != null && !bodyCollider.isTrigger)
-					m_RagdollColliders.Add(bodyCollider);
-			}
+			if (body == null || body.transform == transform)
+				continue;
+			if (!body.TryGetComponent(out UnitBodyHitZone _))
+				continue;
+			m_Rigidbodies.Add(body);
+			Collider bodyCollider = body.GetComponent<Collider>();
+			if (bodyCollider != null && !bodyCollider.isTrigger)
+				AddRagdollCollider(bodyCollider);
 		}
 
 		UnitBodyHitZone[] zones = GetComponentsInChildren<UnitBodyHitZone>(true);
 		for (int i = 0; i < zones.Length; i++)
 		{
 			if (zones[i] != null && zones[i].TryGetComponent(out Collider col))
+			{
 				m_CombatColliders.Add(col);
+				if (!col.isTrigger)
+					AddRagdollCollider(col);
+			}
 		}
 
 		m_HasCached = true;
 		if (m_IgnoreSelfCollision)
 			IgnoreRagdollSelfCollision();
+
+		if (m_Health == null)
+			m_Health = GetComponent<UnitHealth>() ?? GetComponentInParent<UnitHealth>();
+		m_ShoulderL = FindRigidbodyByName("Shoulder_L");
+		m_ShoulderR = FindRigidbodyByName("Shoulder_R");
+		m_UpperLegL = FindRigidbodyByName("UpperLeg_L");
+		m_UpperLegR = FindRigidbodyByName("UpperLeg_R");
+	}
+
+	private void AddRagdollCollider(Collider _collider)
+	{
+		if (_collider == null || _collider.isTrigger || m_RagdollColliders.Contains(_collider))
+			return;
+
+		m_RagdollColliders.Add(_collider);
+	}
+
+	private void CacheToneJoints()
+	{
+		int capacity = m_Rigidbodies.Count;
+		if (m_ToneProfiles == null || m_ToneProfiles.Length == 0)
+			m_ToneProfiles = UnitRagdollToneDefaults.CreateJointProfiles();
+		if (m_ToneJoints == null || m_ToneJoints.Length != capacity)
+			m_ToneJoints = new ToneJointState[capacity];
+		if (m_ToneTorqueAccum == null || m_ToneTorqueAccum.Length != capacity)
+			m_ToneTorqueAccum = new Vector3[capacity];
+
+		m_ToneJointCount = 0;
+		Transform poseRoot = m_RootBone != null ? m_RootBone : transform;
+		for (int p = 0; p < m_ToneProfiles.Length; p++)
+		{
+			UnitRagdollJointToneProfile profile = m_ToneProfiles[p];
+			if (string.IsNullOrEmpty(profile.BoneName))
+				continue;
+
+			int bodyIndex = FindRigidbodyIndexByName(profile.BoneName);
+			if (bodyIndex < 0)
+				continue;
+
+			Rigidbody body = m_Rigidbodies[bodyIndex];
+			if (body == null || !body.TryGetComponent(out CharacterJoint joint) || joint.connectedBody == null)
+				continue;
+
+			Rigidbody connected = joint.connectedBody;
+			int connectedIndex = -1;
+			for (int i = 0; i < m_Rigidbodies.Count; i++)
+			{
+				if (m_Rigidbodies[i] == connected)
+				{
+					connectedIndex = i;
+					break;
+				}
+			}
+
+			Quaternion bodyRest = GetInitialWorldRotationRelativeTo(poseRoot, body.transform);
+			Quaternion connectedRest = GetInitialWorldRotationRelativeTo(poseRoot, connected.transform);
+			Quaternion restRelative = Quaternion.Inverse(connectedRest) * bodyRest;
+			Quaternion neutral = restRelative * Quaternion.Euler(profile.NeutralEulerDegrees);
+			Vector3 twistAxis = joint.axis.sqrMagnitude > 0.0001f ? joint.axis.normalized : Vector3.right;
+
+			m_ToneJoints[m_ToneJointCount++] = new ToneJointState
+			{
+				BodyIndex = bodyIndex,
+				ConnectedIndex = connectedIndex,
+				Body = body,
+				ConnectedBody = connected,
+				RestRelativeRotation = restRelative,
+				NeutralRelativeRotation = neutral,
+				TwistAxisLocal = twistAxis,
+				LowTwistLimitDegrees = joint.lowTwistLimit.limit,
+				HighTwistLimitDegrees = joint.highTwistLimit.limit,
+				LowTwistSoftDegrees = Mathf.Max(0f, profile.LowTwistSoftDegrees),
+				HighTwistSoftDegrees = Mathf.Max(0f, profile.HighTwistSoftDegrees),
+				Spring = Mathf.Max(0f, profile.Spring),
+				Damper = Mathf.Max(0f, profile.Damper),
+				MaxTorque = Mathf.Max(0f, profile.MaxTorque),
+				DeadbandRadians = Mathf.Max(0f, profile.DeadbandDegrees) * Mathf.Deg2Rad,
+				LimitSpring = Mathf.Max(0f, profile.LimitSpring),
+				LimitDamper = Mathf.Max(0f, profile.LimitDamper),
+				LimitMaxTorque = Mathf.Max(0f, profile.LimitMaxTorque)
+			};
+		}
+	}
+
+	private Rigidbody FindRigidbodyByName(string _name)
+	{
+		int index = FindRigidbodyIndexByName(_name);
+		return index >= 0 ? m_Rigidbodies[index] : null;
+	}
+
+	private int FindRigidbodyIndexByName(string _name)
+	{
+		for (int i = 0; i < m_Rigidbodies.Count; i++)
+		{
+			Rigidbody body = m_Rigidbodies[i];
+			if (body != null && body.name == _name)
+				return i;
+		}
+
+		return -1;
+	}
+
+	private Quaternion GetInitialWorldRotationRelativeTo(Transform _poseRoot, Transform _transform)
+	{
+		Quaternion result = Quaternion.identity;
+		Transform current = _transform;
+		int guard = 0;
+		while (current != null && current != _poseRoot && guard++ < 128)
+		{
+			result = GetInitialLocalRotation(current) * result;
+			current = current.parent;
+		}
+
+		return result;
+	}
+
+	private Quaternion GetInitialLocalRotation(Transform _transform)
+	{
+		for (int i = 0; i < m_InitialPoses.Count; i++)
+		{
+			BonePose pose = m_InitialPoses[i];
+			if (pose != null && pose.Transform == _transform)
+				return pose.LocalRotation;
+		}
+
+		return _transform != null ? _transform.localRotation : Quaternion.identity;
+	}
+
+	private void UpdateSoftJointSprings()
+	{
+		if (m_ToneJointCount <= 0 || m_IsRagdollSettled || m_SuppressAutoSettle || m_SettleCandidateStartedAt >= 0f)
+			return;
+		if (AreRagdollBodiesNearlySlow())
+			return;
+
+		bool dead = m_Health != null && m_Health.IsDead;
+		float toneTarget = dead ? 0f : 1f;
+		float fadeSeconds = toneTarget < m_Tone01 ? m_DeadToneFadeSeconds : m_AliveToneRestoreSeconds;
+		if (fadeSeconds <= 0f)
+			m_Tone01 = toneTarget;
+		else
+			m_Tone01 = Mathf.MoveTowards(m_Tone01, toneTarget, Time.fixedDeltaTime / fadeSeconds);
+
+		for (int i = 0; i < m_ToneTorqueAccum.Length; i++)
+			m_ToneTorqueAccum[i] = Vector3.zero;
+
+		for (int j = 0; j < m_ToneJointCount; j++)
+		{
+			ToneJointState state = m_ToneJoints[j];
+			Rigidbody body = state.Body;
+			Rigidbody connected = state.ConnectedBody;
+			if (body == null || connected == null || body.isKinematic || body.IsSleeping())
+				continue;
+			if (state.ConnectedIndex < 0)
+				continue;
+
+			Vector3 relativeAngularVelocity = body.angularVelocity - connected.angularVelocity;
+			Vector3 torque = Vector3.zero;
+
+			if (m_Tone01 > 0.0001f)
+			{
+				Quaternion targetWorld = connected.rotation * state.NeutralRelativeRotation;
+				Quaternion errorWorld = targetWorld * Quaternion.Inverse(body.rotation);
+				if (errorWorld.w < 0f)
+					errorWorld = new Quaternion(-errorWorld.x, -errorWorld.y, -errorWorld.z, -errorWorld.w);
+				errorWorld.ToAngleAxis(out float angleDegrees, out Vector3 axis);
+				if (float.IsFinite(angleDegrees) && IsFiniteVector3(axis))
+				{
+					float angleRadians = angleDegrees * Mathf.Deg2Rad;
+					if (angleRadians > state.DeadbandRadians && axis.sqrMagnitude > 0.0001f)
+						torque += axis * (state.Spring * (angleRadians - state.DeadbandRadians) * m_Tone01);
+					torque -= relativeAngularVelocity * (state.Damper * m_Tone01);
+					torque = Vector3.ClampMagnitude(torque, state.MaxTorque * m_Tone01);
+				}
+			}
+
+			if (state.LimitMaxTorque > 0f && state.LimitSpring > 0f)
+			{
+				Quaternion currentRelative = Quaternion.Inverse(connected.rotation) * body.rotation;
+				Quaternion deltaLocal = Quaternion.Inverse(state.RestRelativeRotation) * currentRelative;
+				float physicalTwistDegrees = UnitRagdollLimitMath.ExtractTwistDegrees(deltaLocal, state.TwistAxisLocal);
+				float jointTwistDegrees = -physicalTwistDegrees;
+				Vector3 twistAxisWorld = body.rotation * state.TwistAxisLocal;
+				float twistOmega = Vector3.Dot(relativeAngularVelocity, twistAxisWorld);
+				float limitTorque = UnitRagdollLimitMath.ComputeSoftLimitTorque(
+					jointTwistDegrees,
+					state.LowTwistLimitDegrees,
+					state.HighTwistLimitDegrees,
+					state.LowTwistSoftDegrees,
+					state.HighTwistSoftDegrees,
+					state.LimitSpring,
+					state.LimitDamper,
+					twistOmega,
+					state.LimitMaxTorque);
+				if (float.IsFinite(limitTorque) && twistAxisWorld.sqrMagnitude > 0.0001f)
+					torque += twistAxisWorld * limitTorque;
+			}
+
+			if (!IsFiniteVector3(torque) || torque.sqrMagnitude <= 0.00000001f)
+				continue;
+
+			m_ToneTorqueAccum[state.BodyIndex] += torque;
+			if (!connected.isKinematic && !connected.IsSleeping())
+				m_ToneTorqueAccum[state.ConnectedIndex] -= torque;
+		}
+
+		for (int i = 0; i < m_Rigidbodies.Count; i++)
+		{
+			Rigidbody body = m_Rigidbodies[i];
+			if (body == null || body.isKinematic || body.IsSleeping())
+				continue;
+
+			Vector3 torque = m_ToneTorqueAccum[i];
+			if (torque.sqrMagnitude > 0.00000001f)
+				body.AddTorque(torque, ForceMode.Force);
+		}
+	}
+
+	private bool AreRagdollBodiesNearlySlow()
+	{
+		const float c_NearRestAngularSpeed = 0.6f;
+		const float c_NearRestLinearSpeed = 0.35f;
+		float maxLinearSqr = c_NearRestLinearSpeed * c_NearRestLinearSpeed;
+		float maxAngularSqr = c_NearRestAngularSpeed * c_NearRestAngularSpeed;
+		for (int i = 0; i < m_Rigidbodies.Count; i++)
+		{
+			Rigidbody body = m_Rigidbodies[i];
+			if (body == null || body.isKinematic)
+				continue;
+
+			if (body.linearVelocity.sqrMagnitude > maxLinearSqr ||
+			    body.angularVelocity.sqrMagnitude > maxAngularSqr)
+				return false;
+		}
+
+		return true;
 	}
 
 	private void CacheInitialPoses()
 	{
 		m_InitialPoses.Clear();
 		Transform poseRoot = m_RootBone != null ? m_RootBone : transform;
-		Transform[] transforms = poseRoot.GetComponentsInChildren<Transform>(true);
-		for (int i = 0; i < transforms.Length; i++)
+		m_RootBoneTransforms = poseRoot.GetComponentsInChildren<Transform>(true);
+		m_RootBoneWorldPositions = new Vector3[m_RootBoneTransforms.Length];
+		m_RootBoneWorldRotations = new Quaternion[m_RootBoneTransforms.Length];
+		for (int i = 0; i < m_RootBoneTransforms.Length; i++)
 		{
-			Transform t = transforms[i];
+			Transform t = m_RootBoneTransforms[i];
 			if (t == null || t == transform)
 				continue;
 
@@ -814,29 +1203,36 @@ public sealed class UnitRagdollController : MonoBehaviour
 		if (m_RootBone == null)
 			return;
 
-		Transform[] bones = m_RootBone.GetComponentsInChildren<Transform>(true);
-		Vector3[] positions = new Vector3[bones.Length];
-		Quaternion[] rotations = new Quaternion[bones.Length];
-
-		for (int i = 0; i < bones.Length; i++)
+		if (m_RootBoneTransforms == null ||
+		    m_RootBoneWorldPositions == null ||
+		    m_RootBoneWorldRotations == null ||
+		    m_RootBoneTransforms.Length != m_RootBoneWorldPositions.Length ||
+		    m_RootBoneTransforms.Length != m_RootBoneWorldRotations.Length)
 		{
-			Transform bone = bones[i];
-			if (bone == null)
+			if (m_IsRagdollActive)
+				return;
+			CacheInitialPoses();
+		}
+
+		for (int i = 0; i < m_RootBoneTransforms.Length; i++)
+		{
+			Transform bone = m_RootBoneTransforms[i];
+			if (bone == null || bone == transform)
 				continue;
 
-			positions[i] = bone.position;
-			rotations[i] = bone.rotation;
+			m_RootBoneWorldPositions[i] = bone.position;
+			m_RootBoneWorldRotations[i] = bone.rotation;
 		}
 
 		AlignRootToRagdollPose();
 
-		for (int i = 0; i < bones.Length; i++)
+		for (int i = 0; i < m_RootBoneTransforms.Length; i++)
 		{
-			Transform bone = bones[i];
-			if (bone == null)
+			Transform bone = m_RootBoneTransforms[i];
+			if (bone == null || bone == transform)
 				continue;
 
-			bone.SetPositionAndRotation(positions[i], rotations[i]);
+			bone.SetPositionAndRotation(m_RootBoneWorldPositions[i], m_RootBoneWorldRotations[i]);
 		}
 	}
 
@@ -863,15 +1259,15 @@ public sealed class UnitRagdollController : MonoBehaviour
 		if (rootBody == null && m_Rigidbodies.Count > 0)
 			rootBody = m_Rigidbodies[0];
 
+		Vector3 horizontalImpulse = impulse;
+		horizontalImpulse.y = 0f;
+		Vector3 torqueAxis = horizontalImpulse.sqrMagnitude > 0.0001f
+			? Vector3.Cross(horizontalImpulse.normalized, Vector3.up).normalized
+			: transform.right;
+
 		if (rootBody != null && !rootBody.isKinematic)
 		{
 			rootBody.AddForce(impulse, ForceMode.Impulse);
-
-			Vector3 horizontalImpulse = impulse;
-			horizontalImpulse.y = 0f;
-			Vector3 torqueAxis = horizontalImpulse.sqrMagnitude > 0.0001f
-				? Vector3.Cross(horizontalImpulse.normalized, Vector3.up).normalized
-				: transform.right;
 			Vector3 torque = torqueAxis * impulse.magnitude * m_FallTorqueMultiplier;
 			rootBody.AddTorque(torque, ForceMode.Impulse);
 
@@ -883,6 +1279,8 @@ public sealed class UnitRagdollController : MonoBehaviour
 					this);
 			}
 		}
+
+		ApplyLimbImpactTorques(impulse, torqueAxis, RagdollFallProfile.HeavyDrop);
 	}
 
 	private void ApplyHitImpulse(DamageHitInfo _hitInfo, RagdollFallProfile _fallProfile)
@@ -929,6 +1327,57 @@ public sealed class UnitRagdollController : MonoBehaviour
 			rootBody.AddForce(rootForce, ForceMode.Impulse);
 			rootBody.AddTorque(rootTorque, ForceMode.Impulse);
 		}
+
+		ApplyLimbImpactTorques(impulse, torqueAxis, _fallProfile);
+	}
+
+	private void ApplyLimbImpactTorques(Vector3 _impulse, Vector3 _torqueAxis, RagdollFallProfile _fallProfile)
+	{
+		if (m_LimbImpactAngularSpeed <= 0f ||
+		    _impulse.sqrMagnitude < 0.0001f ||
+		    _torqueAxis.sqrMagnitude < 0.0001f)
+			return;
+
+		float shoulderProfile = 1f;
+		float legProfile = 1f;
+		switch (_fallProfile)
+		{
+			case RagdollFallProfile.SideSpin:
+				shoulderProfile = 1.25f;
+				legProfile = 1.1f;
+				break;
+			case RagdollFallProfile.LegBuckle:
+				shoulderProfile = 0.7f;
+				legProfile = 1.4f;
+				break;
+			case RagdollFallProfile.ForwardCollapse:
+				shoulderProfile = 0.9f;
+				legProfile = 1.2f;
+				break;
+			case RagdollFallProfile.BackwardKnockback:
+				shoulderProfile = 1.2f;
+				legProfile = 1f;
+				break;
+		}
+
+		Vector3 axis = _torqueAxis.normalized;
+		ApplyLimbImpactTorque(m_ShoulderL, -axis, m_LimbImpactAngularSpeed * shoulderProfile);
+		ApplyLimbImpactTorque(m_ShoulderR, -axis, m_LimbImpactAngularSpeed * shoulderProfile);
+		ApplyLimbImpactTorque(m_UpperLegL, axis, m_LimbImpactAngularSpeed * legProfile);
+		ApplyLimbImpactTorque(m_UpperLegR, axis, m_LimbImpactAngularSpeed * legProfile);
+	}
+
+	private void ApplyLimbImpactTorque(Rigidbody _body, Vector3 _axis, float _deltaAngularSpeed)
+	{
+		if (_body == null || _body.isKinematic || _deltaAngularSpeed <= 0f)
+			return;
+
+		float variance = Mathf.Clamp01(m_LimbImpactRandomVariance);
+		float scale = UnityEngine.Random.Range(1f - variance, 1f + variance);
+		Vector3 angularImpulse = UnitRagdollLimitMath.ComputeAngularImpulse(
+			_body, _axis, _deltaAngularSpeed * scale);
+		if (angularImpulse.sqrMagnitude > 0.00000001f)
+			_body.AddTorque(angularImpulse, ForceMode.Impulse);
 	}
 
 	private Vector3 BuildProfileImpulse(Vector3 _incomingDirection, BodyPartType _bodyPart, RagdollFallProfile _fallProfile)
@@ -1026,8 +1475,15 @@ public sealed class UnitRagdollController : MonoBehaviour
 
 	private void UpdateRagdollSettling()
 	{
-		if (m_IsRagdollSettled || m_SoftSettleStartedAt >= 0f || Time.time - m_RagdollActivatedAt < m_SettleDelay)
+		float activeSeconds = Time.time - m_RagdollActivatedAt;
+		if (m_IsRagdollSettled || m_SoftSettleStartedAt >= 0f || activeSeconds < m_SettleDelay)
 			return;
+
+		if (activeSeconds >= m_MaxAutoSettleSeconds && IsRagdollSafeToForceSettle())
+		{
+			StartSoftSettle();
+			return;
+		}
 
 		if (!IsRagdollSlowEnoughToSleep())
 		{
@@ -1050,6 +1506,24 @@ public sealed class UnitRagdollController : MonoBehaviour
 		float maxLinearSpeedSqr = m_SleepLinearSpeed * m_SleepLinearSpeed;
 		float maxAngularSpeedSqr = m_SleepAngularSpeed * m_SleepAngularSpeed;
 
+		for (int i = 0; i < m_Rigidbodies.Count; i++)
+		{
+			Rigidbody body = m_Rigidbodies[i];
+			if (body == null || body.isKinematic)
+				continue;
+
+			if (body.linearVelocity.sqrMagnitude > maxLinearSpeedSqr ||
+			    body.angularVelocity.sqrMagnitude > maxAngularSpeedSqr)
+				return false;
+		}
+
+		return true;
+	}
+
+	private bool IsRagdollSafeToForceSettle()
+	{
+		float maxLinearSpeedSqr = m_ForceSettleMaxLinearSpeed * m_ForceSettleMaxLinearSpeed;
+		float maxAngularSpeedSqr = m_ForceSettleMaxAngularSpeed * m_ForceSettleMaxAngularSpeed;
 		for (int i = 0; i < m_Rigidbodies.Count; i++)
 		{
 			Rigidbody body = m_Rigidbodies[i];
@@ -1112,6 +1586,8 @@ public sealed class UnitRagdollController : MonoBehaviour
 			{
 				body.useGravity = false;
 				body.isKinematic = true;
+				body.interpolation = RigidbodyInterpolation.None;
+				body.collisionDetectionMode = CollisionDetectionMode.Discrete;
 			}
 
 			body.Sleep();
@@ -1159,17 +1635,8 @@ public sealed class UnitRagdollController : MonoBehaviour
 
 	private void CaptureBonePositions()
 	{
-		if (m_BonePositionsPrevious == null || m_BonePositionsPrevious.Length != m_Rigidbodies.Count)
-			m_BonePositionsPrevious = new Vector3[m_Rigidbodies.Count];
-
-		for (int i = 0; i < m_Rigidbodies.Count; i++)
-		{
-			Rigidbody body = m_Rigidbodies[i];
-			if (body != null)
-				m_BonePositionsPrevious[i] = body.position;
-		}
-
-		m_HasBonePreviousPositions = true;
+		m_RootPositionPrevious = transform.position;
+		m_HasRootPositionPrevious = true;
 	}
 
 	private void FreezeWeaponControl()

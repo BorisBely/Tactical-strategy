@@ -97,7 +97,7 @@ public sealed class VisionService : MonoBehaviour
 		s_Order.Clear();
 		s_Grid.Clear();
 		s_OccluderGrid.Clear();
-		VisionDynamicOccluder.OnGridCleared();
+		VisionDynamicOccluder.ResetForTests();
 		TacticalTransparency.ClearCache();
 		RuntimeSchedulerHost.Release(ref s_Instance);
 	}

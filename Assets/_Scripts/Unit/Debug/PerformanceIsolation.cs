@@ -195,6 +195,8 @@ public static class PerformanceIsolation
 		set { SetFlag(c_SkipRaiseContactsKey, value, ref s_SkipRaiseContacts); }
 	}
 
+	public static bool RagdollProfiling { get; set; }
+
 	public static bool AllocSampler
 	{
 		get { EnsureCache(); return s_AllocSampler; }

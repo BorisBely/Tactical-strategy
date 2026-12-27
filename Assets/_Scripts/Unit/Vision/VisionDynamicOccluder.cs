@@ -28,6 +28,12 @@ public sealed class VisionDynamicOccluder : MonoBehaviour
 	public static int ActiveCount => s_Active.Count;
 
 	/// <summary>Called after the global occluder grid is cleared: force re-registration.</summary>
+	public static void ResetForTests()
+	{
+		s_Active.Clear();
+		s_Cursor = 0;
+	}
+
 	public static void OnGridCleared()
 	{
 		s_Cursor = 0;
