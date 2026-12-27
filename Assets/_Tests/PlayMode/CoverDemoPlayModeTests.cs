@@ -163,6 +163,12 @@ public sealed class CoverDemoPlayModeTests
 			Assert.That(Mathf.Abs(slot.Peek.Position.z), Is.LessThanOrEqualTo(ArenaCoverSpec.ArenaPlayableHalfZ + 0.5f));
 			Assert.That(NavMesh.SamplePosition(slot.Peek.Position, out _, 0.6f, NavMesh.AllAreas), Is.True,
 				"slot peek position must be on NavMesh: " + slot.Peek.Position);
+			if (slot.Peek.Kind == CoverPeekKind.CrouchOver)
+			{
+				Assert.That(slot.Peek.Stance, Is.EqualTo(CoverStance.Crouch));
+				Assert.That(slot.Peek.PoseId, Is.EqualTo(CoverPoseIds.CrouchOver));
+				Assert.That(slot.Hide.HidePoseId, Is.EqualTo(CoverPoseIds.HideCrouchLow));
+			}
 			switch (slot.Peek.Kind)
 			{
 				case CoverPeekKind.CrouchOver: crouchOver++; break;
@@ -174,13 +180,13 @@ public sealed class CoverDemoPlayModeTests
 			}
 		}
 
-		Debug.Log("[CoverDemo] slots=" + slots.Count + " crouchOver=" + crouchOver + " overTop=" + overTop +
-			" sideL=" + sideLeft + " sideR=" + sideRight + " window=" + window + " direct=" + direct);
-		Assert.That(crouchOver, Is.GreaterThan(0), "CrouchOver slots expected on low cover");
+		Debug.Log("[CoverDemo] slots=" + slots.Count + " crouchOver=" + crouchOver +
+			" overTop=" + overTop + " sideL=" + sideLeft + " sideR=" + sideRight + " window=" + window + " direct=" + direct);
+		Assert.That(crouchOver, Is.GreaterThan(0), "low cover default peek is CrouchOver");
 		Assert.That(overTop, Is.GreaterThan(0), "OverTop slots expected on standing cover");
 		Assert.That(sideLeft + sideRight, Is.GreaterThan(0), "side peek slots expected on corners/tall walls");
 		Assert.That(window, Is.GreaterThan(0), "Window slots expected");
-		Assert.That(direct, Is.GreaterThan(0), "Opening (DirectStanding) slots expected");
+		Assert.That(direct, Is.GreaterThan(0), "Standing Aiming slots expected above low covers and at openings");
 		yield return null;
 	}
 
@@ -204,6 +210,8 @@ public sealed class CoverDemoPlayModeTests
 		Assert.That(result.HasSlot, Is.True);
 		Assert.That(result.UnitId, Is.EqualTo(unitId));
 		Assert.That(result.Slot.Peek.Kind, Is.EqualTo(CoverPeekKind.CrouchOver));
+		Assert.That(result.Slot.Peek.Stance, Is.EqualTo(CoverStance.Crouch));
+		Assert.That(result.Slot.Peek.PoseId, Is.EqualTo(CoverPoseIds.CrouchOver));
 		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(1));
 
 		UnitCoverGhostVisual ghost = m_Demo.Ghosts.ActiveVisuals[0];
@@ -213,6 +221,11 @@ public sealed class CoverDemoPlayModeTests
 		Assert.That(ghost.LastPeekKind, Is.EqualTo(result.Slot.Peek.Kind));
 		Assert.That(ghost.LastStance, Is.EqualTo(result.Slot.Peek.Stance));
 		Assert.That(ghost.HideApplied, Is.False);
+		int holdLayer = ghost.Animator.GetLayerIndex(UnitEquippedWeaponPose.WeaponHoldLayerName);
+		Assert.That(holdLayer, Is.GreaterThanOrEqualTo(0), "ghost keeps the WeaponHold layer");
+		Assert.That(ghost.Animator.GetLayerWeight(holdLayer), Is.EqualTo(1f).Within(0.001f));
+		Assert.That(ghost.Animator.GetCurrentAnimatorStateInfo(holdLayer).IsName(UnitEquippedWeaponPose.CrouchAimingStateName), Is.True,
+			"low cover default peek ghost must play Crouch Aiming");
 		Assert.That(ghost.Root.layer, Is.EqualTo(2), "ghost layer is excluded from selection/physics");
 		AssertNoGameplayComponents(ghost.Root);
 		Assert.That(ghost.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length, Is.GreaterThan(0),
@@ -354,7 +367,7 @@ public sealed class CoverDemoPlayModeTests
 		for (int i = 0; i < slots.Count; i++)
 		{
 			CoverSlot slot = slots[i];
-			if (slot.Peek.Kind != CoverPeekKind.CrouchOver || slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity != 3)
+			if (!IsLowCoverSlot(slot) || slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity != 3)
 				continue;
 			if (Mathf.Abs(slot.Peek.Position.x) > 20f || Mathf.Abs(slot.Peek.Position.z) > 20f)
 				continue;
@@ -472,7 +485,26 @@ public sealed class CoverDemoPlayModeTests
 		m_Controller.SpawnPlayers10();
 		yield return null;
 		yield return null;
-		CoverSlot target = FindStableSlot(CoverPeekKind.CrouchOver, 1);
+		CoverSlot target = default;
+		bool found = false;
+		List<CoverSlot> slots = LoadSlots();
+		var candidates = new List<CoverSlot>(32);
+		for (int i = 0; i < slots.Count && !found; i++)
+		{
+			CoverSlot slot = slots[i];
+			if (!IsLowCoverSlot(slot) || slot.Capacity < 1)
+				continue;
+			if (Mathf.Abs(slot.Peek.Position.x) > 20f || Mathf.Abs(slot.Peek.Position.z) > 20f)
+				continue;
+			candidates.Clear();
+			m_World.CoverSlots.QuerySlotsNear(slot.Peek.Position, 3f, candidates);
+			if (candidates.Count == 0 || candidates[0].SlotId != slot.SlotId)
+				continue;
+			target = slot;
+			found = true;
+		}
+
+		Assert.That(found, Is.True, "stable interior low cover expected for footprint snap test");
 		RtsUnitMember selected = GetSingleSelectedMember();
 		Assert.That(selected, Is.Not.Null);
 		Vector3 outward = -target.Facing;
@@ -538,9 +570,9 @@ public sealed class CoverDemoPlayModeTests
 		for (int i = 0; i < slots.Count; i++)
 		{
 			CoverSlot slot = slots[i];
-			if (slot.Peek.Kind != CoverPeekKind.CrouchOver || slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity < 2)
+			if (!IsLowCoverSlot(slot) || slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity != 3)
 				continue;
-			if (slot.ClusterId <= 0)
+			if (Mathf.Abs(slot.Peek.Position.x) > 20f || Mathf.Abs(slot.Peek.Position.z) > 20f)
 				continue;
 			target = slot;
 			found = true;
@@ -561,6 +593,35 @@ public sealed class CoverDemoPlayModeTests
 		Assert.That(result.HasSlot, Is.True);
 		Assert.That(Vector3.Dot(result.Slot.Peek.Direction, target.Peek.Direction), Is.GreaterThan(0.5f),
 			"simple click/hover uses the units' approach side, not the cursor side");
+		yield return null;
+	}
+
+	[UnityTest]
+	public IEnumerator LowCoverGhost_DefaultPeek_UsesCrouchAiming()
+	{
+		m_Controller.SpawnPlayers10();
+		yield return null;
+		yield return null;
+
+		CoverSlot target = FindStableSlot(CoverPeekKind.CrouchOver, 1);
+		Assert.That(target.Peek.Kind, Is.EqualTo(CoverPeekKind.CrouchOver));
+		Assert.That(target.Peek.Stance, Is.EqualTo(CoverStance.Crouch));
+		Assert.That(target.Peek.PoseId, Is.EqualTo(CoverPoseIds.CrouchOver));
+		Assert.That(target.Hide.HidePoseId, Is.EqualTo(CoverPoseIds.HideCrouchLow));
+		RtsUnitMember selected = GetSingleSelectedMember();
+		Assert.That(selected, Is.Not.Null);
+		PlaceUnitNear(selected, target.Peek.Position + (-target.Facing) * 1.0f);
+		Assert.That(m_Demo.EvaluateHover(target.Peek.Position), Is.True);
+		Assert.That(m_Demo.ActiveGhostCount, Is.EqualTo(1));
+
+		UnitCoverGhostVisual ghost = m_Demo.Ghosts.ActiveVisuals[0];
+		Assert.That(ghost.HideApplied, Is.False);
+		Assert.That(ghost.LastPeekKind, Is.EqualTo(CoverPeekKind.CrouchOver));
+		Assert.That(ghost.LastStance, Is.EqualTo(CoverStance.Crouch));
+		int holdLayer = ghost.Animator.GetLayerIndex(UnitEquippedWeaponPose.WeaponHoldLayerName);
+		Assert.That(holdLayer, Is.GreaterThanOrEqualTo(0));
+		Assert.That(ghost.Animator.GetCurrentAnimatorStateInfo(holdLayer).IsName(UnitEquippedWeaponPose.CrouchAimingStateName), Is.True,
+			"low cover default peek ghost must play Crouch Aiming");
 		yield return null;
 	}
 
@@ -596,12 +657,19 @@ public sealed class CoverDemoPlayModeTests
 		Assert.That(ghost.Animator.GetLayerWeight(0), Is.EqualTo(1f).Within(0.001f), "Base Layer stays active for Hide pose");
 		Assert.That(ghost.Animator.GetCurrentAnimatorStateInfo(hideLayer).IsName(CoverHidePose.StateName), Is.True,
 			"ghost Hide must play the Crouch_Hide state");
+		int armsLayer = ghost.Animator.GetLayerIndex(CoverHidePose.ArmsLayerName);
+		Assert.That(armsLayer, Is.GreaterThanOrEqualTo(0), "ghost animator has no CoverHideArms layer");
+		Assert.That(ghost.Animator.GetLayerWeight(armsLayer), Is.EqualTo(1f).Within(0.001f),
+			"ghost Hide must show HighReady arms over the body");
+		Assert.That(ghost.Animator.GetCurrentAnimatorStateInfo(armsLayer).IsName(CoverHidePose.ArmsCrouchHighReadyStateName),
+			Is.True, "ghost Hide arms must use Crouch_HighReady");
 
 		m_Demo.SetHideLayer(false);
 		Assert.That(m_Demo.HideLayerEnabled, Is.False);
 		Assert.That(ghost.HideApplied, Is.False);
 		Assert.That(Vector3.Distance(ghost.LastPosition, target.Peek.Position), Is.LessThan(0.01f));
 		Assert.That(ghost.Animator.GetLayerWeight(hideLayer), Is.EqualTo(0f).Within(0.001f), "CoverHide layer weight reset after toggle off");
+		Assert.That(ghost.Animator.GetLayerWeight(armsLayer), Is.EqualTo(0f).Within(0.001f), "CoverHideArms weight reset after toggle off");
 		Assert.That(ghost.Animator.GetLayerWeight(0), Is.EqualTo(1f).Within(0.001f), "Base Layer weight restored after Hide toggle off");
 		yield return null;
 	}
@@ -689,7 +757,7 @@ public sealed class CoverDemoPlayModeTests
 		for (int i = 0; i < slots.Count; i++)
 		{
 			CoverSlot slot = slots[i];
-			if (slot.Peek.Kind != CoverPeekKind.CrouchOver || slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity != 3)
+			if (!IsLowCoverSlot(slot) || slot.ZoneType != ProtectionZoneType.Wall || slot.Capacity != 3)
 				continue;
 			if (Mathf.Abs(slot.Peek.Position.x) > 20f || Mathf.Abs(slot.Peek.Position.z) > 20f)
 				continue;
@@ -1139,7 +1207,7 @@ public sealed class CoverDemoPlayModeTests
 		for (int i = 0; i < slots.Count; i++)
 		{
 			CoverSlot slot = slots[i];
-			if (slot.Peek.Kind != CoverPeekKind.CrouchOver || slot.Capacity < 2)
+			if (!IsLowCoverSlot(slot) || slot.Capacity < 2)
 				continue;
 			if (Mathf.Abs(slot.Peek.Position.x) > 20f || Mathf.Abs(slot.Peek.Position.z) > 20f)
 				continue;
@@ -1195,7 +1263,7 @@ public sealed class CoverDemoPlayModeTests
 		for (int i = 0; i < slots.Count; i++)
 		{
 			CoverSlot slot = slots[i];
-			if (slot.Peek.Kind != _kind || slot.Capacity < _minCapacity)
+			if (!MatchesPeekKind(slot, _kind) || slot.Capacity < _minCapacity)
 				continue;
 			m_World.CoverSlots.QuerySlotsNear(slot.Peek.Position, 3f, candidates);
 			if (candidates.Count > 0 && candidates[0].SlotId == slot.SlotId)
@@ -1211,12 +1279,26 @@ public sealed class CoverDemoPlayModeTests
 		for (int i = 0; i < _slots.Count; i++)
 		{
 			CoverSlot slot = _slots[i];
-			if (slot.Peek.Kind == _kind && slot.Capacity >= _minCapacity)
+			if (MatchesPeekKind(slot, _kind) && slot.Capacity >= _minCapacity)
 				return slot;
 		}
 
 		Assert.Fail("No slot found: kind=" + _kind + " capacity>=" + _minCapacity);
 		return default;
+	}
+
+	private static bool IsLowCoverSlot(CoverSlot _slot)
+	{
+		return _slot.Peek.Kind == CoverPeekKind.CrouchOver &&
+		       _slot.Peek.Stance == CoverStance.Crouch &&
+		       _slot.Hide.HidePoseId == CoverPoseIds.HideCrouchLow;
+	}
+
+	private static bool MatchesPeekKind(CoverSlot _slot, CoverPeekKind _kind)
+	{
+		if (_kind == CoverPeekKind.CrouchOver)
+			return IsLowCoverSlot(_slot);
+		return _slot.Peek.Kind == _kind;
 	}
 
 	private List<RtsUnitMember> GetArenaPlayers()

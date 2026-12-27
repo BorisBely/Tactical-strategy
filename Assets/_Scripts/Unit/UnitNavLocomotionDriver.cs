@@ -251,6 +251,8 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 	/// <summary>В high ready — world yaw линии огня (ствол); иначе yaw корня.</summary>
 	public bool SuppressEarlyArrivalStop { get; set; }
 
+	public bool ExternalRootFacingOwned { get; set; }
+
 	/// <summary>
 	/// Временный разворот корня на точку приказа РПГ. Не заменяет маршрутный facing
 	/// и не переживает завершение приказа.
@@ -933,7 +935,7 @@ public sealed class UnitNavLocomotionDriver : MonoBehaviour
 				bool movingNow = ObserveContinuousPresentationDirty();
 				m_MovingNowThisFrame = movingNow;
 				UpdateTravelDirectionAndArrivalSettle(movingNow);
-				if (!PerformanceIsolation.DisableNavFacing)
+				if (!PerformanceIsolation.DisableNavFacing && !ExternalRootFacingOwned)
 				{
 					using (InfantryProfilerMarkers.NavFacingTotal.Auto())
 					{

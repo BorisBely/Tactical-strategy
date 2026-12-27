@@ -241,6 +241,11 @@ public sealed class UnitSpineLean : MonoBehaviour
 	{
 		if (PerformanceIsolation.DisableAnimationIk)
 			return;
+		if (m_RagdollController != null && m_RagdollController.ShouldBlockWeaponPoseScripts)
+		{
+			ResetForRagdoll();
+			return;
+		}
 		if (!m_BonesResolved)
 			ResolveBones();
 		if (!m_BonesResolved)
@@ -249,6 +254,21 @@ public sealed class UnitSpineLean : MonoBehaviour
 		ApplySpineLean(m_SmoothedLeanDegrees);
 		if (!ShouldDeferDiagnosticsToAiming())
 			TickLeanDiagnostics();
+	}
+
+	public void ResetForRagdoll()
+	{
+		m_LeanLevel = 0;
+		m_LeanSide = 0;
+		m_TargetLeanDegrees = 0f;
+		m_SmoothedLeanDegrees = 0f;
+		m_LeanDegreesVelocity = 0f;
+		m_DebugLeanLevel = 0;
+		m_DebugLeanSide = 0;
+		m_DebugTargetLeanDegrees = 0f;
+		m_DebugSmoothedLeanDegrees = 0f;
+		m_DebugBlocked = true;
+		m_LoggedSettledForTarget = false;
 	}
 	#endregion
 

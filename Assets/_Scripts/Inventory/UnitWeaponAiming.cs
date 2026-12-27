@@ -48,6 +48,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	[SerializeField] private UnitMagazineLoadingController m_MagazineLoadingController;
 	[SerializeField] private UnitWeaponFireController m_FireController;
 	[SerializeField] private UnitRagdollController m_RagdollController;
+	private bool m_SpineHorizontalAimResolved;
 	[SerializeField] private UnitGrenadeThrowController m_GrenadeThrowController;
 	[SerializeField] private UnitRocketLauncherOrderController m_RocketLauncherOrder;
 	[SerializeField] private UnitClickToMove m_ClickToMove;
@@ -462,6 +463,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		ClearLastValidAimPoint();
 		m_MeasuredAimActive = false;
 		m_DebugWeaponVisualAimActive = false;
+		if (m_RagdollController == null)
+			m_RagdollController = GetComponent<UnitRagdollController>();
+		if (IsBlockedByRagdoll())
+			ResetAimStateForRagdoll();
 		RestoreWeaponVisualAim();
 		RestoreWristAssist();
 	}
@@ -495,8 +500,13 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			return;
 		if (IsBlockedByRagdoll())
 		{
+			ResetAimStateForRagdoll();
+			return;
+		}
+		if (IsCoverHidden())
+		{
 			m_MeasuredAimActive = false;
-			m_DebugWeaponVisualAimActive = false;
+			ResetAimAnimatorParameters();
 			return;
 		}
 
@@ -637,6 +647,18 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	{
 		if (PerformanceIsolation.DisableAnimationIk)
 			return;
+		if (IsBlockedByRagdoll())
+		{
+			ResetAimStateForRagdoll();
+			return;
+		}
+		if (IsCoverHidden())
+		{
+			ClearMeasuredAimState();
+			RestoreOffscreenFallback();
+			RestoreWristAssist();
+			return;
+		}
 		try
 		{
 			RefreshMeasuredAimState();
@@ -770,6 +792,42 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 	private bool IsBlockedByRagdoll()
 	{
 		return m_RagdollController != null && m_RagdollController.ShouldBlockWeaponPoseScripts;
+	}
+
+	private bool IsCoverHidden()
+	{
+		if (m_EquippedWeaponPose == null)
+			m_EquippedWeaponPose = GetComponent<UnitEquippedWeaponPose>();
+		return m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverHidden;
+	}
+
+	private void ResetAimStateForRagdoll()
+	{
+		ClearMeasuredAimState();
+		if (!m_SpineHorizontalAimResolved)
+		{
+			if (m_SpineHorizontalAim == null)
+				m_SpineHorizontalAim = GetComponent<UnitSpineHorizontalAim>();
+			m_SpineHorizontalAimResolved = true;
+		}
+		m_SpineHorizontalAim?.SetCombatAimPitch(0f, false, 0f);
+		m_AimTrimPitchDegrees = 0f;
+		m_AimTrimYawDegrees = 0f;
+		m_DesiredAimYawDegrees = 0f;
+		m_DesiredAimPitchDegrees = 0f;
+		m_HasDesiredAim = false;
+		m_ResidualYawDegrees = 0f;
+		m_ResidualPitchDegrees = 0f;
+		m_BodyYawErrorDegrees = 0f;
+		m_NaturalResidualYawDegrees = 0f;
+		m_NaturalResidualPitchDegrees = 0f;
+		m_SmoothedLayerWeight = 0f;
+		m_SmoothedPitch01 = 0f;
+		m_AimTorsoPitch01 = 0f;
+		m_AimTorsoLayerWeight = 0f;
+		m_DebugWeaponVisualAimActive = false;
+		RestoreOffscreenFallback();
+		RestoreWristAssist();
 	}
 
 	/// <summary>
@@ -2347,6 +2405,11 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			m_SpineHorizontalAim = GetComponent<UnitSpineHorizontalAim>();
 		if (m_EquippedWeaponPose == null)
 			m_EquippedWeaponPose = GetComponent<UnitEquippedWeaponPose>();
+		if (m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverHidden)
+		{
+			ClearMeasuredAimState();
+			return;
+		}
 
 		bool stanceBlocks = m_BlockAimDuringStanceTransition && m_BusyState != null && m_BusyState.IsBusy &&
 		                    (m_BusyState.Reasons & UnitBusyState.BusyReason.StanceTransition) != 0;

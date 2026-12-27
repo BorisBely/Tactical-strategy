@@ -20,20 +20,20 @@
 ## Производные границы (ArenaCoverSpec)
 
 - Зазор над стволом `FireClearance = 0.08 м`, запас скрытия `HideMargin = 0.02 м`.
-- `CrouchFireCoverMaxHeight = 0.835 − 0.08 = 0.755 м` — присед стреляет поверх укрытия не выше.
+- `CrouchFireCoverMaxHeight = 0.835 − 0.08 = 0.755 м` — физический запас ствола присед-прицеливания; **игровая полоса низкого укрытия — `LowCoverMaxHeight = LowFenceHeight = 0.80 м`** (решение владельца 2026-12-27: низкое укрытие 0.80, `Peek=CrouchOver`, анимация может выпирать; фактический ствол `Crouch_Aiming` имеет локальный вынос `z=1.066 м` и при `Standoff 0.45` находится на 0.616 м за плоскостью укрытия, поэтому выстрел проходит).
 - `StandingAimFireCoverMaxHeight = 1.393 − 0.08 = 1.313 м`; `StandingHipFireCoverMaxHeight = 1.159 м`.
 - `StandingHideMinHeight = 1.699 + 0.02 = 1.719 м` — полностью скрывает стоящего.
 - `StandingOverheadFireMaxHeight = 1.851 − 0.08 = 1.771 м` — стоя стреляет над головой.
 - `CrouchOverheadFireMaxHeight = 0.848 − 0.08 = 0.768 м` — присед+overhead не выше обычного присед-огня (клип поднимает руки/верх до 1.302 м, но ствол остаётся на 0.848 м).
 - `CrouchHideMinHeight = 1.102 + 0.02 = 1.122 м`.
 - `TallWallMinHeight = 1.771 + 0.20 = 1.971 м` — выше предела overhead-огня стоя (только углы/окна/двери).
-- Запретная зона сплошных укрытий: `(0.755; 1.719)` — не стреляет присед, но и не скрывает стоя.
+- Запретная зона прочих сплошных укрытий: `(0.80; 1.719)` — выше низкого укрытия и ниже полного скрытия стоящего (`IsStandaloneSolidForbiddenBand`); низкое 0.80 разрешено как отдельный тип.
 
 ## Прототипы укрытий
 
 | Тип | Высота | Ширина / длина | Толщина | Правило |
 |---|---|---|---|---|
-| LowFence | 0.75 | 3.0 | 0.25 | присед и стоя стреляют поверх; не скрывает стоя |
+| LowFence | 0.80 | 3.0 | 0.25 | Peek — CrouchOver/Crouch Aiming (ствол 0.835, вынос 1.066; выпирание допустимо); Hide — Crouch_Hide (верх 0.926 выступает над 0.80 — принято 2026-12-27); не скрывает стоя |
 | StandingFence | 1.75 | 3.0 | 0.25 | полностью скрывает стоя (≥1.719), стоя стреляет Overhead (≤1.771); присед поверх не стреляет |
 | TallWall (Wall_Door / Wall_Window / Corner) | 2.50 | модуль 6.0 (2.4 + 1.2 + 2.4); угол 3.0×3.0 | 0.40 | выше Overhead-предела; только проёмы/окна/углы |
 | Door | 2.10 | 1.20 | 0.40 | > верх стоя 1.699 + 0.2 |
@@ -51,4 +51,17 @@
 
 **Вывод:** клип заметно опускает оружие/торс (ствол 0.204 м, прицел 0.523 м, верх 0.926 м против приседа 1.102 м), но **верх тела 0.926 м выше низкого укрытия 0.75 м** — критерий контракта «в Hide верх тела ниже укрытия» для 0.75 не выполнен. Решение владельца 2026-12-24: низкие слоты 0.75 показывать с текущим клипом; Hide-валидность по высоте `CrouchHideCoverMinHeight = 0.926 + 0.02 = 0.946 м` — для остальных укрытий; `D-18` открыт (этап 3: новый/исправленный клип с верхом < 0.73 м или пересмотр высоты низкого укрытия/контракта).
 
-**Константы (`ArenaCoverSpec`):** `CrouchHideMuzzleHeight=0.204`, `CrouchHideSightHeight=0.523`, `CrouchHideTopHeight=0.926`, `CrouchHideCoverMinHeight=0.946`; `CrouchHideMinHeight=1.122` (обычный присед).
+**Обновление 2026-12-27 (решение владельца, `ADR-0020`):** `Crouch_Hide.anim` не менялся (замер повторён в `20261227-183728` и `20261227-184600`: ствол 0.204, прицел 0.523, верх 0.926, голова 0.827; `Crouch_Aiming`: ствол 0.835, прицел 0.870, верх 1.102, `muzzleLocal z=1.066`; в `CoverPoseMeasurementPlayModeTests` добавлен ассерт выноса `z=1.066`). Низкое укрытие поднято до **0.80 м** (`LowFenceHeight = LowCoverMaxHeight = 0.80`), `WindowSillHeight` отвязан и остаётся **0.75 м**. Низкое: `Peek = CrouchOver/Crouch` (`Crouch_Aiming`), `Hide = Crouch_Hide`; **анимации используются даже если выпирают** — верх `Crouch_Hide` выступает над 0.80 на 0.126 м, ствол `Crouch_Aiming` (0.835) ниже верха 0.80, но за счёт выноса 1.066 м при `Standoff 0.45` он на 0.616 м за плоскостью укрытия, поэтому выстрел и попадание в мишень работают. `AlternatePeek`/`HasAlternatePeek` удалены; `D-18` закрыт решением. `CrouchHideCoverMinHeight=0.946` остаётся порогом полного скрытия для прочих укрытий; для низких ≤0.80 `TryResolveHidePose` использует `Crouch_Hide` по `IsLowCover`. Запретная полоса прочих сплошных укрытий — `(0.80; 1.719)`.
+
+**Константы (`ArenaCoverSpec`):** `CrouchAimingMuzzleForwardOffset=1.066`; `CrouchHideMuzzleHeight=0.204`, `CrouchHideSightHeight=0.523`, `CrouchHideTopHeight=0.926`, `CrouchHideCoverMinHeight=0.946`; `CrouchHideMinHeight=1.122` (обычный присед); `LowFenceHeight=LowCoverMaxHeight=0.80`; `WindowSillHeight=0.75`.
+
+## Обновление 2026-12-27: `Crouch_Hide` + `HighReady` руки (Hide во всех укрытиях)
+
+**Метод:** `CoverPoseMeasurementPlayModeTests.RunCrouchHideMeasurement` (`TestResults/gate/20261227-191917` и в составе `20261227-195835`, 2/2 passed). В `DisableGameplayDrivers` добавлено отключение `AnimatorHandIk` (ранее левая рука могла тянуться IK к оружию); мерились обе кисти (`Hand_L`/`Hand_R`).
+
+| Поза | `Hand_R` (min/max/mean, м) | `Hand_L` (min/max/mean, м) | Примечание |
+|---|---|---|---|
+| `Crouch_Hide` (чистый клип) | 0.447 / 0.452 / 0.450 | 0.305 / 0.311 / 0.308 | ствол 0.204, прицел 0.523, верх 0.926, голова 0.827 (без изменений) |
+| `Crouch_Hide` тело + `CoverHideArms` (`Crouch_HighReady`) | 0.359 / 0.360 / 0.360 | 0.305 / 0.311 / 0.308 | композит живого Hide: тело `Crouch_Hide`, руки `HighReady` |
+
+**Применение (2026-12-27, `ADR-0021`):** новый слой `CoverHideArms` (индекс 9, маска `LeftArm+RightArm+LeftFingers+RightFingers`, состояния `Crouch_HighReady`/`HighReady`, clips `Crouch_WeaponHold_HighReady.anim`/`WeaponHold_HighReady.anim`), `WeaponHold` остаётся 10-м (всего 11 слоёв). В Hide: `UnitEquippedWeaponPose.IsCoverHidden=true` → `AnimatorHandIk` `Hold`/`LeftIntent=WeaponHold` (левая кисть IK-хватом у `GripLeftHandTarget`, вес 0.9; правый IK 0/`FullAnimation`, правая рука/оружие из `CoverHideArms`), `UnitSpineHorizontalAim` причина `coverHide` (reset measured aim/yaw/pitch), `UnitWeaponAiming` без aim-параметров/offscreen/wrist; `CoverHideArms` weight 1; `CoverHide` weight 1 только для низких (`Crouch_Hide` тело). Константы рук: `CrouchHideLeftHandHeight=0.308`, `CrouchHideRightHandHeight=0.450`, `CrouchHideHighReadyLeftHandHeight=0.308`, `CrouchHideHighReadyRightHandHeight=0.360`. Ключевой баг до правки: `AnimatorHandIk` в `LateUpdate`/`OnAnimatorIK` перетягивал левую руку на `GripLeftHandTarget`, а `UnitSpineHorizontalAim`/`UnitWeaponAiming` продолжали aim поверх клипа; `Crouch_Hide.anim` сам полноскелетный (включая обе руки/пальцы) и работал корректно.

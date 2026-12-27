@@ -2,7 +2,11 @@
 /// Fixed reference values for the primitive cover test arena.
 /// Pose heights were measured from the Unit animator (M4_ModA_1, idle Aiming/HipFire/Overhead,
 /// stand and crouch) by CoverPoseMeasurementPlayModeTests; cover heights are derived from them.
-/// Do not add solid cover heights inside (CrouchFireCoverMaxHeight, StandingHideMinHeight).
+/// Low covers up to LowCoverMaxHeight use the CrouchOver/Crouch_Aiming peek and the low Crouch_Hide
+/// clip even when the pose protrudes above the cover (owner decision 2026-12-27).
+/// The second-cover band [CrouchHideMinHeight, StandingAimFireCoverMaxHeight] gives standing aimed
+/// peek over the top and ordinary crouch hide below (owner decision 2026-12-27, 1.25 m in CoverShowcase).
+/// Other standalone solid cover heights inside (LowCoverMaxHeight, StandingHideMinHeight) stay forbidden.
 /// </summary>
 public static class ArenaCoverSpec
 {
@@ -20,6 +24,7 @@ public static class ArenaCoverSpec
 	public const float ObservationEyeHeight = 1.600f;
 
 	public const float CrouchAimingMuzzleHeight = 0.835f;
+	public const float CrouchAimingMuzzleForwardOffset = 1.066f;
 	public const float CrouchAimingSightHeight = 0.870f;
 	public const float CrouchHipFireMuzzleHeight = 0.647f;
 	public const float CrouchHipFireSightHeight = 0.697f;
@@ -28,9 +33,15 @@ public static class ArenaCoverSpec
 	public const float CrouchBodyTopHeight = 1.102f;
 	public const float CrouchOverheadTopHeight = 1.302f;
 	// Low hide pose from Assets/Animations/New/Crouch_Hide.anim (measured by CoverPoseMeasurementPlayModeTests).
+	// Its body top (0.926 m) protrudes above the 0.80 m low cover; the clip is used as-is by owner decision.
 	public const float CrouchHideMuzzleHeight = 0.204f;
 	public const float CrouchHideSightHeight = 0.523f;
 	public const float CrouchHideTopHeight = 0.926f;
+	public const float CrouchHideLeftHandHeight = 0.308f;
+	public const float CrouchHideRightHandHeight = 0.450f;
+	// Crouch_Hide body + CoverHideArms (Crouch_HighReady) arms composite used by live Hide.
+	public const float CrouchHideHighReadyLeftHandHeight = 0.308f;
+	public const float CrouchHideHighReadyRightHandHeight = 0.360f;
 	#endregion
 
 	#region Derived Fire And Hide Bands
@@ -49,7 +60,9 @@ public static class ArenaCoverSpec
 	#endregion
 
 	#region Prototype Cover Dimensions
-	public const float LowFenceHeight = 0.75f;
+	public const float LowFenceHeight = 0.80f;
+	public const float LowCoverMaxHeight = LowFenceHeight;
+	public const float StandingAimCoverHeight = 1.25f;
 	public const float StandingFenceHeight = 1.75f;
 	public const float TallWallHeight = 2.50f;
 	public const float FenceThickness = 0.25f;
@@ -60,7 +73,7 @@ public static class ArenaCoverSpec
 	// Legacy door prototype values; expanded arena uses RoomDoorWidth/RoomDoorHeight and HallOpening*.
 	public const float DoorWidth = 1.20f;
 	public const float DoorHeight = 2.10f;
-	public const float WindowSillHeight = LowFenceHeight;
+	public const float WindowSillHeight = 0.75f;
 	public const float WindowOpeningTopHeight = 1.95f;
 	public const float WindowOpeningWidth = 1.20f;
 	public const float WindowPaneThickness = 0.06f;
@@ -106,6 +119,11 @@ public static class ArenaCoverSpec
 		return _height > 0f && _height <= CrouchFireCoverMaxHeight;
 	}
 
+	public static bool IsLowCover(float _height)
+	{
+		return _height > 0f && _height <= LowCoverMaxHeight;
+	}
+
 	public static bool IsStandingAimFireable(float _height)
 	{
 		return _height > 0f && _height <= StandingAimFireCoverMaxHeight;
@@ -128,7 +146,15 @@ public static class ArenaCoverSpec
 
 	public static bool IsStandaloneSolidForbiddenBand(float _height)
 	{
-		return _height > CrouchFireCoverMaxHeight && _height < StandingHideMinHeight;
+		if (_height > LowCoverMaxHeight && _height < StandingHideMinHeight)
+		{
+			// Second cover: standing aimed peek over the top, ordinary crouch hide below.
+			if (_height >= CrouchHideMinHeight && _height <= StandingAimFireCoverMaxHeight)
+				return false;
+			return true;
+		}
+
+		return false;
 	}
 
 	public static bool IsTallWall(float _height)

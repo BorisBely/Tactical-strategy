@@ -87,6 +87,7 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 	private float m_LastRootYaw;
 	private bool m_HasLastRootYaw;
 	private UnitSpineLean m_SpineLean;
+	private bool m_SpineLeanResolved;
 	private UnitPresentationHub m_PresentationHub;
 	private bool m_AimAllowedThisFrame;
 	private bool m_CombatAimPitchActive;
@@ -135,6 +136,11 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 		if (m_VehiclePassengerState != null && m_VehiclePassengerState.IsVehicleReady)
 		{
 			_reason = "vehicle";
+			return true;
+		}
+		if (m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverHidden)
+		{
+			_reason = "coverHide";
 			return true;
 		}
 		if (m_FallenDragController != null && m_FallenDragController.IsDragging)
@@ -240,6 +246,12 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 
 	private void Update()
 	{
+		if (IsRagdollPoseBlocked())
+		{
+			ResetStateForRagdoll();
+			return;
+		}
+
 		// ClickToMove читает WantsRootRecenter в Update — флаг считаем до поворота корня.
 		EvaluateRecenterFlag();
 
@@ -260,6 +272,12 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 
 	private void LateUpdate()
 	{
+		if (IsRagdollPoseBlocked())
+		{
+			ResetStateForRagdoll();
+			return;
+		}
+
 		if (!m_AimAllowedThisFrame)
 		{
 			if (m_HasAimBoneState)
@@ -281,6 +299,12 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 		// Если Animator не перезаписал кости (culling/оффскрин), снимаем прошлую
 		// измеренную поправку (включая lean), чтобы кадр начинался с чистой базы анимации.
 		RestoreMeasuredBoneBaseIfUnchanged();
+
+		if (m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverHidden)
+		{
+			ResetForCoverHide();
+			return;
+		}
 
 		if (m_WeaponAiming == null)
 			m_WeaponAiming = GetComponent<UnitWeaponAiming>();
@@ -316,6 +340,62 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 	#endregion
 
 	#region Private Methods
+	private bool IsRagdollPoseBlocked()
+	{
+		EnsureReferencesResolved();
+		return m_RagdollController != null && m_RagdollController.ShouldBlockWeaponPoseScripts;
+	}
+
+	private void ResetForCoverHide()
+	{
+		m_SmoothedSpineYaw = 0f;
+		m_SmoothedSpinePitch = 0f;
+		m_CombatAimPitchActive = false;
+		m_CombatAimPitchTargetDegrees = 0f;
+		m_CombatAimYawTrimDegrees = 0f;
+		m_IsRecentering = false;
+		m_HasLastRootYaw = false;
+		m_DebugIsActive = false;
+		m_DebugWantsRootRecenter = false;
+		if (m_HasAimBoneState)
+		{
+			RestoreCapturedBoneBase();
+			m_HasAimBoneState = false;
+		}
+
+		m_SpineLean?.ApplyLatePose();
+	}
+
+	private void ResetStateForRagdoll()
+	{
+		if (m_HasAimBoneState &&
+		    (m_RagdollController == null || !m_RagdollController.IsRagdollActive))
+			RestoreCapturedBoneBase();
+		m_HasAimBoneState = false;
+		m_CombatAimPitchActive = false;
+		m_CombatAimPitchTargetDegrees = 0f;
+		m_CombatAimYawTrimDegrees = 0f;
+		m_NaturalBarrelYawOffsetDegrees = 0f;
+		m_HasNaturalBarrelYawOffset = false;
+		m_SmoothedSpineYaw = 0f;
+		m_SmoothedSpinePitch = 0f;
+		m_IsRecentering = false;
+		m_HasLastRootYaw = false;
+		m_AimAllowedThisFrame = false;
+		m_DebugIsActive = false;
+		m_DebugWantsRootRecenter = false;
+		m_DebugBodyToTargetYaw = 0f;
+		m_DebugSmoothedSpineYaw = 0f;
+		m_DebugSmoothedSpinePitch = 0f;
+		if (!m_SpineLeanResolved)
+		{
+			if (m_SpineLean == null)
+				m_SpineLean = GetComponent<UnitSpineLean>();
+			m_SpineLeanResolved = true;
+		}
+		m_SpineLean?.ResetForRagdoll();
+	}
+
 	private static bool QuaternionNearEqual(Quaternion _a, Quaternion _b)
 	{
 		return Mathf.Abs(Quaternion.Dot(_a, _b)) > 0.999999f;

@@ -36,6 +36,8 @@ public sealed class UnitCoverGhostVisual
 	private const string c_HoldAimingState = "Aiming";
 	private const string c_HoldCrouchAimingState = "Crouch_Aiming";
 	private const string c_HoldOverheadState = "Overhead";
+	private const string c_HideArmsStandingState = "HighReady";
+	private const string c_HideArmsCrouchState = "Crouch_HighReady";
 	#endregion
 
 	#region Static Fields
@@ -49,6 +51,7 @@ public sealed class UnitCoverGhostVisual
 	private Transform m_Spine01;
 	private Transform m_Spine02;
 	private int m_HideLayerIndex = -1;
+	private int m_HideArmsLayerIndex = -1;
 	private int m_HoldLayerIndex = -1;
 	private int m_SignatureHash;
 	private bool m_Active;
@@ -173,6 +176,8 @@ public sealed class UnitCoverGhostVisual
 			return;
 		if (m_HideLayerIndex < 0)
 			m_HideLayerIndex = m_Animator.GetLayerIndex(CoverHidePose.LayerName);
+		if (m_HideArmsLayerIndex < 0)
+			m_HideArmsLayerIndex = m_Animator.GetLayerIndex(CoverHidePose.ArmsLayerName);
 		if (m_HoldLayerIndex < 0)
 			m_HoldLayerIndex = m_Animator.GetLayerIndex(UnitEquippedWeaponPose.WeaponHoldLayerName);
 
@@ -242,6 +247,8 @@ public sealed class UnitCoverGhostVisual
 		m_Animator.SetLayerWeight(0, 1f);
 		if (m_HideLayerIndex >= 0)
 			m_Animator.SetLayerWeight(m_HideLayerIndex, 0f);
+		if (m_HideArmsLayerIndex >= 0)
+			m_Animator.SetLayerWeight(m_HideArmsLayerIndex, 0f);
 		if (m_HoldLayerIndex >= 0)
 		{
 			m_Animator.SetLayerWeight(m_HoldLayerIndex, 1f);
@@ -271,17 +278,27 @@ public sealed class UnitCoverGhostVisual
 		m_Animator.SetLayerWeight(0, 1f);
 		if (m_HoldLayerIndex >= 0)
 			m_Animator.SetLayerWeight(m_HoldLayerIndex, 0f);
-		if (_hide.HidePoseId == CoverPoseIds.HideCrouchLow && m_HideLayerIndex >= 0)
+
+		bool lowHide = _hide.HidePoseId == CoverPoseIds.HideCrouchLow;
+		if (lowHide && m_HideLayerIndex >= 0)
 		{
 			m_Animator.SetLayerWeight(m_HideLayerIndex, 1f);
 			m_Animator.CrossFadeInFixedTime(CoverHidePose.StateName, 0f, m_HideLayerIndex, 0f);
-			m_HideApplied = true;
-			return;
 		}
-
-		if (m_HideLayerIndex >= 0)
+		else if (m_HideLayerIndex >= 0)
 			m_Animator.SetLayerWeight(m_HideLayerIndex, 0f);
-		m_HideApplied = false;
+
+		if (m_HideArmsLayerIndex >= 0)
+		{
+			string armsState = _hide.Stance == CoverStance.Standing
+				? c_HideArmsStandingState
+				: c_HideArmsCrouchState;
+			m_Animator.SetLayerWeight(m_HideArmsLayerIndex, 1f);
+			m_Animator.CrossFadeInFixedTime(armsState, 0f, m_HideArmsLayerIndex, 0f);
+			m_HideApplied = true;
+		}
+		else
+			m_HideApplied = lowHide;
 	}
 
 	private void SetBaseParameters(int _stance, string _basePath)

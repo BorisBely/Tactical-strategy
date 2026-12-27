@@ -157,14 +157,14 @@ public sealed class CoverTestArenaSceneTests
 			Assert.That(hasWindow, Is.True, "no Window zones baked (window expected)");
 			Assert.That(hasCorner, Is.True, "no Corner zones baked");
 			Assert.That(hasObstacle, Is.True, "no Obstacle zones baked (crates expected)");
-			Assert.That(world.Zones.Count, Is.EqualTo(399), "calibrated arena zone count");
-			Assert.That(wallZones, Is.EqualTo(310), "calibrated Wall zone count");
+			Assert.That(world.Zones.Count, Is.EqualTo(417), "reworked arena zone count");
+			Assert.That(wallZones, Is.EqualTo(318), "reworked Wall zone count");
 			Assert.That(openingZones, Is.EqualTo(13), "exactly one Opening per arena door");
 			Assert.That(narrowOpeningZones, Is.EqualTo(11));
 			Assert.That(hallOpeningZones, Is.EqualTo(2));
 			Assert.That(windowZones, Is.EqualTo(8), "exactly one Window per arena window");
-			Assert.That(cornerZones, Is.EqualTo(54), "calibrated Corner zone count");
-			Assert.That(obstacleZones, Is.EqualTo(14), "calibrated Obstacle zone count");
+			Assert.That(cornerZones, Is.EqualTo(58), "reworked Corner zone count");
+			Assert.That(obstacleZones, Is.EqualTo(20), "reworked Obstacle zone count (14 room crates + 6 corridor door crates)");
 			Assert.That(edgeZones, Is.EqualTo(0), "marker calibration removes Edge jamb zones");
 			Assert.That(world.ResolveWorldBakeBounds().Contains(new Vector3(0f, 0f, -800f)), Is.False);
 
@@ -270,7 +270,7 @@ public sealed class CoverTestArenaSceneTests
 			Assert.That(wallWindows, Is.EqualTo(8));
 			Assert.That(corners, Is.EqualTo(8));
 			Assert.That(perimeter, Is.EqualTo(4));
-			Assert.That(obstacles, Is.EqualTo(14));
+			Assert.That(obstacles, Is.EqualTo(20));
 			Assert.That(vehicles, Is.EqualTo(4));
 			Assert.That(partials, Is.EqualTo(3));
 			Assert.That(columns, Is.EqualTo(2));
@@ -413,6 +413,130 @@ public sealed class CoverTestArenaSceneTests
 			if (opened)
 				EditorSceneManager.CloseScene(scene, true);
 		}
+	}
+
+	[Test]
+	public void FreeStandingCovers_HaveAtLeastOneOpenApproachSide()
+	{
+		const string scenePath = c_ScenePath;
+		bool opened = false;
+		Scene scene = SceneManager.GetSceneByPath(scenePath);
+		if (!scene.IsValid() || !scene.isLoaded)
+		{
+			scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
+			opened = true;
+		}
+
+		try
+		{
+			Physics.SyncTransforms();
+			GameObject[] roots = scene.GetRootGameObjects();
+			var pieces = new List<ArenaCoverPiece>(96);
+			for (int r = 0; r < roots.Length; r++)
+				pieces.AddRange(roots[r].GetComponentsInChildren<ArenaCoverPiece>(true));
+			var normals = new List<Vector3>(4);
+			int checkedCount = 0;
+			const int coverProbeMask = (1 << 0) | (1 << 9) | (1 << 11);
+			float probeTravel = CoverSlotSpec.OpenApproachDepth - CoverSlotSpec.Standoff - CoverSlotSpec.CapsuleRadius;
+			for (int i = 0; i < pieces.Count; i++)
+			{
+				ArenaCoverPiece piece = pieces[i];
+				if (piece == null || !IsFreeStandingCover(piece.PieceKind))
+					continue;
+				checkedCount++;
+				Collider[] colliders = piece.GetComponentsInChildren<Collider>(true);
+				bool hasBounds = false;
+				Bounds bounds = default;
+				for (int c = 0; c < colliders.Length; c++)
+				{
+					if (colliders[c] == null)
+						continue;
+					if (!hasBounds)
+					{
+						bounds = colliders[c].bounds;
+						hasBounds = true;
+					}
+					else
+					{
+						bounds.Encapsulate(colliders[c].bounds);
+					}
+				}
+
+				Assert.That(hasBounds, Is.True, piece.name + " has no collider bounds");
+				normals.Clear();
+				Vector3 right = FlattenDirection(piece.transform.right);
+				Vector3 forward = FlattenDirection(piece.transform.forward);
+				if (piece.PieceKind == ArenaCoverPiece.Kind.LowFence || piece.PieceKind == ArenaCoverPiece.Kind.StandingFence)
+				{
+					normals.Add(forward);
+					normals.Add(-forward);
+				}
+				else
+				{
+					normals.Add(right);
+					normals.Add(-right);
+					normals.Add(forward);
+					normals.Add(-forward);
+				}
+
+				bool anyOpen = false;
+				for (int n = 0; n < normals.Count && !anyOpen; n++)
+				{
+					Vector3 normal = normals[n];
+					Vector3 extents = bounds.extents;
+					float halfSupport = Mathf.Abs(normal.x) * extents.x + Mathf.Abs(normal.z) * extents.z;
+					Vector3 facePoint = new Vector3(
+						bounds.center.x + normal.x * halfSupport,
+						0f,
+						bounds.center.z + normal.z * halfSupport);
+					Vector3 anchor = facePoint + normal * CoverSlotSpec.Standoff;
+					anchor.y = 0f;
+					Vector3 bottom = anchor + Vector3.up * 0.30f;
+					Vector3 top = anchor + Vector3.up * 1.50f;
+					bool blocked = Physics.CheckCapsule(bottom, top, CoverSlotSpec.CapsuleRadius, coverProbeMask,
+						QueryTriggerInteraction.Ignore);
+					if (!blocked && probeTravel > 0f)
+					{
+						blocked = Physics.CapsuleCast(bottom, top, CoverSlotSpec.CapsuleRadius, normal, out _,
+							probeTravel, coverProbeMask, QueryTriggerInteraction.Ignore);
+					}
+					if (!blocked)
+						anyOpen = true;
+				}
+
+				Assert.That(anyOpen, Is.True,
+					"free-standing cover must have an open approach side (not face a wall/dead pocket): " + piece.name +
+					" kind=" + piece.PieceKind + " pos=" + piece.transform.position);
+			}
+
+			Assert.That(checkedCount, Is.EqualTo(65), "expected 65 free-standing covers in the reworked arena");
+		}
+		finally
+		{
+			if (opened)
+				EditorSceneManager.CloseScene(scene, true);
+		}
+	}
+
+	private static bool IsFreeStandingCover(ArenaCoverPiece.Kind _kind)
+	{
+		switch (_kind)
+		{
+			case ArenaCoverPiece.Kind.LowFence:
+			case ArenaCoverPiece.Kind.StandingFence:
+			case ArenaCoverPiece.Kind.Obstacle:
+			case ArenaCoverPiece.Kind.Vehicle:
+			case ArenaCoverPiece.Kind.Column:
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	private static Vector3 FlattenDirection(Vector3 _direction)
+	{
+		_direction.y = 0f;
+		return _direction.sqrMagnitude > 0.0001f ? _direction.normalized : Vector3.forward;
 	}
 
 	private static bool IsFullProtection(BakedProtectionZoneRecord _zone)

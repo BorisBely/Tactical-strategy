@@ -29,6 +29,9 @@ public sealed class SquadCombatTests
 
 		Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(k_ArenaPath));
 
+		UnitPresentationHub.ResetForTests();
+		UnitPerformanceLOD.ResetForTests();
+
 		m_ArmedTemplate = FindInActiveScene("ArmedUnitTemplate");
 		Assert.That(m_ArmedTemplate, Is.Not.Null, "TestArena needs inactive ArmedUnitTemplate");
 		m_UnitTemplate = FindInActiveScene("UnitTemplate");

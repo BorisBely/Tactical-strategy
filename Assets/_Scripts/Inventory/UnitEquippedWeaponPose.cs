@@ -84,6 +84,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	private bool m_RocketLookupDone;
 	private RtsUnitMember m_RtsMember;
 	private WeaponHoldSuppressReason m_HoldSuppressReasons;
+	private bool m_CoverHidden;
 	#endregion
 
 	#region Public Properties
@@ -92,6 +93,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	public float PoseBlend01 => m_PoseBlend01;
 	public bool IsPoseBlendAnimating => m_IsPoseBlendAnimating;
 	public bool IsWeaponHoldSuppressed => m_HoldSuppressReasons != WeaponHoldSuppressReason.None;
+	public bool IsCoverHidden => m_CoverHidden;
 	public WeaponHoldSuppressReason ActiveWeaponHoldSuppressions => m_HoldSuppressReasons;
 
 	/// <summary>0 = NotReady / LowReady, 1 = raised combat pose.</summary>
@@ -162,6 +164,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 
 	private void OnDisable()
 	{
+		m_CoverHidden = false;
 		UnsubscribeEquipmentEvents();
 		UnsubscribeVehiclePassengerEvents();
 		if (m_WeaponHoldLayerIndex >= 0 && m_Animator != null)
@@ -227,7 +230,12 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 		PoseChanged?.Invoke();
 	}
 
-	public void SetWeaponHoldSuppressed(WeaponHoldSuppressReason _reason, bool _suppressed)
+	public void SetCoverHidden(bool _hidden)
+	{
+		m_CoverHidden = _hidden;
+	}
+
+	public void SetWeaponHoldSuppressed(WeaponHoldSuppressReason _reason, bool _suppressed, bool _immediate = true)
 	{
 		if (_reason == WeaponHoldSuppressReason.None)
 			return;
@@ -241,7 +249,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 		if (previous == m_HoldSuppressReasons)
 			return;
 
-		if (m_HoldSuppressReasons != WeaponHoldSuppressReason.None)
+		if (_immediate && m_HoldSuppressReasons != WeaponHoldSuppressReason.None)
 		{
 			if (m_WeaponHoldLayerIndex < 0)
 				ResolveWeaponHoldLayer();

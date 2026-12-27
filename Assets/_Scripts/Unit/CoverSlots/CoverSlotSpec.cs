@@ -10,6 +10,11 @@ public static class CoverSlotSpec
 	public const float SlotStep = 0.80f;
 	public const float EndCenterMargin = 0.45f;
 	public const float Standoff = 0.45f;
+	/// <summary>
+	/// Minimum free space from a slot-bearing cover face to the nearest blocker along the
+	/// outward side normal (standoff + capsule + passable approach depth).
+	/// </summary>
+	public const float OpenApproachDepth = 1.8f;
 	public const float SidePeekOffset = 0.30f;
 	public const float SidePeekYawDegrees = 25.0f;
 	public const float CornerPeekYawDegrees = 25.0f;

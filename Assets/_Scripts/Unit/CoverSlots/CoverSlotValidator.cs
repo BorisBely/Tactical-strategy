@@ -11,6 +11,15 @@ public interface ICoverSlotValidator
 }
 
 /// <summary>
+/// Optional side-level validation: rejects slots whose open side is pressed against a wall or
+/// another blocker (so a cover cannot offer useful-looking slots facing a dead pocket).
+/// </summary>
+public interface ICoverSlotOpenApproachValidator
+{
+	bool TryValidateOpenApproach(Vector3 _position, Vector3 _outwardNormal);
+}
+
+/// <summary>
 /// Accepts every point unchanged. Used by geometry-only tests and the editor inspector.
 /// </summary>
 public sealed class NullCoverSlotValidator : ICoverSlotValidator
@@ -28,11 +37,29 @@ public sealed class NullCoverSlotValidator : ICoverSlotValidator
 /// Runtime validator: the stance must be on the baked NavMesh and the unit capsule must be clear
 /// of cover geometry (Default/Obstacle/Vehicle layers; ground and units are excluded).
 /// </summary>
-public sealed class PhysicsCoverSlotValidator : ICoverSlotValidator
+public sealed class PhysicsCoverSlotValidator : ICoverSlotValidator, ICoverSlotOpenApproachValidator
 {
 	private const int c_CoverMask = (1 << 0) | (1 << 9) | (1 << 11);
 	private const float c_CapsuleBottom = 0.30f;
 	private const float c_CapsuleTop = 1.50f;
+
+	public bool TryValidateOpenApproach(Vector3 _position, Vector3 _outwardNormal)
+	{
+		Vector3 normal = _outwardNormal;
+		normal.y = 0f;
+		if (normal.sqrMagnitude < 0.0001f)
+			return true;
+		normal.Normalize();
+		float probeTravel = CoverSlotSpec.OpenApproachDepth - CoverSlotSpec.Standoff - CoverSlotSpec.CapsuleRadius;
+		Vector3 bottom = _position + Vector3.up * c_CapsuleBottom;
+		Vector3 top = _position + Vector3.up * c_CapsuleTop;
+		if (Physics.CheckCapsule(bottom, top, CoverSlotSpec.CapsuleRadius, c_CoverMask, QueryTriggerInteraction.Ignore))
+			return false;
+		if (probeTravel <= 0f)
+			return true;
+		return !Physics.CapsuleCast(bottom, top, CoverSlotSpec.CapsuleRadius, normal, out _, probeTravel, c_CoverMask,
+			QueryTriggerInteraction.Ignore);
+	}
 
 	public bool TryValidate(Vector3 _position, out Vector3 _snapped)
 	{

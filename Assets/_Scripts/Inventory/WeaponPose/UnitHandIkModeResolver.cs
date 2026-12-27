@@ -23,6 +23,7 @@ public static class UnitHandIkModeResolver
 		public bool Walking;
 		public bool PeacefulCarry;
 		public bool Reacquiring;
+		public bool CoverHidden;
 	}
 
 	public struct Weights
@@ -65,6 +66,20 @@ public static class UnitHandIkModeResolver
 				Mode = HandIkMode.BoltHold,
 				LeftIntent = HandIkIntent.WeaponHold,
 				RightIntent = HandIkIntent.WeaponManipulation,
+				LeftWeightTarget = holdLeft,
+				RightWeightTarget = 0f
+			};
+		}
+
+		if (_query.CoverHidden)
+		{
+			// Hide: right arm/weapon comes from CoverHideArms (HighReady animation),
+			// left hand keeps gripping the weapon through IK.
+			return new Result
+			{
+				Mode = HandIkMode.Hold,
+				LeftIntent = HandIkIntent.WeaponHold,
+				RightIntent = HandIkIntent.FullAnimation,
 				LeftWeightTarget = holdLeft,
 				RightWeightTarget = 0f
 			};

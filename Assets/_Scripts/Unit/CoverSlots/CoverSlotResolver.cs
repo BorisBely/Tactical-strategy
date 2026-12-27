@@ -138,7 +138,7 @@ public sealed class CoverSlotResolver
 		if (!TryResolveHidePose(height, out bool useLowHide))
 			return;
 
-		bool low = ArenaCoverSpec.IsCrouchFireable(height);
+		bool low = ArenaCoverSpec.IsLowCover(height);
 		bool tall = !low && height > ArenaCoverSpec.StandingOverheadFireMaxHeight;
 		float width = Mathf.Max(0f, _zone.Width);
 		if (tall)
@@ -160,6 +160,8 @@ public sealed class CoverSlotResolver
 		{
 			Vector3 anchor = lineOrigin + axis * m_Centers[i];
 			if (!m_Validator.TryValidate(anchor, out Vector3 snapped))
+				continue;
+			if (!IsOpenApproachValid(anchor, normal))
 				continue;
 			_destination.Add(CreateSlot(_zone, snapped, facing, kind, stance, snapped, facing, useLowHide));
 		}
@@ -217,8 +219,10 @@ public sealed class CoverSlotResolver
 		Vector3 facing = -normal;
 		Vector3 right = Vector3.Cross(Vector3.up, facing);
 
-		if (ArenaCoverSpec.IsCrouchFireable(height))
+		if (ArenaCoverSpec.IsLowCover(height))
 		{
+			if (!IsOpenApproachValid(anchor, normal))
+				return;
 			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.CrouchOver, CoverStance.Crouch, snapped, facing, useLowHide));
 			return;
 		}
@@ -270,7 +274,7 @@ public sealed class CoverSlotResolver
 		if (!TryResolveHidePose(height, out bool useLowHide))
 			return;
 
-		bool low = ArenaCoverSpec.IsCrouchFireable(height);
+		bool low = ArenaCoverSpec.IsLowCover(height);
 		bool tall = !low && height > ArenaCoverSpec.StandingOverheadFireMaxHeight;
 		float standoff = ZonePositionObstacleMath.OutsideOffset(CoverSlotSpec.Standoff);
 		for (int face = 0; face < 4; face++)
@@ -324,6 +328,8 @@ public sealed class CoverSlotResolver
 			{
 				Vector3 anchor = lineOrigin + tangent * m_Centers[i];
 				if (!m_Validator.TryValidate(anchor, out Vector3 snapped))
+					continue;
+				if (!IsOpenApproachValid(anchor, normal))
 					continue;
 				_destination.Add(CreateSlot(_zone, snapped, facing, kind, stance, snapped, facing, useLowHide));
 			}
@@ -464,6 +470,7 @@ public sealed class CoverSlotResolver
 		Vector3 _peekDirection,
 		bool _useLowHide)
 	{
+		CoverPeekState peek = BuildPeek(_peekPosition, _peekDirection, _kind, _stance);
 		return new CoverSlot
 		{
 			SlotId = _zone.ZoneId * c_SlotIdZoneScale,
@@ -474,9 +481,16 @@ public sealed class CoverSlotResolver
 			Anchor = _anchor,
 			Facing = _facing,
 			ProtectionHeight = _zone.ProtectionHeight,
-			Peek = BuildPeek(_peekPosition, _peekDirection, _kind, _stance),
+			Peek = peek,
 			Hide = BuildHide(_anchor, _facing, _useLowHide)
 		};
+	}
+
+	private bool IsOpenApproachValid(Vector3 _position, Vector3 _outwardNormal)
+	{
+		if (!(m_Validator is ICoverSlotOpenApproachValidator openValidator))
+			return true;
+		return openValidator.TryValidateOpenApproach(_position, _outwardNormal);
 	}
 
 	private static CoverPeekState BuildPeek(Vector3 _position, Vector3 _direction, CoverPeekKind _kind, CoverStance _stance)
@@ -484,12 +498,14 @@ public sealed class CoverSlotResolver
 		string poseId;
 		float eyeHeight;
 		float muzzleHeight;
+		float muzzleForward = CoverSlotSpec.MuzzleForwardOffset;
 		switch (_kind)
 		{
 			case CoverPeekKind.CrouchOver:
 				poseId = CoverPoseIds.CrouchOver;
 				eyeHeight = CoverSlotSpec.CrouchEyeHeight;
 				muzzleHeight = ArenaCoverSpec.CrouchAimingMuzzleHeight;
+				muzzleForward = ArenaCoverSpec.CrouchAimingMuzzleForwardOffset;
 				break;
 			case CoverPeekKind.OverTop:
 				poseId = CoverPoseIds.OverTop;
@@ -526,7 +542,7 @@ public sealed class CoverSlotResolver
 			Kind = _kind,
 			Direction = _direction,
 			ObservationPoint = _position + Vector3.up * eyeHeight,
-			MuzzlePoint = _position + _direction * CoverSlotSpec.MuzzleForwardOffset + Vector3.up * muzzleHeight
+			MuzzlePoint = _position + _direction * muzzleForward + Vector3.up * muzzleHeight
 		};
 	}
 
@@ -546,9 +562,8 @@ public sealed class CoverSlotResolver
 
 	private static bool TryResolveHidePose(float _height, out bool _useLowHide)
 	{
-		// Low cover (0.75 m) is accepted with the current Crouch_Hide clip; measured clip top (0.926 m)
-		// exceeds the low fence and is tracked as an open debt until stage 3.
-		if (ArenaCoverSpec.IsCrouchFireable(_height))
+		// Low covers use Crouch_Hide even when its 0.926 m body top protrudes above the low cover.
+		if (ArenaCoverSpec.IsLowCover(_height))
 		{
 			_useLowHide = true;
 			return true;
@@ -617,7 +632,8 @@ public sealed class CoverSlotResolver
 
 	private static CoverPeekKind ClassifyWallPeek(float _height, out CoverStance _stance)
 	{
-		if (ArenaCoverSpec.IsCrouchFireable(_height))
+		// Low cover always peeks with Crouch Aiming, even when the pose protrudes above the cover.
+		if (ArenaCoverSpec.IsLowCover(_height))
 		{
 			_stance = CoverStance.Crouch;
 			return CoverPeekKind.CrouchOver;

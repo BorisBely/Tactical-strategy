@@ -87,6 +87,7 @@ public sealed class TargetSelector : MonoBehaviour
 	private bool m_HasSelectedAimPoint;
 	private Vector3 m_SelectedAimPointWorld;
 	private bool m_DiagnosticsTargetOverride;
+	private bool m_DiagnosticsSelectionSuppressed;
 	private Transform m_ForcedPriorityTarget;
 
 	private Transform m_VelocityTrackedTarget;
@@ -304,6 +305,15 @@ public sealed class TargetSelector : MonoBehaviour
 	}
 
 	/// <summary>
+	/// Harness seam: while suppressed, perception/contact selection is ignored and the
+	/// diagnostics target remains whatever SetSelectedTargetForDiagnostics set.
+	/// </summary>
+	public void SetSelectionSuppressedForDiagnostics(bool _suppressed)
+	{
+		m_DiagnosticsSelectionSuppressed = _suppressed;
+	}
+
+	/// <summary>
 	/// EditMode / harness: LoF SphereCast must not depend on the currently open scene.
 	/// Production combat keeps the serialized mask. 0 = no LoF hits.
 	/// </summary>
@@ -425,7 +435,7 @@ public sealed class TargetSelector : MonoBehaviour
 	private void SelectFromContactsUnguardedAt(Vector3 _visionOrigin)
 	{
 		// Diagnostics seam owns the target until explicitly cleared.
-		if (m_DiagnosticsTargetOverride)
+		if (m_DiagnosticsSelectionSuppressed || m_DiagnosticsTargetOverride)
 			return;
 
 		// No contacts and nothing to clear: nothing can be selected.

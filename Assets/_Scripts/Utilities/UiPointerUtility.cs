@@ -28,6 +28,9 @@ public static class UiPointerUtility
 		if (CoverTestArenaController.IsPointerOverPanelArea())
 			return true;
 
+		if (CoverShowcaseController.IsPointerOverPanelArea())
+			return true;
+
 		EventSystem eventSystem = EventSystem.current;
 		if (eventSystem == null)
 			return false;

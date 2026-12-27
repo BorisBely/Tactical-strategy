@@ -18,7 +18,9 @@ public sealed class UnitAnimControllerCoverHideTests
 		Assert.That(controller, Is.Not.Null, "UnitAnimController missing");
 
 		AnimatorControllerLayer layer = null;
+		AnimatorControllerLayer armsLayer = null;
 		int layerIndex = -1;
+		int armsIndex = -1;
 		int holdIndex = -1;
 		for (int i = 0; i < controller.layers.Length; i++)
 		{
@@ -30,18 +32,54 @@ public sealed class UnitAnimControllerCoverHideTests
 				layer = current;
 				layerIndex = i;
 			}
+			if (current.name == CoverHidePose.ArmsLayerName)
+			{
+				armsLayer = current;
+				armsIndex = i;
+			}
 
 			if (current.name == "WeaponHold")
 				holdIndex = i;
 		}
 
 		Assert.That(layer, Is.Not.Null, "CoverHide layer missing");
-		Assert.That(controller.layers.Length, Is.EqualTo(10), "CoverHide adds exactly one animator layer");
+		Assert.That(armsLayer, Is.Not.Null, "CoverHideArms layer missing");
+		Assert.That(controller.layers.Length, Is.EqualTo(11), "CoverHide adds full-body and arms layers");
 		Assert.That(holdIndex, Is.EqualTo(controller.layers.Length - 1), "WeaponHold must stay the last layer");
-		Assert.That(layerIndex, Is.EqualTo(controller.layers.Length - 2), "CoverHide must be inserted right before WeaponHold");
+		Assert.That(armsIndex, Is.EqualTo(controller.layers.Length - 2), "CoverHideArms must be inserted right before WeaponHold");
+		Assert.That(layerIndex, Is.EqualTo(controller.layers.Length - 3), "CoverHide must be right before CoverHideArms");
 		Assert.That(layer.defaultWeight, Is.EqualTo(0f).Within(0.0001f), "CoverHide must be off by default");
 		Assert.That(layer.avatarMask, Is.Null, "CoverHide overrides the full body");
 		Assert.That(layer.stateMachine, Is.Not.Null);
+		Assert.That(armsLayer.defaultWeight, Is.EqualTo(0f).Within(0.0001f), "CoverHideArms must be off by default");
+		Assert.That(armsLayer.avatarMask, Is.Not.Null, "CoverHideArms needs a humanoid mask");
+		AvatarMask armsMask = armsLayer.avatarMask;
+		Assert.That(armsMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftArm), Is.True, "left arm");
+		Assert.That(armsMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.RightArm), Is.True, "right arm");
+		Assert.That(armsMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftFingers), Is.True, "left fingers");
+		Assert.That(armsMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.RightFingers), Is.True, "right fingers");
+		Assert.That(armsMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.Body), Is.False, "body must stay on CoverHide/base");
+		Assert.That(armsMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftLeg), Is.False, "left leg");
+		Assert.That(armsMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.RightLeg), Is.False, "right leg");
+		Assert.That(armsLayer.stateMachine, Is.Not.Null);
+		AnimatorState armsCrouch = null;
+		AnimatorState armsStanding = null;
+		ChildAnimatorState[] armsStates = armsLayer.stateMachine.states;
+		for (int i = 0; i < armsStates.Length; i++)
+		{
+			if (armsStates[i].state == null)
+				continue;
+			if (armsStates[i].state.name == CoverHidePose.ArmsCrouchHighReadyStateName)
+				armsCrouch = armsStates[i].state;
+			if (armsStates[i].state.name == CoverHidePose.ArmsHighReadyStateName)
+				armsStanding = armsStates[i].state;
+		}
+
+		Assert.That(armsCrouch, Is.Not.Null, "Crouch_HighReady state missing");
+		Assert.That(armsStanding, Is.Not.Null, "HighReady state missing");
+		Assert.That(armsLayer.stateMachine.defaultState, Is.EqualTo(armsCrouch));
+		Assert.That((armsCrouch.motion as AnimationClip)?.name, Is.EqualTo("Crouch_WeaponHold_HighReady"));
+		Assert.That((armsStanding.motion as AnimationClip)?.name, Is.EqualTo("WeaponHold_HighReady"));
 
 		AnimatorState state = null;
 		ChildAnimatorState[] states = layer.stateMachine.states;
