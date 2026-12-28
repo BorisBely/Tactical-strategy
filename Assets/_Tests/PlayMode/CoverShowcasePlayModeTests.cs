@@ -310,7 +310,8 @@ public sealed class CoverShowcasePlayModeTests
 	[UnityTest]
 	public IEnumerator BlindMode_Station1_OverheadPose_AndStation2_IgnoresBlind()
 	{
-		SetAllAngles(90f);
+		m_Controller.SetUnitTargetAngle(0, 0f);
+		m_Controller.SetUnitTargetAngle(1, 90f);
 		yield return WaitUntil(AllPeekPosesSettled, "aiming peek settles before blind test", 8f);
 		CoverShowcaseController.UnitState second = m_Controller.Units[0];
 		CoverShowcaseController.UnitState wall = m_Controller.Units[1];
@@ -567,6 +568,79 @@ public sealed class CoverShowcasePlayModeTests
 		yield return WaitUntil(AllPeekPosesSettled, "blind peek settled at end of reload test", 8f);
 		yield return WaitUntil(() => BlindBarrelErrorDegrees(second) <= 2f,
 			"blind barrel points at the target again after reload", 4f);
+	}
+
+	[UnityTest]
+	public IEnumerator BlindMode_AutoFallsBackToAimingWhenTargetFlanksAndReturns()
+	{
+		m_Controller.SetUnitTargetAngle(0, 0f);
+		m_Controller.SetUnitTargetAngle(1, 90f);
+		yield return WaitUntil(AllPeekPosesSettled, "aiming peek settles at front target", 8f);
+		m_Controller.SetPeekMode(CoverPeekMode.Blind);
+		yield return WaitUntil(AllPeekPosesSettled, "blind peek settles at front target", 8f);
+		yield return WaitUntil(() => m_Controller.IsUnitPoseReadyForFire(0), "blind pose is fire-ready at front target", 6f);
+		CoverShowcaseController.UnitState second = m_Controller.Units[0];
+		Assert.That(second.IsBlindPeek, Is.True);
+		Assert.That(second.CoverProtected, Is.True);
+		Assert.That(second.CoverProtectionVerdict, Is.EqualTo(CoverProtectionVerdict.Protected));
+
+		m_Controller.SetUnitTargetAngle(0, 80f);
+		yield return WaitUntil(() => !second.IsBlindPeek && second.EffectivePeekMode == CoverPeekMode.Aiming && !second.HasCoverTransition,
+			"flanked target automatically falls back from blind to aiming", 10f);
+		yield return WaitUntil(AllPeekPosesSettled, "aiming pose settles after cover became useless", 8f);
+		Assert.That(m_Controller.PeekMode, Is.EqualTo(CoverPeekMode.Blind), "requested Blind mode stays selected");
+		Assert.That(second.CoverProtected, Is.False);
+		Assert.That(second.CoverProtectionVerdict, Is.EqualTo(CoverProtectionVerdict.Flanked));
+		Assert.That(second.EquippedPose.IsCoverOverhead, Is.False);
+		Assert.That(second.EquippedPose.IsCoverHidden, Is.False);
+		Assert.That(second.Animator.GetLayerWeight(second.HideLayerIndex), Is.LessThan(0.01f));
+		Assert.That(second.Animator.GetLayerWeight(second.HoldLayerIndex), Is.GreaterThan(0.95f));
+		Assert.That(second.ReadyHands.EffectivePoseState, Is.EqualTo(WeaponPoseState.Aiming));
+		Assert.That(second.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Standing));
+		Assert.That(second.Fire.RequireBarrelAlignedToFire, Is.True);
+
+		m_Controller.SetTargetActive(true);
+		yield return WaitUntil(() => second.FiringAllowed && second.Hits > 0,
+			"ordinary aiming fire works after the blind fallback", 14f);
+		m_Controller.SetTargetActive(false);
+
+		m_Controller.SetUnitTargetAngle(0, 0f);
+		yield return WaitUntil(() => second.IsBlindPeek && second.EffectivePeekMode == CoverPeekMode.Blind &&
+		                            !second.HasCoverTransition,
+			"target back behind cover automatically returns to blind", 10f);
+		yield return WaitUntil(AllPeekPosesSettled, "blind pose settles after target returns", 8f);
+		Assert.That(second.CoverProtected, Is.True);
+		Assert.That(second.CoverProtectionVerdict, Is.EqualTo(CoverProtectionVerdict.Protected));
+		Assert.That(second.EquippedPose.IsCoverOverhead, Is.True);
+		Assert.That(second.Animator.GetLayerWeight(second.HideLayerIndex), Is.GreaterThanOrEqualTo(0.99f));
+	}
+
+	[UnityTest]
+	public IEnumerator BlindMode_FlankDuringReload_ReturnsToAimingInsteadOfOverhead()
+	{
+		m_Controller.SetUnitTargetAngle(0, 0f);
+		m_Controller.SetUnitTargetAngle(1, 90f);
+		yield return WaitUntil(AllPeekPosesSettled, "aiming peek settles at front target", 8f);
+		m_Controller.SetPeekMode(CoverPeekMode.Blind);
+		yield return WaitUntil(AllPeekPosesSettled, "blind peek settles at front target", 8f);
+		yield return WaitUntil(() => m_Controller.IsUnitPoseReadyForFire(0), "blind pose is fire-ready", 6f);
+		CoverShowcaseController.UnitState second = m_Controller.Units[0];
+		m_Controller.SetTargetActive(true);
+		yield return WaitUntil(() => second.Hits > 0 && !second.Runtime.HasAmmoInMagazine,
+			"blind fire empties the magazine", 16f);
+		yield return WaitUntil(() => second.IsBlindReloading, "blind reload starts in high ready", 6f);
+		Assert.That(second.EquippedPose.IsCoverOverhead, Is.False);
+
+		m_Controller.SetUnitTargetAngle(0, 80f);
+		yield return WaitUntil(() => !second.IsBlindReloading && second.EffectivePeekMode == CoverPeekMode.Aiming &&
+		                            !second.HasCoverTransition,
+			"flank during reload returns to aiming instead of overhead", 18f);
+		m_Controller.SetTargetActive(false);
+		yield return WaitUntil(AllPeekPosesSettled, "aiming pose settles after flank during reload", 8f);
+		Assert.That(second.CoverProtected, Is.False);
+		Assert.That(second.EquippedPose.IsCoverOverhead, Is.False);
+		Assert.That(second.ReadyHands.EffectivePoseState, Is.EqualTo(WeaponPoseState.Aiming));
+		Assert.That(second.Animator.GetLayerWeight(second.HoldLayerIndex), Is.GreaterThan(0.95f));
 	}
 
 	private static float BlindBarrelErrorDegrees(CoverShowcaseController.UnitState _unit)

@@ -164,6 +164,8 @@
 
 ---
 
+> **Дополнение 2026-12-29 (3, `ADR-0027`):** добавлен переиспользуемый `CoverProtectionMath` (`Unit/CoverSlots`, pure O(1) без Physics/аллокаций, для живых юнитов/блока 4): защита укрытия проверяется пересечением луча hide→цель с плоскостью укрытия в пределах `HalfWidth` и целью за плоскостью; гистерезис 0.20/0.05 м, debounce 0.25 с, cooldown 0.35 с, ленивый пересчёт. В `CoverShowcase` при фланге/тыле/нет цели Blind автоматически сменяется обычным `Aiming`/`HipFire`, при возврате цели за укрытие — авто-возврат в Blind; перезарядка не прерывается.
+
 ## 9.2. Реализация 2026-12-29 (этапы A–E плана `Cover_StandingHide_Overhead_Plan_2026-12-28`, `ADR-0027`)
 
 - **Контракт/резолвер:** `ArenaCoverSpec` — удалены low-константы/правила; запрет `(0; 1.122)`, полоса `[1.122; 1.313]`, запрет `(1.313; 1.719)`, `≥1.719`; `StandingHideOverheadMuzzleHeight=1.284`, `Sight=1.331`, `Top=1.373`, `LeftHand=1.213`, `RightHand=1.231`, `ForwardOffset=0.951`, `FireClearanceMeters=0.02`, `StandingHideOverheadFireMaxHeight=1.264`, `SupportsStandingHideOverheadFire`; `CoverSlotTypes` — `CoverPeekKind.CrouchOver`/`CoverPoseIds.CrouchOver`/`HideCrouchLow` удалены, добавлены `CoverPeekMode { Aiming, Blind }`, `CoverPoseIds.Overhead`; `CoverSlotResolver` — ниже 1.122 слотов нет, `Hide` всегда `Crouch`, `ClassifyWallPeek` без CrouchOver; `CoverSlotSpec.CrouchEyeHeight` удалён; `CoverSlotDebugDraw`/`UnitCoverGhostVisual` без low-веток.

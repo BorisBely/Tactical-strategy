@@ -68,6 +68,11 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		public bool IsPeek;
 		public bool IsBlindPeek => IsPeek && EffectivePeekMode == CoverPeekMode.Blind;
 		public bool IsBlindReloading;
+		public bool HasCoverProtectionFrame;
+		public CoverProtectionFrame CoverProtectionFrame;
+		public CoverProtectionTracker CoverProtectionTracker;
+		public bool CoverProtected;
+		public CoverProtectionVerdict CoverProtectionVerdict;
 		public bool FiringAllowed;
 		public bool Detached;
 		public bool TargetLineOfFireClear;
@@ -104,6 +109,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 	private const float c_TargetChestHeight = 1.2f;
 	private const float c_TargetAimRefreshEpsilon = 0.0004f;
 	private const float c_DetachMoveDistance = 0.65f;
+	private const float c_CoverUsefulnessRefreshSeconds = 0.25f;
 	private const int c_StaticMask = (1 << 0) | (1 << 9) | (1 << 11);
 	private static readonly Comparison<CoverSlot> s_CandidateComparison = CompareCandidateSlots;
 	#endregion
@@ -234,10 +240,12 @@ public sealed class CoverShowcaseController : MonoBehaviour
 			RefreshTargetAimPoints();
 		}
 
+		UpdateCoverUsefulness(Time.time, false);
 		AdvanceCoverTransitions(Time.deltaTime);
 		UpdateTargetTracking();
 		UpdateDetachStates();
 		UpdateBlindReloadStates();
+		UpdateAutomaticPeekModes();
 		UpdateFiring();
 	}
 
@@ -359,6 +367,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		}
 
 		m_PeekPhase = true;
+		UpdateCoverUsefulness(Time.time, true);
 		for (int i = 0; i < m_Units.Count; i++)
 		{
 			UnitState unit = m_Units[i];
@@ -381,6 +390,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		}
 
 		m_PeekPhase = _peek;
+		UpdateCoverUsefulness(Time.time, true);
 		for (int i = 0; i < m_Units.Count; i++)
 		{
 			UnitState unit = m_Units[i];
@@ -405,6 +415,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		m_PeekMode = _mode;
 		if (!m_PeekPhase)
 			return;
+		UpdateCoverUsefulness(Time.time, true);
 		for (int i = 0; i < m_Units.Count; i++)
 		{
 			UnitState unit = m_Units[i];
@@ -425,7 +436,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 
 	private static CoverPeekMode ResolveEffectivePeekMode(UnitState _unit, CoverPeekMode _selected)
 	{
-		return _selected == CoverPeekMode.Blind && _unit.SupportsBlindPeek
+		return _selected == CoverPeekMode.Blind && _unit.SupportsBlindPeek && _unit.CoverProtected
 			? CoverPeekMode.Blind
 			: CoverPeekMode.Aiming;
 	}
@@ -455,6 +466,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 	{
 		if (!EnsureInitialized())
 			return;
+		UpdateCoverUsefulness(Time.time, true);
 		for (int i = 0; i < m_Units.Count; i++)
 		{
 			UnitState unit = m_Units[i];
@@ -612,7 +624,36 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		_state.PeekTargetDirection = chosen.Peek.Direction;
 		_state.HideTargetPosition = chosen.Hide.Position + _spec.HidePositionOffset;
 		_state.HideTargetPosition.y = 0f;
+		BuildCoverProtectionFrame(_state, in chosen, bounds);
 		return true;
+	}
+
+	private static void BuildCoverProtectionFrame(UnitState _state, in CoverSlot _slot, Bounds _bounds)
+	{
+		_state.HasCoverProtectionFrame = false;
+		_state.CoverProtected = false;
+		_state.CoverProtectionVerdict = CoverProtectionVerdict.InvalidFrame;
+		_state.CoverProtectionTracker.Reset();
+		Vector3 forward = _slot.Facing;
+		forward.y = 0f;
+		if (forward.sqrMagnitude < 0.001f)
+		{
+			forward = _slot.Peek.Direction;
+			forward.y = 0f;
+		}
+		if (forward.sqrMagnitude < 0.001f)
+			return;
+		forward.Normalize();
+		Vector3 right = Vector3.Cross(Vector3.up, forward);
+		float halfWidth = Mathf.Abs(right.x) * _bounds.extents.x + Mathf.Abs(right.z) * _bounds.extents.z;
+		Vector3 planePoint = _bounds.size.sqrMagnitude > 1e-6f
+			? new Vector3(_bounds.center.x, 0f, _bounds.center.z)
+			: _slot.Anchor + forward * CoverSlotSpec.Standoff;
+		if (!CoverProtectionMath.TryBuildFrame(in _slot, _state.HideTargetPosition, planePoint, halfWidth,
+			    out CoverProtectionFrame frame))
+			return;
+		_state.CoverProtectionFrame = frame;
+		_state.HasCoverProtectionFrame = true;
 	}
 
 	private void SpawnTargetForUnit(UnitState _state)
@@ -1018,6 +1059,48 @@ public sealed class CoverShowcaseController : MonoBehaviour
 			_unit.SpineLean.SetLeanLevel(c_SpineLeanLevel, 1);
 		else
 			_unit.SpineLean.SetLeanLevel(0, 0);
+	}
+
+	private void UpdateCoverUsefulness(float _nowSeconds, bool _forceEvaluation)
+	{
+		for (int i = 0; i < m_Units.Count; i++)
+		{
+			UnitState unit = m_Units[i];
+			if (unit.Detached || !unit.HasUnit || !unit.HasSlot || !unit.HasCoverProtectionFrame)
+				continue;
+			bool hasTarget = unit.TargetRoot != null;
+			CoverProtectionMath.UpdateIfNeeded(
+				unit.CoverProtectionFrame,
+				unit.TargetAimPoint,
+				hasTarget,
+				_nowSeconds,
+				c_CoverUsefulnessRefreshSeconds,
+				CoverProtectionSettings.Default,
+				ref unit.CoverProtectionTracker,
+				out CoverProtectionVerdict verdict,
+				_forceEvaluation);
+			unit.CoverProtected = unit.CoverProtectionTracker.IsProtected;
+			unit.CoverProtectionVerdict = verdict;
+		}
+	}
+
+	private void UpdateAutomaticPeekModes()
+	{
+		if (!m_PeekPhase)
+			return;
+		for (int i = 0; i < m_Units.Count; i++)
+		{
+			UnitState unit = m_Units[i];
+			if (!unit.HasUnit || !unit.HasSlot || unit.Detached || !unit.IsPeek)
+				continue;
+			if (unit.HasCoverTransition || unit.IsBlindReloading)
+				continue;
+			CoverPeekMode desired = ResolveEffectivePeekMode(unit, m_PeekMode);
+			if (desired == unit.EffectivePeekMode)
+				continue;
+			DisableFiring(unit);
+			ApplyPhaseToUnit(unit, true, false);
+		}
 	}
 
 	private void ApplyPhaseToUnit(UnitState _unit, bool _peek, bool _immediate)
@@ -1583,7 +1666,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 
 	private bool IsBlindPoseReadyForFire(UnitState _unit)
 	{
-		if (!_unit.IsBlindPeek || !_unit.SupportsBlindPeek || _unit.IsBlindReloading)
+		if (!_unit.IsBlindPeek || !_unit.SupportsBlindPeek || !_unit.CoverProtected || _unit.IsBlindReloading)
 			return false;
 		if (_unit.ReadyHands == null || _unit.EquippedPose == null || _unit.Animator == null)
 			return false;
