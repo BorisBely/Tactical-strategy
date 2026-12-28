@@ -2409,10 +2409,18 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			m_SpineHorizontalAim = GetComponent<UnitSpineHorizontalAim>();
 		if (m_EquippedWeaponPose == null)
 			m_EquippedWeaponPose = GetComponent<UnitEquippedWeaponPose>();
-		if (m_EquippedWeaponPose != null && (m_EquippedWeaponPose.IsCoverHidden || m_EquippedWeaponPose.IsCoverOverhead))
+		if (m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverHidden)
 		{
 			ClearMeasuredAimState();
 			return;
+		}
+
+		if (m_BarrelTransform == null)
+		{
+			if (m_UnitEquipment == null)
+				m_UnitEquipment = GetComponent<UnitEquipment>();
+			if (m_UnitEquipment != null)
+				ResolveBarrelTransform(m_UnitEquipment.MainWeaponRoot);
 		}
 
 		bool stanceBlocks = m_BlockAimDuringStanceTransition && m_BusyState != null && m_BusyState.IsBusy &&

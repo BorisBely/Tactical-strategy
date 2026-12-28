@@ -388,14 +388,17 @@ public sealed class CoverShowcasePlayModeTests
 		Assert.That(second.IsBlindPeek, Is.True);
 		Assert.That(second.TargetLineOfFireClear, Is.True, "front target across the 1.25 fence must be reachable in blind mode");
 		Assert.That(wall.FiringAllowed, Is.False, "wall unit at front-center target keeps its line blocked");
+		yield return WaitUntil(() => BlindBarrelErrorDegrees(second) <= 2f,
+			"blind barrel points exactly at the target before firing", 4f);
 
 		m_Controller.SetTargetActive(true);
 		yield return WaitUntil(() => m_Controller.FiringUnitCount > 0,
 			"blind unit enables fire while the target is active", 8f);
+		Assert.That(second.Fire.RequireBarrelAlignedToFire, Is.True, "blind fire enforces barrel alignment");
 		yield return WaitUntil(() => second.Hits > 0,
 			"blind overhead fire must hit the unit's own target", 16f);
 		Assert.That(wall.Hits, Is.Zero, "wall unit must not fire through the 2.5 wall");
-		Assert.That(second.Fire.DebugLastAimGateFail, Is.EqualTo("ok"), "barrel alignment gate is bypassed for blind fire");
+		Assert.That(second.Fire.DebugLastAimGateFail, Is.EqualTo("ok"), "barrel alignment gate passes for blind fire");
 
 		// A static blocker between muzzle and target must close the line and stop blind fire.
 		GameObject blocker = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -522,26 +525,60 @@ public sealed class CoverShowcasePlayModeTests
 			"blind overhead fire lands a hit before the magazine empties", 16f);
 		yield return WaitUntil(() => !second.Runtime.HasAmmoInMagazine,
 			"blind full-auto empties the magazine", 14f);
+		yield return WaitUntil(() => second.IsBlindReloading,
+			"blind reload exits overhead into high ready", 6f);
 		int shotsAtEmpty = second.Shots;
 		int hitsAtEmpty = second.Hits;
-
-		yield return WaitUntil(() => second.Shots > shotsAtEmpty && second.Runtime.HasAmmoInMagazine,
-			"automatic reload finishes in blind and firing resumes", 16f);
 		Assert.That(second.IsBlindPeek, Is.True, "reload must not switch the peek mode");
-		Assert.That(second.EquippedPose.IsCoverOverhead, Is.True);
+		Assert.That(second.EquippedPose.IsCoverOverhead, Is.False, "overhead pose is released for reload");
+		yield return WaitUntil(() => second.Animator.GetLayerWeight(second.HideLayerIndex) < 0.05f,
+			"overhead layer fades out for the high-ready reload", 4f);
+		Assert.That(second.HideLayerIndex >= 0 && second.ArmsLayerIndex >= 0 && second.HoldLayerIndex >= 0, Is.True);
+		Assert.That(second.Animator.GetLayerWeight(second.ArmsLayerIndex), Is.LessThan(0.05f),
+			"hide arms overlay must not cover the reload arms");
+		Assert.That(second.Animator.GetLayerWeight(second.HoldLayerIndex), Is.LessThan(0.05f),
+			"weapon hold layer stays suppressed while reload plays");
+		int aimLayer = second.Animator.GetLayerIndex(UnitWeaponReloadController.AimReloadLayerName);
+		Assert.That(aimLayer, Is.GreaterThanOrEqualTo(0));
+		yield return WaitUntil(() => second.ReadyHands.EffectivePoseState == WeaponPoseState.HighReady,
+			"blind reload shows high ready", 4f);
+		yield return WaitUntil(() =>
+				second.Animator.GetLayerWeight(aimLayer) >= 0.95f &&
+				(second.Animator.GetCurrentAnimatorStateInfo(aimLayer).IsName("Stand_Relaxed_Reload") ||
+				 second.Animator.GetCurrentAnimatorStateInfo(aimLayer).IsName("Stand_Aim_Reload")),
+			"reload animation plays on the visible aim layer in high ready", 4f);
+
+		yield return WaitUntil(() => !second.IsBlindReloading && second.Shots > shotsAtEmpty && second.Runtime.HasAmmoInMagazine,
+			"automatic reload finishes in blind and firing resumes", 16f);
+		Assert.That(second.IsBlindPeek, Is.True, "reload return stays in the blind peek mode");
+		Assert.That(second.EquippedPose.IsCoverOverhead, Is.True, "blind overhead pose returns after reload");
 		Assert.That(second.Animator.GetLayerWeight(second.HideLayerIndex), Is.GreaterThanOrEqualTo(0.99f),
-			"blind overhead layer stays active through reload");
+			"blind overhead layer returns after reload");
 		Assert.That(second.Animator.GetCurrentAnimatorStateInfo(second.HideLayerIndex).IsName(CoverHidePose.OverheadStateName), Is.True);
 		yield return WaitUntil(() => second.Hits > hitsAtEmpty,
 			"blind fire lands a hit after the automatic reload", 12f);
 		yield return WaitUntil(() => second.FiringAllowed, "blind firing re-enables after reload", 4f);
-		Assert.That(second.Fire.RequireBarrelAlignedToFire, Is.False, "blind fire keeps the barrel gate off after reload");
+		Assert.That(second.Fire.RequireBarrelAlignedToFire, Is.True, "blind fire keeps the barrel alignment gate");
 		Assert.That(second.HandIk.CurrentMode, Is.EqualTo(HandIkMode.Hold));
 		Assert.That(second.HandIk.CurrentLeftIkWeight, Is.GreaterThanOrEqualTo(0.8f));
 		Assert.That(wall.Hits, Is.EqualTo(wallHits), "wall unit never fires through the 2.5 wall");
 
 		m_Controller.SetTargetActive(false);
 		yield return WaitUntil(AllPeekPosesSettled, "blind peek settled at end of reload test", 8f);
+		yield return WaitUntil(() => BlindBarrelErrorDegrees(second) <= 2f,
+			"blind barrel points at the target again after reload", 4f);
+	}
+
+	private static float BlindBarrelErrorDegrees(CoverShowcaseController.UnitState _unit)
+	{
+		EquippedWeapon weapon = _unit.Equipment != null ? _unit.Equipment.EquippedWeapon : null;
+		if (weapon == null || weapon.FireOriginTransform == null)
+			return 999f;
+		Vector3 muzzle = weapon.FireOriginTransform.position;
+		Vector3 toTarget = _unit.TargetAimPoint - muzzle;
+		if (toTarget.sqrMagnitude < 1e-6f)
+			return 0f;
+		return Vector3.Angle(weapon.AimForward, toTarget.normalized);
 	}
 
 	private static bool IsSoftAimSuppressed(CoverShowcaseController.UnitState _unit)
@@ -697,7 +734,7 @@ public sealed class CoverShowcasePlayModeTests
 				     blindHandIk.CurrentRightIkWeight > 0.02f))
 					return false;
 				UnitSpineHorizontalAim blindSpineAim = unit.Root.GetComponentInChildren<UnitSpineHorizontalAim>(true);
-				if (blindSpineAim != null && !blindSpineAim.IsAimSuppressedByFacingOrState)
+				if (blindSpineAim != null && blindSpineAim.IsAimSuppressedByFacingOrState)
 					return false;
 				continue;
 			}

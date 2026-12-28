@@ -49,6 +49,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		public UnitSpineLean SpineLean;
 		public Animator Animator;
 		public UnitWeaponFireController Fire;
+		public UnitWeaponReloadController Reload;
 		public TargetSelector Selector;
 		public UnitWeaponRuntime Runtime;
 		public UnitWeaponHitscanShooting Hitscan;
@@ -66,6 +67,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		public CoverPeekMode EffectivePeekMode = CoverPeekMode.Aiming;
 		public bool IsPeek;
 		public bool IsBlindPeek => IsPeek && EffectivePeekMode == CoverPeekMode.Blind;
+		public bool IsBlindReloading;
 		public bool FiringAllowed;
 		public bool Detached;
 		public bool TargetLineOfFireClear;
@@ -235,6 +237,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		AdvanceCoverTransitions(Time.deltaTime);
 		UpdateTargetTracking();
 		UpdateDetachStates();
+		UpdateBlindReloadStates();
 		UpdateFiring();
 	}
 
@@ -789,6 +792,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		_state.SpineLean = _root.GetComponentInChildren<UnitSpineLean>(true);
 		_state.Animator = _root.GetComponentInChildren<Animator>(true);
 		_state.Fire = _root.GetComponentInChildren<UnitWeaponFireController>(true);
+		_state.Reload = _root.GetComponentInChildren<UnitWeaponReloadController>(true);
 		_state.Selector = _root.GetComponentInChildren<TargetSelector>(true);
 		_state.Runtime = _root.GetComponentInChildren<UnitWeaponRuntime>(true);
 		_state.Hitscan = _root.GetComponentInChildren<UnitWeaponHitscanShooting>(true);
@@ -1018,6 +1022,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 
 	private void ApplyPhaseToUnit(UnitState _unit, bool _peek, bool _immediate)
 	{
+		_unit.IsBlindReloading = false;
 		_unit.IsPeek = _peek;
 		_unit.EffectivePeekMode = _peek ? ResolveEffectivePeekMode(_unit, m_PeekMode) : CoverPeekMode.Aiming;
 		bool blind = _unit.IsBlindPeek;
@@ -1240,6 +1245,16 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		}
 
 		FinishCoverMove(_unit);
+		if (_unit.IsBlindReloading)
+		{
+			if (_unit.EquippedPose != null)
+			{
+				_unit.EquippedPose.SetCoverHidden(false);
+				_unit.EquippedPose.SetCoverOverhead(false);
+			}
+			_unit.HideLayerStatesPrepared = false;
+			return;
+		}
 		if (_unit.IsPeek)
 		{
 			if (_unit.EquippedPose != null)
@@ -1362,6 +1377,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 			return;
 		CancelCoverTransition(_unit);
 		_unit.HideLayerStatesPrepared = false;
+		_unit.IsBlindReloading = false;
 		_unit.Detached = true;
 		DisableFiring(_unit);
 		if (_unit.Fire != null)
@@ -1422,6 +1438,88 @@ public sealed class CoverShowcaseController : MonoBehaviour
 	#endregion
 
 	#region Firing
+	private void UpdateBlindReloadStates()
+	{
+		for (int i = 0; i < m_Units.Count; i++)
+		{
+			UnitState unit = m_Units[i];
+			if (!unit.HasUnit || !unit.HasSlot || unit.Detached)
+				continue;
+			bool reloadBusy = unit.Reload != null && unit.Reload.IsReloadBusy;
+			if (!unit.IsBlindReloading)
+			{
+				if (!unit.IsBlindPeek || !unit.SupportsBlindPeek || unit.HasCoverTransition || !reloadBusy)
+					continue;
+				BeginBlindReloadPose(unit);
+				continue;
+			}
+
+			if (!unit.IsBlindPeek || !unit.SupportsBlindPeek)
+			{
+				unit.IsBlindReloading = false;
+				continue;
+			}
+			if (reloadBusy)
+				continue;
+			if (unit.HasCoverTransition)
+			{
+				unit.HasCoverTransition = false;
+				unit.CoverMoveActive = false;
+				if (unit.Animator != null)
+				{
+					if (unit.HideLayerIndex >= 0)
+						unit.Animator.SetLayerWeight(unit.HideLayerIndex, 0f);
+					if (unit.ArmsLayerIndex >= 0)
+						unit.Animator.SetLayerWeight(unit.ArmsLayerIndex, 0f);
+				}
+				unit.HideLayerStatesPrepared = false;
+			}
+			unit.IsBlindReloading = false;
+			ApplyPhaseToUnit(unit, true, false);
+		}
+	}
+
+	private void BeginBlindReloadPose(UnitState _unit)
+	{
+		_unit.IsBlindReloading = true;
+		if (_unit.Selector != null)
+		{
+			_unit.Selector.SetSelectionSuppressedForDiagnostics(true);
+			_unit.Selector.SetSelectedTargetForDiagnostics(null, Vector3.zero);
+		}
+		if (_unit.EquippedPose != null)
+		{
+			_unit.EquippedPose.SetCoverHidden(false);
+			_unit.EquippedPose.SetCoverOverhead(false);
+			_unit.EquippedPose.SetWeaponHoldSuppressed(
+				UnitEquippedWeaponPose.WeaponHoldSuppressReason.ExternalCarry, false, false);
+		}
+		if (_unit.ReadyHands != null)
+			_unit.ReadyHands.SetPoseModeWanted(WeaponPoseMode.HighReady, false);
+		Animator animator = _unit.Animator;
+		_unit.CoverHideStartWeight = animator != null && _unit.HideLayerIndex >= 0
+			? animator.GetLayerWeight(_unit.HideLayerIndex)
+			: 0f;
+		_unit.CoverArmsStartWeight = animator != null && _unit.ArmsLayerIndex >= 0
+			? animator.GetLayerWeight(_unit.ArmsLayerIndex)
+			: 0f;
+		_unit.CoverHideTargetWeight = 0f;
+		_unit.CoverArmsTargetWeight = 0f;
+		_unit.CoverTransitionDuration = m_PeekHideTransitionSeconds;
+		_unit.CoverTransitionElapsed = 0f;
+		_unit.HasCoverTransition = m_PeekHideTransitionSeconds > 0f;
+		if (_unit.HasCoverTransition)
+			return;
+		if (animator != null)
+		{
+			if (_unit.HideLayerIndex >= 0)
+				animator.SetLayerWeight(_unit.HideLayerIndex, 0f);
+			if (_unit.ArmsLayerIndex >= 0)
+				animator.SetLayerWeight(_unit.ArmsLayerIndex, 0f);
+		}
+		_unit.HideLayerStatesPrepared = false;
+	}
+
 	private void UpdateFiring()
 	{
 		for (int i = 0; i < m_Units.Count; i++)
@@ -1448,7 +1546,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		if (_unit.Discipline != null && !_unit.Discipline.enabled)
 			_unit.Discipline.enabled = true;
 		_unit.Fire.RequireVisibleTarget = false;
-		_unit.Fire.RequireBarrelAlignedToFire = !_unit.IsBlindPeek;
+		_unit.Fire.RequireBarrelAlignedToFire = true;
 		_unit.Fire.StartFiring();
 		_unit.FiringAllowed = true;
 	}
@@ -1485,11 +1583,13 @@ public sealed class CoverShowcaseController : MonoBehaviour
 
 	private bool IsBlindPoseReadyForFire(UnitState _unit)
 	{
-		if (!_unit.IsBlindPeek || !_unit.SupportsBlindPeek)
+		if (!_unit.IsBlindPeek || !_unit.SupportsBlindPeek || _unit.IsBlindReloading)
 			return false;
 		if (_unit.ReadyHands == null || _unit.EquippedPose == null || _unit.Animator == null)
 			return false;
 		if (_unit.HasCoverTransition || _unit.EquippedPose.IsCoverHidden || !_unit.EquippedPose.IsCoverOverhead)
+			return false;
+		if (_unit.Reload != null && _unit.Reload.IsReloadBusy)
 			return false;
 		if (!_unit.EquippedPose.IsWeaponHoldSuppressed)
 			return false;

@@ -263,6 +263,25 @@ public sealed class WeaponEngagementPosePolicyTests
 	}
 
 	[Test]
+	public void WeaponActionBusy_Aiming_WithManualHold_LowersToManualPose()
+	{
+		AimAt(12f, targetId: 36);
+		Assert.That(m_CurrentPose, Is.EqualTo(WeaponPoseState.Aiming));
+		SetManual(WeaponPoseState.HighReady, _hold: true);
+
+		WeaponEngagementPoseOutput reload = Step(
+			true,
+			true,
+			12f,
+			targetId: 36,
+			suppressed: true,
+			weaponActionBusy: true,
+			deltaSeconds: 0.1f);
+		AssertPose(reload, WeaponPoseState.HighReady, WeaponPoseDecisionReason.Suppressed);
+		Assert.That(reload.IsCurrentFirePoseRangeValid, Is.False);
+	}
+
+	[Test]
 	public void WeaponActionBusy_NonAimingPose_IsPreserved()
 	{
 		SetCurrentPose(WeaponPoseState.HighReady);

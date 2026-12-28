@@ -31,8 +31,8 @@
     "VisionPerceptionTests.PeripheralZone_61Degrees_RespectsRangeBoundary"
   ],
   "expectedCounts": {
-    "full": { "editmode": 1006, "playmode": 439 },
-    "quick": { "editmode": 1006, "playmode": 241 },
+    "full": { "editmode": 1007, "playmode": 439 },
+    "quick": { "editmode": 1007, "playmode": 241 },
     "long": { "editmode": 0, "playmode": 198 }
   },
   "areas": [
