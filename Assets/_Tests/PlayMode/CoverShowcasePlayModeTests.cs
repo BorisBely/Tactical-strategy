@@ -505,6 +505,45 @@ public sealed class CoverShowcasePlayModeTests
 		yield return WaitUntil(AllPeekPosesSettled, "aiming peek settled at end of exit test", 8f);
 	}
 
+	[UnityTest]
+	public IEnumerator BlindMode_EmptyMagazine_ReloadsAndResumesFireWithoutLeavingBlind()
+	{
+		SetAllAngles(0f);
+		yield return WaitUntil(AllPeekPosesSettled, "aiming peek settles at front target", 8f);
+		m_Controller.SetPeekMode(CoverPeekMode.Blind);
+		yield return WaitUntil(AllPeekPosesSettled, "blind peek settles at front target", 8f);
+		yield return WaitUntil(() => m_Controller.IsUnitPoseReadyForFire(0), "blind pose is fire-ready", 6f);
+		CoverShowcaseController.UnitState second = m_Controller.Units[0];
+		CoverShowcaseController.UnitState wall = m_Controller.Units[1];
+		int wallHits = wall.Hits;
+
+		m_Controller.SetTargetActive(true);
+		yield return WaitUntil(() => m_Controller.FiringUnitCount > 0 && second.Hits > 0,
+			"blind overhead fire lands a hit before the magazine empties", 16f);
+		yield return WaitUntil(() => !second.Runtime.HasAmmoInMagazine,
+			"blind full-auto empties the magazine", 14f);
+		int shotsAtEmpty = second.Shots;
+		int hitsAtEmpty = second.Hits;
+
+		yield return WaitUntil(() => second.Shots > shotsAtEmpty && second.Runtime.HasAmmoInMagazine,
+			"automatic reload finishes in blind and firing resumes", 16f);
+		Assert.That(second.IsBlindPeek, Is.True, "reload must not switch the peek mode");
+		Assert.That(second.EquippedPose.IsCoverOverhead, Is.True);
+		Assert.That(second.Animator.GetLayerWeight(second.HideLayerIndex), Is.GreaterThanOrEqualTo(0.99f),
+			"blind overhead layer stays active through reload");
+		Assert.That(second.Animator.GetCurrentAnimatorStateInfo(second.HideLayerIndex).IsName(CoverHidePose.OverheadStateName), Is.True);
+		yield return WaitUntil(() => second.Hits > hitsAtEmpty,
+			"blind fire lands a hit after the automatic reload", 12f);
+		yield return WaitUntil(() => second.FiringAllowed, "blind firing re-enables after reload", 4f);
+		Assert.That(second.Fire.RequireBarrelAlignedToFire, Is.False, "blind fire keeps the barrel gate off after reload");
+		Assert.That(second.HandIk.CurrentMode, Is.EqualTo(HandIkMode.Hold));
+		Assert.That(second.HandIk.CurrentLeftIkWeight, Is.GreaterThanOrEqualTo(0.8f));
+		Assert.That(wall.Hits, Is.EqualTo(wallHits), "wall unit never fires through the 2.5 wall");
+
+		m_Controller.SetTargetActive(false);
+		yield return WaitUntil(AllPeekPosesSettled, "blind peek settled at end of reload test", 8f);
+	}
+
 	private static bool IsSoftAimSuppressed(CoverShowcaseController.UnitState _unit)
 	{
 		UnitSpineHorizontalAim spine = _unit.Root.GetComponentInChildren<UnitSpineHorizontalAim>(true);

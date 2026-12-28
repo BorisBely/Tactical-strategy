@@ -506,7 +506,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		if (IsCoverPoseSuppressed())
 		{
 			m_MeasuredAimActive = false;
-			ResetAimAnimatorParameters();
+			ResetAimAnimatorParameters(ShouldHoldAimLayerForAction());
 			return;
 		}
 
@@ -2070,7 +2070,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		m_WeaponYawVelocity = 0f;
 	}
 
-	private void ResetAimAnimatorParameters()
+	private void ResetAimAnimatorParameters(bool _preserveActionLayerWeight = false)
 	{
 		m_LastEquippedDefinition = null;
 		m_BarrelTransform = null;
@@ -2080,7 +2080,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		if (m_Animator != null)
 		{
 			m_Animator.SetFloat(s_AimPitch, 0f);
-			SetAimLayerWeights(0f);
+			if (_preserveActionLayerWeight)
+				SetAimLayerWeights(1f);
+			else
+				SetAimLayerWeights(0f);
 		}
 		m_DebugCombatAimActive = false;
 		m_DebugCurrentStance = 0;
