@@ -348,6 +348,11 @@ public sealed class CoverShowcasePlayModeTests
 		Assert.That(second.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Crouch));
 		Assert.That(second.SpineLean.CurrentLeanLevel, Is.Zero);
 		Assert.That(second.SpineLean.CurrentLeanSide, Is.Zero);
+		Assert.That(second.HandIk, Is.Not.Null, "showcase unit has AnimatorHandIk");
+		Assert.That(second.HandIk.CurrentMode, Is.EqualTo(HandIkMode.Hold), "blind pose keeps left hand IK hold");
+		Assert.That(second.HandIk.CurrentLeftIkWeight, Is.GreaterThanOrEqualTo(0.85f),
+			"blind pose left hand grips the weapon through IK");
+		Assert.That(second.HandIk.CurrentRightIkWeight, Is.LessThanOrEqualTo(0.02f), "right IK stays off in blind pose");
 
 		// Wall unit is untouched by the blind toggle.
 		Assert.That(wall.IsPeek, Is.True);
@@ -437,6 +442,73 @@ public sealed class CoverShowcasePlayModeTests
 		m_Controller.SetPeekMode(CoverPeekMode.Aiming);
 		m_Controller.SetPeekPhase(true);
 		yield return WaitUntil(AllPeekPosesSettled, "aiming peek restores after blind fire test", 8f);
+	}
+
+	[UnityTest]
+	public IEnumerator BlindMode_FireThenExitToAiming_KeepsAimPoseHandsAndFire()
+	{
+		SetAllAngles(0f);
+		yield return WaitUntil(AllPeekPosesSettled, "aiming peek settles at front target", 8f);
+		m_Controller.SetPeekMode(CoverPeekMode.Blind);
+		yield return WaitUntil(AllPeekPosesSettled, "blind peek settles at front target", 8f);
+		yield return WaitUntil(() => m_Controller.IsUnitPoseReadyForFire(0), "blind pose is fire-ready", 6f);
+		CoverShowcaseController.UnitState second = m_Controller.Units[0];
+		CoverShowcaseController.UnitState wall = m_Controller.Units[1];
+		Assert.That(second.IsBlindPeek, Is.True);
+		Assert.That(second.HandIk, Is.Not.Null);
+		Assert.That(second.HandIk.CurrentMode, Is.EqualTo(HandIkMode.Hold));
+		Assert.That(second.HandIk.CurrentLeftIkWeight, Is.GreaterThanOrEqualTo(0.85f));
+
+		m_Controller.SetTargetActive(true);
+		yield return WaitUntil(() => m_Controller.FiringUnitCount > 0 && second.Hits > 0,
+			"blind overhead fire lands a hit before the mode exit", 16f);
+		int blindHits = second.Hits;
+		int wallHits = wall.Hits;
+		Assert.That(second.IsBlindPeek, Is.True, "blind firing must not switch the peek mode");
+		Assert.That(second.EquippedPose.IsCoverOverhead, Is.True);
+		Assert.That(second.Animator.GetLayerWeight(second.HideLayerIndex), Is.GreaterThanOrEqualTo(0.99f),
+			"blind overhead layer stays active while firing");
+		Assert.That(second.Animator.GetCurrentAnimatorStateInfo(second.HideLayerIndex).IsName(CoverHidePose.OverheadStateName), Is.True);
+		Assert.That(second.Animator.GetLayerWeight(second.HoldLayerIndex), Is.LessThan(0.05f));
+		Assert.That(second.HandIk.CurrentMode, Is.EqualTo(HandIkMode.Hold));
+
+		m_Controller.SetPeekMode(CoverPeekMode.Aiming);
+		Assert.That(m_Controller.PeekMode, Is.EqualTo(CoverPeekMode.Aiming));
+		Assert.That(second.IsBlindPeek, Is.False);
+		Assert.That(second.HasCoverTransition, Is.True, "Blind->Aiming starts a smooth transition");
+		Assert.That(m_Controller.IsUnitPoseReadyForFire(0), Is.False, "not fire-ready during the Blind->Aiming transition");
+
+		yield return WaitUntil(AllPeekPosesSettled, "aiming peek settles after blind fire", 8f);
+		yield return WaitUntil(() => m_Controller.IsUnitPoseReadyForFire(0),
+			"aiming pose is fire-ready after blind fire", 6f);
+		Assert.That(second.EffectivePeekMode, Is.EqualTo(CoverPeekMode.Aiming));
+		Assert.That(second.EquippedPose.IsCoverOverhead, Is.False);
+		Assert.That(second.EquippedPose.IsCoverHidden, Is.False);
+		Assert.That(second.EquippedPose.IsWeaponHoldSuppressed, Is.False);
+		Assert.That(second.Animator.GetLayerWeight(second.HideLayerIndex), Is.LessThan(0.01f), "CoverHide layer off after exit");
+		Assert.That(second.Animator.GetLayerWeight(second.ArmsLayerIndex), Is.LessThan(0.01f));
+		Assert.That(second.Animator.GetLayerWeight(second.HoldLayerIndex), Is.GreaterThan(0.95f));
+		Assert.That(second.Animator.GetCurrentAnimatorStateInfo(second.HoldLayerIndex).IsName(UnitEquippedWeaponPose.AimingStateName),
+			Is.True, "WeaponHold returns to Aiming after blind exit");
+		Assert.That(second.HandIk.CurrentMode, Is.EqualTo(HandIkMode.Hold));
+		Assert.That(second.HandIk.CurrentLeftIkWeight, Is.GreaterThanOrEqualTo(0.85f));
+		Assert.That(second.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Standing));
+		Assert.That(second.Fire.RequireBarrelAlignedToFire, Is.True, "barrel gate restored after blind exit");
+		Assert.That(second.Selector.SelectedTarget, Is.EqualTo(second.TargetRoot.transform));
+		Assert.That(IsSoftAimSuppressed(second), Is.False, "spine aim suppression cleared after blind exit");
+
+		yield return WaitUntil(() => second.Hits > blindHits,
+			"aiming fire resumes and lands a hit after blind exit", 14f);
+		Assert.That(wall.Hits, Is.EqualTo(wallHits), "wall unit never fires through the 2.5 wall");
+
+		m_Controller.SetTargetActive(false);
+		yield return WaitUntil(AllPeekPosesSettled, "aiming peek settled at end of exit test", 8f);
+	}
+
+	private static bool IsSoftAimSuppressed(CoverShowcaseController.UnitState _unit)
+	{
+		UnitSpineHorizontalAim spine = _unit.Root.GetComponentInChildren<UnitSpineHorizontalAim>(true);
+		return spine != null && spine.IsAimSuppressedByFacingOrState;
 	}
 
 	[UnityTest]
@@ -580,10 +652,10 @@ public sealed class CoverShowcasePlayModeTests
 					return false;
 				if (unit.Animator.GetLayerWeight(unit.HoldLayerIndex) > 0.05f)
 					return false;
-				AnimatorHandIk blindHandIk = unit.Root.GetComponentInChildren<AnimatorHandIk>(true);
+				AnimatorHandIk blindHandIk = unit.HandIk;
 				if (blindHandIk != null &&
-				    (blindHandIk.CurrentMode != HandIkMode.Disabled || blindHandIk.CurrentLeftIkWeight > 0.05f ||
-				     blindHandIk.CurrentRightIkWeight > 0.05f))
+				    (blindHandIk.CurrentMode != HandIkMode.Hold || blindHandIk.CurrentLeftIkWeight < 0.85f ||
+				     blindHandIk.CurrentRightIkWeight > 0.02f))
 					return false;
 				UnitSpineHorizontalAim blindSpineAim = unit.Root.GetComponentInChildren<UnitSpineHorizontalAim>(true);
 				if (blindSpineAim != null && !blindSpineAim.IsAimSuppressedByFacingOrState)
@@ -758,6 +830,8 @@ public sealed class CoverShowcasePlayModeTests
 				.Append(" sup=").Append(u.EquippedPose != null && u.EquippedPose.IsWeaponHoldSuppressed)
 				.Append(" rel=").Append(PlanarDistance(u.Root.transform.position, u.PeekTargetPosition).ToString("F2"))
 				.Append(" hideRel=").Append(PlanarDistance(u.Root.transform.position, u.HideTargetPosition).ToString("F2"))
+				.Append(" handIk=").Append(u.HandIk != null ? u.HandIk.CurrentMode + ":" + u.HandIk.CurrentLeftIkWeight.ToString("F2") + "/" + u.HandIk.CurrentRightIkWeight.ToString("F2") : "null")
+				.Append(" barrelGate=").Append(u.Fire != null ? u.Fire.RequireBarrelAlignedToFire.ToString() : "null")
 				.Append(" lean=").Append(u.SpineLean != null ? u.SpineLean.CurrentLeanLevel + "/" + u.SpineLean.CurrentLeanSide + ":" + u.SpineLean.IsLeanSettled : "null")
 				.Append(" line=").Append(u.TargetLineOfFireClear)
 				.Append(" fireReady=").Append(m_Controller.IsUnitPoseReadyForFire(i))

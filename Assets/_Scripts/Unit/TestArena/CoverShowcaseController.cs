@@ -45,6 +45,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		public UnitAnimatorStance Stance;
 		public UnitWeaponReadyHandsLayer ReadyHands;
 		public UnitEquippedWeaponPose EquippedPose;
+		public AnimatorHandIk HandIk;
 		public UnitSpineLean SpineLean;
 		public Animator Animator;
 		public UnitWeaponFireController Fire;
@@ -784,6 +785,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		_state.Stance = _root.GetComponentInChildren<UnitAnimatorStance>(true);
 		_state.ReadyHands = _root.GetComponentInChildren<UnitWeaponReadyHandsLayer>(true);
 		_state.EquippedPose = _root.GetComponentInChildren<UnitEquippedWeaponPose>(true);
+		_state.HandIk = _root.GetComponentInChildren<AnimatorHandIk>(true);
 		_state.SpineLean = _root.GetComponentInChildren<UnitSpineLean>(true);
 		_state.Animator = _root.GetComponentInChildren<Animator>(true);
 		_state.Fire = _root.GetComponentInChildren<UnitWeaponFireController>(true);
@@ -1519,6 +1521,10 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		if (_unit.ReadyHands.EffectivePoseState != WeaponPoseState.Aiming)
 			return false;
 		if (_unit.EquippedPose.TargetPose != WeaponPoseState.Aiming || _unit.EquippedPose.IsPoseBlendAnimating)
+			return false;
+		if (_unit.HandIk != null &&
+		    (_unit.HandIk.CurrentMode != HandIkMode.Hold || _unit.HandIk.CurrentLeftIkWeight < 0.8f ||
+		     _unit.HandIk.CurrentRightIkWeight > 0.02f))
 			return false;
 		return true;
 	}

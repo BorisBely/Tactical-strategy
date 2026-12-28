@@ -74,8 +74,16 @@ public static class UnitHandIkModeResolver
 
 		if (_query.CoverOverhead)
 		{
-			// Blind hide + overhead fire: both hands/weapon come from the full-body CoverHide clip.
-			return Zero(HandIkMode.Disabled, HandIkIntent.FullAnimation);
+			// Blind hide + overhead fire: the full-body clip drives the body, right arm and weapon;
+			// the left hand keeps gripping the weapon through IK (same as Hide).
+			return new Result
+			{
+				Mode = HandIkMode.Hold,
+				LeftIntent = HandIkIntent.WeaponHold,
+				RightIntent = HandIkIntent.FullAnimation,
+				LeftWeightTarget = holdLeft,
+				RightWeightTarget = 0f
+			};
 		}
 
 		if (_query.CoverHidden)
