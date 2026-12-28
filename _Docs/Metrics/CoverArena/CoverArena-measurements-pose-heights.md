@@ -65,3 +65,22 @@
 | `Crouch_Hide` тело + `CoverHideArms` (`Crouch_HighReady`) | 0.359 / 0.360 / 0.360 | 0.305 / 0.311 / 0.308 | композит живого Hide: тело `Crouch_Hide`, руки `HighReady` |
 
 **Применение (2026-12-27, `ADR-0021`):** новый слой `CoverHideArms` (индекс 9, маска `LeftArm+RightArm+LeftFingers+RightFingers`, состояния `Crouch_HighReady`/`HighReady`, clips `Crouch_WeaponHold_HighReady.anim`/`WeaponHold_HighReady.anim`), `WeaponHold` остаётся 10-м (всего 11 слоёв). В Hide: `UnitEquippedWeaponPose.IsCoverHidden=true` → `AnimatorHandIk` `Hold`/`LeftIntent=WeaponHold` (левая кисть IK-хватом у `GripLeftHandTarget`, вес 0.9; правый IK 0/`FullAnimation`, правая рука/оружие из `CoverHideArms`), `UnitSpineHorizontalAim` причина `coverHide` (reset measured aim/yaw/pitch), `UnitWeaponAiming` без aim-параметров/offscreen/wrist; `CoverHideArms` weight 1; `CoverHide` weight 1 только для низких (`Crouch_Hide` тело). Константы рук: `CrouchHideLeftHandHeight=0.308`, `CrouchHideRightHandHeight=0.450`, `CrouchHideHighReadyLeftHandHeight=0.308`, `CrouchHideHighReadyRightHandHeight=0.360`. Ключевой баг до правки: `AnimatorHandIk` в `LateUpdate`/`OnAnimatorIK` перетягивал левую руку на `GripLeftHandTarget`, а `UnitSpineHorizontalAim`/`UnitWeaponAiming` продолжали aim поверх клипа; `Crouch_Hide.anim` сам полноскелетный (включая обе руки/пальцы) и работал корректно.
+
+## Этап M (2026-12-28): новая анимация `Crouch_WeaponHold_Overhead` (кандидат для укрытия 1.25)
+
+**Метод:** временный PlayMode-харнесс (в коммит не входит, после замеров удалён), `TestResults/gate/20261228-221755` (1/1 passed). Клип проигран через `AnimatorOverrideController` в слое `CoverHide` (индекс 8, состояние `Crouch_Hide`, вес 1.00) поверх базы вес 1.00 (`Stance=1`), `WeaponHold`/`CoverHideArms` 0, игровые драйверы и IK отключены; `ArmedUnitTemplate`, `Item_Weapon_M4_ModA_1`, корень `(0,0,0)`; 10×`Animator.Update(0.05)` + 41 замер × `0.05 с` = полный цикл 2.0 с. Подробности — `_Docs/reports/CoverStandingHide-StageM-Report.md`.
+
+**Импорт:** `Crouch_WeaponHold_Overhead`, 2.0 с, 30 fps, `humanMotion=True`, loop, событий 0, `hasGenericRootTransform=False`/`hasMotionFloatCurves=False`/`hasMotionCurves=False`, `hasRootCurves=True` (humanoid `RootQ`/`RootT`); 130 float-биндингов (`Animator`-мышцы), 130 уникальных, **дублей 0** (в YAML `m_FloatCurves` 130 + `m_EditorCurves` 130 — стандартная редакторская копия, как у `Crouch_Hide.anim`), 3190 ключей; ошибок/warnings импорта нет.
+
+| Метрика | min / mean / max, м |
+|---|---|
+| Ствол (`muzzleY`) | 1.281 / 1.284 / 1.286 |
+| Запас ствола над 1.25 (`muzzleY − 1.25`) | **0.031 / 0.034 / 0.036** |
+| Прицел (`sightY`) | 1.330–1.332 |
+| Верх тела (hit zones, max) | 1.372–1.373 (RightArm 1.373, LeftArm 1.372; Head 1.126, Chest 1.082, Neck 1.026, Abdomen 0.939) |
+| Выступание над 1.25 (верх) | 0.123 |
+| `Hand_R` / `Hand_L` | 1.230–1.232 / 1.211–1.214 |
+| `muzzleLocal` (x; y; z) | −0.018; 1.281–1.286; 0.949–0.952 (mean 0.951) |
+| `eyeY` (фикс. `UnitObservationSource`) | 1.600 |
+
+**Шлюз:** ориентир плана — ствол выше `1.25 + 0.08 = 1.33 м`; факт `1.284 м` (min `1.281`) → **не проходит**, дефицит `0.046–0.049 м` (`clearanceOverGate(min) = −0.049`). Над укрытием выступают только руки/оружие (+0.123 м), голова ниже верха; поза стабильна по циклу (±0.003 м). Ориентиры: `Crouch_Aiming` 0.835, `Crouch_Overhead` 0.847. Реализация A–E не начата — ждёт решения владельца: принять запас ~0.034 м или скорректировать клип/подход (ствол ≥1.33, ~+0.05 м) и повторить замер.
