@@ -14,8 +14,6 @@ public static class CoverSlotDebugDraw
 	{
 		switch (_kind)
 		{
-			case CoverPeekKind.CrouchOver:
-				return new Color(1f, 0.85f, 0.2f, 1f);
 			case CoverPeekKind.OverTop:
 				return new Color(0.2f, 0.85f, 1f, 1f);
 			case CoverPeekKind.SideLeft:

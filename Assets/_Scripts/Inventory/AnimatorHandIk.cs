@@ -453,7 +453,8 @@ public class AnimatorHandIk : MonoBehaviour
 			Walking = IsStandingWalkNow(),
 			PeacefulCarry = IsPeacefulCarryIkPose(),
 			Reacquiring = m_Reacquiring,
-			CoverHidden = m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverHidden
+			CoverHidden = m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverHidden,
+			CoverOverhead = m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverOverhead
 		};
 
 		HandIkState grip = m_GripResolver != null ? m_GripResolver.CurrentState : default;

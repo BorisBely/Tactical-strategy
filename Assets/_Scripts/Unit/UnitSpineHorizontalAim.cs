@@ -143,6 +143,11 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 			_reason = "coverHide";
 			return true;
 		}
+		if (m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverOverhead)
+		{
+			_reason = "coverOverhead";
+			return true;
+		}
 		if (m_FallenDragController != null && m_FallenDragController.IsDragging)
 		{
 			_reason = "drag";
@@ -300,7 +305,7 @@ public sealed class UnitSpineHorizontalAim : MonoBehaviour
 		// измеренную поправку (включая lean), чтобы кадр начинался с чистой базы анимации.
 		RestoreMeasuredBoneBaseIfUnchanged();
 
-		if (m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverHidden)
+		if (m_EquippedWeaponPose != null && (m_EquippedWeaponPose.IsCoverHidden || m_EquippedWeaponPose.IsCoverOverhead))
 		{
 			ResetForCoverHide();
 			return;

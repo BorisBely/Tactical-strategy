@@ -5,8 +5,9 @@ using UnityEditor.Animations;
 using UnityEngine;
 
 /// <summary>
-/// Creates/repairs the Hide animator layers: the full-body CoverHide layer (Crouch_Hide low body)
-/// and the arms-only CoverHideArms layer (HighReady/Crouch_HighReady hands). Both default weight 0
+/// Creates/repairs the Hide animator layers: the full-body CoverHide layer (Overhead pose from
+/// Crouch_WeaponHold_Overhead for blind hide + overhead fire) and the arms-only CoverHideArms
+/// layer (HighReady/Crouch_HighReady hands for ordinary hide). Both default weight 0
 /// and sit before WeaponHold so WeaponHold stays last.
 /// Batch: -executeMethod UnitAnimControllerCoverHideSetup.SetupBatch
 /// </summary>
@@ -40,10 +41,10 @@ public static class UnitAnimControllerCoverHideSetup
 			return;
 		}
 
-		AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(CoverHidePose.ClipResourcePath);
+		AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(CoverHidePose.OverheadClipPath);
 		if (clip == null)
 		{
-			Debug.LogError("[CoverHideSetup] Clip not found: " + CoverHidePose.ClipResourcePath);
+			Debug.LogError("[CoverHideSetup] Clip not found: " + CoverHidePose.OverheadClipPath);
 			return;
 		}
 
@@ -68,7 +69,8 @@ public static class UnitAnimControllerCoverHideSetup
 		layer.blendingMode = AnimatorLayerBlendingMode.Override;
 
 		AnimatorStateMachine stateMachine = layer.stateMachine;
-		AnimatorState state = EnsureState(stateMachine, CoverHidePose.StateName, clip, new Vector3(260f, 120f, 0f));
+		RemoveState(stateMachine, c_LegacyBaseStateName);
+		AnimatorState state = EnsureState(stateMachine, CoverHidePose.OverheadStateName, clip, new Vector3(260f, 120f, 0f));
 		stateMachine.defaultState = state;
 
 		AvatarMask armsMask = EnsureArmsMask();
@@ -158,9 +160,11 @@ public static class UnitAnimControllerCoverHideSetup
 		}
 
 		AnimatorControllerLayer layer = layers[layerIndex];
-		AnimatorState state = layer.stateMachine != null ? FindState(layer.stateMachine, CoverHidePose.StateName) : null;
+		AnimatorState state = layer.stateMachine != null ? FindState(layer.stateMachine, CoverHidePose.OverheadStateName) : null;
 		AnimationClip clip = state != null ? state.motion as AnimationClip : null;
-		bool clipOk = clip != null && clip.name == CoverHidePose.StateName;
+		string expectedClipName = System.IO.Path.GetFileNameWithoutExtension(CoverHidePose.OverheadClipPath);
+		bool clipOk = clip != null && clip.name == expectedClipName
+		              && (layer.stateMachine == null || FindState(layer.stateMachine, c_LegacyBaseStateName) == null);
 		bool weightOk = Mathf.Approximately(layer.defaultWeight, 0f);
 
 		AnimatorControllerLayer armsLayer = layers[armsIndex];
@@ -206,7 +210,7 @@ public static class UnitAnimControllerCoverHideSetup
 		if (clipOk && weightOk && armsOk && orderOk && defaultOk)
 			Debug.Log("[CoverHideSetup] VALIDATION PASS: CoverHide=" + layerIndex +
 			          " CoverHideArms=" + armsIndex + " WeaponHold=" + holdIndex + "/" + (layers.Length - 1) +
-			          " states=" + CoverHidePose.StateName + "," + CoverHidePose.ArmsCrouchHighReadyStateName + "," +
+			          " states=" + CoverHidePose.OverheadStateName + "," + CoverHidePose.ArmsCrouchHighReadyStateName + "," +
 			          CoverHidePose.ArmsHighReadyStateName);
 	}
 
@@ -215,11 +219,18 @@ public static class UnitAnimControllerCoverHideSetup
 		AnimatorControllerLayer baseLayer = FindLayer(_controller, "Base Layer");
 		if (baseLayer == null || baseLayer.stateMachine == null)
 			return;
-		AnimatorState state = FindState(baseLayer.stateMachine, _stateName);
+		RemoveState(baseLayer.stateMachine, _stateName);
+	}
+
+	private static void RemoveState(AnimatorStateMachine _machine, string _stateName)
+	{
+		if (_machine == null)
+			return;
+		AnimatorState state = FindState(_machine, _stateName);
 		if (state == null)
 			return;
-		baseLayer.stateMachine.RemoveState(state);
-		EditorUtility.SetDirty(baseLayer.stateMachine);
+		_machine.RemoveState(state);
+		EditorUtility.SetDirty(_machine);
 	}
 
 	private static void InsertLayerBeforeWeaponHold(AnimatorController _controller, AnimatorControllerLayer _layer)

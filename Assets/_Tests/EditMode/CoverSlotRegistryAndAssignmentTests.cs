@@ -92,9 +92,9 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	public void CollectCoverSideSlots_ReturnsAllCoversInRadius_AndExcludesOutside()
 	{
 		var service = BuildService(
-			LowWall(10, new Vector3(-2.2f, 0f, 0f), 2f),
-			LowWall(11, new Vector3(2.2f, 0f, 0f), 2f),
-			LowWall(12, new Vector3(20f, 0f, 0f), 2f));
+			CoverWall(10, new Vector3(-2.2f, 0f, 0f), 2f),
+			CoverWall(11, new Vector3(2.2f, 0f, 0f), 2f),
+			CoverWall(12, new Vector3(20f, 0f, 0f), 2f));
 		var slots = new List<CoverSlot>(32);
 
 		int count = service.CollectCoverSideSlots(new Vector3(0f, 0f, 2f), 4f, new Vector3(0f, 0f, 2f), slots);
@@ -110,8 +110,8 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	public void BuildOrderPlan_LocalPriority_FillsNearCoverBeforeFarCover()
 	{
 		var service = BuildService(
-			LowWall(10, new Vector3(0f, 0f, 0f), 2f),
-			LowWall(11, new Vector3(0f, 0f, -4f), 2f));
+			CoverWall(10, new Vector3(0f, 0f, 0f), 2f),
+			CoverWall(11, new Vector3(0f, 0f, -4f), 2f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
 		var requests = BuildRequests(3, new Vector3(0f, 0f, 1f));
@@ -128,9 +128,9 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	public void BuildOrderPlan_LocalPriority_WaterFillsWithinNearBand()
 	{
 		var service = BuildService(
-			LowWall(10, new Vector3(-2f, 0f, 0f), 2.5f),
-			LowWall(11, new Vector3(2f, 0f, 0f), 2.5f),
-			LowWall(12, new Vector3(0f, 0f, -5f), 2.5f));
+			CoverWall(10, new Vector3(-2f, 0f, 0f), 2.5f),
+			CoverWall(11, new Vector3(2f, 0f, 0f), 2.5f),
+			CoverWall(12, new Vector3(0f, 0f, -5f), 2.5f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
 		var requests = BuildRequests(2, new Vector3(0f, 0f, 1f));
@@ -147,8 +147,8 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	public void BuildOrderPlan_LocalPriority_KeepsOwnCommittedSlotOnRepeat()
 	{
 		var service = BuildService(
-			LowWall(10, new Vector3(0f, 0f, 0f), 2f),
-			LowWall(11, new Vector3(0f, 0f, -4f), 2f));
+			CoverWall(10, new Vector3(0f, 0f, 0f), 2f),
+			CoverWall(11, new Vector3(0f, 0f, -4f), 2f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
 		var requests = new List<CoverAssignmentRequest>
@@ -240,8 +240,8 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	public void BuildOrderPlan_WaterFilling_SplitsEvenlyAcrossTwoCovers()
 	{
 		var service = BuildService(
-			LowWall(10, new Vector3(-2f, 0f, 0f), 2.5f),
-			LowWall(11, new Vector3(2f, 0f, 0f), 2.5f));
+			CoverWall(10, new Vector3(-2f, 0f, 0f), 2.5f),
+			CoverWall(11, new Vector3(2f, 0f, 0f), 2.5f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
 		var requests = BuildRequests(6, new Vector3(0f, 0f, 1f));
@@ -261,8 +261,8 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	public void BuildOrderPlan_WaterFilling_RespectsCapacity_2And6_Gives2And4()
 	{
 		var service = BuildService(
-			LowWall(10, new Vector3(-2.5f, 0f, 0f), 2.0f),
-			LowWall(11, new Vector3(2.5f, 0f, 0f), 5.0f));
+			CoverWall(10, new Vector3(-2.5f, 0f, 0f), 2.0f),
+			CoverWall(11, new Vector3(2.5f, 0f, 0f), 5.0f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
 		var requests = BuildRequests(6, new Vector3(0f, 0f, 1f));
@@ -278,9 +278,9 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	public void BuildOrderPlan_WaterFilling_ThreeCovers_Splits3_3_2()
 	{
 		var service = BuildService(
-			LowWall(10, new Vector3(-3f, 0f, 0f), 2.5f),
-			LowWall(11, new Vector3(0f, 0f, -0.2f), 2.5f),
-			LowWall(12, new Vector3(3f, 0f, 0f), 2.5f));
+			CoverWall(10, new Vector3(-3f, 0f, 0f), 2.5f),
+			CoverWall(11, new Vector3(0f, 0f, -0.2f), 2.5f),
+			CoverWall(12, new Vector3(3f, 0f, 0f), 2.5f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
 		var requests = BuildRequests(8, new Vector3(0f, 0f, 1f));
@@ -296,7 +296,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void BuildOrderPlan_Excess_StaysOnOldPoint_NoFallbackOrOrdinary()
 	{
-		var service = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
+		var service = BuildService(CoverWall(10, new Vector3(0f, 0f, 0f), 2f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
 		var requests = BuildRequests(5, new Vector3(0f, 0f, 1f));
@@ -324,7 +324,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void BuildOrderPlan_NoCoversInRadius_ReturnsNoSlots()
 	{
-		var service = BuildService(LowWall(10, new Vector3(30f, 0f, 30f), 3f));
+		var service = BuildService(CoverWall(10, new Vector3(30f, 0f, 30f), 3f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
 		var requests = BuildRequests(2, new Vector3(0f, 0f, 1f));
@@ -381,7 +381,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void BuildOrderPlan_PathGate_RejectsDetourAndLeavesOldPoint()
 	{
-		var service = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
+		var service = BuildService(CoverWall(10, new Vector3(0f, 0f, 0f), 2f));
 		var registry = new CoverSlotRegistry();
 		var probe = new ScriptedPathProbe();
 		var assignments = new CoverAssignmentService(registry, service, probe);
@@ -399,7 +399,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void BuildOrderPlan_PathRejection_DoesNotReduceCapacityForOtherUnit()
 	{
-		var service = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
+		var service = BuildService(CoverWall(10, new Vector3(0f, 0f, 0f), 2f));
 		var registry = new CoverSlotRegistry();
 		var probe = new PerStartPathProbe { BlockedStart = new Vector3(0f, 0f, -5f), BlockedPath = 20f };
 		var assignments = new CoverAssignmentService(registry, service, probe);
@@ -423,7 +423,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void BuildOrderPlan_PathGate_RejectsPathLongerThanBaseAllowance()
 	{
-		var service = BuildService(LowWall(10, new Vector3(6f, 0f, 0f), 2f));
+		var service = BuildService(CoverWall(10, new Vector3(6f, 0f, 0f), 2f));
 		var registry = new CoverSlotRegistry();
 		var probe = new DetourPathProbe { ExtraDetour = 4.5f };
 		var assignments = new CoverAssignmentService(registry, service, probe);
@@ -448,7 +448,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void BuildOrderPlan_FarUnit_TakesCover_WhenRelativeBudgetFits()
 	{
-		var service = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
+		var service = BuildService(CoverWall(10, new Vector3(0f, 0f, 0f), 2f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
 		var requests = new List<CoverAssignmentRequest>
@@ -467,8 +467,8 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	public void BuildOrderPlan_DeterministicTieBetweenCovers_PrefersLowerZoneId()
 	{
 		var service = BuildService(
-			LowWall(10, new Vector3(-2f, 0f, 0f), 2.5f),
-			LowWall(11, new Vector3(2f, 0f, 0f), 2.5f));
+			CoverWall(10, new Vector3(-2f, 0f, 0f), 2.5f),
+			CoverWall(11, new Vector3(2f, 0f, 0f), 2.5f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
 		var requests = BuildRequests(3, new Vector3(0f, 0f, 1f));
@@ -485,7 +485,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void BuildOrderPlan_OwnCommittedSlots_AreReusedAndCanSwapOnCommit()
 	{
-		var service = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
+		var service = BuildService(CoverWall(10, new Vector3(0f, 0f, 0f), 2f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
 		var candidates = new List<CoverSlot>(4);
@@ -536,7 +536,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void BuildOrderPlan_GroupRepeatOrder_KeepsAllCommittedSlots()
 	{
-		var service = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
+		var service = BuildService(CoverWall(10, new Vector3(0f, 0f, 0f), 2f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
 		var requests = BuildRequests(2, new Vector3(0f, 0f, 1f));
@@ -601,16 +601,16 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		try
 		{
 			ArenaCoverPiece pieceA = rootA.AddComponent<ArenaCoverPiece>();
-			pieceA.Configure(ArenaCoverPiece.Kind.LowFence, ArenaCoverSpec.LowFenceHeight, 1f, ArenaCoverSpec.WallThickness);
+			pieceA.Configure(ArenaCoverPiece.Kind.StandingAimFence, ArenaCoverSpec.StandingAimCoverHeight, 1f, ArenaCoverSpec.WallThickness);
 			BoxCollider boxA = rootA.AddComponent<BoxCollider>();
-			boxA.size = new Vector3(1f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.WallThickness);
-			rootA.transform.position = new Vector3(0f, ArenaCoverSpec.LowFenceHeight * 0.5f, 0f);
+			boxA.size = new Vector3(1f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.WallThickness);
+			rootA.transform.position = new Vector3(0f, ArenaCoverSpec.StandingAimCoverHeight * 0.5f, 0f);
 
 			ArenaCoverPiece pieceB = rootB.AddComponent<ArenaCoverPiece>();
-			pieceB.Configure(ArenaCoverPiece.Kind.LowFence, ArenaCoverSpec.LowFenceHeight, 1f, ArenaCoverSpec.WallThickness);
+			pieceB.Configure(ArenaCoverPiece.Kind.StandingAimFence, ArenaCoverSpec.StandingAimCoverHeight, 1f, ArenaCoverSpec.WallThickness);
 			BoxCollider boxB = rootB.AddComponent<BoxCollider>();
-			boxB.size = new Vector3(1f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.WallThickness);
-			rootB.transform.position = new Vector3(1.2f, ArenaCoverSpec.LowFenceHeight * 0.5f, 0f);
+			boxB.size = new Vector3(1f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.WallThickness);
+			rootB.transform.position = new Vector3(1.2f, ArenaCoverSpec.StandingAimCoverHeight * 0.5f, 0f);
 			Physics.SyncTransforms();
 
 			var service = BuildService(
@@ -679,7 +679,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void CommitPreview_UnitWithoutNewSlot_ReleasesOldCommitment()
 	{
-		var near = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
+		var near = BuildService(CoverWall(10, new Vector3(0f, 0f, 0f), 2f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, near);
 		var requests = BuildRequests(1, new Vector3(0f, 0f, 1f));
@@ -698,7 +698,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void Commitment_InvalidatedByProfileGeometryOccupiesAndReleases()
 	{
-		var service = BuildService(LowWall(10, new Vector3(0f, 0f, 0f), 2f));
+		var service = BuildService(CoverWall(10, new Vector3(0f, 0f, 0f), 2f));
 		var registry = new CoverSlotRegistry();
 		var assignments = new CoverAssignmentService(registry, service);
 		var requests = BuildRequests(2, new Vector3(0f, 0f, 1f));
@@ -727,8 +727,8 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 	[Test]
 	public void QuerySlotsNear_SelectsSingleTargetZone_AllSideSlots()
 	{
-		ProtectionZone zoneA = LowWall(30, new Vector3(0f, 0f, 0f), 4f);
-		ProtectionZone zoneB = LowWall(31, new Vector3(-1.55f, 0f, 1.30f), 1f);
+		ProtectionZone zoneA = CoverWall(30, new Vector3(0f, 0f, 0f), 4f);
+		ProtectionZone zoneB = CoverWall(31, new Vector3(-1.55f, 0f, 1.30f), 1f);
 		var service = BuildService(zoneA, zoneB);
 		var results = new List<CoverSlot>(8);
 
@@ -812,8 +812,8 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		Assert.That(results.Count, Is.EqualTo(1));
 		Assert.That(results[0].Anchor.z, Is.EqualTo(-CoverSlotSpec.Standoff).Within(0.001f));
 
-		ProtectionZone wallNear = LowWall(44, new Vector3(0f, 0f, 0.2f), 4f);
-		ProtectionZone wallFar = LowWall(45, new Vector3(0f, 0f, -0.2f), 4f);
+		ProtectionZone wallNear = CoverWall(44, new Vector3(0f, 0f, 0.2f), 4f);
+		ProtectionZone wallFar = CoverWall(45, new Vector3(0f, 0f, -0.2f), 4f);
 		wallFar.SurfaceNormal = Vector3.back;
 		var wallService = BuildService(wallNear, wallFar);
 		Assert.That(wallService.TrySelectTargetZone(new Vector3(0f, 0f, 3f), 3f,
@@ -887,7 +887,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		return _value;
 	}
 
-	private static ProtectionZone LowWall(int _zoneId, Vector3 _center, float _width)
+	private static ProtectionZone CoverWall(int _zoneId, Vector3 _center, float _width)
 	{
 		return WallWithNormal(_zoneId, _center, Vector3.right, Vector3.forward, _width, 0);
 	}
@@ -909,7 +909,7 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 			Axis = _axis,
 			Width = _width,
 			Depth = 0.65f,
-			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
+			ProtectionHeight = ArenaCoverSpec.StandingAimCoverHeight,
 			SurfaceNormal = _normal,
 			GeometryVersion = 1
 		};
@@ -925,8 +925,8 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 			Axis = Vector3.forward,
 			Width = _width,
 			Depth = _depth,
-			ProtectionHeight = ArenaCoverSpec.LowFenceHeight,
-			ObstacleExtents = new Vector3(_width, ArenaCoverSpec.LowFenceHeight, _depth),
+			ProtectionHeight = ArenaCoverSpec.StandingAimCoverHeight,
+			ObstacleExtents = new Vector3(_width, ArenaCoverSpec.StandingAimCoverHeight, _depth),
 			Capabilities = ProtectionCapabilities.CanPeek,
 			GeometryVersion = 1
 		};

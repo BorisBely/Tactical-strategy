@@ -11,59 +11,67 @@ public sealed class ArenaCoverSpecTests
 	public void MeasuredPoseHeights_AreOrderedAsExpected()
 	{
 		Assert.That(ArenaCoverSpec.CrouchHipFireMuzzleHeight, Is.LessThan(ArenaCoverSpec.CrouchAimingMuzzleHeight));
-		Assert.That(ArenaCoverSpec.CrouchAimingMuzzleHeight, Is.LessThan(ArenaCoverSpec.CrouchOverheadMuzzleHeight));
 		Assert.That(ArenaCoverSpec.CrouchBodyTopHeight, Is.GreaterThan(ArenaCoverSpec.CrouchAimingMuzzleHeight));
-		Assert.That(ArenaCoverSpec.CrouchOverheadTopHeight, Is.GreaterThan(ArenaCoverSpec.CrouchBodyTopHeight));
+
+		Assert.That(ArenaCoverSpec.StandingHideOverheadMuzzleHeight, Is.LessThan(ArenaCoverSpec.StandingHideOverheadSightHeight));
+		Assert.That(ArenaCoverSpec.StandingHideOverheadSightHeight, Is.LessThan(ArenaCoverSpec.StandingHideOverheadTopHeight));
+		Assert.That(ArenaCoverSpec.StandingHideOverheadMuzzleHeight, Is.GreaterThan(ArenaCoverSpec.StandingAimCoverHeight));
+		Assert.That(ArenaCoverSpec.StandAimingMuzzleHeight, Is.GreaterThan(ArenaCoverSpec.StandingHideOverheadTopHeight));
 
 		Assert.That(ArenaCoverSpec.StandHipFireMuzzleHeight, Is.LessThan(ArenaCoverSpec.StandAimingMuzzleHeight));
 		Assert.That(ArenaCoverSpec.StandAimingMuzzleHeight, Is.LessThan(ArenaCoverSpec.StandOverheadMuzzleHeight));
 		Assert.That(ArenaCoverSpec.StandBodyTopHeight, Is.GreaterThan(ArenaCoverSpec.StandAimingMuzzleHeight));
 		Assert.That(ArenaCoverSpec.StandOverheadTopHeight, Is.GreaterThan(ArenaCoverSpec.StandBodyTopHeight));
-		Assert.That(ArenaCoverSpec.StandAimingMuzzleHeight, Is.GreaterThan(ArenaCoverSpec.CrouchOverheadTopHeight));
+		Assert.That(ArenaCoverSpec.StandAimingMuzzleHeight, Is.GreaterThan(ArenaCoverSpec.CrouchBodyTopHeight));
 	}
 
 	[Test]
 	public void DerivedBands_FollowMeasuredHeights()
 	{
-		Assert.That(ArenaCoverSpec.CrouchFireCoverMaxHeight, Is.EqualTo(0.755f).Within(0.001f));
 		Assert.That(ArenaCoverSpec.StandingAimFireCoverMaxHeight, Is.EqualTo(1.313f).Within(0.001f));
 		Assert.That(ArenaCoverSpec.StandingHipFireCoverMaxHeight, Is.EqualTo(1.159f).Within(0.001f));
 		Assert.That(ArenaCoverSpec.StandingHideMinHeight, Is.EqualTo(1.719f).Within(0.001f));
 		Assert.That(ArenaCoverSpec.StandingOverheadFireMaxHeight, Is.EqualTo(1.771f).Within(0.001f));
-		Assert.That(ArenaCoverSpec.CrouchOverheadFireMaxHeight, Is.EqualTo(0.768f).Within(0.001f));
 		Assert.That(ArenaCoverSpec.CrouchHideMinHeight, Is.EqualTo(1.122f).Within(0.001f));
-		Assert.That(ArenaCoverSpec.CrouchHideCoverMinHeight, Is.EqualTo(ArenaCoverSpec.CrouchHideTopHeight + ArenaCoverSpec.HideMarginMeters).Within(0.001f));
+		Assert.That(ArenaCoverSpec.StandingHideOverheadFireMaxHeight,
+			Is.EqualTo(ArenaCoverSpec.StandingHideOverheadMuzzleHeight - ArenaCoverSpec.StandingHideOverheadFireClearanceMeters)
+				.Within(0.001f));
 		Assert.That(ArenaCoverSpec.TallWallMinHeight, Is.EqualTo(1.971f).Within(0.001f));
-		Assert.That(ArenaCoverSpec.StandingHideMinHeight, Is.GreaterThan(ArenaCoverSpec.CrouchFireCoverMaxHeight));
+		Assert.That(ArenaCoverSpec.StandingHideMinHeight, Is.GreaterThan(ArenaCoverSpec.StandingAimFireCoverMaxHeight));
+		Assert.That(ArenaCoverSpec.StandingHideOverheadFireClearanceMeters, Is.GreaterThan(0f));
+		Assert.That(ArenaCoverSpec.StandingHideOverheadFireClearanceMeters, Is.LessThan(ArenaCoverSpec.FireClearanceMeters),
+			"measured overhead clearance (~0.03) is below the 0.08 orientation; owner accepted pending review");
 	}
 
 	[Test]
-	public void LowHidePose_IsLowerThanCrouch_AndLowCoverUsesItEvenIfProtruding()
+	public void StandingHideOverheadPose_MeasuredValues_AndFireBand()
 	{
-		Assert.That(ArenaCoverSpec.CrouchHideTopHeight, Is.LessThan(ArenaCoverSpec.CrouchBodyTopHeight),
-			"Crouch_Hide must lower the body vs regular crouch");
-		Assert.That(ArenaCoverSpec.CrouchHideMuzzleHeight, Is.EqualTo(0.204f).Within(0.001f));
-		Assert.That(ArenaCoverSpec.CrouchHideSightHeight, Is.EqualTo(0.523f).Within(0.001f));
-		Assert.That(ArenaCoverSpec.CrouchHideTopHeight, Is.EqualTo(0.926f).Within(0.001f));
-		Assert.That(ArenaCoverSpec.CrouchHideCoverMinHeight, Is.EqualTo(0.946f).Within(0.001f));
-		Assert.That(ArenaCoverSpec.LowFenceHeight, Is.EqualTo(0.80f).Within(0.001f));
-		Assert.That(ArenaCoverSpec.CrouchHideCoverMinHeight, Is.GreaterThan(ArenaCoverSpec.LowFenceHeight),
-			"Crouch_Hide top protrudes above the 0.80 low cover; owner decision 2026-12-27: use the clip anyway");
+		Assert.That(ArenaCoverSpec.StandingHideOverheadMuzzleHeight, Is.EqualTo(1.284f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.StandingHideOverheadSightHeight, Is.EqualTo(1.331f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.StandingHideOverheadTopHeight, Is.EqualTo(1.373f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.StandingHideOverheadLeftHandHeight, Is.EqualTo(1.213f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.StandingHideOverheadRightHandHeight, Is.EqualTo(1.231f).Within(0.001f));
+		Assert.That(ArenaCoverSpec.StandingHideOverheadMuzzleForwardOffset, Is.EqualTo(0.951f).Within(0.001f));
+		float clearance = ArenaCoverSpec.StandingHideOverheadMuzzleHeight - ArenaCoverSpec.StandingAimCoverHeight;
+		Assert.That(clearance, Is.EqualTo(0.034f).Within(0.001f));
+		Assert.That(clearance, Is.GreaterThan(ArenaCoverSpec.StandingHideOverheadFireClearanceMeters),
+			"measured clearance must pass the blind fire gate");
+		Assert.That(ArenaCoverSpec.StandingHideOverheadTopHeight, Is.GreaterThan(ArenaCoverSpec.StandingAimCoverHeight),
+			"arms and weapon protrude above the 1.25 cover");
+		Assert.That(ArenaCoverSpec.StandingHideOverheadTopHeight, Is.LessThan(ArenaCoverSpec.StandAimingMuzzleHeight));
 		Assert.That(ArenaCoverSpec.CrouchAimingMuzzleForwardOffset, Is.EqualTo(1.066f).Within(0.001f));
 	}
 
 	[Test]
-	public void LowFence_UsesCrouchAimPeek_AndIsNotForbidden()
+	public void LowCover_080_IsBelowHideBand_AndForbidden()
 	{
-		float h = ArenaCoverSpec.LowFenceHeight;
-		Assert.That(ArenaCoverSpec.LowCoverMaxHeight, Is.EqualTo(ArenaCoverSpec.LowFenceHeight).Within(0.001f));
-		Assert.That(ArenaCoverSpec.IsLowCover(h), Is.True, "Low cover uses CrouchOver/Crouch_Aiming by height band");
-		Assert.That(ArenaCoverSpec.IsCrouchFireable(h), Is.False,
-			"Crouch muzzle clearance band is 0.755; the 0.80 low cover uses the pose even though it protrudes");
-		Assert.That(ArenaCoverSpec.IsStandingAimFireable(h), Is.True);
-		Assert.That(ArenaCoverSpec.IsStandingOverheadFireable(h), Is.True);
-		Assert.That(ArenaCoverSpec.HidesStandingFully(h), Is.False);
-		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(h), Is.False);
+		Assert.That(0.80f, Is.LessThan(ArenaCoverSpec.CrouchHideMinHeight),
+			"no cover below the ordinary crouch hide band");
+		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(0.80f), Is.True);
+		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(1.0f), Is.True);
+		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(ArenaCoverSpec.CrouchHideMinHeight - 0.01f), Is.True);
+		Assert.That(ArenaCoverSpec.SupportsStandingHideOverheadFire(0.80f), Is.False);
+		Assert.That(ArenaCoverSpec.SupportsStandingHideOverheadFire(1.0f), Is.False);
 	}
 
 	[Test]
@@ -76,10 +84,8 @@ public sealed class ArenaCoverSpecTests
 			"Standing overhead muzzle must clear the standing fence");
 		Assert.That(ArenaCoverSpec.IsStandingAimFireable(h), Is.False,
 			"A standing fence must not allow normal aimed fire over the top");
-		Assert.That(ArenaCoverSpec.IsCrouchFireable(h), Is.False,
-			"A standing fence must not be used as a crouch-fire cover");
-		Assert.That(ArenaCoverSpec.IsCrouchOverheadFireable(h), Is.False,
-			"Crouch overhead muzzle does not clear a standing fence");
+		Assert.That(ArenaCoverSpec.SupportsStandingHideOverheadFire(h), Is.False,
+			"Blind hide + overhead fire is only for the second-cover band");
 		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(h), Is.False);
 	}
 
@@ -88,16 +94,17 @@ public sealed class ArenaCoverSpecTests
 	{
 		float h = ArenaCoverSpec.StandingAimCoverHeight;
 		Assert.That(h, Is.EqualTo(1.25f).Within(0.001f));
-		Assert.That(ArenaCoverSpec.IsLowCover(h), Is.False);
 		Assert.That(ArenaCoverSpec.IsStandingAimFireable(h), Is.True,
 			"standing aimed shot must clear the second cover");
 		Assert.That(ArenaCoverSpec.IsStandingOverheadFireable(h), Is.True);
 		Assert.That(ArenaCoverSpec.HidesStandingFully(h), Is.False,
 			"second cover hides the unit crouching, not standing");
 		Assert.That(h, Is.GreaterThanOrEqualTo(ArenaCoverSpec.CrouchHideMinHeight),
-			"ordinary crouch (not Crouch_Hide) hides behind it");
+			"ordinary crouch hides behind it");
 		Assert.That(h, Is.LessThanOrEqualTo(ArenaCoverSpec.StandingAimFireCoverMaxHeight));
 		Assert.That(h, Is.LessThan(ArenaCoverSpec.StandingHideMinHeight));
+		Assert.That(ArenaCoverSpec.SupportsStandingHideOverheadFire(h), Is.True,
+			"second cover supports blind hide + overhead fire");
 		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(h), Is.False);
 	}
 
@@ -109,6 +116,7 @@ public sealed class ArenaCoverSpecTests
 		Assert.That(ArenaCoverSpec.HidesStandingFully(h), Is.True);
 		Assert.That(ArenaCoverSpec.IsStandingOverheadFireable(h), Is.False,
 			"Tall wall must require corners/windows/doors instead of overhead fire");
+		Assert.That(ArenaCoverSpec.SupportsStandingHideOverheadFire(h), Is.False);
 		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(h), Is.False);
 	}
 
@@ -117,7 +125,9 @@ public sealed class ArenaCoverSpecTests
 	{
 		Assert.That(ArenaCoverSpec.DoorHeight, Is.GreaterThan(ArenaCoverSpec.StandBodyTopHeight + 0.2f));
 		Assert.That(ArenaCoverSpec.DoorWidth, Is.GreaterThanOrEqualTo(1.0f));
-		Assert.That(ArenaCoverSpec.WindowSillHeight, Is.LessThanOrEqualTo(ArenaCoverSpec.CrouchFireCoverMaxHeight));
+		Assert.That(ArenaCoverSpec.WindowSillHeight, Is.EqualTo(0.75f).Within(0.001f),
+			"window sill is a separate exception, not a low cover");
+		Assert.That(ArenaCoverSpec.WindowSillHeight, Is.LessThan(ArenaCoverSpec.CrouchHideMinHeight));
 		Assert.That(ArenaCoverSpec.WindowOpeningTopHeight, Is.GreaterThan(ArenaCoverSpec.StandBodyTopHeight + 0.2f));
 		Assert.That(ArenaCoverSpec.WindowOpeningTopHeight, Is.LessThan(ArenaCoverSpec.TallWallHeight));
 		Assert.That(ArenaCoverSpec.WindowOpeningWidth, Is.GreaterThanOrEqualTo(0.7f));
@@ -144,10 +154,12 @@ public sealed class ArenaCoverSpecTests
 	[Test]
 	public void ForbiddenBand_RejectsExampleHeights_ButAllowsSecondCoverBand()
 	{
+		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(0f), Is.False);
+		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(0.5f), Is.True);
+		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(0.80f), Is.True,
+			"low cover is fully removed from the active model");
 		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(1.0f), Is.True);
 		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(1.5f), Is.True);
-		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(ArenaCoverSpec.LowFenceHeight), Is.False);
-		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(ArenaCoverSpec.CrouchFireCoverMaxHeight), Is.False);
 		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(ArenaCoverSpec.CrouchHideMinHeight - 0.01f), Is.True);
 		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(ArenaCoverSpec.CrouchHideMinHeight), Is.False);
 		Assert.That(ArenaCoverSpec.IsStandaloneSolidForbiddenBand(ArenaCoverSpec.StandingAimCoverHeight), Is.False);
@@ -160,8 +172,6 @@ public sealed class ArenaCoverSpecTests
 	public void PrototypeHeights_MatchClassificationThresholds()
 	{
 		var settings = new CoverClassificationSettings();
-		Assert.That(ArenaCoverSpec.LowFenceHeight, Is.GreaterThan(settings.CrouchPelvisMeters));
-		Assert.That(ArenaCoverSpec.LowFenceHeight, Is.LessThan(settings.CrouchHeadMeters));
 		Assert.That(ArenaCoverSpec.StandingFenceHeight, Is.GreaterThan(settings.StandingHeadMeters));
 		Assert.That(ArenaCoverSpec.TallWallHeight, Is.GreaterThan(settings.StandingHeadMeters));
 		Assert.That(ArenaCoverSpec.StandingFenceHeight, Is.GreaterThan(ArenaCoverSpec.CrouchHideMinHeight));

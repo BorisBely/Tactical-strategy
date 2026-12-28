@@ -503,7 +503,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			ResetAimStateForRagdoll();
 			return;
 		}
-		if (IsCoverHidden())
+		if (IsCoverPoseSuppressed())
 		{
 			m_MeasuredAimActive = false;
 			ResetAimAnimatorParameters();
@@ -652,7 +652,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			ResetAimStateForRagdoll();
 			return;
 		}
-		if (IsCoverHidden())
+		if (IsCoverPoseSuppressed())
 		{
 			ClearMeasuredAimState();
 			RestoreOffscreenFallback();
@@ -794,11 +794,12 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		return m_RagdollController != null && m_RagdollController.ShouldBlockWeaponPoseScripts;
 	}
 
-	private bool IsCoverHidden()
+	private bool IsCoverPoseSuppressed()
 	{
 		if (m_EquippedWeaponPose == null)
 			m_EquippedWeaponPose = GetComponent<UnitEquippedWeaponPose>();
-		return m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverHidden;
+		return m_EquippedWeaponPose != null &&
+		       (m_EquippedWeaponPose.IsCoverHidden || m_EquippedWeaponPose.IsCoverOverhead);
 	}
 
 	private void ResetAimStateForRagdoll()
@@ -2405,7 +2406,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			m_SpineHorizontalAim = GetComponent<UnitSpineHorizontalAim>();
 		if (m_EquippedWeaponPose == null)
 			m_EquippedWeaponPose = GetComponent<UnitEquippedWeaponPose>();
-		if (m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverHidden)
+		if (m_EquippedWeaponPose != null && (m_EquippedWeaponPose.IsCoverHidden || m_EquippedWeaponPose.IsCoverOverhead))
 		{
 			ClearMeasuredAimState();
 			return;

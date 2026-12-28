@@ -5,10 +5,12 @@ using UnityEngine.AI;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Cover showcase: three fixed cover stations (0.80 low, 1.25 standing, 2.5 tall wall).
+/// Cover showcase: two fixed cover stations (1 — 1.25 standing aim fence, 2 — 2.5 tall wall).
 /// Every station has its own target that can be moved on a full 360-degree orbit by a slider.
 /// Units keep a fixed Peek position, rotate in place to track the target, and switch Peek/Hide
-/// only by manual global buttons. RTS selection/orders detach a unit from the script.
+/// only by manual global buttons. Peek has two modes: Aiming (default) and Blind (hide + overhead
+/// fire with Crouch_WeaponHold_Overhead; only covers whose top the measured muzzle clears).
+/// RTS selection/orders detach a unit from the script.
 /// </summary>
 [DefaultExecutionOrder(200)]
 [DisallowMultipleComponent]
@@ -59,7 +61,10 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		public int HoldLayerIndex = -1;
 		public WeaponPoseMode SavedWantedMode = WeaponPoseMode.Auto;
 		public bool HasSavedWantedMode;
+		public bool SupportsBlindPeek;
+		public CoverPeekMode EffectivePeekMode = CoverPeekMode.Aiming;
 		public bool IsPeek;
+		public bool IsBlindPeek => IsPeek && EffectivePeekMode == CoverPeekMode.Blind;
 		public bool FiringAllowed;
 		public bool Detached;
 		public bool TargetLineOfFireClear;
@@ -116,6 +121,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 	[Header("Showcase")]
 	[SerializeField] private CoverShowcaseStationSpec[] m_Stations = Array.Empty<CoverShowcaseStationSpec>();
 	[SerializeField, Min(0f)] private float m_PeekHideTransitionSeconds = 0.25f;
+	[SerializeField] private CoverPeekMode m_PeekMode = CoverPeekMode.Aiming;
 	#endregion
 
 	#region Private Fields
@@ -177,6 +183,8 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		}
 	}
 	public bool IsPeekPhase => m_PeekPhase;
+	public CoverPeekMode PeekMode => m_PeekMode;
+	public bool IsBlindMode => m_PeekMode == CoverPeekMode.Blind;
 	public bool TargetActive => m_TargetActive;
 	public int TargetHitCount => m_TargetHits;
 	public int TotalShots => m_TotalShots;
@@ -240,9 +248,11 @@ public sealed class CoverShowcaseController : MonoBehaviour
 				continue;
 			if (unit.Root != null && !unit.HasCoverTransition && !unit.CoverMoveActive)
 			{
-				Vector3 fixedPosition = unit.IsPeek ? unit.PeekTargetPosition : unit.HideTargetPosition;
+				bool atPeekPoint = unit.IsPeek && !unit.IsBlindPeek;
+				Vector3 fixedPosition = atPeekPoint ? unit.PeekTargetPosition : unit.HideTargetPosition;
 				fixedPosition.y = 0f;
-				Vector3 direction = ResolveFacingDirection(unit, unit.IsPeek ? unit.PeekTargetDirection : unit.Slot.Hide.Direction);
+				Vector3 fallback = atPeekPoint ? unit.PeekTargetDirection : unit.Slot.Hide.Direction;
+				Vector3 direction = ResolveFacingDirection(unit, fallback);
 				unit.Root.transform.SetPositionAndRotation(fixedPosition, Quaternion.LookRotation(direction, Vector3.up));
 			}
 
@@ -375,6 +385,45 @@ public sealed class CoverShowcaseController : MonoBehaviour
 			DisableFiring(unit);
 			ApplyPhaseToUnit(unit, _peek, false);
 		}
+	}
+
+	/// <summary>Selects Aiming (default) or Blind peek mode; Blind applies only to units whose cover supports it.</summary>
+	public void SetPeekMode(CoverPeekMode _mode)
+	{
+		if (!EnsureInitialized())
+		{
+			m_PeekMode = _mode;
+			return;
+		}
+
+		if (m_PeekMode == _mode)
+			return;
+		m_PeekMode = _mode;
+		if (!m_PeekPhase)
+			return;
+		for (int i = 0; i < m_Units.Count; i++)
+		{
+			UnitState unit = m_Units[i];
+			if (!unit.HasUnit || !unit.HasSlot || unit.Detached)
+				continue;
+			CoverPeekMode effective = ResolveEffectivePeekMode(unit, m_PeekMode);
+			if (unit.EffectivePeekMode == effective)
+				continue;
+			DisableFiring(unit);
+			ApplyPhaseToUnit(unit, true, false);
+		}
+	}
+
+	public void TogglePeekMode()
+	{
+		SetPeekMode(m_PeekMode == CoverPeekMode.Aiming ? CoverPeekMode.Blind : CoverPeekMode.Aiming);
+	}
+
+	private static CoverPeekMode ResolveEffectivePeekMode(UnitState _unit, CoverPeekMode _selected)
+	{
+		return _selected == CoverPeekMode.Blind && _unit.SupportsBlindPeek
+			? CoverPeekMode.Blind
+			: CoverPeekMode.Aiming;
 	}
 
 	public void SetTargetActive(bool _active)
@@ -544,6 +593,8 @@ public sealed class CoverShowcaseController : MonoBehaviour
 
 		_state.HasSlot = true;
 		_state.Slot = chosen;
+		_state.SupportsBlindPeek = ArenaCoverSpec.SupportsStandingHideOverheadFire(chosen.ProtectionHeight);
+		_state.EffectivePeekMode = CoverPeekMode.Aiming;
 		_state.ZoneId = chosen.ZoneId;
 		_state.StationSlotCount = totalSlots;
 		_state.SelectedSideSlotCount = chosen.Capacity;
@@ -883,14 +934,17 @@ public sealed class CoverShowcaseController : MonoBehaviour
 			UnitState unit = m_Units[i];
 			if (unit.Detached || !unit.HasUnit || !unit.HasSlot || unit.Root == null)
 				continue;
-			Vector3 fallback = unit.IsPeek ? unit.PeekTargetDirection : unit.Slot.Hide.Direction;
+			bool atPeekPoint = unit.IsPeek && !unit.IsBlindPeek;
+			Vector3 fallback = atPeekPoint ? unit.PeekTargetDirection : unit.Slot.Hide.Direction;
 			Vector3 direction = ResolveFacingDirection(unit, fallback);
-			if (unit.IsPeek)
+			if (atPeekPoint)
 				unit.PeekTargetDirection = direction;
-			unit.TargetLineOfFireClear = IsTargetLineOfFireClear(unit, direction);
+			unit.TargetLineOfFireClear = unit.IsBlindPeek
+				? IsBlindTargetLineOfFireClear(unit)
+				: IsTargetLineOfFireClear(unit, direction);
 			if (!unit.HasCoverTransition && !unit.CoverMoveActive)
 			{
-				Vector3 position = unit.IsPeek ? unit.PeekTargetPosition : unit.HideTargetPosition;
+				Vector3 position = atPeekPoint ? unit.PeekTargetPosition : unit.HideTargetPosition;
 				position.y = 0f;
 				unit.Root.transform.SetPositionAndRotation(position, Quaternion.LookRotation(direction, Vector3.up));
 			}
@@ -915,10 +969,36 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		return !Physics.Raycast(muzzle, delta / distance, distance, c_StaticMask, QueryTriggerInteraction.Ignore);
 	}
 
+	private static bool IsBlindTargetLineOfFireClear(UnitState _unit)
+	{
+		if (_unit.TargetRoot == null || _unit.Root == null || _unit.Equipment == null)
+			return false;
+		if (_unit.Slot.ProtectionHeight > ArenaCoverSpec.StandingHideOverheadFireMaxHeight)
+			return false;
+		EquippedWeapon weapon = _unit.Equipment.EquippedWeapon;
+		Transform fireOrigin = weapon != null ? weapon.FireOriginTransform : null;
+		if (fireOrigin == null)
+			return false;
+		Vector3 muzzle = fireOrigin.position;
+		float minMuzzleY = _unit.Slot.ProtectionHeight + ArenaCoverSpec.StandingHideOverheadFireClearanceMeters;
+		if (_unit.Root.transform.InverseTransformPoint(muzzle).y < minMuzzleY)
+			return false;
+		Vector3 delta = _unit.TargetAimPoint - muzzle;
+		float distance = delta.magnitude;
+		if (distance < 0.1f)
+			return true;
+		return !Physics.Raycast(muzzle, delta / distance, distance, c_StaticMask, QueryTriggerInteraction.Ignore);
+	}
+
 	private static void ApplyPeekLean(UnitState _unit, bool _peek)
 	{
 		if (_unit.SpineLean == null)
 			return;
+		if (_peek && _unit.IsBlindPeek)
+		{
+			_unit.SpineLean.SetLeanLevel(0, 0);
+			return;
+		}
 		if (_peek && _unit.FixedPeekEnabled)
 		{
 			int side = _unit.FixedPeekLeanSide != 0 ? _unit.FixedPeekLeanSide : 1;
@@ -937,11 +1017,12 @@ public sealed class CoverShowcaseController : MonoBehaviour
 	private void ApplyPhaseToUnit(UnitState _unit, bool _peek, bool _immediate)
 	{
 		_unit.IsPeek = _peek;
+		_unit.EffectivePeekMode = _peek ? ResolveEffectivePeekMode(_unit, m_PeekMode) : CoverPeekMode.Aiming;
+		bool blind = _unit.IsBlindPeek;
 		if (_unit.Driver != null)
 			_unit.Driver.ExternalRootFacingOwned = true;
 		RefreshPeekTarget(_unit);
 		bool hide = !_peek;
-		bool lowHide = hide && _unit.Slot.Hide.HidePoseId == CoverPoseIds.HideCrouchLow;
 		bool animate = !_immediate && m_PeekHideTransitionSeconds > 0f && _unit.Root != null;
 
 		if (hide)
@@ -959,9 +1040,11 @@ public sealed class CoverShowcaseController : MonoBehaviour
 
 		if (_unit.Stance != null)
 		{
-			LocomotionStance stance = _peek
-				? (_unit.Slot.Peek.Stance == CoverStance.Crouch ? LocomotionStance.Crouch : LocomotionStance.Standing)
-				: (ResolveHideStance(_unit) == CoverStance.Standing ? LocomotionStance.Standing : LocomotionStance.Crouch);
+			LocomotionStance stance;
+			if (hide || blind)
+				stance = ResolveHideStance(_unit) == CoverStance.Standing ? LocomotionStance.Standing : LocomotionStance.Crouch;
+			else
+				stance = _unit.Slot.Peek.Stance == CoverStance.Crouch ? LocomotionStance.Crouch : LocomotionStance.Standing;
 			if (_unit.Stance.CurrentStance != stance)
 				_unit.Stance.RequestStance(stance);
 		}
@@ -989,38 +1072,56 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		{
 			if (hide)
 			{
+				_unit.EquippedPose.SetCoverOverhead(false);
 				_unit.EquippedPose.SetCoverHidden(true);
 				_unit.EquippedPose.SetWeaponHoldSuppressed(
 					UnitEquippedWeaponPose.WeaponHoldSuppressReason.ExternalCarry, true, _immediate);
+			}
+			else if (blind)
+			{
+				_unit.EquippedPose.SetCoverHidden(false);
+				_unit.EquippedPose.SetCoverOverhead(true);
+				_unit.EquippedPose.SetWeaponHoldSuppressed(
+					UnitEquippedWeaponPose.WeaponHoldSuppressReason.ExternalCarry, true, true);
 			}
 			else
 			{
 				_unit.EquippedPose.SetWeaponHoldSuppressed(
 					UnitEquippedWeaponPose.WeaponHoldSuppressReason.ExternalCarry, false, _immediate);
 				if (_immediate)
+				{
 					_unit.EquippedPose.SetCoverHidden(false);
+					_unit.EquippedPose.SetCoverOverhead(false);
+				}
 			}
 		}
 
 		if (animate)
-			BeginCoverTransition(_unit, _peek, hide, lowHide);
+			BeginCoverTransition(_unit, _peek, hide, blind);
 		else
-			ApplyPhaseImmediate(_unit, _peek, hide, lowHide);
+			ApplyPhaseImmediate(_unit, _peek, hide, blind);
 		ApplyPeekLean(_unit, _peek);
 	}
 
-	private void BeginCoverTransition(UnitState _unit, bool _peek, bool _hide, bool _lowHide)
+	private void BeginCoverTransition(UnitState _unit, bool _peek, bool _hide, bool _blind)
 	{
 		Animator animator = _unit.Animator;
-		if (_hide && !_unit.HideLayerStatesPrepared)
-			PrepareHideLayerStates(_unit, _lowHide);
+		if (_hide)
+		{
+			if (!_unit.HideLayerStatesPrepared)
+				PrepareHideLayerStates(_unit, false);
+		}
+		else if (_blind)
+		{
+			PrepareHideLayerStates(_unit, true);
+		}
 		_unit.CoverHideStartWeight = animator != null && _unit.HideLayerIndex >= 0
 			? animator.GetLayerWeight(_unit.HideLayerIndex)
 			: 0f;
 		_unit.CoverArmsStartWeight = animator != null && _unit.ArmsLayerIndex >= 0
 			? animator.GetLayerWeight(_unit.ArmsLayerIndex)
 			: 0f;
-		_unit.CoverHideTargetWeight = _hide && _lowHide ? 1f : 0f;
+		_unit.CoverHideTargetWeight = !_hide && _blind ? 1f : 0f;
 		_unit.CoverArmsTargetWeight = _hide ? 1f : 0f;
 		_unit.CoverTransitionDuration = m_PeekHideTransitionSeconds;
 		_unit.CoverTransitionElapsed = 0f;
@@ -1028,16 +1129,16 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		PrepareCoverMove(_unit, _peek);
 	}
 
-	private void ApplyPhaseImmediate(UnitState _unit, bool _peek, bool _hide, bool _lowHide)
+	private void ApplyPhaseImmediate(UnitState _unit, bool _peek, bool _hide, bool _blind)
 	{
 		if (_unit.Animator != null)
 		{
 			if (_unit.HideLayerIndex >= 0)
 			{
-				if (_hide && _lowHide)
+				if (!_hide && _blind)
 				{
 					_unit.Animator.SetLayerWeight(_unit.HideLayerIndex, 1f);
-					_unit.Animator.CrossFadeInFixedTime(CoverHidePose.StateName, 0f, _unit.HideLayerIndex, 0f);
+					_unit.Animator.CrossFadeInFixedTime(CoverHidePose.OverheadStateName, 0f, _unit.HideLayerIndex, 0f);
 				}
 				else
 				{
@@ -1059,25 +1160,26 @@ public sealed class CoverShowcaseController : MonoBehaviour
 			}
 		}
 
-		_unit.HideLayerStatesPrepared = _hide;
-		_unit.CoverHideTargetWeight = _hide && _lowHide ? 1f : 0f;
+		_unit.HideLayerStatesPrepared = _hide || _blind;
+		_unit.CoverHideTargetWeight = !_hide && _blind ? 1f : 0f;
 		_unit.CoverArmsTargetWeight = _hide ? 1f : 0f;
 		_unit.CoverTransitionElapsed = 0f;
 		_unit.CoverTransitionDuration = 0f;
 		_unit.HasCoverTransition = false;
-		Vector3 position = _peek ? _unit.PeekTargetPosition : _unit.HideTargetPosition;
-		Vector3 fallback = _peek ? _unit.Slot.Peek.Direction : _unit.Slot.Hide.Direction;
+		bool atPeekPoint = _peek && !_blind;
+		Vector3 position = atPeekPoint ? _unit.PeekTargetPosition : _unit.HideTargetPosition;
+		Vector3 fallback = atPeekPoint ? _unit.Slot.Peek.Direction : _unit.Slot.Hide.Direction;
 		MoveUnitTo(_unit, position, ResolveFacingDirection(_unit, fallback));
 	}
 
-	private void PrepareHideLayerStates(UnitState _unit, bool _lowHide)
+	private void PrepareHideLayerStates(UnitState _unit, bool _blind)
 	{
 		Animator animator = _unit.Animator;
 		if (animator != null)
 		{
-			if (_lowHide && _unit.HideLayerIndex >= 0)
-				animator.CrossFadeInFixedTime(CoverHidePose.StateName, 0f, _unit.HideLayerIndex, 0f);
-			if (_unit.ArmsLayerIndex >= 0)
+			if (_blind && _unit.HideLayerIndex >= 0)
+				animator.CrossFadeInFixedTime(CoverHidePose.OverheadStateName, 0f, _unit.HideLayerIndex, 0f);
+			if (!_blind && _unit.ArmsLayerIndex >= 0)
 				animator.CrossFadeInFixedTime(ResolveHideArmsState(_unit), 0f, _unit.ArmsLayerIndex, 0f);
 		}
 
@@ -1139,7 +1241,10 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		if (_unit.IsPeek)
 		{
 			if (_unit.EquippedPose != null)
+			{
 				_unit.EquippedPose.SetCoverHidden(false);
+				_unit.EquippedPose.SetCoverOverhead(_unit.IsBlindPeek);
+			}
 			_unit.HideLayerStatesPrepared = false;
 			RestorePeekSelection(_unit);
 			if (_unit.ReadyHands != null)
@@ -1155,8 +1260,9 @@ public sealed class CoverShowcaseController : MonoBehaviour
 
 	private void PrepareCoverMove(UnitState _unit, bool _peek)
 	{
-		Vector3 position = _peek ? _unit.PeekTargetPosition : _unit.HideTargetPosition;
-		Vector3 fallback = _peek ? _unit.Slot.Peek.Direction : _unit.Slot.Hide.Direction;
+		bool atPeekPoint = _peek && !_unit.IsBlindPeek;
+		Vector3 position = atPeekPoint ? _unit.PeekTargetPosition : _unit.HideTargetPosition;
+		Vector3 fallback = atPeekPoint ? _unit.Slot.Peek.Direction : _unit.Slot.Hide.Direction;
 		Vector3 direction = ResolveFacingDirection(_unit, fallback);
 		position.y = 0f;
 		_unit.ScriptedPosition = position;
@@ -1268,8 +1374,12 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		if (_unit.EquippedPose != null)
 		{
 			_unit.EquippedPose.SetCoverHidden(false);
+			_unit.EquippedPose.SetCoverOverhead(false);
 			_unit.EquippedPose.SetWeaponHoldSuppressed(UnitEquippedWeaponPose.WeaponHoldSuppressReason.ExternalCarry, false);
 		}
+		_unit.EffectivePeekMode = CoverPeekMode.Aiming;
+		if (_unit.Fire != null)
+			_unit.Fire.RequireBarrelAlignedToFire = true;
 		if (_unit.ReadyHands != null && _unit.HasSavedWantedMode)
 			_unit.ReadyHands.SetPoseModeWanted(_unit.SavedWantedMode, false);
 		_unit.HasSavedWantedMode = false;
@@ -1303,7 +1413,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 
 	private static LocomotionStance ExpectedStance(UnitState _unit, bool _peek)
 	{
-		if (_peek)
+		if (_peek && !_unit.IsBlindPeek)
 			return _unit.Slot.Peek.Stance == CoverStance.Crouch ? LocomotionStance.Crouch : LocomotionStance.Standing;
 		return ResolveHideStance(_unit) == CoverStance.Standing ? LocomotionStance.Standing : LocomotionStance.Crouch;
 	}
@@ -1336,6 +1446,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		if (_unit.Discipline != null && !_unit.Discipline.enabled)
 			_unit.Discipline.enabled = true;
 		_unit.Fire.RequireVisibleTarget = false;
+		_unit.Fire.RequireBarrelAlignedToFire = !_unit.IsBlindPeek;
 		_unit.Fire.StartFiring();
 		_unit.FiringAllowed = true;
 	}
@@ -1346,6 +1457,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		{
 			_unit.Fire.StopFiring();
 			_unit.Fire.RequireVisibleTarget = true;
+			_unit.Fire.RequireBarrelAlignedToFire = true;
 		}
 
 		if (!_unit.Detached && _unit.Discipline != null && _unit.Discipline.enabled)
@@ -1363,6 +1475,55 @@ public sealed class CoverShowcaseController : MonoBehaviour
 	}
 
 	private bool IsPoseReadyForFire(UnitState _unit)
+	{
+		if (_unit.IsBlindPeek)
+			return IsBlindPoseReadyForFire(_unit);
+		return IsAimingPoseReadyForFire(_unit);
+	}
+
+	private bool IsBlindPoseReadyForFire(UnitState _unit)
+	{
+		if (!_unit.IsBlindPeek || !_unit.SupportsBlindPeek)
+			return false;
+		if (_unit.ReadyHands == null || _unit.EquippedPose == null || _unit.Animator == null)
+			return false;
+		if (_unit.HasCoverTransition || _unit.EquippedPose.IsCoverHidden || !_unit.EquippedPose.IsCoverOverhead)
+			return false;
+		if (!_unit.EquippedPose.IsWeaponHoldSuppressed)
+			return false;
+		if (!_unit.TargetLineOfFireClear || _unit.TargetRoot == null || _unit.Root == null)
+			return false;
+		if (PlanarDistance(_unit.Root.transform.position, _unit.HideTargetPosition) > 0.05f)
+			return false;
+		if (_unit.SpineLean != null &&
+		    (!_unit.SpineLean.IsLeanSettled || _unit.SpineLean.CurrentLeanLevel != 0 || _unit.SpineLean.CurrentLeanSide != 0))
+			return false;
+		if (_unit.Busy != null && _unit.Busy.HasReason(UnitBusyState.BusyReason.StanceTransition))
+			return false;
+		if (_unit.Stance != null && _unit.Stance.CurrentStance != ExpectedStance(_unit, true))
+			return false;
+		if (_unit.Animator.IsInTransition(0))
+			return false;
+		if (_unit.HideLayerIndex < 0 || _unit.ArmsLayerIndex < 0 || _unit.HoldLayerIndex < 0)
+			return false;
+		if (_unit.Animator.IsInTransition(_unit.HideLayerIndex))
+			return false;
+		if (_unit.Animator.GetLayerWeight(_unit.HideLayerIndex) < 0.99f)
+			return false;
+		if (!_unit.Animator.GetCurrentAnimatorStateInfo(_unit.HideLayerIndex).IsName(CoverHidePose.OverheadStateName))
+			return false;
+		if (_unit.Animator.GetLayerWeight(_unit.ArmsLayerIndex) > 0.01f)
+			return false;
+		if (_unit.Animator.GetLayerWeight(_unit.HoldLayerIndex) > 0.05f)
+			return false;
+		if (_unit.ReadyHands.EffectivePoseState != WeaponPoseState.Aiming)
+			return false;
+		if (_unit.EquippedPose.TargetPose != WeaponPoseState.Aiming || _unit.EquippedPose.IsPoseBlendAnimating)
+			return false;
+		return true;
+	}
+
+	private bool IsAimingPoseReadyForFire(UnitState _unit)
 	{
 		if (!_unit.IsPeek || _unit.ReadyHands == null || _unit.EquippedPose == null || _unit.Animator == null)
 			return false;
@@ -1394,14 +1555,10 @@ public sealed class CoverShowcaseController : MonoBehaviour
 			return false;
 		if (_unit.Animator.GetLayerWeight(_unit.HoldLayerIndex) < 0.95f)
 			return false;
-		string expected = ExpectedHoldState(_unit.Slot);
+		string expected = _unit.Slot.Peek.Stance == CoverStance.Crouch
+			? UnitEquippedWeaponPose.CrouchAimingStateName
+			: UnitEquippedWeaponPose.AimingStateName;
 		return _unit.Animator.GetCurrentAnimatorStateInfo(_unit.HoldLayerIndex).IsName(expected);
-	}
-
-	private static string ExpectedHoldState(in CoverSlot _slot)
-	{
-		bool crouch = _slot.Peek.Stance == CoverStance.Crouch || _slot.Peek.Kind == CoverPeekKind.CrouchOver;
-		return crouch ? UnitEquippedWeaponPose.CrouchAimingStateName : UnitEquippedWeaponPose.AimingStateName;
 	}
 	#endregion
 
@@ -1456,7 +1613,6 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		switch (_kind)
 		{
 			case CoverPeekKind.DirectStanding: return "DirectStanding";
-			case CoverPeekKind.CrouchOver: return "CrouchOver";
 			case CoverPeekKind.SideRight: return "SideRight";
 			case CoverPeekKind.SideLeft: return "SideLeft";
 			default: return _kind.ToString();
@@ -1467,11 +1623,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 	{
 		if (_unit.FixedPeekEnabled)
 			return "HighReady / Standing";
-		if (_unit.Slot.Hide.HidePoseId == CoverPoseIds.HideCrouchLow)
-			return "HighReady / Crouch_Hide";
-		if (_unit.Slot.Hide.HidePoseId == CoverPoseIds.HideCrouch)
-			return "HighReady / Crouch_HighReady";
-		return "HighReady";
+		return "HighReady / Crouch_HighReady";
 	}
 	#endregion
 
@@ -1535,7 +1687,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 	private void DrawPanel()
 	{
 		float width = c_PanelWidth;
-		float height = Mathf.Min(Screen.height - 20f, 310f + Mathf.Max(1, m_Units.Count) * 92f);
+		float height = Mathf.Min(Screen.height - 20f, 345f + Mathf.Max(1, m_Units.Count) * 92f);
 		Rect rect = new Rect(10f, 10f, width, height);
 		s_PanelGuiRect = rect;
 		GUI.color = new Color(0.04f, 0.055f, 0.07f, 0.82f);
@@ -1544,11 +1696,12 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		GUILayout.BeginArea(new Rect(rect.x + 10f, rect.y + 8f, rect.width - 20f, rect.height - 16f));
 		GUILayout.Label("ВИТРИНА УКРЫТИЙ · Peek / Hide", s_TitleStyle);
 		GUILayout.Label(
-			m_Units.Count + " станции: 1 — низкое 0.80, 2 — второе 1.25, 3 — высокая стена 2.50. " +
+			m_Units.Count + " станции: 1 — стоячий забор 1.25, 2 — высокая стена 2.50. " +
 			"Противник каждой станции вращается по кругу 360° ползунком; юнит стоит в одной точке пика, " +
 			"поворачивается за целью 360° и стреляет только при свободной линии огня.", s_PanelStyle);
 		GUILayout.Label(
-			"<b>Управление:</b> кнопки ПИК/ХАЙД — для всех юнитов вручную; SPACE — мишени; P — панель; " +
+			"<b>Управление:</b> ПИК/ХАЙД — вручную; ПРИЦЕЛИВАНИЕ / ВСЛЕПУЮ — режим пика (Вслепую только для 1.25: Hide + стрельба поверх " +
+			"Crouch_WeaponHold_Overhead; стена 2.5 игнорирует); SPACE — мишени; P — панель; " +
 			"ЛКМ — выбор, ПКМ — идти/строй, Z/C — стойка (ручной приказ снимает юнита с автодемо).", s_PanelStyle);
 		GUILayout.Space(3f);
 		GUILayout.BeginHorizontal();
@@ -1567,6 +1720,18 @@ public sealed class CoverShowcaseController : MonoBehaviour
 			ToggleTargetActive();
 		if (GUILayout.Button("В укрытия", GUILayout.Height(28f), GUILayout.Width(95f)))
 			ResetToSlots();
+		GUILayout.EndHorizontal();
+		GUILayout.BeginHorizontal();
+		previous = GUI.backgroundColor;
+		if (m_PeekMode == CoverPeekMode.Blind)
+			GUI.backgroundColor = new Color(0.72f, 0.55f, 1f, 1f);
+		if (GUILayout.Button(m_PeekMode == CoverPeekMode.Blind ? "РЕЖИМ: ВСЛЕПУЮ" : "РЕЖИМ: ПРИЦЕЛИВАНИЕ",
+			    GUILayout.Height(26f)))
+			TogglePeekMode();
+		GUI.backgroundColor = previous;
+		GUILayout.Label(m_PeekMode == CoverPeekMode.Blind
+			? "Вслепую: юнит за укрытием 1.25 стреляет поверх по Crouch_WeaponHold_Overhead; стена 2.5 м — без изменений."
+			: "Прицеливание (по умолчанию): обычный прицельный пик за укрытием.", s_RowStyle);
 		GUILayout.EndHorizontal();
 		string phase = m_PeekPhase ? "<color=#7FE3FF>ПИК</color>" : "<color=#FFC36B>ХАЙД</color>";
 		int selected = RtsUnitSelectionManager.Instance != null ? RtsUnitSelectionManager.Instance.SelectedUnitCount : 0;
@@ -1588,8 +1753,15 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		GUILayout.Label("<b>[" + spec.Number + "] " + spec.Title + "</b> — " + spec.CoverInfo, s_RowStyle);
 		GUILayout.Label("<color=#7FE3FF>" + spec.PeekInfo + "</color>", s_RowStyle);
 		GUILayout.Label("<color=#FFC36B>" + spec.HideInfo + "</color>", s_RowStyle);
-		string mode = _unit.Detached ? "РУЧНОЕ УПРАВЛЕНИЕ" : (_unit.IsPeek ? "ПИК" : "ХАЙД") +
-			(_unit.FiringAllowed ? " · ОГОНЬ" : "") + (_unit.IsPeek && !_unit.TargetLineOfFireClear ? " · ЛИНИЯ ЗАКРЫТА" : "");
+		string mode;
+		if (_unit.Detached)
+			mode = "РУЧНОЕ УПРАВЛЕНИЕ";
+		else if (_unit.IsPeek)
+			mode = (_unit.IsBlindPeek ? "ПИК (ВСЛЕПУЮ)" : "ПИК") +
+			       (_unit.FiringAllowed ? " · ОГОНЬ" : "") +
+			       (!_unit.TargetLineOfFireClear ? " · ЛИНИЯ ЗАКРЫТА" : "");
+		else
+			mode = "ХАЙД";
 		string live = _unit.HasSlot
 			? "Слот #" + _unit.Slot.SlotId + " · зона #" + _unit.ZoneId + " · " + mode +
 			  " · " + _unit.Shots + "/" + _unit.Hits
@@ -1627,11 +1799,16 @@ public sealed class CoverShowcaseController : MonoBehaviour
 			if (unit.Detached)
 				state = "<color=#C9A7FF><b>РУЧНОЙ</b></color>";
 			else if (unit.IsPeek)
-				state = "<color=#7FE3FF><b>ПИК</b></color> " + FormatPeekKind(unit.Slot.Peek.Kind) +
+			{
+				string peekState = unit.IsBlindPeek
+					? "<color=#C9A7FF><b>ПИК (ВСЛЕПУЮ)</b></color> Overhead"
+					: "<color=#7FE3FF><b>ПИК</b></color> " + FormatPeekKind(unit.Slot.Peek.Kind);
+				state = peekState +
 				        " · цель " + unit.TargetAngleDegrees.ToString("0") + "°" +
 				        (unit.FiringAllowed
 					        ? " <color=#FF7A6B><b>ОГОНЬ</b></color>"
 					        : unit.TargetLineOfFireClear ? "" : " <color=#AAB0B8>линия закрыта</color>");
+			}
 			else
 				state = "<color=#FFC36B><b>ХАЙД</b></color> " + FormatHideId(unit) +
 				        " · цель " + unit.TargetAngleDegrees.ToString("0") + "°";
