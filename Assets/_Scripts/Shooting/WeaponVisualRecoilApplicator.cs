@@ -1,8 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Applies <see cref="WeaponVisualRecoilState"/> to Hand_R as an absolute overlay on this frame's animation pose.
-/// Does not write weapon local, pose, or aim. Left IK (order 250) follows the kicked weapon child.
+/// Applies <see cref="WeaponVisualRecoilState"/> to the weapon-owning hand (Hand_R normally, Hand_L in
+/// BlindLeft) as an absolute overlay on this frame's animation pose. Does not write weapon local, pose,
+/// or aim. The support-hand IK (order 250) follows the kicked weapon child.
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(UnitWeaponRecoil))]
@@ -20,6 +21,7 @@ public sealed class WeaponVisualRecoilApplicator : MonoBehaviour
 	public Vector3 LastHandBaseLocalPosition { get; private set; }
 	public Vector3 LastHandFinalLocalPosition { get; private set; }
 	public bool AppliedThisFrame { get; private set; }
+	public Transform LastAppliedHand { get; private set; }
 	#endregion
 
 	#region Unity Lifecycle
@@ -45,7 +47,7 @@ public sealed class WeaponVisualRecoilApplicator : MonoBehaviour
 			return;
 		}
 
-		Transform hand = m_Equipment != null ? m_Equipment.RightHandAnchor : null;
+		Transform hand = m_Equipment != null ? m_Equipment.WeaponHandAnchor : null;
 		if (hand == null)
 			return;
 
@@ -64,6 +66,7 @@ public sealed class WeaponVisualRecoilApplicator : MonoBehaviour
 		LastHandFinalLocalRotation = hand.localRotation;
 		LastHandBaseLocalPosition = basePos;
 		LastHandFinalLocalPosition = finalPos;
+		LastAppliedHand = hand;
 		AppliedThisFrame = true;
 	}
 	#endregion

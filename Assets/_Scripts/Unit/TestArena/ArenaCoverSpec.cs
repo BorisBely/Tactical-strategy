@@ -147,13 +147,12 @@ public static class ArenaCoverSpec
 	public const float BlindRightRootInsetMeters = 0.21f;
 	public const float BlindRightRootBackOffsetMeters = 0.22f;
 	/// <summary>
-	/// BlindLeft offset from the Aiming peek point (station 3 left edge): 0.17 m inward (right of
-	/// the wall edge) and 0.22 m back. The non-mirrored gun handedness (muzzle local x=-0.351 vs
-	/// +0.392 on BlindRight) requires a 0.04 m smaller inset than the exact mirror to keep the
-	/// muzzle->front-center ray in front of the wall front face; measured exposure stays arm-only
-	/// (left shoulder/elbow + right elbow, 0 core/head/torso) with chest->muzzle clear.
+	/// BlindLeft offset from the Aiming peek point (station 3 left edge): exact mirror of the
+	/// BlindRight root offset — 0.21 m inward (right of the wall edge) and 0.22 m back. With the
+	/// mirrored weapon transform and hand IK the muzzle clears the left front corner and only
+	/// arm/shoulder samples protrude past the wall.
 	/// </summary>
-	public const float BlindLeftRootInsetMeters = 0.17f;
+	public const float BlindLeftRootInsetMeters = 0.21f;
 	public const float BlindLeftRootBackOffsetMeters = 0.22f;
 
 	public static bool IsStandaloneSolidForbiddenBand(float _height)

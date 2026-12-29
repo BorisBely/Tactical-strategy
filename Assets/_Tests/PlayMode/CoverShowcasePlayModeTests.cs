@@ -324,10 +324,21 @@ public sealed class CoverShowcasePlayModeTests
 		Assert.That(left.TargetLineOfFireClear, Is.True);
 		Assert.That(left.Equipment.IsWeaponHeldInLeftHandForBlindLeft, Is.False, "AimLeft keeps the weapon in Hand_R");
 		yield return WaitUntil(() => m_Controller.IsUnitPoseReadyForFire(2), "station 3 AimLeft is fire-ready", 8f);
+		Transform aimLeftHand = left.Animator.GetBoneTransform(HumanBodyBones.LeftHand);
+		Assert.That(aimLeftHand, Is.Not.Null);
+		Assert.That(Vector3.Distance(aimLeftHand.position, left.Equipment.GripLeftHandTarget.position),
+			Is.LessThan(0.05f), "AimLeft left hand grips the foregrip target");
+		Assert.That(left.Equipment.MainWeaponRoot.parent, Is.SameAs(left.Equipment.RightHandAnchor),
+			"AimLeft right hand owns the weapon");
 		int hitsBefore = left.Hits;
+		WeaponVisualRecoilApplicator aimRecoil = left.Root.GetComponentInChildren<WeaponVisualRecoilApplicator>(true);
+		Assert.That(aimRecoil, Is.Not.Null, "showcase unit has a visual recoil applicator");
 		m_Controller.SetTargetActive(true);
 		yield return WaitUntil(() => left.FiringAllowed && left.Hits > hitsBefore,
 			"station 3 fires and hits the front-center target in AimLeft", 16f);
+		yield return WaitUntil(() => aimRecoil.AppliedThisFrame &&
+		                            aimRecoil.LastAppliedHand == left.Equipment.RightHandAnchor,
+			"AimLeft recoil is applied to the right weapon hand", 8f);
 		m_Controller.SetTargetActive(false);
 
 		// Open left side (270 deg): no lean needed -> ordinary upright Aiming.
@@ -400,21 +411,40 @@ public sealed class CoverShowcasePlayModeTests
 		Assert.That(left.TargetLineOfFireClear, Is.True, "BlindLeft muzzle clears the left wall edge at front target");
 		Assert.That(left.Equipment.IsWeaponHeldInLeftHandForBlindLeft, Is.True, "BlindLeft moves the weapon to Hand_L");
 		Assert.That(left.Equipment.MainWeaponRoot.parent, Is.SameAs(left.Equipment.LeftHandAnchor));
+		Assert.That(Vector3.Distance(left.Equipment.MainWeaponRoot.localScale, CoverHidePose.BlindLeftWeaponLocalScale),
+			Is.LessThan(0.001f), "BlindLeft mirrors the weapon geometry on local X");
+		Assert.That(Quaternion.Angle(left.Equipment.MainWeaponRoot.localRotation, CoverHidePose.BlindLeftWeaponLocalRotation),
+			Is.LessThan(0.5f), "BlindLeft uses the mirrored hand-local weapon rotation");
 		Assert.That(left.HandIk.CurrentMode, Is.EqualTo(HandIkMode.Hold));
 		Assert.That(left.HandIk.RightIkIntent, Is.EqualTo(HandIkIntent.WeaponHold));
 		Assert.That(left.HandIk.CurrentLeftIkWeight, Is.LessThanOrEqualTo(0.02f), "left hand is animation-driven in BlindLeft");
 		Assert.That(left.HandIk.CurrentRightIkWeight, Is.GreaterThanOrEqualTo(0.85f), "right hand grips the weapon through IK");
+		Transform blindRightHand = left.Animator.GetBoneTransform(HumanBodyBones.RightHand);
+		Assert.That(blindRightHand, Is.Not.Null);
+		Assert.That(Vector3.Distance(blindRightHand.position, left.Equipment.GripLeftHandTarget.position),
+			Is.LessThan(0.05f), "BlindLeft right hand grips the foregrip target");
 		int visible = CountVisibleBodySamples(left);
-		Assert.That(visible, Is.LessThanOrEqualTo(24),
+		Assert.That(visible, Is.LessThanOrEqualTo(18),
 			"BlindLeft exposes only arm/weapon samples (head/torso/hips stay hidden behind the wall)");
 		yield return WaitUntil(() => BlindBarrelErrorDegrees(left) <= 2f, "BlindLeft barrel points at the target", 4f);
 		int hitsBefore = left.Hits;
+		WeaponVisualRecoilApplicator blindRecoil = left.Root.GetComponentInChildren<WeaponVisualRecoilApplicator>(true);
+		WeaponArmRecoilLight blindArmRecoil = left.Root.GetComponentInChildren<WeaponArmRecoilLight>(true);
+		Assert.That(blindRecoil, Is.Not.Null);
+		Assert.That(blindArmRecoil, Is.Not.Null);
 		m_Controller.SetTargetActive(true);
 		yield return WaitUntil(() => left.FiringAllowed && left.Hits > hitsBefore,
 			"station 3 BlindLeft fires and hits the front-center target", 16f);
+		yield return WaitUntil(() => blindRecoil.AppliedThisFrame &&
+		                            blindRecoil.LastAppliedHand == left.Equipment.LeftHandAnchor,
+			"BlindLeft recoil is applied to the left weapon hand, not the support Hand_R", 8f);
+		yield return WaitUntil(() => blindArmRecoil.AppliedThisFrame && blindArmRecoil.LastAppliedLeftArm,
+			"BlindLeft arm recoil kicks the left weapon arm", 8f);
 		Assert.That(left.Equipment.MainWeaponRoot.parent, Is.SameAs(left.Equipment.LeftHandAnchor),
 			"weapon stays in Hand_L while firing in BlindLeft");
 		Assert.That(left.HandIk.CurrentRightIkWeight, Is.GreaterThanOrEqualTo(0.8f));
+		Assert.That(Vector3.Distance(blindRightHand.position, left.Equipment.GripLeftHandTarget.position),
+			Is.LessThan(0.06f), "support right hand keeps following the weapon during recoil");
 		m_Controller.SetTargetActive(false);
 
 		// Open side: automatic fallback to Aiming must restore weapon to Hand_R and IK to the left hand.
@@ -429,6 +459,8 @@ public sealed class CoverShowcasePlayModeTests
 		Assert.That(left.Equipment.MainWeaponRoot.parent, Is.SameAs(left.Equipment.RightHandAnchor));
 		Assert.That(Vector3.Distance(left.Equipment.MainWeaponRoot.localPosition, Vector3.zero), Is.LessThan(0.005f));
 		Assert.That(Quaternion.Angle(left.Equipment.MainWeaponRoot.localRotation, Quaternion.identity), Is.LessThan(0.5f));
+		Assert.That(Vector3.Distance(left.Equipment.MainWeaponRoot.localScale, Vector3.one), Is.LessThan(0.005f),
+			"fallback restores the original weapon scale");
 		Assert.That(left.HandIk.CurrentMode, Is.EqualTo(HandIkMode.Hold));
 		Assert.That(left.HandIk.CurrentLeftIkWeight, Is.GreaterThanOrEqualTo(0.85f), "fallback returns IK to the left hand");
 		Assert.That(left.HandIk.CurrentRightIkWeight, Is.LessThanOrEqualTo(0.36f),

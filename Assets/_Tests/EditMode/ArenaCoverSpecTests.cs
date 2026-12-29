@@ -129,8 +129,8 @@ public sealed class ArenaCoverSpecTests
 		Assert.That(ArenaCoverSpec.SupportsStandingBlindSideFire(h, CoverPeekKind.DirectStanding), Is.False);
 		Assert.That(ArenaCoverSpec.SupportsStandingBlindSideFire(ArenaCoverSpec.StandingFenceHeight, CoverPeekKind.SideLeft),
 			Is.False, "blind side fire is only for tall walls");
-		Assert.That(ArenaCoverSpec.BlindLeftRootInsetMeters, Is.EqualTo(0.17f).Within(0.001f),
-			"BlindLeft inset compensates non-mirrored muzzle x for corner clearance");
+		Assert.That(ArenaCoverSpec.BlindLeftRootInsetMeters, Is.EqualTo(0.21f).Within(0.001f),
+			"BlindLeft mirrors the BlindRight root inset");
 		Assert.That(ArenaCoverSpec.BlindLeftRootBackOffsetMeters, Is.EqualTo(0.22f).Within(0.001f));
 	}
 

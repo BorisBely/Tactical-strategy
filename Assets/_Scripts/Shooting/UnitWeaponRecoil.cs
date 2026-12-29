@@ -333,7 +333,7 @@ public sealed class UnitWeaponRecoil : MonoBehaviour
 
 	private Transform ResolveRightHandTransform()
 	{
-		return m_Equipment != null ? m_Equipment.RightHandAnchor : null;
+		return m_Equipment != null ? m_Equipment.WeaponHandAnchor : null;
 	}
 
 	private Transform ResolveFireOriginTransform()

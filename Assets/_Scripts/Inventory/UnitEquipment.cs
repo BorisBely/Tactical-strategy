@@ -99,6 +99,21 @@ public class UnitEquipment : MonoBehaviour
 	/// <summary>Якорь правой руки (родитель визуала оружия).</summary>
 	public Transform RightHandAnchor => m_RightHand;
 
+	/// <summary>Рука, удерживающая оружие: Hand_L при BlindLeft-свопе, иначе Hand_R.</summary>
+	public Transform WeaponHandAnchor
+	{
+		get
+		{
+			if (m_WeaponHeldInLeftHandForBlindLeft)
+			{
+				Transform leftHand = ResolveLeftHandAnchor();
+				if (leftHand != null)
+					return leftHand;
+			}
+			return m_RightHand;
+		}
+	}
+
 	/// <summary>True, пока оружие временно удерживается стабильным якорем для болтового передёргивания.</summary>
 	public bool IsWeaponHeldForBoltCycle => m_WeaponParentedToLeftHandForBoltCycle;
 
@@ -137,7 +152,7 @@ public class UnitEquipment : MonoBehaviour
 		weaponTransform.SetParent(leftHand, false);
 		weaponTransform.localPosition = Vector3.zero;
 		weaponTransform.localRotation = CoverHidePose.BlindLeftWeaponLocalRotation;
-		weaponTransform.localScale = originalLocalScale;
+		weaponTransform.localScale = CoverHidePose.BlindLeftWeaponLocalScale;
 
 		m_BlindLeftOriginalWeaponParent = originalParent;
 		m_BlindLeftOriginalLocalPosition = originalLocalPosition;

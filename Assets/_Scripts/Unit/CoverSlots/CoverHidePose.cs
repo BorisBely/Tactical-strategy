@@ -17,10 +17,12 @@ public static class CoverHidePose
 	public const string BlindLeftStateName = "BlindLeft";
 	public const string LeftAimStateName = "AimLeft";
 	public const string LeftAimClipPath = "Assets/Animations/New/WeaponHold_L_Aim.anim";
-	// Measured on M4_ModA_1 / WeaponHold_R(L) mirrored state: right-hand prefab pivot mirrored
-	// onto Hand_L with barrel and vertical up matching the BlindRight mirror (muzzle x=-0.351,
-	// y=1.331, z=0.870; yaw +1.1, pitch -2.1).
-	public static readonly Quaternion BlindLeftWeaponLocalRotation = Quaternion.Euler(296.75f, 177.18f, 4.82f);
+	// Mirrored local transform under Hand_L: Hand_L's mirrored bone frame is rotX180 from the
+	// mirrored Hand_R frame, and negative local X mirrors the weapon geometry/offset so both the
+	// left-hand grip and the mirrored muzzle/barrel align with WeaponHold_R(L) (muzzle ~-0.39,
+	// 1.33, 0.87; yaw +1.1, pitch -2.1).
+	public static readonly Quaternion BlindLeftWeaponLocalRotation = Quaternion.Euler(180f, 0f, 0f);
+	public static readonly Vector3 BlindLeftWeaponLocalScale = new Vector3(-1f, 1f, 1f);
 
 	public const string ArmsLayerName = "CoverHideArms";
 	public const string ArmsHighReadyStateName = UnitEquippedWeaponPose.HighReadyStateName;

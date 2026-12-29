@@ -1020,10 +1020,17 @@ public class AnimatorHandIk : MonoBehaviour
 		}
 
 		float equipBlend = GetEquipBlendMultiplier();
+		// BlindLeft support hand: the foregrip target rotation is authored for the left hand.
+		// Drive the right hand by position IK only and keep the mirrored clip's right-hand
+		// rotation so the wrist/palm wrap the handguard naturally.
+		float rotationWeight = IsBlindLeftHandIkActive()
+			? 0f
+			: m_RightHandRotationWeight * ikBlend * equipBlend;
 		m_Animator.SetIKPositionWeight(AvatarIKGoal.RightHand, m_RightHandPositionWeight * ikBlend * equipBlend);
-		m_Animator.SetIKRotationWeight(AvatarIKGoal.RightHand, m_RightHandRotationWeight * ikBlend * equipBlend);
+		m_Animator.SetIKRotationWeight(AvatarIKGoal.RightHand, rotationWeight);
 		m_Animator.SetIKPosition(AvatarIKGoal.RightHand, state.RightTarget.position);
-		m_Animator.SetIKRotation(AvatarIKGoal.RightHand, state.RightTarget.rotation);
+		if (rotationWeight > 0f)
+			m_Animator.SetIKRotation(AvatarIKGoal.RightHand, state.RightTarget.rotation);
 		return true;
 	}
 
@@ -1364,14 +1371,16 @@ public class AnimatorHandIk : MonoBehaviour
 		float rightBlend = GetEquipBlendMultiplier();
 		if (m_RightHandPositionWeight * m_CurrentRightWeight * rightBlend <= 0.01f)
 			return;
-		SnapHandBoneToWorldTarget(HumanBodyBones.RightHand, _leftHand: false, state.RightTarget.position, state.RightTarget.rotation);
+		SnapHandBoneToWorldTarget(HumanBodyBones.RightHand, _leftHand: false, state.RightTarget.position,
+			state.RightTarget.rotation, _applyRotation: false);
 	}
 
 	private void SnapHandBoneToWorldTarget(
 		HumanBodyBones _handBone,
 		bool _leftHand,
 		Vector3 _targetPos,
-		Quaternion _targetRot)
+		Quaternion _targetRot,
+		bool _applyRotation = true)
 	{
 		HumanBodyBones upperBone = _leftHand ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm;
 		HumanBodyBones lowerBone = _leftHand ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm;
@@ -1381,7 +1390,7 @@ public class AnimatorHandIk : MonoBehaviour
 		if (upper == null || lower == null || hand == null)
 			return;
 
-		ApplyTwoBoneIk(upper, lower, hand, _targetPos, _targetRot);
+		ApplyTwoBoneIk(upper, lower, hand, _targetPos, _targetRot, _applyRotation);
 	}
 
 	private static void ApplyTwoBoneIk(
@@ -1389,14 +1398,18 @@ public class AnimatorHandIk : MonoBehaviour
 		Transform _lower,
 		Transform _hand,
 		Vector3 _targetPos,
-		Quaternion _targetRot)
+		Quaternion _targetRot,
+		bool _applyRotation = true)
 	{
 		Vector3 upperPos = _upper.position;
 		float lenUpper = Vector3.Distance(upperPos, _lower.position);
 		float lenLower = Vector3.Distance(_lower.position, _hand.position);
 		if (lenUpper < 1e-4f || lenLower < 1e-4f)
 		{
-			_hand.SetPositionAndRotation(_targetPos, _targetRot);
+			if (_applyRotation)
+				_hand.SetPositionAndRotation(_targetPos, _targetRot);
+			else
+				_hand.position = _targetPos;
 			return;
 		}
 
@@ -1430,7 +1443,10 @@ public class AnimatorHandIk : MonoBehaviour
 		if (lowerAxis.sqrMagnitude > 1e-6f && desiredLower.sqrMagnitude > 1e-6f)
 			_lower.rotation = Quaternion.FromToRotation(lowerAxis, desiredLower) * _lower.rotation;
 
-		_hand.SetPositionAndRotation(_targetPos, _targetRot);
+		if (_applyRotation)
+			_hand.SetPositionAndRotation(_targetPos, _targetRot);
+		else
+			_hand.position = _targetPos;
 	}
 
 	private bool IsInVehiclePassengerIkContext()

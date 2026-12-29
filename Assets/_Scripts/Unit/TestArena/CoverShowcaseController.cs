@@ -152,6 +152,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 	private readonly List<Rect> m_LabelRects = new List<Rect>(12);
 	private bool m_Initialized;
 	private bool m_PanelExpanded = true;
+	private Vector2 m_PanelScroll;
 	private bool m_PeekPhase = true;
 	private bool m_TargetActive;
 	private int m_TotalShots;
@@ -2196,13 +2197,14 @@ public sealed class CoverShowcaseController : MonoBehaviour
 	private void DrawPanel()
 	{
 		float width = c_PanelWidth;
-		float height = Mathf.Min(Screen.height - 20f, 345f + Mathf.Max(1, m_Units.Count) * 92f);
+		float height = Mathf.Min(Screen.height - 20f, 760f);
 		Rect rect = new Rect(10f, 10f, width, height);
 		s_PanelGuiRect = rect;
 		GUI.color = new Color(0.04f, 0.055f, 0.07f, 0.82f);
 		GUI.DrawTexture(rect, Texture2D.whiteTexture);
 		GUI.color = Color.white;
 		GUILayout.BeginArea(new Rect(rect.x + 10f, rect.y + 8f, rect.width - 20f, rect.height - 16f));
+		m_PanelScroll = GUILayout.BeginScrollView(m_PanelScroll, false, true, GUILayout.ExpandHeight(true));
 		GUILayout.Label("ВИТРИНА УКРЫТИЙ · Peek / Hide", s_TitleStyle);
 		GUILayout.Label(
 			m_Units.Count + " станции: 1 — стоячий забор 1.25, 2 — высокая стена 2.50 (правый край), 3 — высокая стена 2.50 (левый край). " +
@@ -2252,6 +2254,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		GUILayout.Space(2f);
 		for (int i = 0; i < m_Units.Count; i++)
 			DrawStationRow(m_Units[i]);
+		GUILayout.EndScrollView();
 		GUILayout.EndArea();
 	}
 
@@ -2282,9 +2285,9 @@ public sealed class CoverShowcaseController : MonoBehaviour
 			GUILayout.BeginHorizontal();
 			GUILayout.Label("Цель [" + spec.Number + "]: " + _unit.TargetAngleDegrees.ToString("0") +
 			                "° · " + (_unit.TargetLineOfFireClear ? "линия свободна" : "линия закрыта"),
-				s_RowStyle, GUILayout.Width(220f));
+				s_RowStyle, GUILayout.Width(200f));
 			float nextAngle = GUILayout.HorizontalSlider(_unit.TargetAngleDegrees,
-				spec.TargetSliderMinAngleDegrees, spec.TargetSliderMaxAngleDegrees);
+				spec.TargetSliderMinAngleDegrees, spec.TargetSliderMaxAngleDegrees, GUILayout.ExpandWidth(true));
 			GUILayout.EndHorizontal();
 			if (Mathf.Abs(nextAngle - _unit.TargetAngleDegrees) > 0.1f)
 				SetStationTargetAngle(_unit, nextAngle);

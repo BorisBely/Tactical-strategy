@@ -21,10 +21,15 @@ public sealed class WeaponArmRecoilLight : MonoBehaviour
 	private Transform m_RightUpperArm;
 	private Transform m_RightLowerArm;
 	private Transform m_RightHand;
+	private Transform m_LeftShoulder;
+	private Transform m_LeftUpperArm;
+	private Transform m_LeftLowerArm;
+	private Transform m_LeftHand;
 	#endregion
 
 	#region Public API
 	public bool AppliedThisFrame { get; private set; }
+	public bool LastAppliedLeftArm { get; private set; }
 	#endregion
 
 	#region Unity Lifecycle
@@ -55,16 +60,28 @@ public sealed class WeaponArmRecoilLight : MonoBehaviour
 		if (!m_Recoil.ShouldApplyOverlayThisFrame() || !m_Recoil.CurrentState.isActive)
 			return;
 
-		if (m_RightUpperArm == null || m_RightLowerArm == null || m_RightHand == null)
+		bool leftHandOwnsWeapon = m_Equipment != null && m_Equipment.IsWeaponHeldInLeftHandForBlindLeft;
+		Transform shoulder = leftHandOwnsWeapon ? m_LeftShoulder : m_RightShoulder;
+		Transform upperArm = leftHandOwnsWeapon ? m_LeftUpperArm : m_RightUpperArm;
+		Transform lowerArm = leftHandOwnsWeapon ? m_LeftLowerArm : m_RightLowerArm;
+		Transform hand = leftHandOwnsWeapon ? m_LeftHand : m_RightHand;
+		if (upperArm == null || lowerArm == null || hand == null)
+		{
 			CacheArmBones();
-		if (m_RightUpperArm == null || m_RightLowerArm == null || m_RightHand == null)
+			shoulder = leftHandOwnsWeapon ? m_LeftShoulder : m_RightShoulder;
+			upperArm = leftHandOwnsWeapon ? m_LeftUpperArm : m_RightUpperArm;
+			lowerArm = leftHandOwnsWeapon ? m_LeftLowerArm : m_RightLowerArm;
+			hand = leftHandOwnsWeapon ? m_LeftHand : m_RightHand;
+		}
+		if (upperArm == null || lowerArm == null || hand == null)
 			return;
 
 		Vector3 kickWorld = m_Recoil.GetCurrentKickTranslationWorld() * ResolveArmRecoilScale();
 		if (kickWorld.sqrMagnitude < c_EpsilonSqr)
 			return;
 
-		ApplyCarry(kickWorld);
+		ApplyCarry(kickWorld, shoulder, upperArm, lowerArm, hand);
+		LastAppliedLeftArm = leftHandOwnsWeapon;
 		AppliedThisFrame = true;
 	}
 	#endregion
@@ -81,34 +98,46 @@ public sealed class WeaponArmRecoilLight : MonoBehaviour
 		m_RightHand = m_Equipment != null && m_Equipment.RightHandAnchor != null
 			? m_Equipment.RightHandAnchor
 			: m_Animator.GetBoneTransform(HumanBodyBones.RightHand);
+
+		m_LeftShoulder = m_Animator.GetBoneTransform(HumanBodyBones.LeftShoulder);
+		m_LeftUpperArm = m_Animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+		m_LeftLowerArm = m_Animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+		m_LeftHand = m_Equipment != null && m_Equipment.LeftHandAnchor != null
+			? m_Equipment.LeftHandAnchor
+			: m_Animator.GetBoneTransform(HumanBodyBones.LeftHand);
 	}
 
-	private void ApplyCarry(Vector3 _kickWorld)
+	private void ApplyCarry(
+		Vector3 _kickWorld,
+		Transform _shoulder,
+		Transform _upperArm,
+		Transform _lowerArm,
+		Transform _hand)
 	{
 		float shoulderCarry = Mathf.Clamp01(m_ShoulderCarry);
 		float elbowCarry = Mathf.Clamp(Mathf.Max(m_ElbowCarry, shoulderCarry), 0f, 1f);
 
-		Vector3 handTarget = m_RightHand.position;
-		Quaternion handTargetRotation = m_RightHand.rotation;
-		Vector3 elbowTarget = m_RightLowerArm.position + _kickWorld * elbowCarry;
+		Vector3 handTarget = _hand.position;
+		Quaternion handTargetRotation = _hand.rotation;
+		Vector3 elbowTarget = _lowerArm.position + _kickWorld * elbowCarry;
 
-		if (m_RightShoulder != null)
-			m_RightShoulder.position += _kickWorld * shoulderCarry;
+		if (_shoulder != null)
+			_shoulder.position += _kickWorld * shoulderCarry;
 
-		Vector3 upperPosition = m_RightUpperArm.position;
-		Vector3 currentUpper = m_RightLowerArm.position - upperPosition;
+		Vector3 upperPosition = _upperArm.position;
+		Vector3 currentUpper = _lowerArm.position - upperPosition;
 		Vector3 desiredUpper = elbowTarget - upperPosition;
 		if (currentUpper.sqrMagnitude > c_EpsilonSqr && desiredUpper.sqrMagnitude > c_EpsilonSqr)
-			m_RightUpperArm.rotation = Quaternion.FromToRotation(currentUpper, desiredUpper) * m_RightUpperArm.rotation;
+			_upperArm.rotation = Quaternion.FromToRotation(currentUpper, desiredUpper) * _upperArm.rotation;
 
-		m_RightLowerArm.position = elbowTarget;
+		_lowerArm.position = elbowTarget;
 
-		Vector3 currentLower = m_RightHand.position - m_RightLowerArm.position;
-		Vector3 desiredLower = handTarget - m_RightLowerArm.position;
+		Vector3 currentLower = _hand.position - _lowerArm.position;
+		Vector3 desiredLower = handTarget - _lowerArm.position;
 		if (currentLower.sqrMagnitude > c_EpsilonSqr && desiredLower.sqrMagnitude > c_EpsilonSqr)
-			m_RightLowerArm.rotation = Quaternion.FromToRotation(currentLower, desiredLower) * m_RightLowerArm.rotation;
+			_lowerArm.rotation = Quaternion.FromToRotation(currentLower, desiredLower) * _lowerArm.rotation;
 
-		m_RightHand.SetPositionAndRotation(handTarget, handTargetRotation);
+		_hand.SetPositionAndRotation(handTarget, handTargetRotation);
 	}
 
 	private float ResolveArmRecoilScale()
