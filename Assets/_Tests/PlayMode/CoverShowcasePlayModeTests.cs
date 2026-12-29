@@ -584,10 +584,11 @@ public sealed class CoverShowcasePlayModeTests
 		Assert.That(second.CoverProtected, Is.True);
 		Assert.That(second.CoverProtectionVerdict, Is.EqualTo(CoverProtectionVerdict.Protected));
 
-		m_Controller.SetUnitTargetAngle(0, 80f);
-		yield return WaitUntil(() => !second.IsBlindPeek && second.EffectivePeekMode == CoverPeekMode.Aiming && !second.HasCoverTransition,
-			"flanked target automatically falls back from blind to aiming", 10f);
-		yield return WaitUntil(AllPeekPosesSettled, "aiming pose settles after cover became useless", 8f);
+		m_Controller.SetUnitTargetAngle(0, 85f);
+		yield return WaitUntil(() => !second.IsBlindPeek && second.EffectivePeekMode == CoverPeekMode.Aiming &&
+		                            second.IsCrouchFallback && !second.HasCoverTransition,
+			"flanked target automatically falls back from blind to crouched aiming", 10f);
+		yield return WaitUntil(AllPeekPosesSettled, "crouched aiming pose settles after cover became useless", 8f);
 		Assert.That(m_Controller.PeekMode, Is.EqualTo(CoverPeekMode.Blind), "requested Blind mode stays selected");
 		Assert.That(second.CoverProtected, Is.False);
 		Assert.That(second.CoverProtectionVerdict, Is.EqualTo(CoverProtectionVerdict.Flanked));
@@ -596,13 +597,34 @@ public sealed class CoverShowcasePlayModeTests
 		Assert.That(second.Animator.GetLayerWeight(second.HideLayerIndex), Is.LessThan(0.01f));
 		Assert.That(second.Animator.GetLayerWeight(second.HoldLayerIndex), Is.GreaterThan(0.95f));
 		Assert.That(second.ReadyHands.EffectivePoseState, Is.EqualTo(WeaponPoseState.Aiming));
-		Assert.That(second.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Standing));
+		Assert.That(second.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Crouch),
+			"fallback from blind keeps the crouched posture");
+		Assert.That(second.Animator.GetCurrentAnimatorStateInfo(second.HoldLayerIndex).IsName(UnitEquippedWeaponPose.CrouchAimingStateName),
+			Is.True, "ordinary fire from the crouched fallback uses Crouch_Aiming");
+		Assert.That(PlanarDistance(second.Root.transform.position, second.HideTargetPosition), Is.LessThan(0.12f));
 		Assert.That(second.Fire.RequireBarrelAlignedToFire, Is.True);
 
 		m_Controller.SetTargetActive(true);
 		yield return WaitUntil(() => second.FiringAllowed && second.Hits > 0,
-			"ordinary aiming fire works after the blind fallback", 14f);
+			"ordinary crouched aiming fire works after the blind fallback", 14f);
 		m_Controller.SetTargetActive(false);
+
+		// Manual Aiming request leaves the fallback: normal standing peek.
+		m_Controller.SetPeekMode(CoverPeekMode.Aiming);
+		yield return WaitUntil(AllPeekPosesSettled, "manual aiming request stands up from crouch fallback", 8f);
+		Assert.That(second.IsCrouchFallback, Is.False);
+		Assert.That(second.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Standing));
+		Assert.That(second.Animator.GetCurrentAnimatorStateInfo(second.HoldLayerIndex).IsName(UnitEquippedWeaponPose.AimingStateName),
+			Is.True, "manual Aiming request still uses the ordinary standing peek");
+
+		// Requesting Blind while the cover is still useless stays crouched (ordinary fire), not overhead.
+		m_Controller.SetPeekMode(CoverPeekMode.Blind);
+		yield return WaitUntil(() => second.IsCrouchFallback && second.EffectivePeekMode == CoverPeekMode.Aiming &&
+		                            !second.HasCoverTransition,
+			"blind request on a useless cover falls back to crouched ordinary fire", 8f);
+		yield return WaitUntil(AllPeekPosesSettled, "crouched fallback settles after blind request", 8f);
+		Assert.That(second.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Crouch));
+		Assert.That(second.EquippedPose.IsCoverOverhead, Is.False);
 
 		m_Controller.SetUnitTargetAngle(0, 0f);
 		yield return WaitUntil(() => second.IsBlindPeek && second.EffectivePeekMode == CoverPeekMode.Blind &&
@@ -631,15 +653,18 @@ public sealed class CoverShowcasePlayModeTests
 		yield return WaitUntil(() => second.IsBlindReloading, "blind reload starts in high ready", 6f);
 		Assert.That(second.EquippedPose.IsCoverOverhead, Is.False);
 
-		m_Controller.SetUnitTargetAngle(0, 80f);
+		m_Controller.SetUnitTargetAngle(0, 85f);
 		yield return WaitUntil(() => !second.IsBlindReloading && second.EffectivePeekMode == CoverPeekMode.Aiming &&
-		                            !second.HasCoverTransition,
-			"flank during reload returns to aiming instead of overhead", 18f);
+		                            second.IsCrouchFallback && !second.HasCoverTransition,
+			"flank during reload returns to crouched aiming instead of overhead", 18f);
 		m_Controller.SetTargetActive(false);
-		yield return WaitUntil(AllPeekPosesSettled, "aiming pose settles after flank during reload", 8f);
+		yield return WaitUntil(AllPeekPosesSettled, "crouched aiming pose settles after flank during reload", 8f);
 		Assert.That(second.CoverProtected, Is.False);
 		Assert.That(second.EquippedPose.IsCoverOverhead, Is.False);
 		Assert.That(second.ReadyHands.EffectivePoseState, Is.EqualTo(WeaponPoseState.Aiming));
+		Assert.That(second.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Crouch));
+		Assert.That(second.Animator.GetCurrentAnimatorStateInfo(second.HoldLayerIndex).IsName(UnitEquippedWeaponPose.CrouchAimingStateName),
+			Is.True);
 		Assert.That(second.Animator.GetLayerWeight(second.HoldLayerIndex), Is.GreaterThan(0.95f));
 	}
 
@@ -775,9 +800,10 @@ public sealed class CoverShowcasePlayModeTests
 				return false;
 			if (unit.Animator.IsInTransition(0))
 				return false;
-			if (unit.ReadyHands.EffectivePoseState != WeaponPoseState.Aiming)
+			WeaponPoseState effectivePose = unit.ReadyHands.EffectivePoseState;
+			if (!effectivePose.CanFireFromPose())
 				return false;
-			if (unit.EquippedPose.TargetPose != WeaponPoseState.Aiming || unit.EquippedPose.IsPoseBlendAnimating)
+			if (unit.EquippedPose.TargetPose != effectivePose || unit.EquippedPose.IsPoseBlendAnimating)
 				return false;
 			if (unit.HideLayerIndex < 0 || unit.ArmsLayerIndex < 0 || unit.HoldLayerIndex < 0)
 				return false;
@@ -815,10 +841,15 @@ public sealed class CoverShowcasePlayModeTests
 
 			if (unit.EquippedPose.IsCoverHidden || unit.EquippedPose.IsCoverOverhead || unit.EquippedPose.IsWeaponHoldSuppressed)
 				return false;
-			if (PlanarDistance(unit.Root.transform.position, unit.PeekTargetPosition) > 0.12f)
+			Vector3 expectedPosition = unit.IsCrouchFallback ? unit.HideTargetPosition : unit.PeekTargetPosition;
+			if (PlanarDistance(unit.Root.transform.position, expectedPosition) > 0.12f)
 				return false;
-			if (unit.Stance.CurrentStance != (unit.Slot.Peek.Stance == CoverStance.Crouch
-				    ? LocomotionStance.Crouch : LocomotionStance.Standing))
+			LocomotionStance expectedStance = unit.IsCrouchFallback
+				? (unit.FixedPeekEnabled || unit.Slot.Hide.Stance == CoverStance.Standing
+					? LocomotionStance.Standing
+					: LocomotionStance.Crouch)
+				: (unit.Slot.Peek.Stance == CoverStance.Crouch ? LocomotionStance.Crouch : LocomotionStance.Standing);
+			if (unit.Stance.CurrentStance != expectedStance)
 				return false;
 			if (unit.Animator.GetLayerWeight(unit.HideLayerIndex) > 0.01f)
 				return false;
@@ -827,9 +858,10 @@ public sealed class CoverShowcasePlayModeTests
 			if (unit.Animator.IsInTransition(unit.HoldLayerIndex) ||
 			    unit.Animator.GetLayerWeight(unit.HoldLayerIndex) < 0.95f)
 				return false;
-			string expected = unit.Slot.Peek.Stance == CoverStance.Crouch
-				? UnitEquippedWeaponPose.CrouchAimingStateName
-				: UnitEquippedWeaponPose.AimingStateName;
+			bool crouch = expectedStance == LocomotionStance.Crouch;
+			string expected = effectivePose == WeaponPoseState.HipFire
+				? (crouch ? UnitEquippedWeaponPose.CrouchHipFireStateName : UnitEquippedWeaponPose.HipFireStateName)
+				: (crouch ? UnitEquippedWeaponPose.CrouchAimingStateName : UnitEquippedWeaponPose.AimingStateName);
 			if (!unit.Animator.GetCurrentAnimatorStateInfo(unit.HoldLayerIndex).IsName(expected))
 				return false;
 			AnimatorHandIk handIk = unit.Root.GetComponentInChildren<AnimatorHandIk>(true);
