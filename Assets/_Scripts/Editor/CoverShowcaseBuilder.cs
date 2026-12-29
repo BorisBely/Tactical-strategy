@@ -11,10 +11,11 @@ using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Builds Assets/Scenes/Tests/CoverShowcase.unity: two open-ground cover stations
-/// (1 — 1.25 standing aim fence, 2 — 2.50 tall wall). Each station has one real player unit
-/// and its own target that travels on a clear 8 m radius 360-degree orbit.
-/// Station 1 supports both peek modes (Aiming / Blind overhead); station 2 stays Aiming.
+/// Builds Assets/Scenes/Tests/CoverShowcase.unity: three open-ground cover stations
+/// (1 — 1.25 standing aim fence, 2 — 2.50 tall wall right edge, 3 — 2.50 tall wall left edge).
+/// Each station has one real player unit and its own target that travels on a clear 8 m radius
+/// 360-degree orbit. Station 1 supports Blind overhead; tall walls support side blind poses
+/// (BlindRight / BlindLeft) and station 3 leans left with WeaponHold_L_Aim.
 /// </summary>
 public static class CoverShowcaseBuilder
 {
@@ -39,7 +40,7 @@ public static class CoverShowcaseBuilder
 	private const float c_CameraY = 36f;
 	private const float c_CameraZ = -30f;
 	private const float c_CameraLookY = 0.3f;
-	private static readonly float[] s_StationX = { -10f, 10f };
+	private static readonly float[] s_StationX = { -18f, 0f, 18f };
 	#endregion
 
 	#region Menu / Batch
@@ -94,7 +95,7 @@ public static class CoverShowcaseBuilder
 		if (profile == null)
 			throw new InvalidOperationException("[CoverShowcase] Missing world profile: " + c_WorldProfilePath);
 		world.AssignProfile(profile);
-		world.SetBakeBounds(new Bounds(new Vector3(0f, 1f, 0f), new Vector3(48f, 4f, 12f)), true);
+		world.SetBakeBounds(new Bounds(new Vector3(0f, 1f, 0f), new Vector3(64f, 4f, 12f)), true);
 		world.SetEnableZoneTacticalIntegration(true);
 		world.SetUseNewCoverSlots(true);
 
@@ -120,7 +121,7 @@ public static class CoverShowcaseBuilder
 		Material _wallMat,
 		Material _fenceMat)
 	{
-		var specs = new List<CoverShowcaseStationSpec>(2);
+		var specs = new List<CoverShowcaseStationSpec>(3);
 
 		CoverShowcaseStationSpec fence = BuildFenceStation(
 			_stationsRoot, "Station_01_StandingFence", "1", "Стоячий забор",
@@ -134,17 +135,29 @@ public static class CoverShowcaseBuilder
 		fence.SetBayBounds(s_StationX[0] - 3f, s_StationX[0] + 3f);
 		specs.Add(fence);
 
-		CoverShowcaseStationSpec tall = BuildTallWallStation(
+		CoverShowcaseStationSpec tallRight = BuildTallWallStation(
 			_stationsRoot, "Station_02_TallWall", "2", "Высокая стена — правый край",
 			"TallWall · 2.50 м · 3.0×0.4 м · высокое укрытие",
 			"Peek: SideRight — фиксированная точка пика у правого края (наклон 26°); корень не двигается",
 			"Hide: HighReady стоя за стеной; полная скрытность — в переднем секторе",
 			"Станция 2: фиксированный пик; цель вращается по кругу 360° (тыл/бок — юнит следит, не убегает)",
-			new Vector3(s_StationX[1], 0f, 0f), _wallMat);
-		tall.ConfigureTargetOrbit(new Vector3(s_StationX[1], 0f, 0f), c_OrbitRadius, 0f);
-		tall.SetHidePositionOffset(new Vector3(-0.45f, 0f, 0f));
-		tall.SetBayBounds(s_StationX[1] - 3f, s_StationX[1] + 3f);
-		specs.Add(tall);
+			new Vector3(s_StationX[1], 0f, 0f), _wallMat, CoverPeekKind.SideRight, 0.20f, 1);
+		tallRight.ConfigureTargetOrbit(new Vector3(s_StationX[1], 0f, 0f), c_OrbitRadius, 0f);
+		tallRight.SetHidePositionOffset(new Vector3(-0.45f, 0f, 0f));
+		tallRight.SetBayBounds(s_StationX[1] - 3f, s_StationX[1] + 3f);
+		specs.Add(tallRight);
+
+		CoverShowcaseStationSpec tallLeft = BuildTallWallStation(
+			_stationsRoot, "Station_03_TallWall_Left", "3", "Высокая стена — левый край",
+			"TallWall · 2.50 м · 3.0×0.4 м · высокое укрытие",
+			"Peek: SideLeft — фиксированная точка пика у левого края (наклон 26°), прицеливание с левого плеча (WeaponHold_L_Aim); корень не двигается",
+			"Hide: HighReady стоя за стеной; полная скрытность — в переднем секторе",
+			"Станция 3: фиксированный пик; цель вращается по кругу 360° (тыл/бок — юнит следит, не убегает)",
+			new Vector3(s_StationX[2], 0f, 0f), _wallMat, CoverPeekKind.SideLeft, -0.20f, -1);
+		tallLeft.ConfigureTargetOrbit(new Vector3(s_StationX[2], 0f, 0f), c_OrbitRadius, 0f);
+		tallLeft.SetHidePositionOffset(new Vector3(0.45f, 0f, 0f));
+		tallLeft.SetBayBounds(s_StationX[2] - 3f, s_StationX[2] + 3f);
+		specs.Add(tallLeft);
 		return specs;
 	}
 
@@ -195,7 +208,10 @@ public static class CoverShowcaseBuilder
 		string _hideInfo,
 		string _note,
 		Vector3 _position,
-		Material _material)
+		Material _material,
+		CoverPeekKind _peekKind,
+		float _fixedPeekRightOffset,
+		int _fixedPeekLeanSide)
 	{
 		GameObject station = CreateStationRoot(_root, _name, _position);
 		GameObject pieceRoot = new GameObject(_name + "_Piece");
@@ -209,8 +225,8 @@ public static class CoverShowcaseBuilder
 		Transform label = CreateLabelAnchor(station.transform, c_WallHeight + c_StationLabelLift, 0f);
 		CoverShowcaseStationSpec spec = station.AddComponent<CoverShowcaseStationSpec>();
 		spec.Configure(_number, _title, _coverInfo, _peekInfo, _hideInfo, _note,
-			piece.transform, label, ProtectionZoneType.Wall, true, CoverPeekKind.SideRight, 0.6f, -1f);
-		spec.ConfigureFixedPeek(0.20f, 0.02f, 3, 1);
+			piece.transform, label, ProtectionZoneType.Wall, true, _peekKind, 0.6f, -1f);
+		spec.ConfigureFixedPeek(_fixedPeekRightOffset, 0.02f, 3, _fixedPeekLeanSide);
 		return spec;
 	}
 

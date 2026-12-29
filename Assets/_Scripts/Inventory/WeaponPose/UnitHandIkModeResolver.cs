@@ -25,6 +25,7 @@ public static class UnitHandIkModeResolver
 		public bool Reacquiring;
 		public bool CoverHidden;
 		public bool CoverOverhead;
+		public bool CoverBlindLeft;
 	}
 
 	public struct Weights
@@ -69,6 +70,20 @@ public static class UnitHandIkModeResolver
 				RightIntent = HandIkIntent.WeaponManipulation,
 				LeftWeightTarget = holdLeft,
 				RightWeightTarget = 0f
+			};
+		}
+
+		if (_query.CoverBlindLeft)
+		{
+			// BlindLeft: the weapon is held in Hand_L and the mirrored full-body clip drives the body
+			// and left arm; the right hand grips the weapon through IK instead of the left.
+			return new Result
+			{
+				Mode = HandIkMode.Hold,
+				LeftIntent = HandIkIntent.FullAnimation,
+				RightIntent = HandIkIntent.WeaponHold,
+				LeftWeightTarget = 0f,
+				RightWeightTarget = holdLeft
 			};
 		}
 

@@ -87,6 +87,8 @@ public sealed class UnitAnimControllerCoverHideTests
 
 		AnimatorState state = null;
 		AnimatorState blindRight = null;
+		AnimatorState blindLeft = null;
+		AnimatorState leftAim = null;
 		ChildAnimatorState[] states = layer.stateMachine.states;
 		for (int i = 0; i < states.Length; i++)
 		{
@@ -96,6 +98,10 @@ public sealed class UnitAnimControllerCoverHideTests
 				state = states[i].state;
 			if (states[i].state != null && states[i].state.name == CoverHidePose.BlindRightStateName)
 				blindRight = states[i].state;
+			if (states[i].state != null && states[i].state.name == CoverHidePose.BlindLeftStateName)
+				blindLeft = states[i].state;
+			if (states[i].state != null && states[i].state.name == CoverHidePose.LeftAimStateName)
+				leftAim = states[i].state;
 		}
 
 		Assert.That(state, Is.Not.Null, "Overhead state missing");
@@ -109,6 +115,18 @@ public sealed class UnitAnimControllerCoverHideTests
 		Assert.That(blindRightClip, Is.Not.Null);
 		Assert.That(blindRightClip.name, Is.EqualTo("WeaponHold_R(L)"));
 		Assert.That(blindRightClip.isLooping, Is.True, "BlindRight clip must loop");
+		Assert.That(blindRight.mirror, Is.False, "BlindRight plays the clip as authored");
+		Assert.That(blindLeft, Is.Not.Null, "BlindLeft state missing");
+		AnimationClip blindLeftClip = blindLeft.motion as AnimationClip;
+		Assert.That(blindLeftClip, Is.Not.Null);
+		Assert.That(blindLeftClip.name, Is.EqualTo("WeaponHold_R(L)"), "BlindLeft mirrors the BlindRight clip");
+		Assert.That(blindLeft.mirror, Is.True, "BlindLeft must mirror WeaponHold_R(L)");
+		Assert.That(leftAim, Is.Not.Null, "AimLeft state missing");
+		AnimationClip leftAimClip = leftAim.motion as AnimationClip;
+		Assert.That(leftAimClip, Is.Not.Null);
+		Assert.That(leftAimClip.name, Is.EqualTo("WeaponHold_L_Aim"));
+		Assert.That(leftAimClip.isLooping, Is.True, "AimLeft clip must loop");
+		Assert.That(leftAim.mirror, Is.False, "AimLeft plays the authored left-shoulder clip");
 
 		AnimatorControllerLayer baseLayer = null;
 		for (int i = 0; i < controller.layers.Length; i++)
@@ -138,6 +156,18 @@ public sealed class UnitAnimControllerCoverHideTests
 		Assert.That(clip.isLooping, Is.True, "BlindRight clip must loop");
 		Assert.That(clip.humanMotion, Is.True, "BlindRight clip is a humanoid clip");
 		Assert.That(clip.events != null ? clip.events.Length : 0, Is.Zero, "BlindRight clip has no events");
+	}
+
+	[Test]
+	public void LeftAimClipAsset_Exists_AtContractPath()
+	{
+		AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(CoverHidePose.LeftAimClipPath);
+		Assert.That(clip, Is.Not.Null, "AimLeft clip missing at " + CoverHidePose.LeftAimClipPath);
+		Assert.That(clip.name, Is.EqualTo("WeaponHold_L_Aim"));
+		Assert.That(clip.length, Is.EqualTo(2f).Within(0.05f));
+		Assert.That(clip.isLooping, Is.True, "AimLeft clip must loop");
+		Assert.That(clip.humanMotion, Is.True, "AimLeft clip is a humanoid clip");
+		Assert.That(clip.events != null ? clip.events.Length : 0, Is.Zero, "AimLeft clip has no events");
 	}
 
 	[Test]

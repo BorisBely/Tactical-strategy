@@ -86,6 +86,8 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	private WeaponHoldSuppressReason m_HoldSuppressReasons;
 	private bool m_CoverHidden;
 	private bool m_CoverOverhead;
+	private bool m_CoverBlindLeft;
+	private bool m_CoverLeftAim;
 	#endregion
 
 	#region Public Properties
@@ -95,8 +97,12 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	public bool IsPoseBlendAnimating => m_IsPoseBlendAnimating;
 	public bool IsWeaponHoldSuppressed => m_HoldSuppressReasons != WeaponHoldSuppressReason.None;
 	public bool IsCoverHidden => m_CoverHidden;
-	/// <summary>Blind peek: full-body cover pose (Overhead crouch or BlindRight standing) is authoritative (aim layer suppressed; left hand IK holds the weapon).</summary>
+	/// <summary>Blind peek: full-body cover pose (Overhead crouch or blind side standing) is authoritative (aim layer suppressed; left hand IK holds the weapon unless IsCoverBlindLeft).</summary>
 	public bool IsCoverOverhead => m_CoverOverhead;
+	/// <summary>BlindLeft: the weapon is parented to Hand_L and right hand IK holds it.</summary>
+	public bool IsCoverBlindLeft => m_CoverBlindLeft;
+	/// <summary>Left-edge aim: full-body AimLeft clip on CoverHide replaces WeaponHold (left-shoulder aim).</summary>
+	public bool IsCoverLeftAim => m_CoverLeftAim;
 	public WeaponHoldSuppressReason ActiveWeaponHoldSuppressions => m_HoldSuppressReasons;
 
 	/// <summary>0 = NotReady / LowReady, 1 = raised combat pose.</summary>
@@ -167,8 +173,12 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 
 	private void OnDisable()
 	{
+		if (m_CoverBlindLeft && m_UnitEquipment != null)
+			m_UnitEquipment.EndBlindLeftHandSwap();
 		m_CoverHidden = false;
 		m_CoverOverhead = false;
+		m_CoverBlindLeft = false;
+		m_CoverLeftAim = false;
 		UnsubscribeEquipmentEvents();
 		UnsubscribeVehiclePassengerEvents();
 		if (m_WeaponHoldLayerIndex >= 0 && m_Animator != null)
@@ -242,6 +252,18 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	public void SetCoverOverhead(bool _overhead)
 	{
 		m_CoverOverhead = _overhead;
+		if (!_overhead)
+			m_CoverBlindLeft = false;
+	}
+
+	public void SetCoverBlindLeft(bool _blindLeft)
+	{
+		m_CoverBlindLeft = _blindLeft;
+	}
+
+	public void SetCoverLeftAim(bool _leftAim)
+	{
+		m_CoverLeftAim = _leftAim;
 	}
 
 	public void SetWeaponHoldSuppressed(WeaponHoldSuppressReason _reason, bool _suppressed, bool _immediate = true)
@@ -603,6 +625,8 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 
 	private bool ShouldShowWeaponHoldLayer(WeaponPoseState _pose)
 	{
+		if (m_CoverLeftAim)
+			return false;
 		if (m_HoldSuppressReasons != WeaponHoldSuppressReason.None)
 			return false;
 		if (!UnitPoseResolver.ShowsWeaponHold(_pose, UnitPoseResolver.IsSeatedAnimatorState(m_Animator)))

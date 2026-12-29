@@ -18,13 +18,14 @@ public sealed class WeaponGripResolver : MonoBehaviour
 
 	private HandIkState m_CurrentState;
 	private WeaponHoldContext m_HoldContext;
+	private bool m_LastSwappedToLeftHand;
 	private bool m_StanceBlending;
 	private WeaponStance m_StanceBlendFrom;
 	private WeaponStance m_StanceBlendTo;
 	private float m_StanceBlend01 = 1f;
 
 	public HandIkState CurrentState => m_CurrentState;
-	public bool HasGripRig => m_CurrentState.LeftTarget != null;
+	public bool HasGripRig => m_CurrentState.LeftTarget != null || m_CurrentState.RightTarget != null;
 	public WeaponHoldContext HoldContext => m_HoldContext;
 	public float LastRightTargetJumpMeters => 0f;
 	public float DefaultLeftWeight => m_DefaultLeftWeight;
@@ -62,11 +63,13 @@ public sealed class WeaponGripResolver : MonoBehaviour
 	{
 		if (m_UnitEquipment == null)
 			m_UnitEquipment = ComponentLookup.SelfOrParent<UnitEquipment>(this);
-		Transform left = m_UnitEquipment != null ? m_UnitEquipment.GripLeftHandTarget : null;
-		m_CurrentState.LeftTarget = left;
-		m_CurrentState.LeftWeight = m_DefaultLeftWeight;
-		m_CurrentState.RightTarget = null;
-		m_CurrentState.RightWeight = 0f;
+		bool swapped = m_UnitEquipment != null && m_UnitEquipment.IsWeaponHeldInLeftHandForBlindLeft;
+		Transform grip = m_UnitEquipment != null ? m_UnitEquipment.GripLeftHandTarget : null;
+		m_LastSwappedToLeftHand = swapped;
+		m_CurrentState.LeftTarget = swapped ? null : grip;
+		m_CurrentState.LeftWeight = swapped ? 0f : m_DefaultLeftWeight;
+		m_CurrentState.RightTarget = swapped ? grip : null;
+		m_CurrentState.RightWeight = swapped ? m_DefaultLeftWeight : 0f;
 		TargetsChanged?.Invoke();
 	}
 
@@ -75,14 +78,19 @@ public sealed class WeaponGripResolver : MonoBehaviour
 		if (m_UnitEquipment == null)
 			return;
 
-		Transform left = m_UnitEquipment.GripLeftHandTarget;
-		if (!force && left == m_CurrentState.LeftTarget)
+		bool swapped = m_UnitEquipment.IsWeaponHeldInLeftHandForBlindLeft;
+		Transform grip = m_UnitEquipment.GripLeftHandTarget;
+		Transform left = swapped ? null : grip;
+		Transform right = swapped ? grip : null;
+		if (!force && swapped == m_LastSwappedToLeftHand && left == m_CurrentState.LeftTarget &&
+		    right == m_CurrentState.RightTarget)
 			return;
 
+		m_LastSwappedToLeftHand = swapped;
 		m_CurrentState.LeftTarget = left;
-		m_CurrentState.LeftWeight = m_DefaultLeftWeight;
-		m_CurrentState.RightTarget = null;
-		m_CurrentState.RightWeight = 0f;
+		m_CurrentState.LeftWeight = swapped ? 0f : m_DefaultLeftWeight;
+		m_CurrentState.RightTarget = right;
+		m_CurrentState.RightWeight = swapped ? m_DefaultLeftWeight : 0f;
 
 		WeaponStance stance = ResolveStance();
 		if (force || stance != m_StanceBlendTo)

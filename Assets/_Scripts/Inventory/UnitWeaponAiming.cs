@@ -2248,11 +2248,22 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		}
 	}
 
+	private Quaternion ResolveCurrentAuthoredWeaponLocalRotation()
+	{
+		if (m_UnitEquipment != null && m_UnitEquipment.IsWeaponHeldInLeftHandForBlindLeft)
+			return CoverHidePose.BlindLeftWeaponLocalRotation;
+		return m_WeaponAimRootAuthoredLocal;
+	}
+
 	private void RestoreWeaponVisualAim()
 	{
 		RestoreOffscreenFallback();
-		if (m_WeaponAimRoot != null && m_WeaponAimRoot.localRotation != m_WeaponAimRootAuthoredLocal)
-			m_WeaponAimRoot.localRotation = m_WeaponAimRootAuthoredLocal;
+		if (m_WeaponAimRoot != null)
+		{
+			Quaternion authored = ResolveCurrentAuthoredWeaponLocalRotation();
+			if (m_WeaponAimRoot.localRotation != authored)
+				m_WeaponAimRoot.localRotation = authored;
+		}
 		RestoreWristApplied();
 		m_SmoothedWristAngleDegrees = 0f;
 		m_WristAssistFrame = -1;
@@ -2339,7 +2350,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		if (!m_OffscreenFallbackApplied)
 			return;
 		if (m_WeaponAimRoot != null)
-			m_WeaponAimRoot.localRotation = m_WeaponAimRootAuthoredLocal;
+			m_WeaponAimRoot.localRotation = ResolveCurrentAuthoredWeaponLocalRotation();
 		m_OffscreenFallbackApplied = false;
 	}
 

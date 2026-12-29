@@ -31,7 +31,8 @@ public enum CoverBlindPoseKind : byte
 {
 	None = 0,
 	Overhead = 1,
-	SideRight = 2
+	SideRight = 2,
+	SideLeft = 3
 }
 
 /// <summary>

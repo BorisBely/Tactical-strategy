@@ -54,7 +54,7 @@ public sealed class CoverShowcaseSceneTests
 			Assert.That(AssetDatabase.LoadAssetAtPath<NavMeshData>(c_NavMeshAssetPath), Is.Not.Null);
 			Assert.That(world.EnableZoneTacticalIntegration, Is.True);
 			Assert.That(world.UseNewCoverSlots, Is.True);
-			Assert.That(world.Zones.Count, Is.EqualTo(6), "two showcase stations bake 6 zones");
+			Assert.That(world.Zones.Count, Is.EqualTo(10), "three showcase stations bake 10 zones");
 
 			AssertReferenceInScene(scene, controller, "m_Camera", mainCamera);
 			AssertReferenceInScene(scene, controller, "m_World", world);
@@ -68,14 +68,15 @@ public sealed class CoverShowcaseSceneTests
 				"showcase peek mode defaults to Aiming");
 
 			SerializedProperty stations = GetProperty(controller, "m_Stations");
-			Assert.That(stations.arraySize, Is.EqualTo(2), "only the two new stations remain (1.25 fence, 2.5 wall)");
-			var expectedNumbers = new[] { "1", "2" };
+			Assert.That(stations.arraySize, Is.EqualTo(3), "three stations: 1.25 fence, 2.5 wall right edge, 2.5 wall left edge");
+			var expectedNumbers = new[] { "1", "2", "3" };
 			var expectedPeek = new Dictionary<string, CoverPeekKind>
 			{
 				{ "1", CoverPeekKind.DirectStanding },
-				{ "2", CoverPeekKind.SideRight }
+				{ "2", CoverPeekKind.SideRight },
+				{ "3", CoverPeekKind.SideLeft }
 			};
-			var expectedCenters = new Dictionary<string, float> { { "1", -10f }, { "2", 10f } };
+			var expectedCenters = new Dictionary<string, float> { { "1", -18f }, { "2", 0f }, { "3", 18f } };
 			for (int i = 0; i < stations.arraySize; i++)
 			{
 				CoverShowcaseStationSpec spec = stations.GetArrayElementAtIndex(i).objectReferenceValue as CoverShowcaseStationSpec;
@@ -90,13 +91,16 @@ public sealed class CoverShowcaseSceneTests
 				Assert.That(spec.TargetSliderMaxAngleDegrees, Is.EqualTo(360f));
 				Assert.That(spec.TargetOrbitRadius, Is.EqualTo(8f).Within(0.001f));
 				Assert.That(spec.TargetOrbitCenter.x, Is.EqualTo(expectedCenters[spec.Number]).Within(0.01f));
-				bool fixedPeek = spec.Number == "2";
+				bool fixedPeek = spec.Number != "1";
 				Assert.That(spec.FixedPeekEnabled, Is.EqualTo(fixedPeek));
 				if (fixedPeek)
 				{
+					int expectedSide = spec.Number == "2" ? 1 : -1;
+					float expectedOffsetX = spec.Number == "2" ? -0.45f : 0.45f;
 					Assert.That(spec.FixedPeekLeanLevel, Is.EqualTo(3));
-					Assert.That(spec.FixedPeekLeanSide, Is.EqualTo(1));
-					Assert.That(spec.HidePositionOffset.x, Is.EqualTo(-0.45f).Within(0.01f));
+					Assert.That(spec.FixedPeekLeanSide, Is.EqualTo(expectedSide));
+					Assert.That(spec.FixedPeekRightOffset, Is.EqualTo(expectedSide * 0.20f).Within(0.01f));
+					Assert.That(spec.HidePositionOffset.x, Is.EqualTo(expectedOffsetX).Within(0.01f));
 				}
 				else
 				{
@@ -137,8 +141,8 @@ public sealed class CoverShowcaseSceneTests
 
 			Assert.That(standingAimFence, Is.EqualTo(1), "station 1 is the 1.25 standing aim fence");
 			Assert.That(standingFence, Is.Zero, "no 1.75 standing fence station in the showcase");
-			Assert.That(tallWall, Is.EqualTo(1), "station 2 is the 2.5 tall wall");
-			Assert.That(pieces.Count, Is.EqualTo(2), "only the two station cover pieces exist");
+			Assert.That(tallWall, Is.EqualTo(2), "stations 2 and 3 are the 2.5 tall walls");
+			Assert.That(pieces.Count, Is.EqualTo(3), "three station cover pieces exist");
 			Assert.That(FindTransformNamed(scene, "BayWalls"), Is.Null, "open arena must not have corridor walls");
 
 			for (int i = 0; i < meshFilters.Count; i++)

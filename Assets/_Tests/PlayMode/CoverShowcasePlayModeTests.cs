@@ -43,19 +43,19 @@ public sealed class CoverShowcasePlayModeTests
 		Assert.That(m_Selection, Is.Not.Null, "RtsUnitSelectionManager missing in scene");
 		m_Camera = Camera.main;
 		Assert.That(m_Camera, Is.Not.Null, "Main camera missing in scene");
-		for (int i = 0; i < 20 && m_Controller.ResolvedStationCount < 2; i++)
+		for (int i = 0; i < 20 && m_Controller.ResolvedStationCount < 3; i++)
 			yield return null;
-		Assert.That(m_Controller.ResolvedStationCount, Is.EqualTo(2));
+		Assert.That(m_Controller.ResolvedStationCount, Is.EqualTo(3));
 		yield return WaitUntil(AllPeekPosesSettled, "initial fixed peek poses settle", 10f);
 	}
 
 	[UnityTest]
-	public IEnumerator Boot_ResolvesTwoStations_FixedPeek_OrbitTargets_AndAimingDefault()
+	public IEnumerator Boot_ResolvesThreeStations_FixedPeek_OrbitTargets_AndAimingDefault()
 	{
-		Assert.That(m_Controller.StationCount, Is.EqualTo(2));
-		Assert.That(m_Controller.Units.Count, Is.EqualTo(2));
-		Assert.That(m_Controller.UnitCount, Is.EqualTo(2));
-		Assert.That(m_Controller.ResolvedStationCount, Is.EqualTo(2));
+		Assert.That(m_Controller.StationCount, Is.EqualTo(3));
+		Assert.That(m_Controller.Units.Count, Is.EqualTo(3));
+		Assert.That(m_Controller.UnitCount, Is.EqualTo(3));
+		Assert.That(m_Controller.ResolvedStationCount, Is.EqualTo(3));
 		Assert.That(m_Controller.IsPeekPhase, Is.True);
 		Assert.That(m_Controller.PeekMode, Is.EqualTo(CoverPeekMode.Aiming), "Aiming is the default peek mode");
 		Assert.That(m_Controller.IsBlindMode, Is.False);
@@ -64,10 +64,14 @@ public sealed class CoverShowcasePlayModeTests
 		Assert.That(m_Controller.DetachedUnitCount, Is.Zero);
 		Assert.That(m_Selection.SelectedUnitCount, Is.Zero);
 
-		string[] expectedNumbers = { "1", "2" };
-		CoverPeekKind[] expectedPeek = { CoverPeekKind.DirectStanding, CoverPeekKind.SideRight };
-		float[] expectedCenterX = { -10f, 10f };
-		float[] expectedHeight = { ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.TallWallHeight };
+		string[] expectedNumbers = { "1", "2", "3" };
+		CoverPeekKind[] expectedPeek = { CoverPeekKind.DirectStanding, CoverPeekKind.SideRight, CoverPeekKind.SideLeft };
+		float[] expectedCenterX = { -18f, 0f, 18f };
+		float[] expectedHeight = { ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.TallWallHeight, ArenaCoverSpec.TallWallHeight };
+		CoverBlindPoseKind[] expectedBlindKind =
+		{
+			CoverBlindPoseKind.Overhead, CoverBlindPoseKind.SideRight, CoverBlindPoseKind.SideLeft
+		};
 		for (int i = 0; i < m_Controller.Units.Count; i++)
 		{
 			CoverShowcaseController.UnitState unit = m_Controller.Units[i];
@@ -83,12 +87,11 @@ public sealed class CoverShowcasePlayModeTests
 			Assert.That(unit.Slot.Peek.Kind, Is.EqualTo(expectedPeek[i]), tag + ": PeekKind");
 			Assert.That(unit.Slot.ProtectionHeight, Is.EqualTo(expectedHeight[i]).Within(0.01f), tag + ": cover height");
 			Assert.That(unit.Slot.Hide.HidePoseId, Is.EqualTo(CoverPoseIds.HideCrouch), tag + ": ordinary crouch hide");
-			Assert.That(unit.SupportsBlindPeek, Is.True, tag + ": both stations support a blind pose");
-			Assert.That(unit.BlindPoseKind, Is.EqualTo(i == 0 ? CoverBlindPoseKind.Overhead : CoverBlindPoseKind.SideRight),
-				tag + ": blind pose kind");
+			Assert.That(unit.SupportsBlindPeek, Is.True, tag + ": all stations support a blind pose");
+			Assert.That(unit.BlindPoseKind, Is.EqualTo(expectedBlindKind[i]), tag + ": blind pose kind");
 			Assert.That(unit.EffectivePeekMode, Is.EqualTo(CoverPeekMode.Aiming), tag + ": default effective mode");
 			Assert.That(unit.IsBlindPeek, Is.False, tag + ": default aiming peek");
-			Assert.That(unit.FixedPeekEnabled, Is.EqualTo(i == 1), tag + ": fixed edge peek only on station 2");
+			Assert.That(unit.FixedPeekEnabled, Is.EqualTo(i > 0), tag + ": fixed edge peek on both tall walls");
 			Assert.That(unit.PeekTargetPosition, Is.EqualTo(unit.FixedPeekEnabled ? unit.FixedPeekPosition : unit.Slot.Peek.Position),
 				tag + ": fixed PeekTargetPosition");
 			Assert.That(PlanarDistance(unit.Root.transform.position, unit.PeekTargetPosition), Is.LessThan(0.15f),
@@ -102,12 +105,17 @@ public sealed class CoverShowcasePlayModeTests
 			Assert.That(unit.Detached, Is.False);
 			if (unit.FixedPeekEnabled)
 			{
+				int expectedSide = i == 1 ? 1 : -1;
 				Assert.That(unit.SpineLean.CurrentLeanLevel, Is.EqualTo(3));
-				Assert.That(unit.SpineLean.CurrentLeanSide, Is.EqualTo(1));
+				Assert.That(unit.SpineLean.CurrentLeanSide, Is.EqualTo(expectedSide));
 				Assert.That(PlanarDistance(unit.HideTargetPosition, unit.Slot.Hide.Position), Is.EqualTo(0.45f).Within(0.05f),
-					"station 2 Hide uses only the small fixed step");
-				Assert.That(unit.HideTargetPosition.x, Is.GreaterThan(unit.TargetOrbitCenter.x + 0.7f),
-					"Hide stays near the right corner, not 2 m away");
+					tag + ": Hide uses only the small fixed step");
+				if (expectedSide > 0)
+					Assert.That(unit.HideTargetPosition.x, Is.GreaterThan(unit.TargetOrbitCenter.x + 0.7f),
+						"Hide stays near the right corner, not 2 m away");
+				else
+					Assert.That(unit.HideTargetPosition.x, Is.LessThan(unit.TargetOrbitCenter.x - 0.7f),
+						"Hide stays near the left corner, not 2 m away");
 			}
 			else
 			{
@@ -293,6 +301,171 @@ public sealed class CoverShowcasePlayModeTests
 		yield return WaitUntil(() => wall.FiringAllowed && wall.Hits > hitsBefore,
 			"wall unit fires again at the front-center target", 14f);
 		m_Controller.SetTargetActive(false);
+	}
+
+	[UnityTest]
+	public IEnumerator Station3_LeftLean_UsesAimLeft_AndFiresAtFrontCenter()
+	{
+		SetAllAngles(0f);
+		yield return WaitUntil(AllPeekPosesSettled, "station 3 left aim settles at front-center target", 10f);
+		CoverShowcaseController.UnitState left = m_Controller.Units[2];
+		Assert.That(left.BlindPoseKind, Is.EqualTo(CoverBlindPoseKind.SideLeft));
+		Assert.That(left.CoverLeanNeeded, Is.True);
+		Assert.That(left.CoverEdgePeekVerdict, Is.EqualTo(CoverEdgePeekVerdict.LeanNeeded));
+		Assert.That(left.SpineLean.CurrentLeanLevel, Is.EqualTo(3));
+		Assert.That(left.SpineLean.CurrentLeanSide, Is.EqualTo(-1));
+		Assert.That(left.IsCoverLeftAim, Is.True);
+		Assert.That(left.EquippedPose.IsCoverLeftAim, Is.True);
+		Assert.That(left.Animator.GetLayerWeight(left.HideLayerIndex), Is.GreaterThanOrEqualTo(0.99f));
+		Assert.That(left.Animator.GetCurrentAnimatorStateInfo(left.HideLayerIndex).IsName(CoverHidePose.LeftAimStateName),
+			Is.True, "station 3 left-lean aiming plays AimLeft (WeaponHold_L_Aim) on CoverHide");
+		Assert.That(left.Animator.GetLayerWeight(left.HoldLayerIndex), Is.LessThanOrEqualTo(0.05f));
+		Assert.That(PlanarDistance(left.Root.transform.position, left.PeekTargetPosition), Is.LessThan(0.12f));
+		Assert.That(left.TargetLineOfFireClear, Is.True);
+		Assert.That(left.Equipment.IsWeaponHeldInLeftHandForBlindLeft, Is.False, "AimLeft keeps the weapon in Hand_R");
+		yield return WaitUntil(() => m_Controller.IsUnitPoseReadyForFire(2), "station 3 AimLeft is fire-ready", 8f);
+		int hitsBefore = left.Hits;
+		m_Controller.SetTargetActive(true);
+		yield return WaitUntil(() => left.FiringAllowed && left.Hits > hitsBefore,
+			"station 3 fires and hits the front-center target in AimLeft", 16f);
+		m_Controller.SetTargetActive(false);
+
+		// Open left side (270 deg): no lean needed -> ordinary upright Aiming.
+		m_Controller.SetUnitTargetAngle(2, 270f);
+		yield return WaitUntil(() => !left.CoverLeanNeeded && !left.HasCoverTransition && !left.IsCoverLeftAim,
+			"station 3 returns upright for the open left target", 10f);
+		yield return WaitUntil(AllPeekPosesSettled, "station 3 upright aiming settles at open left target", 8f);
+		Assert.That(left.CoverEdgePeekVerdict, Is.EqualTo(CoverEdgePeekVerdict.Open));
+		Assert.That(left.SpineLean.CurrentLeanLevel, Is.Zero);
+		Assert.That(left.EquippedPose.IsCoverLeftAim, Is.False);
+		Assert.That(left.Animator.GetLayerWeight(left.HideLayerIndex), Is.LessThan(0.01f));
+		Assert.That(left.Animator.GetLayerWeight(left.HoldLayerIndex), Is.GreaterThan(0.95f));
+		Assert.That(left.Animator.GetCurrentAnimatorStateInfo(left.HoldLayerIndex).IsName(UnitEquippedWeaponPose.AimingStateName),
+			Is.True);
+		Assert.That(left.TargetLineOfFireClear, Is.True);
+		yield return WaitUntil(() => m_Controller.IsUnitPoseReadyForFire(2), "station 3 upright aiming is fire-ready", 8f);
+		hitsBefore = left.Hits;
+		m_Controller.SetTargetActive(true);
+		yield return WaitUntil(() => left.FiringAllowed && left.Hits > hitsBefore,
+			"station 3 hits the open left target upright", 16f);
+		m_Controller.SetTargetActive(false);
+
+		// Open right side (90 deg): upright Aiming with a clear line.
+		m_Controller.SetUnitTargetAngle(2, 90f);
+		yield return WaitUntil(() => !left.CoverLeanNeeded && !left.HasCoverTransition && left.TargetLineOfFireClear,
+			"station 3 stays upright for the open right target", 10f);
+		yield return WaitUntil(AllPeekPosesSettled, "station 3 upright aiming settles at open right target", 8f);
+		Assert.That(left.CoverEdgePeekVerdict, Is.EqualTo(CoverEdgePeekVerdict.Open));
+		Assert.That(left.SpineLean.CurrentLeanLevel, Is.Zero);
+		Assert.That(left.IsCoverLeftAim, Is.False);
+		Assert.That(m_Controller.IsUnitPoseReadyForFire(2), Is.True);
+
+		// Front-center again: AimLeft and left lean return.
+		m_Controller.SetUnitTargetAngle(2, 0f);
+		yield return WaitUntil(() => left.CoverLeanNeeded && left.IsCoverLeftAim && !left.HasCoverTransition,
+			"station 3 AimLeft returns for the front-center target", 10f);
+		yield return WaitUntil(AllPeekPosesSettled, "station 3 AimLeft settles again", 8f);
+		Assert.That(left.SpineLean.CurrentLeanLevel, Is.EqualTo(3));
+		Assert.That(left.SpineLean.CurrentLeanSide, Is.EqualTo(-1));
+		Assert.That(left.Animator.GetCurrentAnimatorStateInfo(left.HideLayerIndex).IsName(CoverHidePose.LeftAimStateName),
+			Is.True);
+		Assert.That(m_Controller.IsUnitPoseReadyForFire(2), Is.True);
+	}
+
+	[UnityTest]
+	public IEnumerator BlindMode_Station3_BlindLeft_SwapsHands_Fires_AndRestoresOnFallbackOrDisable()
+	{
+		SetAllAngles(0f);
+		yield return WaitUntil(AllPeekPosesSettled, "station 3 aiming settles before BlindLeft test", 10f);
+		CoverShowcaseController.UnitState left = m_Controller.Units[2];
+		m_Controller.SetPeekMode(CoverPeekMode.Blind);
+		yield return WaitUntil(AllPeekPosesSettled, "station 3 BlindLeft settles", 10f);
+		yield return WaitUntil(() => m_Controller.IsUnitPoseReadyForFire(2), "station 3 BlindLeft is fire-ready", 8f);
+		Assert.That(left.IsBlindPeek, Is.True);
+		Assert.That(left.EffectivePeekMode, Is.EqualTo(CoverPeekMode.Blind));
+		Assert.That(left.BlindPoseKind, Is.EqualTo(CoverBlindPoseKind.SideLeft));
+		Assert.That(left.EquippedPose.IsCoverOverhead, Is.True);
+		Assert.That(left.EquippedPose.IsCoverBlindLeft, Is.True);
+		Assert.That(left.EquippedPose.IsCoverHidden, Is.False);
+		Assert.That(left.Animator.GetLayerWeight(left.HideLayerIndex), Is.GreaterThanOrEqualTo(0.99f));
+		Assert.That(left.Animator.GetCurrentAnimatorStateInfo(left.HideLayerIndex).IsName(CoverHidePose.BlindLeftStateName),
+			Is.True, "station 3 blind left plays mirrored BlindLeft on CoverHide");
+		Assert.That(left.Animator.GetLayerWeight(left.ArmsLayerIndex), Is.LessThan(0.01f));
+		Assert.That(left.Animator.GetLayerWeight(left.HoldLayerIndex), Is.LessThan(0.05f));
+		Assert.That(left.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Standing));
+		Assert.That(left.SpineLean.CurrentLeanLevel, Is.Zero, "BlindLeft stands without spine lean");
+		Assert.That(PlanarDistance(left.Root.transform.position, left.BlindLeftPosition), Is.LessThan(0.12f),
+			"BlindLeft stands at its mirrored inset/back blind point");
+		Assert.That(PlanarDistance(left.BlindLeftPosition, left.PeekTargetPosition), Is.GreaterThan(0.25f));
+		Assert.That(left.TargetLineOfFireClear, Is.True, "BlindLeft muzzle clears the left wall edge at front target");
+		Assert.That(left.Equipment.IsWeaponHeldInLeftHandForBlindLeft, Is.True, "BlindLeft moves the weapon to Hand_L");
+		Assert.That(left.Equipment.MainWeaponRoot.parent, Is.SameAs(left.Equipment.LeftHandAnchor));
+		Assert.That(left.HandIk.CurrentMode, Is.EqualTo(HandIkMode.Hold));
+		Assert.That(left.HandIk.RightIkIntent, Is.EqualTo(HandIkIntent.WeaponHold));
+		Assert.That(left.HandIk.CurrentLeftIkWeight, Is.LessThanOrEqualTo(0.02f), "left hand is animation-driven in BlindLeft");
+		Assert.That(left.HandIk.CurrentRightIkWeight, Is.GreaterThanOrEqualTo(0.85f), "right hand grips the weapon through IK");
+		int visible = CountVisibleBodySamples(left);
+		Assert.That(visible, Is.LessThanOrEqualTo(24),
+			"BlindLeft exposes only arm/weapon samples (head/torso/hips stay hidden behind the wall)");
+		yield return WaitUntil(() => BlindBarrelErrorDegrees(left) <= 2f, "BlindLeft barrel points at the target", 4f);
+		int hitsBefore = left.Hits;
+		m_Controller.SetTargetActive(true);
+		yield return WaitUntil(() => left.FiringAllowed && left.Hits > hitsBefore,
+			"station 3 BlindLeft fires and hits the front-center target", 16f);
+		Assert.That(left.Equipment.MainWeaponRoot.parent, Is.SameAs(left.Equipment.LeftHandAnchor),
+			"weapon stays in Hand_L while firing in BlindLeft");
+		Assert.That(left.HandIk.CurrentRightIkWeight, Is.GreaterThanOrEqualTo(0.8f));
+		m_Controller.SetTargetActive(false);
+
+		// Open side: automatic fallback to Aiming must restore weapon to Hand_R and IK to the left hand.
+		m_Controller.SetUnitTargetAngle(2, 90f);
+		yield return WaitUntil(() => !left.IsBlindPeek && left.EffectivePeekMode == CoverPeekMode.Aiming &&
+		                            !left.HasCoverTransition,
+			"station 3 BlindLeft falls back to aiming for the open side target", 10f);
+		yield return WaitUntil(AllPeekPosesSettled, "station 3 aiming settles after BlindLeft fallback", 10f);
+		Assert.That(left.EquippedPose.IsCoverOverhead, Is.False);
+		Assert.That(left.EquippedPose.IsCoverBlindLeft, Is.False);
+		Assert.That(left.Equipment.IsWeaponHeldInLeftHandForBlindLeft, Is.False, "fallback restores the right-hand weapon");
+		Assert.That(left.Equipment.MainWeaponRoot.parent, Is.SameAs(left.Equipment.RightHandAnchor));
+		Assert.That(Vector3.Distance(left.Equipment.MainWeaponRoot.localPosition, Vector3.zero), Is.LessThan(0.005f));
+		Assert.That(Quaternion.Angle(left.Equipment.MainWeaponRoot.localRotation, Quaternion.identity), Is.LessThan(0.5f));
+		Assert.That(left.HandIk.CurrentMode, Is.EqualTo(HandIkMode.Hold));
+		Assert.That(left.HandIk.CurrentLeftIkWeight, Is.GreaterThanOrEqualTo(0.85f), "fallback returns IK to the left hand");
+		Assert.That(left.HandIk.CurrentRightIkWeight, Is.LessThanOrEqualTo(0.36f),
+			"fallback drops the BlindLeft right-hand IK target (normal aiming hold weight is 0.35)");
+		Assert.That(m_Controller.IsUnitPoseReadyForFire(2), Is.True);
+
+		// Back behind the wall: returns to BlindLeft with swapped hands again.
+		m_Controller.SetUnitTargetAngle(2, 0f);
+		yield return WaitUntil(() => left.IsBlindPeek && left.Equipment.IsWeaponHeldInLeftHandForBlindLeft &&
+		                            !left.HasCoverTransition,
+			"station 3 returns to BlindLeft behind the wall", 10f);
+		yield return WaitUntil(AllPeekPosesSettled, "station 3 BlindLeft settles again", 10f);
+		Assert.That(left.Animator.GetCurrentAnimatorStateInfo(left.HideLayerIndex).IsName(CoverHidePose.BlindLeftStateName),
+			Is.True);
+		Assert.That(left.HandIk.CurrentRightIkWeight, Is.GreaterThanOrEqualTo(0.85f));
+
+		// An unexpected restore (or disabling HandIk) must never leave the weapon in Hand_L / IK stuck.
+		left.Equipment.EndBlindLeftHandSwap();
+		yield return WaitUntil(() => left.Equipment.IsWeaponHeldInLeftHandForBlindLeft && !left.HasCoverTransition,
+			"controller re-applies a missing BlindLeft weapon swap", 8f);
+		yield return WaitUntil(AllPeekPosesSettled, "station 3 BlindLeft recovers after an unexpected restore", 10f);
+
+		left.HandIk.enabled = false;
+		yield return WaitUntil(() => !left.Equipment.IsWeaponHeldInLeftHandForBlindLeft &&
+		                            left.Equipment.MainWeaponRoot.parent == left.Equipment.RightHandAnchor &&
+		                            !left.IsBlindPeek && left.EquippedPose.IsCoverLeftAim && !left.HasCoverTransition,
+			"disabling HandIk restores the weapon to Hand_R and exits BlindLeft", 10f);
+		Assert.That(left.Animator.IsInTransition(left.HideLayerIndex), Is.False);
+		Assert.That(left.Animator.GetCurrentAnimatorStateInfo(left.HideLayerIndex).IsName(CoverHidePose.LeftAimStateName),
+			Is.True, "with HandIk disabled the left-leaning unit falls back to AimLeft, not BlindLeft");
+		left.HandIk.enabled = true;
+		yield return WaitUntil(() => left.IsBlindPeek && !left.HasCoverTransition &&
+		                            left.Equipment.IsWeaponHeldInLeftHandForBlindLeft,
+			"station 3 re-enters BlindLeft after HandIk is re-enabled", 10f);
+		yield return WaitUntil(AllPeekPosesSettled, "station 3 BlindLeft recovers after HandIk re-enable", 10f);
+		Assert.That(left.EquippedPose.IsCoverBlindLeft, Is.True);
+		Assert.That(left.HandIk.CurrentRightIkWeight, Is.GreaterThanOrEqualTo(0.85f));
 	}
 
 	[UnityTest]
@@ -557,18 +730,18 @@ public sealed class CoverShowcasePlayModeTests
 		GameObject blocker = GameObject.CreatePrimitive(PrimitiveType.Cube);
 		blocker.name = "BlindLineBlocker";
 		blocker.layer = 0;
-		blocker.transform.position = new Vector3(-10f, 1.1f, 4f);
+		blocker.transform.position = new Vector3(second.TargetOrbitCenter.x, 1.1f, 4f);
 		blocker.transform.localScale = new Vector3(1.5f, 1.5f, 1.0f);
 		Physics.SyncTransforms();
 		try
 		{
 			yield return WaitUntil(() => !second.TargetLineOfFireClear,
 				"static blocker closes the blind line of fire", 4f);
-			yield return WaitUntil(() => !second.FiringAllowed && m_Controller.FiringUnitCount == 0,
+			yield return WaitUntil(() => !second.FiringAllowed,
 				"blind fire turns off when the line is blocked", 4f);
-			int shotsBlocked = m_Controller.TotalShots;
+			int shotsBlocked = second.Shots;
 			yield return new WaitForSeconds(0.5f);
-			Assert.That(m_Controller.TotalShots, Is.EqualTo(shotsBlocked), "no shots while the blind line is blocked");
+			Assert.That(second.Shots, Is.EqualTo(shotsBlocked), "no shots while the blind line is blocked");
 			Assert.That(m_Controller.IsUnitPoseReadyForFire(0), Is.False, "blind pose is not fire-ready with a blocked line");
 		}
 		finally
@@ -578,7 +751,7 @@ public sealed class CoverShowcasePlayModeTests
 		}
 
 		yield return WaitUntil(() => second.TargetLineOfFireClear, "line of fire reopens after removing the blocker", 4f);
-		yield return WaitUntil(() => second.FiringAllowed && m_Controller.FiringUnitCount > 0,
+		yield return WaitUntil(() => second.FiringAllowed,
 			"blind fire resumes when the line reopens", 6f);
 		int hitsBefore = second.Hits;
 		yield return WaitUntil(() => second.Hits > hitsBefore, "blind fire lands another hit after reopening", 12f);
@@ -968,8 +1141,11 @@ public sealed class CoverShowcasePlayModeTests
 				if (!unit.EquippedPose.IsCoverOverhead || unit.EquippedPose.IsCoverHidden ||
 				    !unit.EquippedPose.IsWeaponHoldSuppressed)
 					return false;
-				bool sideBlind = unit.BlindPoseKind == CoverBlindPoseKind.SideRight;
-				Vector3 expectedBlindPosition = sideBlind ? unit.BlindRightPosition : unit.HideTargetPosition;
+				bool sideRightBlind = unit.BlindPoseKind == CoverBlindPoseKind.SideRight;
+				bool sideLeftBlind = unit.BlindPoseKind == CoverBlindPoseKind.SideLeft;
+				Vector3 expectedBlindPosition = sideRightBlind
+					? unit.BlindRightPosition
+					: sideLeftBlind ? unit.BlindLeftPosition : unit.HideTargetPosition;
 				if (PlanarDistance(unit.Root.transform.position, expectedBlindPosition) > 0.12f)
 					return false;
 				LocomotionStance expectedBlindStance = unit.FixedPeekEnabled || unit.Slot.Hide.Stance == CoverStance.Standing
@@ -984,27 +1160,81 @@ public sealed class CoverShowcasePlayModeTests
 					return false;
 				if (unit.Animator.GetLayerWeight(unit.HideLayerIndex) < 0.99f)
 					return false;
-				string expectedBlindState = sideBlind
+				string expectedBlindState = sideRightBlind
 					? CoverHidePose.BlindRightStateName
-					: CoverHidePose.OverheadStateName;
+					: sideLeftBlind ? CoverHidePose.BlindLeftStateName : CoverHidePose.OverheadStateName;
 				if (!unit.Animator.GetCurrentAnimatorStateInfo(unit.HideLayerIndex).IsName(expectedBlindState))
 					return false;
 				if (unit.Animator.GetLayerWeight(unit.ArmsLayerIndex) > 0.01f)
 					return false;
 				if (unit.Animator.GetLayerWeight(unit.HoldLayerIndex) > 0.05f)
 					return false;
-				AnimatorHandIk blindHandIk = unit.HandIk;
-				if (blindHandIk != null &&
-				    (blindHandIk.CurrentMode != HandIkMode.Hold || blindHandIk.CurrentLeftIkWeight < 0.85f ||
-				     blindHandIk.CurrentRightIkWeight > 0.02f))
+				bool swapped = unit.Equipment != null && unit.Equipment.IsWeaponHeldInLeftHandForBlindLeft;
+				if (sideLeftBlind != swapped || unit.EquippedPose.IsCoverBlindLeft != sideLeftBlind)
 					return false;
+				AnimatorHandIk blindHandIk = unit.HandIk;
+				if (sideLeftBlind)
+				{
+					if (blindHandIk != null &&
+					    (blindHandIk.CurrentMode != HandIkMode.Hold || blindHandIk.CurrentLeftIkWeight > 0.02f ||
+					     blindHandIk.CurrentRightIkWeight < 0.85f))
+						return false;
+				}
+				else if (blindHandIk != null &&
+				         (blindHandIk.CurrentMode != HandIkMode.Hold || blindHandIk.CurrentLeftIkWeight < 0.85f ||
+				          blindHandIk.CurrentRightIkWeight > 0.02f))
+				{
+					return false;
+				}
 				UnitSpineHorizontalAim blindSpineAim = unit.Root.GetComponentInChildren<UnitSpineHorizontalAim>(true);
 				if (blindSpineAim != null && blindSpineAim.IsAimSuppressedByFacingOrState)
 					return false;
 				continue;
 			}
 
-			if (unit.EquippedPose.IsCoverHidden || unit.EquippedPose.IsCoverOverhead || unit.EquippedPose.IsWeaponHoldSuppressed)
+			if (unit.IsCoverLeftAim)
+			{
+				if (!unit.EquippedPose.IsCoverLeftAim || unit.EquippedPose.IsCoverHidden ||
+				    unit.EquippedPose.IsCoverOverhead || unit.EquippedPose.IsWeaponHoldSuppressed)
+					return false;
+				if (unit.Equipment != null && unit.Equipment.IsWeaponHeldInLeftHandForBlindLeft)
+					return false;
+				if (PlanarDistance(unit.Root.transform.position, unit.PeekTargetPosition) > 0.12f)
+					return false;
+				LocomotionStance leftAimStance = unit.Slot.Peek.Stance == CoverStance.Crouch
+					? LocomotionStance.Crouch
+					: LocomotionStance.Standing;
+				if (unit.Stance.CurrentStance != leftAimStance)
+					return false;
+				if (unit.HideLayerIndex < 0 || unit.HoldLayerIndex < 0)
+					return false;
+				if (unit.Animator.IsInTransition(unit.HideLayerIndex) ||
+				    unit.Animator.GetLayerWeight(unit.HideLayerIndex) < 0.99f)
+					return false;
+				if (!unit.Animator.GetCurrentAnimatorStateInfo(unit.HideLayerIndex).IsName(CoverHidePose.LeftAimStateName))
+					return false;
+				if (unit.ArmsLayerIndex >= 0 && unit.Animator.GetLayerWeight(unit.ArmsLayerIndex) > 0.01f)
+					return false;
+				if (unit.Animator.IsInTransition(unit.HoldLayerIndex) ||
+				    unit.Animator.GetLayerWeight(unit.HoldLayerIndex) > 0.05f)
+					return false;
+				if (unit.ReadyHands.EffectivePoseState != WeaponPoseState.Aiming)
+					return false;
+				if (unit.EquippedPose.TargetPose != WeaponPoseState.Aiming || unit.EquippedPose.IsPoseBlendAnimating)
+					return false;
+				AnimatorHandIk leftAimIk = unit.HandIk != null
+					? unit.HandIk
+					: unit.Root.GetComponentInChildren<AnimatorHandIk>(true);
+				if (leftAimIk != null &&
+				    (leftAimIk.CurrentMode == HandIkMode.Disabled || leftAimIk.CurrentLeftIkWeight < 0.85f))
+					return false;
+				continue;
+			}
+
+			if (unit.EquippedPose.IsCoverHidden || unit.EquippedPose.IsCoverOverhead ||
+			    unit.EquippedPose.IsWeaponHoldSuppressed || unit.EquippedPose.IsCoverLeftAim)
+				return false;
+			if (unit.Equipment != null && unit.Equipment.IsWeaponHeldInLeftHandForBlindLeft)
 				return false;
 			Vector3 expectedPosition = unit.IsCrouchFallback ? unit.HideTargetPosition : unit.PeekTargetPosition;
 			if (PlanarDistance(unit.Root.transform.position, expectedPosition) > 0.12f)
@@ -1057,7 +1287,10 @@ public sealed class CoverShowcasePlayModeTests
 			if (unit.ReadyHands.EffectivePoseState != WeaponPoseState.HighReady)
 				return false;
 			if (unit.EquippedPose.TargetPose != WeaponPoseState.HighReady ||
-			    !unit.EquippedPose.IsCoverHidden || unit.EquippedPose.IsCoverOverhead)
+			    !unit.EquippedPose.IsCoverHidden || unit.EquippedPose.IsCoverOverhead ||
+			    unit.EquippedPose.IsCoverBlindLeft || unit.EquippedPose.IsCoverLeftAim)
+				return false;
+			if (unit.Equipment != null && unit.Equipment.IsWeaponHeldInLeftHandForBlindLeft)
 				return false;
 			if (!unit.EquippedPose.IsWeaponHoldSuppressed)
 				return false;

@@ -130,6 +130,17 @@ public class AnimatorHandIk : MonoBehaviour
 
 	private void OnDisable()
 	{
+		if (m_UnitEquipment != null && m_UnitEquipment.IsWeaponHeldInLeftHandForBlindLeft)
+			m_UnitEquipment.EndBlindLeftHandSwap();
+		if (m_EquippedWeaponPose != null)
+			m_EquippedWeaponPose.SetCoverBlindLeft(false);
+		m_CurrentLeftWeight = 0f;
+		m_CurrentRightWeight = 0f;
+		if (m_Animator != null)
+		{
+			ClearLeftHandIk();
+			ClearRightHandIk();
+		}
 		UnsubscribeEquipmentEvents();
 		StopEquipBlend();
 	}
@@ -216,6 +227,9 @@ public class AnimatorHandIk : MonoBehaviour
 			else
 				SnapHandsToGripRigAfterAnimation();
 		}
+
+		if (ShouldSnapRightHand())
+			SnapRightHandToGripRigAfterAnimation();
 
 		ValidateGrip();
 	}
@@ -422,6 +436,25 @@ public class AnimatorHandIk : MonoBehaviour
 		       || m_CurrentMode == HandIkMode.Transition;
 	}
 
+	private bool ShouldSnapRightHand()
+	{
+		if (m_UnitEquipment == null || !m_UnitEquipment.IsWeaponHeldInLeftHandForBlindLeft)
+			return false;
+		if (m_CurrentRightWeight < m_LeftSnapWeightThreshold)
+			return false;
+		if (m_RightIntent == HandIkIntent.FullAnimation)
+			return false;
+		return m_CurrentMode == HandIkMode.Hold
+		       || m_CurrentMode == HandIkMode.SoftHold
+		       || m_CurrentMode == HandIkMode.BoltHold
+		       || m_CurrentMode == HandIkMode.Transition;
+	}
+
+	private bool IsBlindLeftHandIkActive()
+	{
+		return m_UnitEquipment != null && m_UnitEquipment.IsWeaponHeldInLeftHandForBlindLeft;
+	}
+
 	private void TickHandIkPipeline()
 	{
 		if (m_LastPipelineFrame == Time.frameCount)
@@ -454,7 +487,8 @@ public class AnimatorHandIk : MonoBehaviour
 			PeacefulCarry = IsPeacefulCarryIkPose(),
 			Reacquiring = m_Reacquiring,
 			CoverHidden = m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverHidden,
-			CoverOverhead = m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverOverhead
+			CoverOverhead = m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverOverhead,
+			CoverBlindLeft = m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverBlindLeft
 		};
 
 		HandIkState grip = m_GripResolver != null ? m_GripResolver.CurrentState : default;
@@ -916,10 +950,10 @@ public class AnimatorHandIk : MonoBehaviour
 
 	private void ApplyRightHandIkInternal()
 	{
-		// Infantry and hand-held launchers: the weapon is a child of Hand_R and the right hand
-		// is fully animation-driven. A right-hand IK target inside that weapon would form a
-		// feedback loop (hand moves weapon, weapon target moves hand).
-		if (!IsOperatingVehicleTurretIk())
+		// Normally the weapon is a child of Hand_R and the right hand is fully animation-driven
+		// (a right-hand IK target on that weapon would form a feedback loop). BlindLeft swaps the
+		// weapon to Hand_L, so right-hand grip IK becomes safe and mirrors the old left-hand IK.
+		if (!IsOperatingVehicleTurretIk() && !IsBlindLeftHandIkActive())
 		{
 			ClearRightHandIk();
 			return;
@@ -1313,6 +1347,24 @@ public class AnimatorHandIk : MonoBehaviour
 
 		// Left only — right LateUpdate snap is forbidden (Hand_R feedback loop).
 		SnapHandBoneToWorldTarget(HumanBodyBones.LeftHand, _leftHand: true, state.LeftTarget.position, state.LeftTarget.rotation);
+	}
+
+	/// <summary>
+	/// BlindLeft: weapon is parented to Hand_L, so the right hand is the support hand and may be
+	/// snapped to the grip target after animation/recoil without a feedback loop.
+	/// </summary>
+	private void SnapRightHandToGripRigAfterAnimation()
+	{
+		EnsureGripResolver();
+		if (m_GripResolver == null)
+			return;
+		HandIkState state = m_GripResolver.CurrentState;
+		if (!state.HasRight)
+			return;
+		float rightBlend = GetEquipBlendMultiplier();
+		if (m_RightHandPositionWeight * m_CurrentRightWeight * rightBlend <= 0.01f)
+			return;
+		SnapHandBoneToWorldTarget(HumanBodyBones.RightHand, _leftHand: false, state.RightTarget.position, state.RightTarget.rotation);
 	}
 
 	private void SnapHandBoneToWorldTarget(

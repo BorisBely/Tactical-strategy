@@ -49,9 +49,11 @@ public static class UnitAnimControllerCoverHideSetup
 		}
 
 		AnimationClip blindRightClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(CoverHidePose.BlindRightClipPath);
-		if (blindRightClip == null)
+		AnimationClip leftAimClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(CoverHidePose.LeftAimClipPath);
+		if (blindRightClip == null || leftAimClip == null)
 		{
-			Debug.LogError("[CoverHideSetup] Clip not found: " + CoverHidePose.BlindRightClipPath);
+			Debug.LogError("[CoverHideSetup] Clip not found: " + CoverHidePose.BlindRightClipPath + " / " +
+			               CoverHidePose.LeftAimClipPath);
 			return;
 		}
 
@@ -80,6 +82,13 @@ public static class UnitAnimControllerCoverHideSetup
 		AnimatorState state = EnsureState(stateMachine, CoverHidePose.OverheadStateName, clip, new Vector3(260f, 120f, 0f));
 		AnimatorState blindRightState = EnsureState(
 			stateMachine, CoverHidePose.BlindRightStateName, blindRightClip, new Vector3(380f, 120f, 0f));
+		blindRightState.mirror = false;
+		AnimatorState blindLeftState = EnsureState(
+			stateMachine, CoverHidePose.BlindLeftStateName, blindRightClip, new Vector3(380f, 260f, 0f));
+		blindLeftState.mirror = true;
+		AnimatorState leftAimState = EnsureState(
+			stateMachine, CoverHidePose.LeftAimStateName, leftAimClip, new Vector3(380f, 20f, 0f));
+		leftAimState.mirror = false;
 		stateMachine.defaultState = state;
 
 		AvatarMask armsMask = EnsureArmsMask();
@@ -177,9 +186,23 @@ public static class UnitAnimControllerCoverHideSetup
 			: null;
 		AnimationClip blindRightClip = blindRightState != null ? blindRightState.motion as AnimationClip : null;
 		string expectedBlindRightClipName = System.IO.Path.GetFileNameWithoutExtension(CoverHidePose.BlindRightClipPath);
+		AnimatorState blindLeftState = layer.stateMachine != null
+			? FindState(layer.stateMachine, CoverHidePose.BlindLeftStateName)
+			: null;
+		AnimationClip blindLeftClip = blindLeftState != null ? blindLeftState.motion as AnimationClip : null;
+		AnimatorState leftAimState = layer.stateMachine != null
+			? FindState(layer.stateMachine, CoverHidePose.LeftAimStateName)
+			: null;
+		AnimationClip leftAimClip = leftAimState != null ? leftAimState.motion as AnimationClip : null;
+		string expectedLeftAimClipName = System.IO.Path.GetFileNameWithoutExtension(CoverHidePose.LeftAimClipPath);
 		bool clipOk = clip != null && clip.name == expectedClipName
 		              && (layer.stateMachine == null || FindState(layer.stateMachine, c_LegacyBaseStateName) == null)
-		              && blindRightClip != null && blindRightClip.name == expectedBlindRightClipName;
+		              && blindRightClip != null && blindRightClip.name == expectedBlindRightClipName
+		              && blindRightState != null && !blindRightState.mirror
+		              && blindLeftClip != null && blindLeftClip.name == expectedBlindRightClipName
+		              && blindLeftState != null && blindLeftState.mirror
+		              && leftAimClip != null && leftAimClip.name == expectedLeftAimClipName
+		              && leftAimState != null && !leftAimState.mirror;
 		bool weightOk = Mathf.Approximately(layer.defaultWeight, 0f);
 
 		AnimatorControllerLayer armsLayer = layers[armsIndex];
@@ -226,6 +249,7 @@ public static class UnitAnimControllerCoverHideSetup
 			Debug.Log("[CoverHideSetup] VALIDATION PASS: CoverHide=" + layerIndex +
 			          " CoverHideArms=" + armsIndex + " WeaponHold=" + holdIndex + "/" + (layers.Length - 1) +
 			          " states=" + CoverHidePose.OverheadStateName + "," + CoverHidePose.BlindRightStateName + "," +
+			          CoverHidePose.BlindLeftStateName + "," + CoverHidePose.LeftAimStateName + "," +
 			          CoverHidePose.ArmsCrouchHighReadyStateName + "," + CoverHidePose.ArmsHighReadyStateName);
 	}
 

@@ -121,6 +121,20 @@ public sealed class ArenaCoverSpecTests
 	}
 
 	[Test]
+	public void TallWall_SupportsBlindSideFire_OnBothEdges()
+	{
+		float h = ArenaCoverSpec.TallWallHeight;
+		Assert.That(ArenaCoverSpec.SupportsStandingBlindSideFire(h, CoverPeekKind.SideRight), Is.True);
+		Assert.That(ArenaCoverSpec.SupportsStandingBlindSideFire(h, CoverPeekKind.SideLeft), Is.True);
+		Assert.That(ArenaCoverSpec.SupportsStandingBlindSideFire(h, CoverPeekKind.DirectStanding), Is.False);
+		Assert.That(ArenaCoverSpec.SupportsStandingBlindSideFire(ArenaCoverSpec.StandingFenceHeight, CoverPeekKind.SideLeft),
+			Is.False, "blind side fire is only for tall walls");
+		Assert.That(ArenaCoverSpec.BlindLeftRootInsetMeters, Is.EqualTo(0.17f).Within(0.001f),
+			"BlindLeft inset compensates non-mirrored muzzle x for corner clearance");
+		Assert.That(ArenaCoverSpec.BlindLeftRootBackOffsetMeters, Is.EqualTo(0.22f).Within(0.001f));
+	}
+
+	[Test]
 	public void DoorAndWindow_ClearTheMeasuredStandingSilhouette()
 	{
 		Assert.That(ArenaCoverSpec.DoorHeight, Is.GreaterThan(ArenaCoverSpec.StandBodyTopHeight + 0.2f));

@@ -38,6 +38,12 @@ public class UnitEquipment : MonoBehaviour
 	private Quaternion m_BoltCycleOriginalLocalRotation = Quaternion.identity;
 	private Vector3 m_BoltCycleOriginalLocalScale = Vector3.one;
 	private Transform m_BoltCycleWeaponHoldAnchor;
+	private bool m_WeaponHeldInLeftHandForBlindLeft;
+	private Transform m_BlindLeftOriginalWeaponParent;
+	private Vector3 m_BlindLeftOriginalLocalPosition;
+	private Quaternion m_BlindLeftOriginalLocalRotation = Quaternion.identity;
+	private Vector3 m_BlindLeftOriginalLocalScale = Vector3.one;
+	private Transform m_CachedLeftHandAnchor;
 	private EquippedWeapon m_TurretWeaponOverride;
 	private ItemDefinition m_TurretWeaponDefinitionOverride;
 	private bool m_PersonalWeaponHiddenForTurret;
@@ -99,6 +105,113 @@ public class UnitEquipment : MonoBehaviour
 	/// <summary>Legacy alias for systems that only need to know that bolt-cycle hold owns weapon pose.</summary>
 	public bool IsWeaponParentedToLeftHandForBoltCycle => IsWeaponHeldForBoltCycle;
 
+	/// <summary>BlindLeft swap: the weapon visual is parented to Hand_L and right-hand IK grips it.</summary>
+	public bool IsWeaponHeldInLeftHandForBlindLeft => m_WeaponHeldInLeftHandForBlindLeft;
+
+	public Transform LeftHandAnchor => ResolveLeftHandAnchor();
+
+	/// <summary>
+	/// BlindLeft: move the weapon from Hand_R to Hand_L with the measured mirrored hand offset.
+	/// Returns false if there is no weapon or left hand; never leaves partial swap state.
+	/// </summary>
+	public bool TryBeginBlindLeftHandSwap()
+	{
+		if (m_WeaponHeldInLeftHandForBlindLeft)
+			return true;
+		if (m_MainWeaponInstance == null || m_RightHand == null || m_TurretWeaponOverride != null)
+			return false;
+
+		Transform leftHand = ResolveLeftHandAnchor();
+		if (leftHand == null || leftHand == m_RightHand)
+			return false;
+
+		if (m_WeaponParentedToLeftHandForBoltCycle)
+			EndBoltCycleLeftHandGrip();
+
+		Transform weaponTransform = m_MainWeaponInstance.transform;
+		Transform originalParent = weaponTransform.parent;
+		Vector3 originalLocalPosition = weaponTransform.localPosition;
+		Quaternion originalLocalRotation = weaponTransform.localRotation;
+		Vector3 originalLocalScale = weaponTransform.localScale;
+
+		weaponTransform.SetParent(leftHand, false);
+		weaponTransform.localPosition = Vector3.zero;
+		weaponTransform.localRotation = CoverHidePose.BlindLeftWeaponLocalRotation;
+		weaponTransform.localScale = originalLocalScale;
+
+		m_BlindLeftOriginalWeaponParent = originalParent;
+		m_BlindLeftOriginalLocalPosition = originalLocalPosition;
+		m_BlindLeftOriginalLocalRotation = originalLocalRotation;
+		m_BlindLeftOriginalLocalScale = originalLocalScale;
+		m_WeaponHeldInLeftHandForBlindLeft = true;
+		RefreshGripResolverCache();
+		return true;
+	}
+
+	/// <summary>Restore the weapon to its original right-hand parent/local pose and clear BlindLeft swap state.</summary>
+	public void EndBlindLeftHandSwap()
+	{
+		if (!m_WeaponHeldInLeftHandForBlindLeft)
+			return;
+
+		m_WeaponHeldInLeftHandForBlindLeft = false;
+		if (m_MainWeaponInstance != null)
+		{
+			Transform weaponTransform = m_MainWeaponInstance.transform;
+			Transform restoreParent = m_BlindLeftOriginalWeaponParent != null
+				? m_BlindLeftOriginalWeaponParent
+				: m_RightHand;
+			if (restoreParent != null)
+			{
+				weaponTransform.SetParent(restoreParent, false);
+				weaponTransform.localPosition = m_BlindLeftOriginalLocalPosition;
+				weaponTransform.localRotation = m_BlindLeftOriginalLocalRotation;
+				weaponTransform.localScale = m_BlindLeftOriginalLocalScale;
+			}
+		}
+
+		ClearBlindLeftHoldState();
+		RefreshGripResolverCache();
+	}
+
+	private Transform ResolveLeftHandAnchor()
+	{
+		if (m_CachedLeftHandAnchor != null)
+			return m_CachedLeftHandAnchor;
+		Animator animator = GetComponentInChildren<Animator>(true);
+		if (animator == null)
+			return null;
+		m_CachedLeftHandAnchor = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+		return m_CachedLeftHandAnchor;
+	}
+
+	private void RefreshGripResolverCache()
+	{
+		WeaponGripResolver resolver = GetComponent<WeaponGripResolver>();
+		if (resolver != null)
+			resolver.RebuildCache();
+	}
+
+	private void ClearBlindLeftHoldState()
+	{
+		m_BlindLeftOriginalWeaponParent = null;
+		m_BlindLeftOriginalLocalPosition = Vector3.zero;
+		m_BlindLeftOriginalLocalRotation = Quaternion.identity;
+		m_BlindLeftOriginalLocalScale = Vector3.one;
+	}
+
+	private void OnDisable()
+	{
+		if (m_WeaponHeldInLeftHandForBlindLeft)
+			EndBlindLeftHandSwap();
+	}
+
+	private void OnDestroy()
+	{
+		m_WeaponHeldInLeftHandForBlindLeft = false;
+		ClearBlindLeftHoldState();
+	}
+
 	/// <summary>
 	/// Отвязать оружие от правой кисти на стабильный якорь (world pose сохраняется), чтобы правая могла крутить затвор.
 	/// </summary>
@@ -106,6 +219,9 @@ public class UnitEquipment : MonoBehaviour
 	{
 		if (m_MainWeaponInstance == null || m_RightHand == null)
 			return false;
+
+		if (m_WeaponHeldInLeftHandForBlindLeft)
+			EndBlindLeftHandSwap();
 
 		if (m_WeaponParentedToLeftHandForBoltCycle && m_BoltCycleWeaponHoldAnchor != null)
 			return true;
@@ -201,6 +317,8 @@ public class UnitEquipment : MonoBehaviour
 	/// </summary>
 	public void SetTurretWeaponOverride(EquippedWeapon _weapon, ItemDefinition _definition)
 	{
+		if (m_WeaponHeldInLeftHandForBlindLeft)
+			EndBlindLeftHandSwap();
 		m_TurretWeaponOverride = _weapon;
 		m_TurretWeaponDefinitionOverride = _definition;
 		if (m_MainWeaponInstance != null && m_MainWeaponInstance.activeSelf)
@@ -445,6 +563,8 @@ public class UnitEquipment : MonoBehaviour
 		if (m_MainWeaponInstance == null || m_EquippedDefinition == null || m_DetachedWeaponInstance != null)
 			return false;
 
+		if (m_WeaponHeldInLeftHandForBlindLeft)
+			EndBlindLeftHandSwap();
 		m_DetachedWeaponInstance = m_MainWeaponInstance;
 		m_MainWeaponInstance = null;
 		m_EquippedWeapon = m_DetachedWeaponInstance.GetComponentInChildren<EquippedWeapon>(true);
@@ -474,6 +594,8 @@ public class UnitEquipment : MonoBehaviour
 		if (m_EquippedDefinition == null || m_RightHand == null || m_MainWeaponInstance != null)
 			return;
 
+		m_WeaponHeldInLeftHandForBlindLeft = false;
+		ClearBlindLeftHoldState();
 		GameObject prefab = m_EquippedDefinition.EquippedVisualPrefab;
 		if (prefab == null)
 			return;
@@ -490,6 +612,10 @@ public class UnitEquipment : MonoBehaviour
 	#region Private Methods
 	private void ClearMainWeaponInternal(bool _notifyChanged)
 	{
+		if (m_WeaponHeldInLeftHandForBlindLeft)
+			EndBlindLeftHandSwap();
+		else
+			ClearBlindLeftHoldState();
 		m_WeaponParentedToLeftHandForBoltCycle = false;
 		ClearBoltCycleHoldState();
 

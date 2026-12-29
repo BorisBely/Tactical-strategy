@@ -50,6 +50,19 @@ public sealed class UnitHandIkModeResolverTests
 	}
 
 	[Test]
+	public void CoverBlindLeft_SwapsIkToRightHand_LeftFullAnimation()
+	{
+		var query = new UnitHandIkModeResolver.Query { CoverOverhead = true, CoverBlindLeft = true };
+		UnitHandIkModeResolver.Result result = UnitHandIkModeResolver.Resolve(query, DefaultWeights());
+
+		Assert.That(result.Mode, Is.EqualTo(HandIkMode.Hold));
+		Assert.That(result.LeftIntent, Is.EqualTo(HandIkIntent.FullAnimation));
+		Assert.That(result.RightIntent, Is.EqualTo(HandIkIntent.WeaponHold));
+		Assert.That(result.LeftWeightTarget, Is.Zero);
+		Assert.That(result.RightWeightTarget, Is.EqualTo(0.9f).Within(0.0001f));
+	}
+
+	[Test]
 	public void CoverHidden_StillUsesHoldLeftIk_RightFullAnimation()
 	{
 		var query = new UnitHandIkModeResolver.Query { CoverHidden = true };

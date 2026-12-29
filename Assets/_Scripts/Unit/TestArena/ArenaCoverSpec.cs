@@ -130,10 +130,11 @@ public static class ArenaCoverSpec
 		return _height >= CrouchHideMinHeight && _height <= StandingHideOverheadFireMaxHeight;
 	}
 
-	/// <summary>Blind hide + side-right edge fire around a tall wall/corner (BlindRight pose).</summary>
+	/// <summary>Blind hide + side edge fire around a tall wall/corner (BlindRight / BlindLeft poses).</summary>
 	public static bool SupportsStandingBlindSideFire(float _height, CoverPeekKind _peekKind)
 	{
-		return _peekKind == CoverPeekKind.SideRight && _height >= TallWallMinHeight;
+		return (_peekKind == CoverPeekKind.SideRight || _peekKind == CoverPeekKind.SideLeft) &&
+		       _height >= TallWallMinHeight;
 	}
 
 	/// <summary>
@@ -145,6 +146,15 @@ public static class ArenaCoverSpec
 	/// </summary>
 	public const float BlindRightRootInsetMeters = 0.21f;
 	public const float BlindRightRootBackOffsetMeters = 0.22f;
+	/// <summary>
+	/// BlindLeft offset from the Aiming peek point (station 3 left edge): 0.17 m inward (right of
+	/// the wall edge) and 0.22 m back. The non-mirrored gun handedness (muzzle local x=-0.351 vs
+	/// +0.392 on BlindRight) requires a 0.04 m smaller inset than the exact mirror to keep the
+	/// muzzle->front-center ray in front of the wall front face; measured exposure stays arm-only
+	/// (left shoulder/elbow + right elbow, 0 core/head/torso) with chest->muzzle clear.
+	/// </summary>
+	public const float BlindLeftRootInsetMeters = 0.17f;
+	public const float BlindLeftRootBackOffsetMeters = 0.22f;
 
 	public static bool IsStandaloneSolidForbiddenBand(float _height)
 	{
