@@ -241,6 +241,59 @@ public sealed class CoverShowcasePlayModeTests
 	}
 
 	[UnityTest]
+	public IEnumerator EdgePeek_LeansOnlyWhenNeeded()
+	{
+		m_Controller.SetUnitTargetAngle(0, 0f);
+		m_Controller.SetUnitTargetAngle(1, 0f);
+		yield return WaitUntil(AllPeekPosesSettled, "edge peek settles at front-center target", 8f);
+		CoverShowcaseController.UnitState wall = m_Controller.Units[1];
+		Assert.That(wall.CoverLeanNeeded, Is.True);
+		Assert.That(wall.CoverEdgePeekVerdict, Is.EqualTo(CoverEdgePeekVerdict.LeanNeeded));
+		Assert.That(wall.SpineLean.CurrentLeanLevel, Is.EqualTo(3));
+		Assert.That(wall.SpineLean.CurrentLeanSide, Is.EqualTo(1));
+		Assert.That(wall.TargetLineOfFireClear, Is.True);
+
+		// Open right side: no lean needed, unit returns upright and still fires.
+		m_Controller.SetUnitTargetAngle(1, 90f);
+		yield return WaitUntil(() => !wall.CoverLeanNeeded && wall.SpineLean.CurrentLeanLevel == 0 &&
+		                            wall.SpineLean.IsLeanSettled,
+			"edge peek returns upright for the open side target", 10f);
+		yield return WaitUntil(AllPeekPosesSettled, "upright edge peek settles at right target", 8f);
+		Assert.That(wall.CoverEdgePeekVerdict, Is.EqualTo(CoverEdgePeekVerdict.Open));
+		Assert.That(wall.TargetLineOfFireClear, Is.True);
+		Assert.That(m_Controller.IsUnitPoseReadyForFire(1), Is.True);
+		int hitsBefore = wall.Hits;
+		m_Controller.SetTargetActive(true);
+		yield return WaitUntil(() => wall.FiringAllowed && wall.Hits > hitsBefore,
+			"wall unit fires upright at the open right target", 14f);
+		m_Controller.SetTargetActive(false);
+
+		// Blocked even when leaning: remains upright, no lean and no fire.
+		m_Controller.SetUnitTargetAngle(1, 300f);
+		yield return WaitUntil(() => !wall.CoverLeanNeeded && wall.SpineLean.CurrentLeanLevel == 0 &&
+		                            wall.SpineLean.IsLeanSettled,
+			"edge peek stays upright for target blocked even with lean", 10f);
+		yield return WaitUntil(AllPeekPosesSettled, "upright edge peek settles at blocked target", 8f);
+		Assert.That(wall.CoverEdgePeekVerdict, Is.EqualTo(CoverEdgePeekVerdict.BlockedEvenLeaned));
+		Assert.That(wall.TargetLineOfFireClear, Is.False);
+		Assert.That(m_Controller.IsUnitPoseReadyForFire(1), Is.False);
+
+		// Front-center again: lean re-enters and fire works.
+		m_Controller.SetUnitTargetAngle(1, 0f);
+		yield return WaitUntil(() => wall.CoverLeanNeeded && wall.SpineLean.CurrentLeanLevel == 3 &&
+		                            wall.SpineLean.CurrentLeanSide == 1 && wall.SpineLean.IsLeanSettled,
+			"edge peek leans in again for front-center target", 10f);
+		yield return WaitUntil(AllPeekPosesSettled, "leaned edge peek settles again", 8f);
+		Assert.That(wall.CoverEdgePeekVerdict, Is.EqualTo(CoverEdgePeekVerdict.LeanNeeded));
+		Assert.That(wall.TargetLineOfFireClear, Is.True);
+		hitsBefore = wall.Hits;
+		m_Controller.SetTargetActive(true);
+		yield return WaitUntil(() => wall.FiringAllowed && wall.Hits > hitsBefore,
+			"wall unit fires again at the front-center target", 14f);
+		m_Controller.SetTargetActive(false);
+	}
+
+	[UnityTest]
 	public IEnumerator TargetActive_AllUnitsHitOwnTargets_AndStopWhenOffOrHidden()
 	{
 		SetAllAngles(90f);

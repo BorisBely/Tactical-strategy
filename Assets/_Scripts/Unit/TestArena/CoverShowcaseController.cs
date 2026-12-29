@@ -75,6 +75,11 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		public CoverProtectionTracker CoverProtectionTracker;
 		public bool CoverProtected;
 		public CoverProtectionVerdict CoverProtectionVerdict;
+		public bool HasCoverEdgePeekFrame;
+		public CoverEdgePeekFrame CoverEdgePeekFrame;
+		public CoverEdgePeekTracker CoverEdgePeekTracker;
+		public bool CoverLeanNeeded;
+		public CoverEdgePeekVerdict CoverEdgePeekVerdict;
 		public bool FiringAllowed;
 		public bool Detached;
 		public bool TargetLineOfFireClear;
@@ -243,6 +248,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		}
 
 		UpdateCoverUsefulness(Time.time, false);
+		UpdateCoverEdgeLean(Time.time, false);
 		AdvanceCoverTransitions(Time.deltaTime);
 		UpdateTargetTracking();
 		UpdateDetachStates();
@@ -370,6 +376,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 
 		m_PeekPhase = true;
 		UpdateCoverUsefulness(Time.time, true);
+		UpdateCoverEdgeLean(Time.time, true);
 		for (int i = 0; i < m_Units.Count; i++)
 		{
 			UnitState unit = m_Units[i];
@@ -393,6 +400,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 
 		m_PeekPhase = _peek;
 		UpdateCoverUsefulness(Time.time, true);
+		UpdateCoverEdgeLean(Time.time, true);
 		for (int i = 0; i < m_Units.Count; i++)
 		{
 			UnitState unit = m_Units[i];
@@ -418,6 +426,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		if (!m_PeekPhase)
 			return;
 		UpdateCoverUsefulness(Time.time, true);
+		UpdateCoverEdgeLean(Time.time, true);
 		for (int i = 0; i < m_Units.Count; i++)
 		{
 			UnitState unit = m_Units[i];
@@ -475,6 +484,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		if (!EnsureInitialized())
 			return;
 		UpdateCoverUsefulness(Time.time, true);
+		UpdateCoverEdgeLean(Time.time, true);
 		for (int i = 0; i < m_Units.Count; i++)
 		{
 			UnitState unit = m_Units[i];
@@ -633,7 +643,28 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		_state.HideTargetPosition = chosen.Hide.Position + _spec.HidePositionOffset;
 		_state.HideTargetPosition.y = 0f;
 		BuildCoverProtectionFrame(_state, in chosen, bounds);
+		BuildCoverEdgePeekFrame(_state);
 		return true;
+	}
+
+	private static void BuildCoverEdgePeekFrame(UnitState _state)
+	{
+		_state.HasCoverEdgePeekFrame = false;
+		_state.CoverLeanNeeded = false;
+		_state.CoverEdgePeekVerdict = CoverEdgePeekVerdict.InvalidFrame;
+		_state.CoverEdgePeekTracker.Reset();
+		if (!_state.HasCoverProtectionFrame || !_state.FixedPeekEnabled || _state.FixedPeekLeanLevel <= 0)
+			return;
+		int side = _state.FixedPeekLeanSide != 0 ? _state.FixedPeekLeanSide : 1;
+		if (!CoverEdgePeekMath.TryBuildFrame(
+			    in _state.CoverProtectionFrame,
+			    _state.PeekTargetPosition,
+			    CoverSlotSpec.StandingEyeHeight,
+			    side,
+			    out CoverEdgePeekFrame edgeFrame))
+			return;
+		_state.CoverEdgePeekFrame = edgeFrame;
+		_state.HasCoverEdgePeekFrame = true;
 	}
 
 	private static void BuildCoverProtectionFrame(UnitState _state, in CoverSlot _slot, Bounds _bounds)
@@ -1065,6 +1096,11 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		}
 		if (_peek && _unit.FixedPeekEnabled)
 		{
+			if (!_unit.CoverLeanNeeded)
+			{
+				_unit.SpineLean.SetLeanLevel(0, 0);
+				return;
+			}
 			int side = _unit.FixedPeekLeanSide != 0 ? _unit.FixedPeekLeanSide : 1;
 			_unit.SpineLean.SetLeanLevel(_unit.FixedPeekLeanLevel, side);
 			return;
@@ -1098,6 +1134,29 @@ public sealed class CoverShowcaseController : MonoBehaviour
 				_forceEvaluation);
 			unit.CoverProtected = unit.CoverProtectionTracker.IsProtected;
 			unit.CoverProtectionVerdict = verdict;
+		}
+	}
+
+	private void UpdateCoverEdgeLean(float _nowSeconds, bool _forceEvaluation)
+	{
+		for (int i = 0; i < m_Units.Count; i++)
+		{
+			UnitState unit = m_Units[i];
+			if (unit.Detached || !unit.HasUnit || !unit.HasSlot || !unit.HasCoverEdgePeekFrame)
+				continue;
+			bool hasTarget = unit.TargetRoot != null;
+			CoverEdgePeekMath.UpdateIfNeeded(
+				unit.CoverEdgePeekFrame,
+				unit.TargetAimPoint,
+				hasTarget,
+				_nowSeconds,
+				c_CoverUsefulnessRefreshSeconds,
+				CoverEdgePeekSettings.Default,
+				ref unit.CoverEdgePeekTracker,
+				out CoverEdgePeekVerdict verdict,
+				_forceEvaluation);
+			unit.CoverLeanNeeded = unit.CoverEdgePeekTracker.NeedsLean;
+			unit.CoverEdgePeekVerdict = verdict;
 		}
 	}
 
@@ -1482,6 +1541,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		_unit.HideLayerStatesPrepared = false;
 		_unit.IsBlindReloading = false;
 		_unit.IsCrouchFallback = false;
+		_unit.CoverLeanNeeded = false;
 		_unit.Detached = true;
 		DisableFiring(_unit);
 		if (_unit.Fire != null)
