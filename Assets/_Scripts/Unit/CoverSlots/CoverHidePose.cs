@@ -9,6 +9,8 @@ public static class CoverHidePose
 	public const string LayerName = "CoverHide";
 	public const string OverheadStateName = "Overhead";
 	public const string OverheadClipPath = "Assets/Animations/New/Crouch_WeaponHold_Overhead.anim";
+	public const string BlindRightStateName = "BlindRight";
+	public const string BlindRightClipPath = "Assets/Animations/New/WeaponHold_R(L).anim";
 
 	public const string ArmsLayerName = "CoverHideArms";
 	public const string ArmsHighReadyStateName = UnitEquippedWeaponPose.HighReadyStateName;

@@ -86,6 +86,7 @@ public sealed class UnitAnimControllerCoverHideTests
 		Assert.That((armsStanding.motion as AnimationClip)?.name, Is.EqualTo("WeaponHold_HighReady"));
 
 		AnimatorState state = null;
+		AnimatorState blindRight = null;
 		ChildAnimatorState[] states = layer.stateMachine.states;
 		for (int i = 0; i < states.Length; i++)
 		{
@@ -93,6 +94,8 @@ public sealed class UnitAnimControllerCoverHideTests
 				"legacy Crouch_Hide state must be removed from the CoverHide layer");
 			if (states[i].state != null && states[i].state.name == CoverHidePose.OverheadStateName)
 				state = states[i].state;
+			if (states[i].state != null && states[i].state.name == CoverHidePose.BlindRightStateName)
+				blindRight = states[i].state;
 		}
 
 		Assert.That(state, Is.Not.Null, "Overhead state missing");
@@ -101,6 +104,11 @@ public sealed class UnitAnimControllerCoverHideTests
 		Assert.That(clip, Is.Not.Null);
 		Assert.That(clip.name, Is.EqualTo(c_OverheadClipName));
 		Assert.That(clip.isLooping, Is.True, "Overhead clip must loop");
+		Assert.That(blindRight, Is.Not.Null, "BlindRight state missing");
+		AnimationClip blindRightClip = blindRight.motion as AnimationClip;
+		Assert.That(blindRightClip, Is.Not.Null);
+		Assert.That(blindRightClip.name, Is.EqualTo("WeaponHold_R(L)"));
+		Assert.That(blindRightClip.isLooping, Is.True, "BlindRight clip must loop");
 
 		AnimatorControllerLayer baseLayer = null;
 		for (int i = 0; i < controller.layers.Length; i++)
@@ -118,6 +126,18 @@ public sealed class UnitAnimControllerCoverHideTests
 		for (int i = 0; i < baseStates.Length; i++)
 			Assert.That(baseStates[i].state != null ? baseStates[i].state.name : string.Empty, Is.Not.EqualTo(c_LegacyStateName),
 				"Crouch_Hide must not live in Base Layer");
+	}
+
+	[Test]
+	public void BlindRightClipAsset_Exists_AtContractPath()
+	{
+		AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(CoverHidePose.BlindRightClipPath);
+		Assert.That(clip, Is.Not.Null, "BlindRight clip missing at " + CoverHidePose.BlindRightClipPath);
+		Assert.That(clip.name, Is.EqualTo("WeaponHold_R(L)"));
+		Assert.That(clip.length, Is.EqualTo(4f).Within(0.05f));
+		Assert.That(clip.isLooping, Is.True, "BlindRight clip must loop");
+		Assert.That(clip.humanMotion, Is.True, "BlindRight clip is a humanoid clip");
+		Assert.That(clip.events != null ? clip.events.Length : 0, Is.Zero, "BlindRight clip has no events");
 	}
 
 	[Test]

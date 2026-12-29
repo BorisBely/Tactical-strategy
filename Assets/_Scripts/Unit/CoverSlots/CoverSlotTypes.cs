@@ -24,6 +24,17 @@ public enum CoverPeekMode : byte
 }
 
 /// <summary>
+/// Full-body Blind cover pose kind selected per cover slot: crouch Overhead over a low second
+/// cover, or standing right-edge BlindRight around a tall wall/corner.
+/// </summary>
+public enum CoverBlindPoseKind : byte
+{
+	None = 0,
+	Overhead = 1,
+	SideRight = 2
+}
+
+/// <summary>
 /// Exposure of a Hide state. Hide is always fully hidden; Peek exposes.
 /// </summary>
 public enum CoverExposure : byte

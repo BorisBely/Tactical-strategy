@@ -83,7 +83,9 @@ public sealed class CoverShowcasePlayModeTests
 			Assert.That(unit.Slot.Peek.Kind, Is.EqualTo(expectedPeek[i]), tag + ": PeekKind");
 			Assert.That(unit.Slot.ProtectionHeight, Is.EqualTo(expectedHeight[i]).Within(0.01f), tag + ": cover height");
 			Assert.That(unit.Slot.Hide.HidePoseId, Is.EqualTo(CoverPoseIds.HideCrouch), tag + ": ordinary crouch hide");
-			Assert.That(unit.SupportsBlindPeek, Is.EqualTo(i == 0), tag + ": blind mode only on the 1.25 second cover");
+			Assert.That(unit.SupportsBlindPeek, Is.True, tag + ": both stations support a blind pose");
+			Assert.That(unit.BlindPoseKind, Is.EqualTo(i == 0 ? CoverBlindPoseKind.Overhead : CoverBlindPoseKind.SideRight),
+				tag + ": blind pose kind");
 			Assert.That(unit.EffectivePeekMode, Is.EqualTo(CoverPeekMode.Aiming), tag + ": default effective mode");
 			Assert.That(unit.IsBlindPeek, Is.False, tag + ": default aiming peek");
 			Assert.That(unit.FixedPeekEnabled, Is.EqualTo(i == 1), tag + ": fixed edge peek only on station 2");
@@ -391,7 +393,9 @@ public sealed class CoverShowcasePlayModeTests
 		CoverShowcaseController.UnitState second = m_Controller.Units[0];
 		CoverShowcaseController.UnitState wall = m_Controller.Units[1];
 		Assert.That(second.SupportsBlindPeek, Is.True, "1.25 fence supports blind mode");
-		Assert.That(wall.SupportsBlindPeek, Is.False, "2.5 wall ignores blind mode");
+		Assert.That(second.BlindPoseKind, Is.EqualTo(CoverBlindPoseKind.Overhead));
+		Assert.That(wall.SupportsBlindPeek, Is.True, "2.5 wall supports BlindRight");
+		Assert.That(wall.BlindPoseKind, Is.EqualTo(CoverBlindPoseKind.SideRight));
 		Assert.That(m_Controller.PeekMode, Is.EqualTo(CoverPeekMode.Aiming));
 
 		m_Controller.SetPeekMode(CoverPeekMode.Blind);
@@ -430,9 +434,10 @@ public sealed class CoverShowcasePlayModeTests
 			"blind pose left hand grips the weapon through IK");
 		Assert.That(second.HandIk.CurrentRightIkWeight, Is.LessThanOrEqualTo(0.02f), "right IK stays off in blind pose");
 
-		// Wall unit is untouched by the blind toggle.
+		// Wall unit stays in ordinary Aiming because the open side target is not covered by the wall.
 		Assert.That(wall.IsPeek, Is.True);
 		Assert.That(wall.IsBlindPeek, Is.False);
+		Assert.That(wall.EffectivePeekMode, Is.EqualTo(CoverPeekMode.Aiming));
 		Assert.That(wall.Animator.GetLayerWeight(wall.HideLayerIndex), Is.LessThan(0.01f));
 		Assert.That(wall.Animator.GetLayerWeight(wall.ArmsLayerIndex), Is.LessThan(0.01f));
 		Assert.That(wall.Animator.GetLayerWeight(wall.HoldLayerIndex), Is.GreaterThan(0.95f));
@@ -448,6 +453,63 @@ public sealed class CoverShowcasePlayModeTests
 		Assert.That(second.Animator.GetLayerWeight(second.HideLayerIndex), Is.LessThan(0.01f));
 		Assert.That(second.Animator.GetLayerWeight(second.HoldLayerIndex), Is.GreaterThan(0.95f));
 		Assert.That(second.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Standing));
+	}
+
+	[UnityTest]
+	public IEnumerator BlindMode_Station2_BlindRightPose_FiresAtFrontTarget_AndFallsBackOnOpenSide()
+	{
+		m_Controller.SetUnitTargetAngle(0, 0f);
+		m_Controller.SetUnitTargetAngle(1, 0f);
+		yield return WaitUntil(AllPeekPosesSettled, "aiming peek settles at front-center target", 8f);
+		CoverShowcaseController.UnitState wall = m_Controller.Units[1];
+		Assert.That(wall.SupportsBlindPeek, Is.True);
+		Assert.That(wall.BlindPoseKind, Is.EqualTo(CoverBlindPoseKind.SideRight));
+
+		m_Controller.SetPeekMode(CoverPeekMode.Blind);
+		yield return WaitUntil(AllPeekPosesSettled, "station 2 blind right pose settles", 10f);
+		yield return WaitUntil(() => m_Controller.IsUnitPoseReadyForFire(1),
+			"station 2 blind right pose is fire-ready", 8f);
+		Assert.That(wall.IsBlindPeek, Is.True);
+		Assert.That(wall.EffectivePeekMode, Is.EqualTo(CoverPeekMode.Blind));
+		Assert.That(wall.EquippedPose.IsCoverOverhead, Is.True);
+		Assert.That(wall.EquippedPose.IsCoverHidden, Is.False);
+		Assert.That(wall.Animator.GetLayerWeight(wall.HideLayerIndex), Is.GreaterThanOrEqualTo(0.99f));
+		Assert.That(wall.Animator.GetCurrentAnimatorStateInfo(wall.HideLayerIndex).IsName(CoverHidePose.BlindRightStateName),
+			Is.True, "station 2 blind pose plays BlindRight on CoverHide");
+		Assert.That(wall.Animator.GetLayerWeight(wall.ArmsLayerIndex), Is.LessThan(0.01f));
+		Assert.That(wall.Animator.GetLayerWeight(wall.HoldLayerIndex), Is.LessThan(0.05f));
+		Assert.That(wall.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Standing));
+		Assert.That(wall.SpineLean.CurrentLeanLevel, Is.Zero, "BlindRight stands without spine lean");
+		Assert.That(PlanarDistance(wall.Root.transform.position, wall.PeekTargetPosition), Is.LessThan(0.12f),
+			"BlindRight stands at the fixed right-edge peek point");
+		Assert.That(wall.TargetLineOfFireClear, Is.True, "weapon clears the right wall edge at front-center target");
+
+		int hitsBefore = wall.Hits;
+		m_Controller.SetTargetActive(true);
+		yield return WaitUntil(() => wall.FiringAllowed && wall.Hits > hitsBefore,
+			"station 2 BlindRight fires and hits the front-center target", 16f);
+		m_Controller.SetTargetActive(false);
+
+		// Open right side: wall no longer protects, automatic fallback to ordinary standing Aiming.
+		m_Controller.SetUnitTargetAngle(1, 90f);
+		yield return WaitUntil(() => !wall.IsBlindPeek && wall.EffectivePeekMode == CoverPeekMode.Aiming &&
+		                            !wall.HasCoverTransition,
+			"station 2 falls back to aiming for the open side target", 10f);
+		yield return WaitUntil(AllPeekPosesSettled, "station 2 aiming settles at open side target", 8f);
+		Assert.That(wall.EquippedPose.IsCoverOverhead, Is.False);
+		Assert.That(wall.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Standing));
+		Assert.That(wall.SpineLean.CurrentLeanLevel, Is.Zero, "open side target needs no lean");
+		Assert.That(wall.Animator.GetLayerWeight(wall.HoldLayerIndex), Is.GreaterThan(0.95f));
+
+		// Back behind the wall: automatic return to BlindRight.
+		m_Controller.SetUnitTargetAngle(1, 0f);
+		yield return WaitUntil(() => wall.IsBlindPeek && !wall.HasCoverTransition,
+			"station 2 returns to BlindRight behind the wall", 10f);
+		yield return WaitUntil(AllPeekPosesSettled, "station 2 BlindRight settles again", 8f);
+		Assert.That(wall.Animator.GetCurrentAnimatorStateInfo(wall.HideLayerIndex).IsName(CoverHidePose.BlindRightStateName),
+			Is.True);
+		Assert.That(wall.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Standing));
+		Assert.That(wall.SpineLean.CurrentLeanLevel, Is.Zero);
 	}
 
 	[UnityTest]
@@ -892,15 +954,26 @@ public sealed class CoverShowcasePlayModeTests
 				if (!unit.EquippedPose.IsCoverOverhead || unit.EquippedPose.IsCoverHidden ||
 				    !unit.EquippedPose.IsWeaponHoldSuppressed)
 					return false;
-				if (PlanarDistance(unit.Root.transform.position, unit.HideTargetPosition) > 0.12f)
+				bool sideBlind = unit.BlindPoseKind == CoverBlindPoseKind.SideRight;
+				Vector3 expectedBlindPosition = sideBlind ? unit.PeekTargetPosition : unit.HideTargetPosition;
+				if (PlanarDistance(unit.Root.transform.position, expectedBlindPosition) > 0.12f)
 					return false;
-				if (unit.Stance.CurrentStance != LocomotionStance.Crouch)
+				LocomotionStance expectedBlindStance = unit.FixedPeekEnabled || unit.Slot.Hide.Stance == CoverStance.Standing
+					? LocomotionStance.Standing
+					: LocomotionStance.Crouch;
+				if (unit.Stance.CurrentStance != expectedBlindStance)
+					return false;
+				if (unit.SpineLean != null &&
+				    (unit.SpineLean.CurrentLeanLevel != 0 || unit.SpineLean.CurrentLeanSide != 0))
 					return false;
 				if (unit.Animator.IsInTransition(unit.HideLayerIndex))
 					return false;
 				if (unit.Animator.GetLayerWeight(unit.HideLayerIndex) < 0.99f)
 					return false;
-				if (!unit.Animator.GetCurrentAnimatorStateInfo(unit.HideLayerIndex).IsName(CoverHidePose.OverheadStateName))
+				string expectedBlindState = sideBlind
+					? CoverHidePose.BlindRightStateName
+					: CoverHidePose.OverheadStateName;
+				if (!unit.Animator.GetCurrentAnimatorStateInfo(unit.HideLayerIndex).IsName(expectedBlindState))
 					return false;
 				if (unit.Animator.GetLayerWeight(unit.ArmsLayerIndex) > 0.01f)
 					return false;

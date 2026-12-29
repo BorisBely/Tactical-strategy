@@ -274,7 +274,7 @@ public static class CoverEdgePeekMath
 		_tracker.CoverHalfWidth = _frame.Cover.HalfWidth;
 		_verdict = raw;
 
-		if (!_tracker.HasEvaluation)
+		if (!_tracker.HasEvaluation || _forceEvaluation)
 		{
 			_tracker.HasEvaluation = true;
 			_tracker.NeedsLean = candidate;

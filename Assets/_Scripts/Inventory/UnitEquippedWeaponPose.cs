@@ -95,7 +95,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	public bool IsPoseBlendAnimating => m_IsPoseBlendAnimating;
 	public bool IsWeaponHoldSuppressed => m_HoldSuppressReasons != WeaponHoldSuppressReason.None;
 	public bool IsCoverHidden => m_CoverHidden;
-	/// <summary>Blind peek: full-body Crouch_WeaponHold_Overhead pose is authoritative (no hand IK, aim or spine aim).</summary>
+	/// <summary>Blind peek: full-body cover pose (Overhead crouch or BlindRight standing) is authoritative (aim layer suppressed; left hand IK holds the weapon).</summary>
 	public bool IsCoverOverhead => m_CoverOverhead;
 	public WeaponHoldSuppressReason ActiveWeaponHoldSuppressions => m_HoldSuppressReasons;
 

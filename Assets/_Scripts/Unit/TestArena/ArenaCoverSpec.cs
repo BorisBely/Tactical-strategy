@@ -130,6 +130,12 @@ public static class ArenaCoverSpec
 		return _height >= CrouchHideMinHeight && _height <= StandingHideOverheadFireMaxHeight;
 	}
 
+	/// <summary>Blind hide + side-right edge fire around a tall wall/corner (BlindRight pose).</summary>
+	public static bool SupportsStandingBlindSideFire(float _height, CoverPeekKind _peekKind)
+	{
+		return _peekKind == CoverPeekKind.SideRight && _height >= TallWallMinHeight;
+	}
+
 	public static bool IsStandaloneSolidForbiddenBand(float _height)
 	{
 		if (_height <= 0f)

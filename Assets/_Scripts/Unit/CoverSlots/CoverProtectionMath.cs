@@ -287,7 +287,7 @@ public static class CoverProtectionMath
 		_tracker.FrameGeometryVersion = _frame.GeometryVersion;
 		_verdict = raw;
 
-		if (!_tracker.HasEvaluation)
+		if (!_tracker.HasEvaluation || _forceEvaluation)
 		{
 			_tracker.HasEvaluation = true;
 			_tracker.IsProtected = candidate;
