@@ -760,14 +760,21 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 		var results = new List<CoverSlot>(8);
 
 		service.QuerySlotsNear(new Vector3(0f, 0f, 1.0f), 3f, results);
-		Assert.That(results.Count, Is.EqualTo(1));
-		Assert.That(results[0].Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff).Within(0.001f));
-		Assert.That(results[0].Facing.z, Is.EqualTo(-1f).Within(0.001f));
+		Assert.That(results.Count, Is.EqualTo(2), "each opening face exposes left/right side-jamb slots");
+		for (int i = 0; i < results.Count; i++)
+		{
+			Assert.That(results[i].Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff).Within(0.001f));
+			Assert.That(results[i].Facing.z, Is.EqualTo(-1f).Within(0.001f));
+			Assert.That(results[i].Peek.Kind, Is.Not.EqualTo(CoverPeekKind.DirectStanding));
+		}
 
 		service.QuerySlotsNear(new Vector3(0f, 0f, -1.0f), 3f, results);
-		Assert.That(results.Count, Is.EqualTo(1));
-		Assert.That(results[0].Anchor.z, Is.EqualTo(-CoverSlotSpec.Standoff).Within(0.001f));
-		Assert.That(results[0].Facing.z, Is.EqualTo(1f).Within(0.001f));
+		Assert.That(results.Count, Is.EqualTo(2));
+		for (int i = 0; i < results.Count; i++)
+		{
+			Assert.That(results[i].Anchor.z, Is.EqualTo(-CoverSlotSpec.Standoff).Within(0.001f));
+			Assert.That(results[i].Facing.z, Is.EqualTo(1f).Within(0.001f));
+		}
 	}
 
 	[Test]
@@ -809,8 +816,12 @@ public sealed class CoverSlotRegistryAndAssignmentTests
 			new Vector3(0f, 0f, -5f), true, new Vector3(0f, 1f, 0f), Vector3.up, out CoverSlotTarget windowTarget), Is.True);
 		Assert.That(windowTarget.ActiveNormal.z, Is.EqualTo(-1f).Within(0.001f), "window top hit must use camera side");
 		windowService.QueryTargetSlots(windowTarget, new Vector3(0f, 0f, 2f), results);
-		Assert.That(results.Count, Is.EqualTo(1));
-		Assert.That(results[0].Anchor.z, Is.EqualTo(-CoverSlotSpec.Standoff).Within(0.001f));
+		Assert.That(results.Count, Is.EqualTo(2), "window face exposes both jamb-side slots");
+		for (int i = 0; i < results.Count; i++)
+		{
+			Assert.That(results[i].Anchor.z, Is.EqualTo(-CoverSlotSpec.Standoff).Within(0.001f));
+			Assert.That(results[i].Peek.Kind == CoverPeekKind.SideLeft || results[i].Peek.Kind == CoverPeekKind.SideRight, Is.True);
+		}
 
 		ProtectionZone wallNear = CoverWall(44, new Vector3(0f, 0f, 0.2f), 4f);
 		ProtectionZone wallFar = CoverWall(45, new Vector3(0f, 0f, -0.2f), 4f);

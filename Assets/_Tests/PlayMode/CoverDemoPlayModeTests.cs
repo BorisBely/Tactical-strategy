@@ -149,9 +149,16 @@ public sealed class CoverDemoPlayModeTests
 		int sideRight = 0;
 		int window = 0;
 		int direct = 0;
+		int openingSideSlots = 0;
+		int openingCenteredSlots = 0;
 		for (int i = 0; i < slots.Count; i++)
 		{
 			CoverSlot slot = slots[i];
+			bool openingLike = slot.ZoneType == ProtectionZoneType.Opening || slot.ZoneType == ProtectionZoneType.Window;
+			if (openingLike && (slot.Peek.Kind == CoverPeekKind.SideLeft || slot.Peek.Kind == CoverPeekKind.SideRight))
+				openingSideSlots++;
+			if (openingLike && (slot.Peek.Kind == CoverPeekKind.DirectStanding || slot.Peek.Kind == CoverPeekKind.Window))
+				openingCenteredSlots++;
 			Assert.That(slot.SlotId, Is.GreaterThan(0), "CopyAllSlots returns real slots only");
 			Assert.That(slot.Capacity, Is.GreaterThanOrEqualTo(1));
 			Assert.That(slot.SlotOrdinal, Is.GreaterThanOrEqualTo(0));
@@ -186,8 +193,10 @@ public sealed class CoverDemoPlayModeTests
 		Assert.That(secondCover, Is.GreaterThan(0), "second cover (1.25) default peek is DirectStanding");
 		Assert.That(overTop, Is.GreaterThan(0), "OverTop slots expected on standing cover");
 		Assert.That(sideLeft + sideRight, Is.GreaterThan(0), "side peek slots expected on corners/tall walls");
-		Assert.That(window, Is.GreaterThan(0), "Window slots expected");
-		Assert.That(direct, Is.GreaterThan(0), "Standing Aiming slots expected above second covers and at openings");
+		Assert.That(openingSideSlots, Is.GreaterThan(0), "doors/windows must expose side-jamb slots");
+		Assert.That(openingCenteredSlots, Is.Zero, "centered Opening/Window slots are retired");
+		Assert.That(window, Is.Zero, "Window peek slots are retired in the active path");
+		Assert.That(direct, Is.GreaterThan(0), "Standing Aiming slots expected above second covers");
 		yield return null;
 	}
 

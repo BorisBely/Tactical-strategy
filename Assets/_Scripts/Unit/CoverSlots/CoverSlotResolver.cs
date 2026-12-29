@@ -380,6 +380,23 @@ public sealed class CoverSlotResolver
 	{
 		if ((_zone.Capabilities & ProtectionCapabilities.CanPeek) == 0)
 			return;
+		ResolveOpeningJambSides(_zone, _destination);
+	}
+
+	private void ResolveWindow(ProtectionZone _zone, List<CoverSlot> _destination)
+	{
+		if ((_zone.Capabilities & (ProtectionCapabilities.CanPeek | ProtectionCapabilities.CanObserveThrough)) == 0)
+			return;
+		ResolveOpeningJambSides(_zone, _destination);
+	}
+
+	/// <summary>
+	/// Doors and windows use the same side-jamb edge slots as tall-wall ends: the unit stands
+	/// on the wall face just outside the opening edge (inside the adjacent wall segment) and
+	/// peeks/leans around the jamb into the opening. No centered slots are emitted.
+	/// </summary>
+	private void ResolveOpeningJambSides(ProtectionZone _zone, List<CoverSlot> _destination)
+	{
 		if (!TryResolveHidePose(_zone.ProtectionHeight))
 			return;
 		if (!ZonePositionOpeningMath.TryCreateDomain(_zone, out OpeningPositionDomain domain))
@@ -390,42 +407,44 @@ public sealed class CoverSlotResolver
 		for (int side = 0; side < 2; side++)
 		{
 			int wallSideSign = side == 0 ? 1 : -1;
-			Vector3 anchor = domain.Center + normal * (wallSideSign * outsideOffset);
-			anchor.y = 0f;
-			if (!m_Validator.TryValidate(anchor, out Vector3 snapped))
-				continue;
 			Vector3 facing = -normal * wallSideSign;
 			facing.y = 0f;
 			if (facing.sqrMagnitude < 0.0001f)
 				continue;
 			facing.Normalize();
-			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.DirectStanding, CoverStance.Standing, snapped, facing));
+			Vector3 right = Vector3.Cross(Vector3.up, facing);
+			TryAddOpeningJambSlot(domain, domain.LeftJamb, right, facing, normal, wallSideSign, outsideOffset, _zone, _destination);
+			TryAddOpeningJambSlot(domain, domain.RightJamb, right, facing, normal, wallSideSign, outsideOffset, _zone, _destination);
 		}
 	}
 
-	private void ResolveWindow(ProtectionZone _zone, List<CoverSlot> _destination)
+	private void TryAddOpeningJambSlot(
+		in OpeningPositionDomain _domain,
+		in OpeningJamb _jamb,
+		Vector3 _right,
+		Vector3 _facing,
+		Vector3 _normal,
+		int _wallSideSign,
+		float _outsideOffset,
+		ProtectionZone _zone,
+		List<CoverSlot> _destination)
 	{
-		if ((_zone.Capabilities & (ProtectionCapabilities.CanPeek | ProtectionCapabilities.CanObserveThrough)) == 0)
+		Vector3 shiftDir = _domain.Center - _jamb.Position;
+		shiftDir.y = 0f;
+		if (shiftDir.sqrMagnitude < 0.0001f)
 			return;
-		if (!ZonePositionOpeningMath.TryCreateDomain(_zone, out OpeningPositionDomain domain))
+		shiftDir.Normalize();
+		float sideSign = Vector3.Dot(_right, shiftDir) >= 0f ? 1f : -1f;
+
+		// Root hides inside the adjacent wall segment by the tall-wall end inset; the peek point
+		// moves TallWallEndPeekOffset toward/through the jamb, so the head/weapon clear the edge.
+		Vector3 anchor = _jamb.Position - shiftDir * CoverSlotSpec.TallWallEndInset +
+		                 _normal * (_wallSideSign * _outsideOffset);
+		anchor.y = 0f;
+		if (!m_Validator.TryValidate(anchor, out Vector3 snapped))
 			return;
-		if (!TryResolveHidePose(_zone.ProtectionHeight))
-			return;
-		float outsideOffset = ZonePositionSurfaceMath.OutsideOffset(CoverSlotSpec.Standoff, _zone.Depth);
-		for (int side = 0; side < 2; side++)
-		{
-			int wallSideSign = side == 0 ? 1 : -1;
-			Vector3 anchor = domain.Center + domain.Normal * (wallSideSign * outsideOffset);
-			anchor.y = 0f;
-			if (!m_Validator.TryValidate(anchor, out Vector3 snapped))
-				continue;
-			Vector3 facing = -domain.Normal * wallSideSign;
-			facing.y = 0f;
-			if (facing.sqrMagnitude < 0.0001f)
-				continue;
-			facing.Normalize();
-			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.Window, CoverStance.Standing, snapped, facing));
-		}
+		TryAddSidePeek(_zone, snapped, _facing, _right, sideSign, _destination,
+			CoverSlotSpec.TallWallEndPeekOffset);
 	}
 	#endregion
 
@@ -436,9 +455,10 @@ public sealed class CoverSlotResolver
 		Vector3 _facing,
 		Vector3 _right,
 		float _sideSign,
-		List<CoverSlot> _destination)
+		List<CoverSlot> _destination,
+		float _peekOffset = CoverSlotSpec.SidePeekOffset)
 	{
-		Vector3 peekCandidate = _anchor + _right * (_sideSign * CoverSlotSpec.SidePeekOffset);
+		Vector3 peekCandidate = _anchor + _right * (_sideSign * _peekOffset);
 		peekCandidate.y = _anchor.y;
 		if (!m_Validator.TryValidate(peekCandidate, out Vector3 peekPosition))
 			return false;

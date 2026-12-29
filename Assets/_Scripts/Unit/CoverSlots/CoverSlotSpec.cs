@@ -17,6 +17,8 @@ public static class CoverSlotSpec
 	public const float OpenApproachDepth = 1.8f;
 	public const float SidePeekOffset = 0.30f;
 	public const float SidePeekYawDegrees = 25.0f;
+	/// <summary>Side-slot root offset from the anchor toward the edge peek point (fixed-peek style).</summary>
+	public const float SideRootOffsetMeters = 0.20f;
 	public const float CornerPeekYawDegrees = 25.0f;
 	public const float CornerAnchorExtra = 0.15f;
 	public const float TallWallEndInset = 0.15f;

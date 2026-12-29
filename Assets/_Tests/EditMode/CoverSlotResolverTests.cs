@@ -248,7 +248,7 @@ public sealed class CoverSlotResolverTests
 	}
 
 	[Test]
-	public void Window_StandingSingleSlotPerSide_WithWindowPeek()
+	public void Window_GivesSideJambSlots_OnBothFaces()
 	{
 		var zone = new ProtectionZone
 		{
@@ -275,20 +275,12 @@ public sealed class CoverSlotResolverTests
 		var slots = new List<CoverSlot>();
 		int added = resolver.ResolveZone(zone, slots);
 
-		Assert.That(added, Is.EqualTo(2), "Window creates one center slot on each side");
-		CoverSlot slot = slots[0];
-		Assert.That(slot.Peek.Kind, Is.EqualTo(CoverPeekKind.Window));
-		Assert.That(slot.Peek.Stance, Is.EqualTo(CoverStance.Standing));
-		Assert.That(slot.Peek.PoseId, Is.EqualTo(CoverPoseIds.Window));
-		Assert.That(slot.Anchor, Is.EqualTo(slot.Peek.Position));
-		Assert.That(slot.Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff).Within(0.001f));
-		Assert.That(slot.Facing.z, Is.EqualTo(-1f).Within(0.001f));
-		Assert.That(slot.Hide.HidePoseId, Is.EqualTo(CoverPoseIds.HideCrouch));
-		Assert.That(slots[1].Anchor.z, Is.EqualTo(-CoverSlotSpec.Standoff).Within(0.001f));
+		Assert.That(added, Is.EqualTo(4), "Window creates left/right side-jamb slots on each face, no centered slot");
+		AssertSideJambSlots(slots, 0.6f);
 	}
 
 	[Test]
-	public void Opening_GivesSingleCenterSlot_FacingThroughOpening()
+	public void Opening_GivesSideJambSlots_FacingThroughOpening()
 	{
 		var zone = new ProtectionZone
 		{
@@ -311,19 +303,67 @@ public sealed class CoverSlotResolverTests
 		var slots = new List<CoverSlot>();
 		int added = resolver.ResolveZone(zone, slots);
 
-		Assert.That(added, Is.EqualTo(2), "Opening creates one center slot on each side; target side is chosen at query");
-		CoverSlot plus = slots[0];
-		CoverSlot minus = slots[1];
-		Assert.That(plus.SlotId, Is.EqualTo(50 * 1000));
-		Assert.That(minus.SlotId, Is.EqualTo(50 * 1000 + 1));
-		Assert.That(plus.Peek.Kind, Is.EqualTo(CoverPeekKind.DirectStanding));
-		Assert.That(minus.Peek.Kind, Is.EqualTo(CoverPeekKind.DirectStanding));
-		Assert.That(plus.Anchor.z, Is.EqualTo(CoverSlotSpec.Standoff).Within(0.001f));
-		Assert.That(minus.Anchor.z, Is.EqualTo(-CoverSlotSpec.Standoff).Within(0.001f));
-		Assert.That(plus.Facing.z, Is.EqualTo(-1f).Within(0.001f));
-		Assert.That(minus.Facing.z, Is.EqualTo(1f).Within(0.001f));
-		Assert.That(plus.Hide.Exposure, Is.EqualTo(CoverExposure.Hidden));
-		Assert.That(minus.Hide.Exposure, Is.EqualTo(CoverExposure.Hidden));
+		Assert.That(added, Is.EqualTo(4), "Opening creates left/right side-jamb slots on each face, no centered slot");
+		AssertSideJambSlots(slots, 0.8f);
+		Assert.That(slots[0].SlotId, Is.EqualTo(50 * 1000));
+		Assert.That(slots[3].SlotId, Is.EqualTo(50 * 1000 + 3));
+	}
+
+	private static void AssertSideJambSlots(List<CoverSlot> _slots, float _halfWidth)
+	{
+		for (int i = 0; i < _slots.Count; i++)
+		{
+			CoverSlot slot = _slots[i];
+			Assert.That(slot.Peek.Kind == CoverPeekKind.SideLeft || slot.Peek.Kind == CoverPeekKind.SideRight, Is.True,
+				"opening/window slot must be a side-jamb peek, not centered");
+			Assert.That(slot.Peek.Stance, Is.EqualTo(CoverStance.Standing));
+			Assert.That(slot.Hide.Exposure, Is.EqualTo(CoverExposure.Hidden));
+			Assert.That(slot.Hide.HidePoseId, Is.EqualTo(CoverPoseIds.HideCrouch));
+			Assert.That(Mathf.Abs(slot.Anchor.z), Is.EqualTo(CoverSlotSpec.Standoff).Within(0.001f));
+			Assert.That(Mathf.Abs(slot.Anchor.x), Is.EqualTo(_halfWidth + CoverSlotSpec.TallWallEndInset).Within(0.001f),
+				"hide/root sits inside the adjacent wall segment beside the jamb");
+			Assert.That(Mathf.Abs(slot.Peek.Position.x), Is.EqualTo(_halfWidth - CoverSlotSpec.TallWallEndPeekOffset + CoverSlotSpec.TallWallEndInset).Within(0.001f),
+				"peek shifts through the jamb into the opening");
+			Assert.That(Mathf.Abs(slot.Peek.Position.x), Is.LessThan(Mathf.Abs(slot.Anchor.x)),
+				"peek point is closer to the opening center than the hide point");
+			Assert.That(Mathf.Abs(slot.Facing.z), Is.EqualTo(1f).Within(0.001f));
+		}
+
+		int plusFaceLeft = 0;
+		int plusFaceRight = 0;
+		int minusFaceLeft = 0;
+		int minusFaceRight = 0;
+		for (int i = 0; i < _slots.Count; i++)
+		{
+			CoverSlot slot = _slots[i];
+			bool plusFace = slot.Facing.z < 0f;
+			bool leftJamb = slot.Anchor.x < 0f;
+			if (plusFace && leftJamb)
+			{
+				plusFaceLeft++;
+				Assert.That(slot.Peek.Kind, Is.EqualTo(CoverPeekKind.SideLeft));
+			}
+			else if (plusFace)
+			{
+				plusFaceRight++;
+				Assert.That(slot.Peek.Kind, Is.EqualTo(CoverPeekKind.SideRight));
+			}
+			else if (leftJamb)
+			{
+				minusFaceLeft++;
+				Assert.That(slot.Peek.Kind, Is.EqualTo(CoverPeekKind.SideRight));
+			}
+			else
+			{
+				minusFaceRight++;
+				Assert.That(slot.Peek.Kind, Is.EqualTo(CoverPeekKind.SideLeft));
+			}
+		}
+
+		Assert.That(plusFaceLeft, Is.EqualTo(1));
+		Assert.That(plusFaceRight, Is.EqualTo(1));
+		Assert.That(minusFaceLeft, Is.EqualTo(1));
+		Assert.That(minusFaceRight, Is.EqualTo(1));
 	}
 
 	[Test]
