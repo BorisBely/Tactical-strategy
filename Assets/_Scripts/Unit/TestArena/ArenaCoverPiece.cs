@@ -8,7 +8,7 @@ public sealed class ArenaCoverPiece : MonoBehaviour
 {
 	public enum Kind
 	{
-		LowFence = 0,
+		StandingAimFence = 0,
 		StandingFence = 1,
 		TallWall = 2,
 		WallDoor = 3,

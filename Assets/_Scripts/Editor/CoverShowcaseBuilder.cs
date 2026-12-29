@@ -11,9 +11,10 @@ using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Builds Assets/Scenes/Tests/CoverShowcase.unity: three open-ground cover stations
-/// (1 — 0.80 low fence, 2 — 1.25 standing fence, 3 — 2.50 tall wall). Each station has one
-/// real player unit and its own target that travels on a clear 6 m radius 360-degree orbit.
+/// Builds Assets/Scenes/Tests/CoverShowcase.unity: two open-ground cover stations
+/// (1 — 1.25 standing aim fence, 2 — 2.50 tall wall). Each station has one real player unit
+/// and its own target that travels on a clear 8 m radius 360-degree orbit.
+/// Station 1 supports both peek modes (Aiming / Blind overhead); station 2 stays Aiming.
 /// </summary>
 public static class CoverShowcaseBuilder
 {
@@ -35,10 +36,10 @@ public static class CoverShowcaseBuilder
 	private const float c_OrbitRadius = 8f;
 	private const float c_StationLabelLift = 0.8f;
 	private const float c_CameraX = 0f;
-	private const float c_CameraY = 42f;
-	private const float c_CameraZ = -36f;
+	private const float c_CameraY = 36f;
+	private const float c_CameraZ = -30f;
 	private const float c_CameraLookY = 0.3f;
-	private static readonly float[] s_StationX = { -18f, 0f, 18f };
+	private static readonly float[] s_StationX = { -10f, 10f };
 	#endregion
 
 	#region Menu / Batch
@@ -119,42 +120,30 @@ public static class CoverShowcaseBuilder
 		Material _wallMat,
 		Material _fenceMat)
 	{
-		var specs = new List<CoverShowcaseStationSpec>(3);
+		var specs = new List<CoverShowcaseStationSpec>(2);
 
-		CoverShowcaseStationSpec low = BuildFenceStation(
-			_stationsRoot, "Station_01_LowFence", "1", "Низкий забор",
-			"LowFence · 0.80 м · 3.0×0.25 м · низкое укрытие",
-			"Peek: CrouchOver — присед Aiming (0.80 м, корпус/оружие выпирают)",
-			"Hide: HighReady; тело Crouch_Hide (0.93 м, верх выступает над 0.80)",
-			"Станция 1: фиксированный пик за низким забором; цель вращается по кругу 360°",
-			new Vector3(s_StationX[0], 0f, 0f), 0f, c_CoverLength, ArenaCoverSpec.LowFenceHeight,
-			ArenaCoverPiece.Kind.LowFence, _fenceMat, ProtectionZoneType.Wall, CoverPeekKind.CrouchOver, true, 0.9f, -1f);
-		low.ConfigureTargetOrbit(new Vector3(s_StationX[0], 0f, 0f), c_OrbitRadius, 0f);
-		low.SetBayBounds(s_StationX[0] - 3f, s_StationX[0] + 3f);
-		specs.Add(low);
-
-		CoverShowcaseStationSpec mid = BuildFenceStation(
-			_stationsRoot, "Station_02_StandingFence", "2", "Стоячий забор",
+		CoverShowcaseStationSpec fence = BuildFenceStation(
+			_stationsRoot, "Station_01_StandingFence", "1", "Стоячий забор",
 			"StandingFence · 1.25 м · 3.0×0.25 м · второе укрытие",
-			"Peek: DirectStanding — стоя в прицеливании (Aiming, ствол 1.39 м)",
-			"Hide: HighReady; тело обычный Crouch (не Crouch_Hide), руки CoverHideArms/Crouch_HighReady",
-			"Станция 2: фиксированный пик стоя; цель вращается по кругу 360°",
-			new Vector3(s_StationX[1], 0f, 0f), 0f, c_CoverLength, ArenaCoverSpec.StandingAimCoverHeight,
-			ArenaCoverPiece.Kind.StandingFence, _fenceMat, ProtectionZoneType.Wall, CoverPeekKind.DirectStanding, true, 1.35f, -1f);
-		mid.ConfigureTargetOrbit(new Vector3(s_StationX[1], 0f, 0f), c_OrbitRadius, 0f);
-		mid.SetBayBounds(s_StationX[1] - 3f, s_StationX[1] + 3f);
-		specs.Add(mid);
+			"Peek: DirectStanding — стоя в прицеливании (Aiming, ствол 1.39 м); режим «Вслепую» — Hide + стрельба поверх (Crouch_WeaponHold_Overhead, ствол 1.28 м)",
+			"Hide: HighReady; тело обычный Crouch, руки CoverHideArms/Crouch_HighReady",
+			"Станция 1: фиксированный пик стоя / вслепую; цель вращается по кругу 360°",
+			new Vector3(s_StationX[0], 0f, 0f), 0f, c_CoverLength, ArenaCoverSpec.StandingAimCoverHeight,
+			ArenaCoverPiece.Kind.StandingAimFence, _fenceMat, ProtectionZoneType.Wall, CoverPeekKind.DirectStanding, true, 1.35f, -1f);
+		fence.ConfigureTargetOrbit(new Vector3(s_StationX[0], 0f, 0f), c_OrbitRadius, 0f);
+		fence.SetBayBounds(s_StationX[0] - 3f, s_StationX[0] + 3f);
+		specs.Add(fence);
 
 		CoverShowcaseStationSpec tall = BuildTallWallStation(
-			_stationsRoot, "Station_03_TallWall", "3", "Высокая стена — правый край",
+			_stationsRoot, "Station_02_TallWall", "2", "Высокая стена — правый край",
 			"TallWall · 2.50 м · 3.0×0.4 м · высокое укрытие",
 			"Peek: SideRight — фиксированная точка пика у правого края (наклон 26°); корень не двигается",
 			"Hide: HighReady стоя за стеной; полная скрытность — в переднем секторе",
-			"Станция 3: фиксированный пик; цель вращается по кругу 360° (тыл/бок — юнит следит, не убегает)",
-			new Vector3(s_StationX[2], 0f, 0f), _wallMat);
-		tall.ConfigureTargetOrbit(new Vector3(s_StationX[2], 0f, 0f), c_OrbitRadius, 0f);
+			"Станция 2: фиксированный пик; цель вращается по кругу 360° (тыл/бок — юнит следит, не убегает)",
+			new Vector3(s_StationX[1], 0f, 0f), _wallMat);
+		tall.ConfigureTargetOrbit(new Vector3(s_StationX[1], 0f, 0f), c_OrbitRadius, 0f);
 		tall.SetHidePositionOffset(new Vector3(-0.45f, 0f, 0f));
-		tall.SetBayBounds(s_StationX[2] - 3f, s_StationX[2] + 3f);
+		tall.SetBayBounds(s_StationX[1] - 3f, s_StationX[1] + 3f);
 		specs.Add(tall);
 		return specs;
 	}
@@ -476,7 +465,7 @@ public static class CoverShowcaseBuilder
 	{
 		switch (_kind)
 		{
-			case ArenaCoverPiece.Kind.LowFence:
+			case ArenaCoverPiece.Kind.StandingAimFence:
 			case ArenaCoverPiece.Kind.StandingFence:
 			case ArenaCoverPiece.Kind.Obstacle:
 			case ArenaCoverPiece.Kind.Vehicle:
@@ -494,7 +483,7 @@ public static class CoverShowcaseBuilder
 		Vector3 forward = FlattenDirection(_piece.transform.forward);
 		switch (_piece.PieceKind)
 		{
-			case ArenaCoverPiece.Kind.LowFence:
+			case ArenaCoverPiece.Kind.StandingAimFence:
 			case ArenaCoverPiece.Kind.StandingFence:
 				_normals.Add(forward);
 				_normals.Add(-forward);

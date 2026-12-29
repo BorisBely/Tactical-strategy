@@ -24,6 +24,7 @@ public static class UnitHandIkModeResolver
 		public bool PeacefulCarry;
 		public bool Reacquiring;
 		public bool CoverHidden;
+		public bool CoverOverhead;
 	}
 
 	public struct Weights
@@ -66,6 +67,20 @@ public static class UnitHandIkModeResolver
 				Mode = HandIkMode.BoltHold,
 				LeftIntent = HandIkIntent.WeaponHold,
 				RightIntent = HandIkIntent.WeaponManipulation,
+				LeftWeightTarget = holdLeft,
+				RightWeightTarget = 0f
+			};
+		}
+
+		if (_query.CoverOverhead)
+		{
+			// Blind hide + overhead fire: the full-body clip drives the body, right arm and weapon;
+			// the left hand keeps gripping the weapon through IK (same as Hide).
+			return new Result
+			{
+				Mode = HandIkMode.Hold,
+				LeftIntent = HandIkIntent.WeaponHold,
+				RightIntent = HandIkIntent.FullAnimation,
 				LeftWeightTarget = holdLeft,
 				RightWeightTarget = 0f
 			};

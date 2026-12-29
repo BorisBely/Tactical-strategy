@@ -48,9 +48,9 @@ public sealed class CoverPoseMeasurementPlayModeTests
 	}
 
 	[UnityTest]
-	public IEnumerator Measure_CrouchHide_LowHidePose_MatchesCoverSpec()
+	public IEnumerator Measure_OverheadHide_OverheadPose_MatchesCoverSpec()
 	{
-		yield return RunCrouchHideMeasurement();
+		yield return RunOverheadHideMeasurement();
 	}
 
 	private IEnumerator RunMeasurements()
@@ -166,26 +166,11 @@ public sealed class CoverPoseMeasurementPlayModeTests
 			ArenaCoverSpec.CrouchHipFireMuzzleHeight,
 			ArenaCoverSpec.CrouchHipFireSightHeight,
 			ArenaCoverSpec.CrouchBodyTopHeight);
-		yield return MeasurePose(
-			animator,
-			holdLayer,
-			unit.transform,
-			equipped,
-			hand,
-			observation,
-			zones,
-			"Crouch_Overhead",
-			1,
-			"RifleCrouch_Idle_Ready",
-			"Crouch_Overhead",
-			ArenaCoverSpec.CrouchOverheadMuzzleHeight,
-			ArenaCoverSpec.CrouchOverheadSightHeight,
-			ArenaCoverSpec.CrouchOverheadTopHeight);
 	}
 
-	private IEnumerator RunCrouchHideMeasurement()
+	private IEnumerator RunOverheadHideMeasurement()
 	{
-		GameObject unit = AIUnitPlayModeTestKit.SpawnArmed(Vector3.zero, Quaternion.identity, "CoverHideMeasureUnit");
+		GameObject unit = AIUnitPlayModeTestKit.SpawnArmed(Vector3.zero, Quaternion.identity, "CoverOverheadMeasureUnit");
 		m_Spawned.Add(unit);
 		yield return null;
 		yield return null;
@@ -227,16 +212,25 @@ public sealed class CoverPoseMeasurementPlayModeTests
 		animator.SetFloat("AimPitch", 0f);
 		animator.SetFloat("AimTorsoPitch", 0f);
 		animator.SetLayerWeight(0, 1f);
+		int armsLayer = animator.GetLayerIndex(CoverHidePose.ArmsLayerName);
+		if (armsLayer >= 0)
+			animator.SetLayerWeight(armsLayer, 0f);
+		int holdLayer = animator.GetLayerIndex(UnitEquippedWeaponPose.WeaponHoldLayerName);
+		if (holdLayer >= 0)
+			animator.SetLayerWeight(holdLayer, 0f);
 		animator.SetLayerWeight(hideLayer, 1f);
-		animator.CrossFadeInFixedTime(CoverHidePose.StateName, 0f, hideLayer, 0f);
+		animator.CrossFadeInFixedTime(CoverHidePose.OverheadStateName, 0f, hideLayer, 0f);
 		for (int i = 0; i < c_SettleSteps; i++)
 			animator.Update(c_AnimatorStepSeconds);
 
 		AnimatorStateInfo hideInfo = animator.GetCurrentAnimatorStateInfo(hideLayer);
-		Debug.Log("[CoverMeasure] stateCheck pose=Crouch_Hide hideLayer=" + hideLayer +
-			" ok=" + hideInfo.IsName(CoverHidePose.StateName) +
+		Debug.Log("[CoverMeasure] stateCheck pose=Overhead hideLayer=" + hideLayer +
+			" ok=" + hideInfo.IsName(CoverHidePose.OverheadStateName) +
 			" weight=" + animator.GetLayerWeight(hideLayer).ToString("F2"));
+		Assert.That(hideInfo.IsName(CoverHidePose.OverheadStateName), Is.True, "CoverHide layer must play Overhead");
 
+		const int overheadSamples = 41;
+		const float overheadStep = 0.05f;
 		float minMuzzleY = float.MaxValue;
 		float maxMuzzleY = float.MinValue;
 		float sumMuzzleY = 0f;
@@ -250,27 +244,26 @@ public sealed class CoverPoseMeasurementPlayModeTests
 		float maxHandY = float.MinValue;
 		float minLeftHandY = float.MaxValue;
 		float maxLeftHandY = float.MinValue;
-		Vector3 minMuzzleLocal = Vector3.zero;
-		Vector3 maxMuzzleLocal = Vector3.zero;
+		float minMuzzleX = float.MaxValue;
+		float maxMuzzleX = float.MinValue;
+		float minMuzzleZ = float.MaxValue;
+		float maxMuzzleZ = float.MinValue;
+		float sumMuzzleZ = 0f;
 
-		for (int s = 0; s < c_SampleCount; s++)
+		for (int s = 0; s < overheadSamples; s++)
 		{
 			Physics.SyncTransforms();
 			Vector3 rootPosition = unit.transform.position;
 			Vector3 muzzleLocal = unit.transform.InverseTransformPoint(equipped.FireOriginTransform.position);
 			float muzzleY = muzzleLocal.y;
 			sumMuzzleY += muzzleY;
-			if (muzzleY < minMuzzleY)
-			{
-				minMuzzleY = muzzleY;
-				minMuzzleLocal = muzzleLocal;
-			}
-
-			if (muzzleY > maxMuzzleY)
-			{
-				maxMuzzleY = muzzleY;
-				maxMuzzleLocal = muzzleLocal;
-			}
+			if (muzzleY < minMuzzleY) minMuzzleY = muzzleY;
+			if (muzzleY > maxMuzzleY) maxMuzzleY = muzzleY;
+			if (muzzleLocal.x < minMuzzleX) minMuzzleX = muzzleLocal.x;
+			if (muzzleLocal.x > maxMuzzleX) maxMuzzleX = muzzleLocal.x;
+			if (muzzleLocal.z < minMuzzleZ) minMuzzleZ = muzzleLocal.z;
+			if (muzzleLocal.z > maxMuzzleZ) maxMuzzleZ = muzzleLocal.z;
+			sumMuzzleZ += muzzleLocal.z;
 
 			Vector3 eyeLocal = unit.transform.InverseTransformPoint(observation.GetEyeWorldPosition());
 			float eyeY = eyeLocal.y;
@@ -304,16 +297,20 @@ public sealed class CoverPoseMeasurementPlayModeTests
 			float leftHandY = unit.transform.InverseTransformPoint(leftHand.position).y;
 			if (leftHandY < minLeftHandY) minLeftHandY = leftHandY;
 			if (leftHandY > maxLeftHandY) maxLeftHandY = leftHandY;
-			animator.Update(c_SampleStepSeconds);
+			animator.Update(overheadStep);
 		}
 
-		float meanMuzzleY = sumMuzzleY / c_SampleCount;
+		float meanMuzzleY = sumMuzzleY / overheadSamples;
 		float meanSightY = (minSightY + maxSightY) * 0.5f;
+		float meanMuzzleZ = sumMuzzleZ / overheadSamples;
 		Debug.Log(
-			"[CoverMeasure] pose=Crouch_Hide" +
+			"[CoverMeasure] pose=Overhead" +
 			" muzzleY(min/mean/max)=" + minMuzzleY.ToString("F3") + "/" + meanMuzzleY.ToString("F3") + "/" + maxMuzzleY.ToString("F3") +
-			" muzzleLocalMin=" + minMuzzleLocal.ToString("F3") +
-			" muzzleLocalMax=" + maxMuzzleLocal.ToString("F3") +
+			" clearanceOver125(min/max)=" +
+			(minMuzzleY - ArenaCoverSpec.StandingAimCoverHeight).ToString("F3") + "/" +
+			(maxMuzzleY - ArenaCoverSpec.StandingAimCoverHeight).ToString("F3") +
+			" muzzleLocalX(min/max)=" + minMuzzleX.ToString("F3") + "/" + maxMuzzleX.ToString("F3") +
+			" muzzleLocalZ(min/mean/max)=" + minMuzzleZ.ToString("F3") + "/" + meanMuzzleZ.ToString("F3") + "/" + maxMuzzleZ.ToString("F3") +
 			" eyeY(min/max)=" + minEyeY.ToString("F3") + "/" + maxEyeY.ToString("F3") +
 			" headTop(min/max)=" + minHeadTop.ToString("F3") + "/" + maxHeadTop.ToString("F3") +
 			" sightY(min/max)=" + minSightY.ToString("F3") + "/" + maxSightY.ToString("F3") +
@@ -321,98 +318,25 @@ public sealed class CoverPoseMeasurementPlayModeTests
 			" handLY(min/max)=" + minLeftHandY.ToString("F3") + "/" + maxLeftHandY.ToString("F3"));
 
 		float tolerance = ArenaCoverSpec.MeasurementToleranceMeters;
-		Assert.That(meanMuzzleY, Is.EqualTo(ArenaCoverSpec.CrouchHideMuzzleHeight).Within(tolerance), "Crouch_Hide muzzle height mismatch");
-		Assert.That(meanSightY, Is.EqualTo(ArenaCoverSpec.CrouchHideSightHeight).Within(tolerance), "Crouch_Hide sight height mismatch");
-		Assert.That(maxHeadTop, Is.EqualTo(ArenaCoverSpec.CrouchHideTopHeight).Within(tolerance), "Crouch_Hide top height mismatch");
-		Assert.That(maxHeadTop, Is.LessThan(ArenaCoverSpec.CrouchBodyTopHeight), "Crouch_Hide lowers the body vs regular crouch");
-		Assert.That(minLeftHandY, Is.GreaterThan(0.05f), "Crouch_Hide left hand must be measured");
-		Assert.That(minHandY, Is.GreaterThan(0.05f), "Crouch_Hide right hand must be measured");
-		float meanLeftHandY = (minLeftHandY + maxLeftHandY) * 0.5f;
+		Assert.That(meanMuzzleY, Is.EqualTo(ArenaCoverSpec.StandingHideOverheadMuzzleHeight).Within(tolerance),
+			"Overhead muzzle height mismatch");
+		Assert.That(meanSightY, Is.EqualTo(ArenaCoverSpec.StandingHideOverheadSightHeight).Within(tolerance),
+			"Overhead sight height mismatch");
+		Assert.That(maxHeadTop, Is.EqualTo(ArenaCoverSpec.StandingHideOverheadTopHeight).Within(tolerance),
+			"Overhead top height mismatch");
+		Assert.That(meanMuzzleZ, Is.EqualTo(ArenaCoverSpec.StandingHideOverheadMuzzleForwardOffset).Within(tolerance),
+			"Overhead muzzle forward offset mismatch");
+		Assert.That(minHandY, Is.GreaterThan(0.05f), "Overhead right hand must be measured");
+		Assert.That(minLeftHandY, Is.GreaterThan(0.05f), "Overhead left hand must be measured");
 		float meanRightHandY = (minHandY + maxHandY) * 0.5f;
-		Assert.That(meanLeftHandY, Is.EqualTo(ArenaCoverSpec.CrouchHideLeftHandHeight).Within(tolerance),
-			"Crouch_Hide left hand height mismatch");
-		Assert.That(meanRightHandY, Is.EqualTo(ArenaCoverSpec.CrouchHideRightHandHeight).Within(tolerance),
-			"Crouch_Hide right hand height mismatch");
-
-		int armsLayer = animator.GetLayerIndex(CoverHidePose.ArmsLayerName);
-		Assert.That(armsLayer, Is.GreaterThanOrEqualTo(0), "Animator has no CoverHideArms layer");
-		int holdLayer = animator.GetLayerIndex(UnitEquippedWeaponPose.WeaponHoldLayerName);
-		if (holdLayer >= 0)
-			animator.SetLayerWeight(holdLayer, 0f);
-		animator.SetLayerWeight(hideLayer, 1f);
-		animator.SetLayerWeight(armsLayer, 1f);
-		animator.CrossFadeInFixedTime(CoverHidePose.ArmsCrouchHighReadyStateName, 0f, armsLayer, 0f);
-		for (int i = 0; i < c_SettleSteps; i++)
-			animator.Update(c_AnimatorStepSeconds);
-
-		float compositeMinRightHandY = float.MaxValue;
-		float compositeMaxRightHandY = float.MinValue;
-		float compositeMinLeftHandY = float.MaxValue;
-		float compositeMaxLeftHandY = float.MinValue;
-		for (int s = 0; s < c_SampleCount; s++)
-		{
-			Physics.SyncTransforms();
-			float rightY = unit.transform.InverseTransformPoint(hand.position).y;
-			if (rightY < compositeMinRightHandY) compositeMinRightHandY = rightY;
-			if (rightY > compositeMaxRightHandY) compositeMaxRightHandY = rightY;
-			float leftY = unit.transform.InverseTransformPoint(leftHand.position).y;
-			if (leftY < compositeMinLeftHandY) compositeMinLeftHandY = leftY;
-			if (leftY > compositeMaxLeftHandY) compositeMaxLeftHandY = leftY;
-			animator.Update(c_SampleStepSeconds);
-		}
-
-		Debug.Log(
-			"[CoverMeasure] pose=Crouch_Hide+HighReadyArms" +
-			" handRY(min/max)=" + compositeMinRightHandY.ToString("F3") + "/" + compositeMaxRightHandY.ToString("F3") +
-			" handLY(min/max)=" + compositeMinLeftHandY.ToString("F3") + "/" + compositeMaxLeftHandY.ToString("F3"));
-		Assert.That(compositeMinRightHandY, Is.GreaterThan(0.05f), "composite right hand measured");
-		Assert.That(compositeMinLeftHandY, Is.GreaterThan(0.05f), "composite left hand measured");
-		float compositeMeanRightHandY = (compositeMinRightHandY + compositeMaxRightHandY) * 0.5f;
-		float compositeMeanLeftHandY = (compositeMinLeftHandY + compositeMaxLeftHandY) * 0.5f;
-		Assert.That(compositeMeanRightHandY, Is.EqualTo(ArenaCoverSpec.CrouchHideHighReadyRightHandHeight).Within(tolerance),
-			"composite Hide high-ready right hand height mismatch");
-		Assert.That(compositeMeanLeftHandY, Is.EqualTo(ArenaCoverSpec.CrouchHideHighReadyLeftHandHeight).Within(tolerance),
-			"composite Hide high-ready left hand height mismatch");
-
-		AnimatorHandIk handIk = unit.GetComponentInChildren<AnimatorHandIk>(true);
-		UnitEquippedWeaponPose equippedPose = unit.GetComponentInChildren<UnitEquippedWeaponPose>(true);
-		Assert.That(handIk, Is.Not.Null, "Measure unit has no AnimatorHandIk");
-		Assert.That(equippedPose, Is.Not.Null, "Measure unit has no UnitEquippedWeaponPose");
-		equippedPose.SetCoverHidden(true);
-		handIk.enabled = true;
-		float ikWait = 0f;
-		while ((handIk.CurrentLeftIkWeight < 0.85f || handIk.CurrentRightIkWeight > 0.02f) && ikWait < 2f)
-		{
-			ikWait += Time.deltaTime;
-			yield return null;
-		}
-
-		float ikMinRightHandY = float.MaxValue;
-		float ikMaxRightHandY = float.MinValue;
-		float ikMinLeftHandY = float.MaxValue;
-		float ikMaxLeftHandY = float.MinValue;
-		for (int s = 0; s < c_SampleCount; s++)
-		{
-			Physics.SyncTransforms();
-			float rightY = unit.transform.InverseTransformPoint(hand.position).y;
-			if (rightY < ikMinRightHandY) ikMinRightHandY = rightY;
-			if (rightY > ikMaxRightHandY) ikMaxRightHandY = rightY;
-			float leftY = unit.transform.InverseTransformPoint(leftHand.position).y;
-			if (leftY < ikMinLeftHandY) ikMinLeftHandY = leftY;
-			if (leftY > ikMaxLeftHandY) ikMaxLeftHandY = leftY;
-			yield return null;
-		}
-
-		Debug.Log(
-			"[CoverMeasure] pose=Crouch_Hide+HighReadyArms+LeftIk" +
-			" handRY(min/max)=" + ikMinRightHandY.ToString("F3") + "/" + ikMaxRightHandY.ToString("F3") +
-			" handLY(min/max)=" + ikMinLeftHandY.ToString("F3") + "/" + ikMaxLeftHandY.ToString("F3") +
-			" leftIkWeight=" + handIk.CurrentLeftIkWeight.ToString("F2") +
-			" rightIkWeight=" + handIk.CurrentRightIkWeight.ToString("F2"));
-		Assert.That(handIk.CurrentLeftIkWeight, Is.GreaterThan(0.8f), "composite Hide left hand IK must be active");
-		Assert.That(handIk.CurrentRightIkWeight, Is.LessThan(0.02f), "composite Hide right IK must stay off");
-		Assert.That(ikMinLeftHandY, Is.GreaterThan(0.05f), "composite Hide left hand measured");
-		Assert.That(ikMinRightHandY, Is.GreaterThan(0.05f), "composite Hide right hand measured");
+		float meanLeftHandY = (minLeftHandY + maxLeftHandY) * 0.5f;
+		Assert.That(meanRightHandY, Is.EqualTo(ArenaCoverSpec.StandingHideOverheadRightHandHeight).Within(tolerance),
+			"Overhead right hand height mismatch");
+		Assert.That(meanLeftHandY, Is.EqualTo(ArenaCoverSpec.StandingHideOverheadLeftHandHeight).Within(tolerance),
+			"Overhead left hand height mismatch");
+		Assert.That(minMuzzleY - ArenaCoverSpec.StandingAimCoverHeight,
+			Is.GreaterThanOrEqualTo(ArenaCoverSpec.StandingHideOverheadFireClearanceMeters),
+			"blind fire clearance over the 1.25 cover must hold over the whole loop");
 		yield break;
 	}
 

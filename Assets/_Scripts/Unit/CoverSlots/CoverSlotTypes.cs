@@ -10,8 +10,28 @@ public enum CoverPeekKind : byte
 	SideRight = 2,
 	OverTop = 3,
 	DirectStanding = 4,
-	CrouchOver = 5,
 	Window = 6
+}
+
+/// <summary>
+/// Selectable peek mode of a cover unit. Aiming is the default aimed peek; Blind is the second
+/// peek mode: hide behind the cover and fire overhead with the full-body Crouch_WeaponHold_Overhead pose.
+/// </summary>
+public enum CoverPeekMode : byte
+{
+	Aiming = 0,
+	Blind = 1
+}
+
+/// <summary>
+/// Full-body Blind cover pose kind selected per cover slot: crouch Overhead over a low second
+/// cover, or standing right-edge BlindRight around a tall wall/corner.
+/// </summary>
+public enum CoverBlindPoseKind : byte
+{
+	None = 0,
+	Overhead = 1,
+	SideRight = 2
 }
 
 /// <summary>
@@ -28,14 +48,13 @@ public enum CoverExposure : byte
 /// </summary>
 public static class CoverPoseIds
 {
-	public const string CrouchOver = "CrouchOver";
 	public const string OverTop = "OverTop";
 	public const string SideLeft = "SideLeft";
 	public const string SideRight = "SideRight";
 	public const string DirectStanding = "DirectStanding";
 	public const string Window = "Window";
 	public const string HideCrouch = "Crouch";
-	public const string HideCrouchLow = "Crouch_Hide";
+	public const string Overhead = "Overhead";
 }
 
 /// <summary>

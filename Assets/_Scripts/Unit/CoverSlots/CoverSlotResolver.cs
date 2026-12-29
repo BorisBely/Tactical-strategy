@@ -38,7 +38,7 @@ public sealed class CoverSlotResolver
 			return 0;
 		if (!ZonePositionCornerMath.TryCreateDomain(_zone, out CornerPositionDomain domain))
 			return 0;
-		if (!TryResolveHidePose(_zone.ProtectionHeight, out bool useLowHide))
+		if (!TryResolveHidePose(_zone.ProtectionHeight))
 			return 0;
 		if (!ZonePositionCornerMath.TryBuildUnitRadius(in domain, CoverSlotSpec.CapsuleRadius, CoverSlotSpec.ClearanceMeters,
 			    out float radiusMin, out float radiusMax))
@@ -69,7 +69,7 @@ public sealed class CoverSlotResolver
 		{
 			Vector3 direction = rightDirection;
 			CoverSlot slot = CreateSlot(_zone, snapped, facing, CoverPeekKind.SideRight, CoverStance.Standing,
-				rightSnapped, direction, useLowHide);
+				rightSnapped, direction);
 			slot.SlotOrdinal = 0;
 			slot.Capacity = 1;
 			_destination.Add(slot);
@@ -78,7 +78,7 @@ public sealed class CoverSlotResolver
 		else
 		{
 			CoverSlot slot = CreateSlot(_zone, snapped, facing, CoverPeekKind.SideLeft, CoverStance.Standing,
-				leftSnapped, leftDirection, useLowHide);
+				leftSnapped, leftDirection);
 			slot.SlotOrdinal = 0;
 			slot.Capacity = 1;
 			_destination.Add(slot);
@@ -135,15 +135,14 @@ public sealed class CoverSlotResolver
 		if (!TryPlanar(_zone.SurfaceNormal, out Vector3 normal) || !TryPlanar(_zone.Axis, out Vector3 axis))
 			return;
 		float height = _zone.ProtectionHeight;
-		if (!TryResolveHidePose(height, out bool useLowHide))
+		if (!TryResolveHidePose(height))
 			return;
 
-		bool low = ArenaCoverSpec.IsLowCover(height);
-		bool tall = !low && height > ArenaCoverSpec.StandingOverheadFireMaxHeight;
+		bool tall = height > ArenaCoverSpec.StandingOverheadFireMaxHeight;
 		float width = Mathf.Max(0f, _zone.Width);
 		if (tall)
 		{
-			ResolveTallWallEnds(_zone, normal, axis, useLowHide, _destination);
+			ResolveTallWallEnds(_zone, normal, axis, _destination);
 			return;
 		}
 
@@ -163,11 +162,11 @@ public sealed class CoverSlotResolver
 				continue;
 			if (!IsOpenApproachValid(anchor, normal))
 				continue;
-			_destination.Add(CreateSlot(_zone, snapped, facing, kind, stance, snapped, facing, useLowHide));
+			_destination.Add(CreateSlot(_zone, snapped, facing, kind, stance, snapped, facing));
 		}
 	}
 
-	private void ResolveTallWallEnds(ProtectionZone _zone, Vector3 _normal, Vector3 _axis, bool _useLowHide, List<CoverSlot> _destination)
+	private void ResolveTallWallEnds(ProtectionZone _zone, Vector3 _normal, Vector3 _axis, List<CoverSlot> _destination)
 	{
 		Vector3 facing = -_normal;
 		Vector3 right = Vector3.Cross(Vector3.up, facing);
@@ -190,7 +189,7 @@ public sealed class CoverSlotResolver
 				float sideSign = Vector3.Dot(right, endDir) >= 0f ? 1f : -1f;
 				CoverPeekKind kind = sideSign >= 0f ? CoverPeekKind.SideRight : CoverPeekKind.SideLeft;
 				Vector3 direction = RotatePlanar(facing, sideSign * CoverSlotSpec.SidePeekYawDegrees);
-				_destination.Add(CreateSlot(_zone, snapped, facing, kind, CoverStance.Standing, peekPos, direction, _useLowHide));
+				_destination.Add(CreateSlot(_zone, snapped, facing, kind, CoverStance.Standing, peekPos, direction));
 			}
 
 			return;
@@ -198,9 +197,9 @@ public sealed class CoverSlotResolver
 
 		if (_zone.Width >= CoverSlotSpec.TallWallSingleSlotMinWidth && m_Validator.TryValidate(lineOrigin, out Vector3 centerAnchor))
 		{
-			if (TryAddSidePeek(_zone, centerAnchor, facing, right, 1f, _useLowHide, _destination))
+			if (TryAddSidePeek(_zone, centerAnchor, facing, right, 1f, _destination))
 				return;
-			TryAddSidePeek(_zone, centerAnchor, facing, right, -1f, _useLowHide, _destination);
+			TryAddSidePeek(_zone, centerAnchor, facing, right, -1f, _destination);
 		}
 	}
 
@@ -209,7 +208,7 @@ public sealed class CoverSlotResolver
 		if (!TryPlanar(_zone.SurfaceNormal, out Vector3 normal))
 			return;
 		float height = _zone.ProtectionHeight;
-		if (!TryResolveHidePose(height, out bool useLowHide))
+		if (!TryResolveHidePose(height))
 			return;
 		float offset = ZonePositionSurfaceMath.OutsideOffset(CoverSlotSpec.Standoff, _zone.Depth);
 		Vector3 anchor = _zone.Center + normal * offset;
@@ -219,27 +218,19 @@ public sealed class CoverSlotResolver
 		Vector3 facing = -normal;
 		Vector3 right = Vector3.Cross(Vector3.up, facing);
 
-		if (ArenaCoverSpec.IsLowCover(height))
-		{
-			if (!IsOpenApproachValid(anchor, normal))
-				return;
-			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.CrouchOver, CoverStance.Crouch, snapped, facing, useLowHide));
-			return;
-		}
-
 		float sidePref = 1f;
 		if (TryPlanar(_zone.EdgeDirection, out Vector3 edgeDir))
 			sidePref = Vector3.Dot(right, -edgeDir) >= 0f ? 1f : -1f;
-		if (TryAddSidePeek(_zone, snapped, facing, right, sidePref, useLowHide, _destination))
+		if (TryAddSidePeek(_zone, snapped, facing, right, sidePref, _destination))
 			return;
-		TryAddSidePeek(_zone, snapped, facing, right, -sidePref, useLowHide, _destination);
+		TryAddSidePeek(_zone, snapped, facing, right, -sidePref, _destination);
 	}
 
 	private void ResolveCorner(ProtectionZone _zone, List<CoverSlot> _destination)
 	{
 		if (!ZonePositionCornerMath.TryCreateDomain(_zone, out CornerPositionDomain domain))
 			return;
-		if (!TryResolveHidePose(_zone.ProtectionHeight, out bool useLowHide))
+		if (!TryResolveHidePose(_zone.ProtectionHeight))
 			return;
 		if (!ZonePositionCornerMath.TryBuildUnitRadius(in domain, CoverSlotSpec.CapsuleRadius, CoverSlotSpec.ClearanceMeters,
 			    out float radiusMin, out float radiusMax))
@@ -254,7 +245,7 @@ public sealed class CoverSlotResolver
 		if (m_Validator.TryValidate(rightPoint, out Vector3 rightSnapped))
 		{
 			Vector3 direction = PlanarDirection(rightSnapped - domain.Vertex, facing);
-			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.SideRight, CoverStance.Standing, rightSnapped, direction, useLowHide));
+			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.SideRight, CoverStance.Standing, rightSnapped, direction));
 			return;
 		}
 
@@ -262,7 +253,7 @@ public sealed class CoverSlotResolver
 		if (m_Validator.TryValidate(leftPoint, out Vector3 leftSnapped))
 		{
 			Vector3 direction = PlanarDirection(leftSnapped - domain.Vertex, facing);
-			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.SideLeft, CoverStance.Standing, leftSnapped, direction, useLowHide));
+			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.SideLeft, CoverStance.Standing, leftSnapped, direction));
 		}
 	}
 
@@ -271,11 +262,10 @@ public sealed class CoverSlotResolver
 		if (!ZonePositionObstacleMath.TryCreateDomain(_zone, out ObstaclePositionDomain domain))
 			return;
 		float height = _zone.ProtectionHeight > 0.05f ? _zone.ProtectionHeight : domain.Height;
-		if (!TryResolveHidePose(height, out bool useLowHide))
+		if (!TryResolveHidePose(height))
 			return;
 
-		bool low = ArenaCoverSpec.IsLowCover(height);
-		bool tall = !low && height > ArenaCoverSpec.StandingOverheadFireMaxHeight;
+		bool tall = height > ArenaCoverSpec.StandingOverheadFireMaxHeight;
 		float standoff = ZonePositionObstacleMath.OutsideOffset(CoverSlotSpec.Standoff);
 		for (int face = 0; face < 4; face++)
 		{
@@ -314,7 +304,7 @@ public sealed class CoverSlotResolver
 			Vector3 facing = -normal;
 			if (tall)
 			{
-				ResolveTallObstacleFace(_zone, facing, faceCenter, tangent, halfLength, standoff, useLowHide, _destination);
+				ResolveTallObstacleFace(_zone, facing, faceCenter, tangent, halfLength, standoff, _destination);
 				continue;
 			}
 
@@ -331,7 +321,7 @@ public sealed class CoverSlotResolver
 					continue;
 				if (!IsOpenApproachValid(anchor, normal))
 					continue;
-				_destination.Add(CreateSlot(_zone, snapped, facing, kind, stance, snapped, facing, useLowHide));
+				_destination.Add(CreateSlot(_zone, snapped, facing, kind, stance, snapped, facing));
 			}
 		}
 	}
@@ -343,7 +333,6 @@ public sealed class CoverSlotResolver
 		Vector3 _tangent,
 		float _halfLength,
 		float _standoff,
-		bool _useLowHide,
 		List<CoverSlot> _destination)
 	{
 		float width = _halfLength * 2f;
@@ -356,9 +345,9 @@ public sealed class CoverSlotResolver
 			centerLine.y = 0f;
 			if (m_Validator.TryValidate(centerLine, out Vector3 centerAnchor))
 			{
-				if (TryAddSidePeek(_zone, centerAnchor, _facing, right, 1f, _useLowHide, _destination))
+				if (TryAddSidePeek(_zone, centerAnchor, _facing, right, 1f, _destination))
 					return;
-				TryAddSidePeek(_zone, centerAnchor, _facing, right, -1f, _useLowHide, _destination);
+				TryAddSidePeek(_zone, centerAnchor, _facing, right, -1f, _destination);
 			}
 
 			return;
@@ -383,7 +372,7 @@ public sealed class CoverSlotResolver
 			float sideSign = Vector3.Dot(right, endDir) >= 0f ? 1f : -1f;
 			CoverPeekKind kind = sideSign >= 0f ? CoverPeekKind.SideRight : CoverPeekKind.SideLeft;
 			Vector3 direction = RotatePlanar(_facing, sideSign * CoverSlotSpec.SidePeekYawDegrees);
-			_destination.Add(CreateSlot(_zone, snapped, _facing, kind, CoverStance.Standing, peekPos, direction, _useLowHide));
+			_destination.Add(CreateSlot(_zone, snapped, _facing, kind, CoverStance.Standing, peekPos, direction));
 		}
 	}
 
@@ -391,7 +380,7 @@ public sealed class CoverSlotResolver
 	{
 		if ((_zone.Capabilities & ProtectionCapabilities.CanPeek) == 0)
 			return;
-		if (!TryResolveHidePose(_zone.ProtectionHeight, out bool useLowHide))
+		if (!TryResolveHidePose(_zone.ProtectionHeight))
 			return;
 		if (!ZonePositionOpeningMath.TryCreateDomain(_zone, out OpeningPositionDomain domain))
 			return;
@@ -410,7 +399,7 @@ public sealed class CoverSlotResolver
 			if (facing.sqrMagnitude < 0.0001f)
 				continue;
 			facing.Normalize();
-			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.DirectStanding, CoverStance.Standing, snapped, facing, useLowHide));
+			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.DirectStanding, CoverStance.Standing, snapped, facing));
 		}
 	}
 
@@ -420,7 +409,7 @@ public sealed class CoverSlotResolver
 			return;
 		if (!ZonePositionOpeningMath.TryCreateDomain(_zone, out OpeningPositionDomain domain))
 			return;
-		if (!TryResolveHidePose(_zone.ProtectionHeight, out bool useLowHide))
+		if (!TryResolveHidePose(_zone.ProtectionHeight))
 			return;
 		float outsideOffset = ZonePositionSurfaceMath.OutsideOffset(CoverSlotSpec.Standoff, _zone.Depth);
 		for (int side = 0; side < 2; side++)
@@ -435,7 +424,7 @@ public sealed class CoverSlotResolver
 			if (facing.sqrMagnitude < 0.0001f)
 				continue;
 			facing.Normalize();
-			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.Window, CoverStance.Standing, snapped, facing, useLowHide));
+			_destination.Add(CreateSlot(_zone, snapped, facing, CoverPeekKind.Window, CoverStance.Standing, snapped, facing));
 		}
 	}
 	#endregion
@@ -447,7 +436,6 @@ public sealed class CoverSlotResolver
 		Vector3 _facing,
 		Vector3 _right,
 		float _sideSign,
-		bool _useLowHide,
 		List<CoverSlot> _destination)
 	{
 		Vector3 peekCandidate = _anchor + _right * (_sideSign * CoverSlotSpec.SidePeekOffset);
@@ -456,7 +444,7 @@ public sealed class CoverSlotResolver
 			return false;
 		CoverPeekKind kind = _sideSign >= 0f ? CoverPeekKind.SideRight : CoverPeekKind.SideLeft;
 		Vector3 direction = RotatePlanar(_facing, _sideSign * CoverSlotSpec.SidePeekYawDegrees);
-		_destination.Add(CreateSlot(_zone, _anchor, _facing, kind, CoverStance.Standing, peekPosition, direction, _useLowHide));
+		_destination.Add(CreateSlot(_zone, _anchor, _facing, kind, CoverStance.Standing, peekPosition, direction));
 		return true;
 	}
 
@@ -467,8 +455,7 @@ public sealed class CoverSlotResolver
 		CoverPeekKind _kind,
 		CoverStance _stance,
 		Vector3 _peekPosition,
-		Vector3 _peekDirection,
-		bool _useLowHide)
+		Vector3 _peekDirection)
 	{
 		CoverPeekState peek = BuildPeek(_peekPosition, _peekDirection, _kind, _stance);
 		return new CoverSlot
@@ -482,7 +469,7 @@ public sealed class CoverSlotResolver
 			Facing = _facing,
 			ProtectionHeight = _zone.ProtectionHeight,
 			Peek = peek,
-			Hide = BuildHide(_anchor, _facing, _useLowHide)
+			Hide = BuildHide(_anchor, _facing)
 		};
 	}
 
@@ -501,12 +488,6 @@ public sealed class CoverSlotResolver
 		float muzzleForward = CoverSlotSpec.MuzzleForwardOffset;
 		switch (_kind)
 		{
-			case CoverPeekKind.CrouchOver:
-				poseId = CoverPoseIds.CrouchOver;
-				eyeHeight = CoverSlotSpec.CrouchEyeHeight;
-				muzzleHeight = ArenaCoverSpec.CrouchAimingMuzzleHeight;
-				muzzleForward = ArenaCoverSpec.CrouchAimingMuzzleForwardOffset;
-				break;
 			case CoverPeekKind.OverTop:
 				poseId = CoverPoseIds.OverTop;
 				eyeHeight = CoverSlotSpec.StandingEyeHeight;
@@ -546,43 +527,23 @@ public sealed class CoverSlotResolver
 		};
 	}
 
-	private static CoverHideState BuildHide(Vector3 _anchor, Vector3 _direction, bool _useLowHide)
+	private static CoverHideState BuildHide(Vector3 _anchor, Vector3 _direction)
 	{
-		string poseId = _useLowHide ? CoverPoseIds.HideCrouchLow : CoverPoseIds.HideCrouch;
 		return new CoverHideState
 		{
 			Position = _anchor,
 			Stance = CoverStance.Crouch,
-			PoseId = poseId,
-			HidePoseId = poseId,
+			PoseId = CoverPoseIds.HideCrouch,
+			HidePoseId = CoverPoseIds.HideCrouch,
 			Direction = _direction,
 			Exposure = CoverExposure.Hidden
 		};
 	}
 
-	private static bool TryResolveHidePose(float _height, out bool _useLowHide)
+	private static bool TryResolveHidePose(float _height)
 	{
-		// Low covers use Crouch_Hide even when its 0.926 m body top protrudes above the low cover.
-		if (ArenaCoverSpec.IsLowCover(_height))
-		{
-			_useLowHide = true;
-			return true;
-		}
-
-		if (_height >= ArenaCoverSpec.CrouchHideMinHeight)
-		{
-			_useLowHide = false;
-			return true;
-		}
-
-		if (_height >= ArenaCoverSpec.CrouchHideCoverMinHeight)
-		{
-			_useLowHide = true;
-			return true;
-		}
-
-		_useLowHide = false;
-		return false;
+		// Standalone solid covers below the ordinary crouch hide band produce no slots.
+		return _height >= ArenaCoverSpec.CrouchHideMinHeight;
 	}
 
 	private static int BuildFaceSlotCenters(float _width, List<float> _centers)
@@ -632,13 +593,6 @@ public sealed class CoverSlotResolver
 
 	private static CoverPeekKind ClassifyWallPeek(float _height, out CoverStance _stance)
 	{
-		// Low cover always peeks with Crouch Aiming, even when the pose protrudes above the cover.
-		if (ArenaCoverSpec.IsLowCover(_height))
-		{
-			_stance = CoverStance.Crouch;
-			return CoverPeekKind.CrouchOver;
-		}
-
 		_stance = CoverStance.Standing;
 		if (_height <= ArenaCoverSpec.StandingAimFireCoverMaxHeight)
 			return CoverPeekKind.DirectStanding;

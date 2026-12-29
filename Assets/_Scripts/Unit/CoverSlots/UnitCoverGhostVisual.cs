@@ -241,7 +241,7 @@ public sealed class UnitCoverGhostVisual
 
 	private void ApplyPeekPose(in CoverPeekState _peek)
 	{
-		bool crouch = _peek.Stance == CoverStance.Crouch || _peek.Kind == CoverPeekKind.CrouchOver;
+		bool crouch = _peek.Stance == CoverStance.Crouch;
 		int stance = crouch ? 1 : 0;
 		SetBaseParameters(stance, crouch ? c_CrouchBasePath : c_StandBasePath);
 		m_Animator.SetLayerWeight(0, 1f);
@@ -257,9 +257,6 @@ public sealed class UnitCoverGhostVisual
 			{
 				case CoverPeekKind.OverTop:
 					holdState = c_HoldOverheadState;
-					break;
-				case CoverPeekKind.CrouchOver:
-					holdState = c_HoldCrouchAimingState;
 					break;
 				default:
 					holdState = crouch ? c_HoldCrouchAimingState : c_HoldAimingState;
@@ -279,15 +276,8 @@ public sealed class UnitCoverGhostVisual
 		if (m_HoldLayerIndex >= 0)
 			m_Animator.SetLayerWeight(m_HoldLayerIndex, 0f);
 
-		bool lowHide = _hide.HidePoseId == CoverPoseIds.HideCrouchLow;
-		if (lowHide && m_HideLayerIndex >= 0)
-		{
-			m_Animator.SetLayerWeight(m_HideLayerIndex, 1f);
-			m_Animator.CrossFadeInFixedTime(CoverHidePose.StateName, 0f, m_HideLayerIndex, 0f);
-		}
-		else if (m_HideLayerIndex >= 0)
+		if (m_HideLayerIndex >= 0)
 			m_Animator.SetLayerWeight(m_HideLayerIndex, 0f);
-
 		if (m_HideArmsLayerIndex >= 0)
 		{
 			string armsState = _hide.Stance == CoverStance.Standing
@@ -298,7 +288,7 @@ public sealed class UnitCoverGhostVisual
 			m_HideApplied = true;
 		}
 		else
-			m_HideApplied = lowHide;
+			m_HideApplied = false;
 	}
 
 	private void SetBaseParameters(int _stance, string _basePath)

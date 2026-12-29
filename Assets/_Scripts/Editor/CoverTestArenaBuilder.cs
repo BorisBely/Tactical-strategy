@@ -428,62 +428,62 @@ public static class CoverTestArenaBuilder
 	private static void BuildRooms(Transform _rooms, Material _fenceMat, Material _wallMat, Material _vehicleMat)
 	{
 		Transform wS = CreateGroup(_rooms, "Room_W_S");
-		CreateFence(wS, "Low_W_S_1", new Vector3(-26f, 0f, -12.5f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
-		CreateFence(wS, "Low_W_S_2", new Vector3(-20f, 0f, -21f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(wS, "Low_W_S_1", new Vector3(-26f, 0f, -12.5f), 0f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
+		CreateFence(wS, "Low_W_S_2", new Vector3(-20f, 0f, -21f), 90f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
 		CreateFence(wS, "Standing_W_S_1", new Vector3(-25.5f, 0f, -21.5f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 		CreateFence(wS, "Standing_W_S_2", new Vector3(-28.2f, 0f, -15.8f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 		CreateCorner(wS, "Corner_W_S", new Vector3(-29.5f, 0f, -23.8f), 0f, _wallMat);
-		CreateCrate(wS, "CrateLow_W_S", new Vector3(-10f, 0f, -21f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(wS, "CrateLow_W_S", new Vector3(-10f, 0f, -21f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.StandingAimCoverHeight, _fenceMat);
 		CreateCrate(wS, "CrateTall_W_S", new Vector3(-5.7f, 0f, -12.3f), ArenaCoverSpec.CrateTallSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
 
 		Transform eS = CreateGroup(_rooms, "Room_E_S");
-		CreateFence(eS, "Low_E_S_1", new Vector3(26f, 0f, -12.5f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(eS, "Low_E_S_1", new Vector3(26f, 0f, -12.5f), 0f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
 		CreateFence(eS, "Standing_E_S_1", new Vector3(28f, 0f, -19f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 		CreateFence(eS, "Standing_E_S_2", new Vector3(17f, 0f, -14f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 		CreateCorner(eS, "Corner_E_S", new Vector3(29.5f, 0f, -23.8f), 270f, _wallMat);
-		CreateCrate(eS, "CrateLow_E_S", new Vector3(10f, 0f, -21f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(eS, "CrateLow_E_S", new Vector3(10f, 0f, -21f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.StandingAimCoverHeight, _fenceMat);
 		CreateCrate(eS, "CrateTall_E_S", new Vector3(5.7f, 0f, -14.8f), ArenaCoverSpec.CrateTallSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
 		CreateVehicle(eS, "Vehicle_E_S", new Vector3(22.5f, 0f, -17f), 0f, _vehicleMat);
 
 		Transform wM = CreateGroup(_rooms, "Room_W_M");
-		CreateFence(wM, "Low_W_M", new Vector3(-26.6f, 0f, 5.8f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(wM, "Low_W_M", new Vector3(-26.6f, 0f, 5.8f), 0f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
 		CreateFence(wM, "Standing_W_M_1", new Vector3(-14.4f, 0f, -6.2f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 		CreateFence(wM, "Standing_W_M_2", new Vector3(-16.5f, 0f, 5.5f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 		CreateCorner(wM, "Corner_W_M", new Vector3(-13.6f, 0f, 9f), 180f, _wallMat);
-		CreateCrate(wM, "CrateLow_W_M", new Vector3(-21.5f, 0f, -6.8f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(wM, "CrateLow_W_M", new Vector3(-21.5f, 0f, -6.8f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.StandingAimCoverHeight, _fenceMat);
 		CreateCrate(wM, "CrateTall_W_M", new Vector3(-18.5f, 0f, -6f), ArenaCoverSpec.CrateTallSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
 		CreateVehicle(wM, "Vehicle_W_M", new Vector3(-24f, 0f, -3f), 90f, _vehicleMat);
 
 		Transform eM = CreateGroup(_rooms, "Room_E_M");
-		CreateFence(eM, "Low_E_M_1", new Vector3(24f, 0f, 7.3f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
-		CreateFence(eM, "Low_E_M_2", new Vector3(24f, 0f, -7.3f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(eM, "Low_E_M_1", new Vector3(24f, 0f, 7.3f), 0f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
+		CreateFence(eM, "Low_E_M_2", new Vector3(24f, 0f, -7.3f), 0f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
 		CreateFence(eM, "Standing_E_M", new Vector3(14.5f, 0f, 1.6f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 		CreateCorner(eM, "Corner_E_M", new Vector3(13.4f, 0f, -8.9f), 0f, _wallMat);
-		CreateCrate(eM, "CrateLow_E_M", new Vector3(26.4f, 0f, -2.5f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(eM, "CrateLow_E_M", new Vector3(26.4f, 0f, -2.5f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.StandingAimCoverHeight, _fenceMat);
 		CreateCrate(eM, "CrateTall_E_M", new Vector3(15.5f, 0f, 7f), ArenaCoverSpec.CrateTallSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
 		CreatePartial(eM, "Partial_E_M", new Vector3(21.5f, 0f, 5f), 0f, _fenceMat);
 
 		Transform wN = CreateGroup(_rooms, "Room_W_N");
-		CreateFence(wN, "Low_W_N", new Vector3(-28f, 0f, 16f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(wN, "Low_W_N", new Vector3(-28f, 0f, 16f), 0f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
 		CreateFence(wN, "Standing_W_N_1", new Vector3(-25.5f, 0f, 21.5f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 		CreateFence(wN, "Standing_W_N_2", new Vector3(-15.5f, 0f, 16.5f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 		CreateCorner(wN, "Corner_W_N", new Vector3(-4.2f, 0f, 23.8f), 180f, _wallMat);
-		CreateCrate(wN, "CrateLow_W_N", new Vector3(-20f, 0f, 22.2f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(wN, "CrateLow_W_N", new Vector3(-20f, 0f, 22.2f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.StandingAimCoverHeight, _fenceMat);
 		CreateCrate(wN, "CrateTall_W_N", new Vector3(-10f, 0f, 13.3f), ArenaCoverSpec.CrateTallSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
 		CreatePartial(wN, "Partial_W_N", new Vector3(-22f, 0f, 16f), 0f, _fenceMat);
 
 		Transform eN = CreateGroup(_rooms, "Room_E_N");
-		CreateFence(eN, "Low_E_N_1", new Vector3(26f, 0f, 12.5f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
-		CreateFence(eN, "Low_E_N_2", new Vector3(19.5f, 0f, 21f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(eN, "Low_E_N_1", new Vector3(26f, 0f, 12.5f), 0f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
+		CreateFence(eN, "Low_E_N_2", new Vector3(19.5f, 0f, 21f), 90f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
 		CreateFence(eN, "Standing_E_N", new Vector3(28.1f, 0f, 21.8f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 		CreateCorner(eN, "Corner_E_N", new Vector3(7f, 0f, 23.8f), 180f, _wallMat);
-		CreateCrate(eN, "CrateLow_E_N", new Vector3(13f, 0f, 22f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(eN, "CrateLow_E_N", new Vector3(13f, 0f, 22f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.StandingAimCoverHeight, _fenceMat);
 		CreateCrate(eN, "CrateTall_E_N", new Vector3(5.7f, 0f, 15.6f), ArenaCoverSpec.CrateTallSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
 		CreateVehicle(eN, "Vehicle_E_N", new Vector3(23f, 0f, 16.5f), 0f, _vehicleMat);
 
 		Transform hall = CreateGroup(_rooms, "Room_CentralHall");
-		CreateFence(hall, "Low_Hall_1", new Vector3(-2.5f, 0f, -8.1f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
-		CreateFence(hall, "Low_Hall_2", new Vector3(7f, 0f, 5f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(hall, "Low_Hall_1", new Vector3(-2.5f, 0f, -8.1f), 90f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
+		CreateFence(hall, "Low_Hall_2", new Vector3(7f, 0f, 5f), 0f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
 		CreateFence(hall, "Standing_Hall_1", new Vector3(-10.25f, 0f, -1.7f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 		CreateFence(hall, "Standing_Hall_2", new Vector3(10.35f, 0f, 1.7f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 		CreateTallWall(hall, "TallWall_Hall_1", new Vector3(7f, 0f, -8f), 0f, 3f, _wallMat);
@@ -492,17 +492,17 @@ public static class CoverTestArenaBuilder
 		CreateCorner(hall, "Corner_Hall_NE", new Vector3(11f, 0f, 8.6f), 180f, _wallMat);
 		CreateColumn(hall, "Column_Hall_W", new Vector3(-9f, 0f, 0f), _wallMat);
 		CreateColumn(hall, "Column_Hall_E", new Vector3(9f, 0f, 0f), _wallMat);
-		CreateCrate(hall, "CrateLow_Hall", new Vector3(3.5f, 0f, -7f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(hall, "CrateLow_Hall", new Vector3(3.5f, 0f, -7f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.StandingAimCoverHeight, _fenceMat);
 		CreateCrate(hall, "CrateTall_Hall", new Vector3(-2.6f, 0f, 8.4f), ArenaCoverSpec.CrateTallSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
 		CreatePartial(hall, "Partial_Hall", new Vector3(-3.8f, 0f, 6f), 0f, _fenceMat);
 		CreateVehicle(hall, "Vehicle_Hall", new Vector3(-4.5f, 0f, 0f), 0f, _vehicleMat);
 
 		Transform southPlaza = CreateGroup(_rooms, "Plaza_South");
-		CreateFence(southPlaza, "Low_Plaza_SW", new Vector3(-33.5f, 0f, -27.2f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(southPlaza, "Low_Plaza_SW", new Vector3(-33.5f, 0f, -27.2f), 0f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
 		CreateFence(southPlaza, "Standing_Plaza_SE", new Vector3(33.5f, 0f, -27.2f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 
 		Transform northPlaza = CreateGroup(_rooms, "Plaza_North");
-		CreateFence(northPlaza, "Low_Plaza_NW", new Vector3(-33.5f, 0f, 27.2f), 0f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(northPlaza, "Low_Plaza_NW", new Vector3(-33.5f, 0f, 27.2f), 0f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
 		CreateFence(northPlaza, "Standing_Plaza_NE", new Vector3(33.5f, 0f, 27.2f), 0f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 	}
 
@@ -517,11 +517,11 @@ public static class CoverTestArenaBuilder
 			new Vector3(3f, c_WallHeight, 3f), _wallMat, ArenaCoverPiece.Kind.TallWall, c_WallHeight, 3f, 3f);
 		CreateCoverCube(corrW, "Baffle_W_N", new Vector3(-34.6f, c_WallHeight * 0.5f, 13f),
 			new Vector3(2.8f, c_WallHeight, 3f), _wallMat, ArenaCoverPiece.Kind.TallWall, c_WallHeight, 3f, 2.8f);
-		CreateFence(corrW, "Low_W_Bay", new Vector3(-31.4f, 0f, -7.6f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(corrW, "Low_W_Bay", new Vector3(-31.4f, 0f, -7.6f), 90f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
 		CreateFence(corrW, "Standing_W_Bay", new Vector3(-31.4f, 0f, -1.8f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
-		CreateFence(corrW, "Low_W_South", new Vector3(-32.9f, 0f, -22.8f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(corrW, "Low_W_South", new Vector3(-32.9f, 0f, -22.8f), 90f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
 		CreateFence(corrW, "Standing_W_North", new Vector3(-32.9f, 0f, 22.5f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
-		CreateCrate(corrW, "CrateLow_W_S_DoorOut", new Vector3(-33.05f, 0f, -19.35f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(corrW, "CrateLow_W_S_DoorOut", new Vector3(-33.05f, 0f, -19.35f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.StandingAimCoverHeight, _fenceMat);
 		CreateCrate(corrW, "CrateStanding_W_M_DoorOut", new Vector3(-31.6f, 0f, 5.85f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
 		CreateCrate(corrW, "CrateStanding_W_N_DoorOut", new Vector3(-33.05f, 0f, 19.8f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
 
@@ -531,10 +531,10 @@ public static class CoverTestArenaBuilder
 		CreateCoverCube(corrE, "Baffle_E_N", new Vector3(34.6f, c_WallHeight * 0.5f, 13f),
 			new Vector3(2.8f, c_WallHeight, 3f), _wallMat, ArenaCoverPiece.Kind.TallWall, c_WallHeight, 3f, 2.8f);
 		CreateFence(corrE, "Standing_E_Bay", new Vector3(31.4f, 0f, -1f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
-		CreateFence(corrE, "Low_E_Bay", new Vector3(31.4f, 0f, 7.6f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
-		CreateFence(corrE, "Low_E_South", new Vector3(32.9f, 0f, -22.8f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(corrE, "Low_E_Bay", new Vector3(31.4f, 0f, 7.6f), 90f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
+		CreateFence(corrE, "Low_E_South", new Vector3(32.9f, 0f, -22.8f), 90f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
 		CreateFence(corrE, "Standing_E_North", new Vector3(32.9f, 0f, 22.5f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.FenceSegmentLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
-		CreateCrate(corrE, "CrateLow_E_S_DoorOut", new Vector3(33.05f, 0f, -18.8f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.LowFenceHeight, _fenceMat);
+		CreateCrate(corrE, "CrateLow_E_S_DoorOut", new Vector3(33.05f, 0f, -18.8f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.StandingAimCoverHeight, _fenceMat);
 		CreateCrate(corrE, "CrateStanding_E_M_DoorOut", new Vector3(31.6f, 0f, -5.85f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
 		CreateCrate(corrE, "CrateStanding_E_N_DoorOut", new Vector3(33.05f, 0f, 18.2f), ArenaCoverSpec.CrateLowSize, ArenaCoverSpec.StandingFenceHeight, _fenceMat);
 
@@ -543,7 +543,7 @@ public static class CoverTestArenaBuilder
 			new Vector3(centerBaffleWidth, c_WallHeight, 3f), _wallMat, ArenaCoverPiece.Kind.TallWall, c_WallHeight, centerBaffleWidth, 3f);
 		CreateCoverCube(corrCS, "Baffle_C_S_E", new Vector3(centerBaffleOffset, c_WallHeight * 0.5f, -13f),
 			new Vector3(centerBaffleWidth, c_WallHeight, 3f), _wallMat, ArenaCoverPiece.Kind.TallWall, c_WallHeight, centerBaffleWidth, 3f);
-		CreateFence(corrCS, "Low_C_S", new Vector3(2.66f, 0f, -19.3f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.CorridorFenceLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(corrCS, "Low_C_S", new Vector3(2.66f, 0f, -19.3f), 90f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.CorridorFenceLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
 		CreateFence(corrCS, "Standing_C_S", new Vector3(-2.66f, 0f, -11.4f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.CorridorFenceLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
 
 		Transform corrCN = CreateGroup(_corridors, "Corr_C_N");
@@ -552,7 +552,7 @@ public static class CoverTestArenaBuilder
 		CreateCoverCube(corrCN, "Baffle_C_N_W", new Vector3(-centerBaffleOffset, c_WallHeight * 0.5f, 23.5f),
 			new Vector3(centerBaffleWidth, c_WallHeight, 3f), _wallMat, ArenaCoverPiece.Kind.TallWall, c_WallHeight, centerBaffleWidth, 3f);
 		CreateFence(corrCN, "Standing_C_N", new Vector3(-2.66f, 0f, 11.6f), 90f, ArenaCoverSpec.StandingFenceHeight, ArenaCoverSpec.CorridorFenceLength, ArenaCoverPiece.Kind.StandingFence, _fenceMat);
-		CreateFence(corrCN, "Low_C_N", new Vector3(2.66f, 0f, 11.9f), 90f, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.CorridorFenceLength, ArenaCoverPiece.Kind.LowFence, _fenceMat);
+		CreateFence(corrCN, "Low_C_N", new Vector3(2.66f, 0f, 11.9f), 90f, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.CorridorFenceLength, ArenaCoverPiece.Kind.StandingAimFence, _fenceMat);
 	}
 
 	private static void CreateFence(
@@ -634,8 +634,8 @@ public static class CoverTestArenaBuilder
 		root.transform.localRotation = Quaternion.Euler(0f, _yaw, 0f);
 		ArenaCoverPiece piece = root.AddComponent<ArenaCoverPiece>();
 		piece.Configure(ArenaCoverPiece.Kind.Partial, ArenaCoverSpec.TallWallHeight, ArenaCoverSpec.PartialFenceLength, ArenaCoverSpec.FenceThickness);
-		CreateBox(root.transform, "LowSlab", new Vector3(0f, ArenaCoverSpec.LowFenceHeight * 0.5f, 0f),
-			new Vector3(ArenaCoverSpec.PartialFenceLength, ArenaCoverSpec.LowFenceHeight, ArenaCoverSpec.FenceThickness), _material);
+		CreateBox(root.transform, "Slab", new Vector3(0f, ArenaCoverSpec.StandingAimCoverHeight * 0.5f, 0f),
+			new Vector3(ArenaCoverSpec.PartialFenceLength, ArenaCoverSpec.StandingAimCoverHeight, ArenaCoverSpec.FenceThickness), _material);
 		float pierX = ArenaCoverSpec.PartialFenceLength * 0.5f - ArenaCoverSpec.PartialPierWidth * 0.5f;
 		CreateBox(root.transform, "TallPier", new Vector3(pierX, ArenaCoverSpec.TallWallHeight * 0.5f, 0f),
 			new Vector3(ArenaCoverSpec.PartialPierWidth, ArenaCoverSpec.TallWallHeight, ArenaCoverSpec.FenceThickness * 1.6f), _material);
@@ -1030,7 +1030,7 @@ public static class CoverTestArenaBuilder
 	{
 		switch (_kind)
 		{
-			case ArenaCoverPiece.Kind.LowFence:
+			case ArenaCoverPiece.Kind.StandingAimFence:
 			case ArenaCoverPiece.Kind.StandingFence:
 			case ArenaCoverPiece.Kind.Obstacle:
 			case ArenaCoverPiece.Kind.Vehicle:
@@ -1048,7 +1048,7 @@ public static class CoverTestArenaBuilder
 		Vector3 forward = FlattenDirection(_piece.transform.forward);
 		switch (_piece.PieceKind)
 		{
-			case ArenaCoverPiece.Kind.LowFence:
+			case ArenaCoverPiece.Kind.StandingAimFence:
 			case ArenaCoverPiece.Kind.StandingFence:
 				_normals.Add(forward);
 				_normals.Add(-forward);

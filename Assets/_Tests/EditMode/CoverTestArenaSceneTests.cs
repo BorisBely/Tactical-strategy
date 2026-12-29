@@ -157,13 +157,13 @@ public sealed class CoverTestArenaSceneTests
 			Assert.That(hasWindow, Is.True, "no Window zones baked (window expected)");
 			Assert.That(hasCorner, Is.True, "no Corner zones baked");
 			Assert.That(hasObstacle, Is.True, "no Obstacle zones baked (crates expected)");
-			Assert.That(world.Zones.Count, Is.EqualTo(417), "reworked arena zone count");
-			Assert.That(wallZones, Is.EqualTo(318), "reworked Wall zone count");
+			Assert.That(world.Zones.Count, Is.EqualTo(414), "arena zone count after raising former low covers to 1.25");
+			Assert.That(wallZones, Is.EqualTo(314), "Wall zone count after raising former low covers to 1.25");
 			Assert.That(openingZones, Is.EqualTo(13), "exactly one Opening per arena door");
 			Assert.That(narrowOpeningZones, Is.EqualTo(11));
 			Assert.That(hallOpeningZones, Is.EqualTo(2));
 			Assert.That(windowZones, Is.EqualTo(8), "exactly one Window per arena window");
-			Assert.That(cornerZones, Is.EqualTo(58), "reworked Corner zone count");
+			Assert.That(cornerZones, Is.EqualTo(59), "Corner zone count after raising former low covers to 1.25");
 			Assert.That(obstacleZones, Is.EqualTo(20), "reworked Obstacle zone count (14 room crates + 6 corridor door crates)");
 			Assert.That(edgeZones, Is.EqualTo(0), "marker calibration removes Edge jamb zones");
 			Assert.That(world.ResolveWorldBakeBounds().Contains(new Vector3(0f, 0f, -800f)), Is.False);
@@ -179,7 +179,7 @@ public sealed class CoverTestArenaSceneTests
 				markers.AddRange(roots[i].GetComponentsInChildren<CombatTestSpawnMarker>(true));
 			}
 
-			int lowFences = 0;
+			int standingAimFences = 0;
 			int standingFences = 0;
 			int tallWalls = 0;
 			int wallDoors = 0;
@@ -200,9 +200,9 @@ public sealed class CoverTestArenaSceneTests
 					"forbidden standalone cover height: " + piece.name + " h=" + piece.Height);
 				switch (piece.PieceKind)
 				{
-					case ArenaCoverPiece.Kind.LowFence:
-						lowFences++;
-						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.LowFenceHeight).Within(0.001f));
+					case ArenaCoverPiece.Kind.StandingAimFence:
+						standingAimFences++;
+						Assert.That(piece.Height, Is.EqualTo(ArenaCoverSpec.StandingAimCoverHeight).Within(0.001f));
 						break;
 					case ArenaCoverPiece.Kind.StandingFence:
 						standingFences++;
@@ -238,8 +238,8 @@ public sealed class CoverTestArenaSceneTests
 						break;
 					case ArenaCoverPiece.Kind.Obstacle:
 						obstacles++;
-						Assert.That(piece.Height == ArenaCoverSpec.LowFenceHeight || piece.Height == ArenaCoverSpec.StandingFenceHeight,
-							Is.True, "crate height must be a low/standing prototype height");
+						Assert.That(piece.Height == ArenaCoverSpec.StandingAimCoverHeight || piece.Height == ArenaCoverSpec.StandingFenceHeight,
+							Is.True, "crate height must be a second-cover (1.25) or standing (1.75) prototype height");
 						break;
 					case ArenaCoverPiece.Kind.Vehicle:
 						vehicles++;
@@ -261,7 +261,7 @@ public sealed class CoverTestArenaSceneTests
 				transparentPanes += piece.GetComponentsInChildren<TacticalTransparent>(true).Length;
 			}
 
-			Assert.That(lowFences, Is.EqualTo(19));
+			Assert.That(standingAimFences, Is.EqualTo(19), "former low fences are raised to the 1.25 second-cover band");
 			Assert.That(standingFences, Is.EqualTo(20));
 			Assert.That(tallWalls, Is.EqualTo(10), "2 hall walls + 8 corridor baffles expected");
 			Assert.That(wallDoors, Is.EqualTo(13));
@@ -466,7 +466,7 @@ public sealed class CoverTestArenaSceneTests
 				normals.Clear();
 				Vector3 right = FlattenDirection(piece.transform.right);
 				Vector3 forward = FlattenDirection(piece.transform.forward);
-				if (piece.PieceKind == ArenaCoverPiece.Kind.LowFence || piece.PieceKind == ArenaCoverPiece.Kind.StandingFence)
+				if (piece.PieceKind == ArenaCoverPiece.Kind.StandingAimFence || piece.PieceKind == ArenaCoverPiece.Kind.StandingFence)
 				{
 					normals.Add(forward);
 					normals.Add(-forward);
@@ -522,7 +522,7 @@ public sealed class CoverTestArenaSceneTests
 	{
 		switch (_kind)
 		{
-			case ArenaCoverPiece.Kind.LowFence:
+			case ArenaCoverPiece.Kind.StandingAimFence:
 			case ArenaCoverPiece.Kind.StandingFence:
 			case ArenaCoverPiece.Kind.Obstacle:
 			case ArenaCoverPiece.Kind.Vehicle:
@@ -554,7 +554,7 @@ public sealed class CoverTestArenaSceneTests
 		ArenaCoverPiece[] roomPieces = room.GetComponentsInChildren<ArenaCoverPiece>(true);
 		Assert.That(roomPieces.Length, Is.EqualTo(_expectedPieces), _roomName + " cover piece count mismatch");
 
-		bool hasLow = false;
+		bool hasStandingAim = false;
 		bool hasStanding = false;
 		bool hasCorner = false;
 		bool hasObstacle = false;
@@ -566,7 +566,7 @@ public sealed class CoverTestArenaSceneTests
 		{
 			switch (roomPieces[i].PieceKind)
 			{
-				case ArenaCoverPiece.Kind.LowFence: hasLow = true; break;
+				case ArenaCoverPiece.Kind.StandingAimFence: hasStandingAim = true; break;
 				case ArenaCoverPiece.Kind.StandingFence: hasStanding = true; break;
 				case ArenaCoverPiece.Kind.Corner: hasCorner = true; break;
 				case ArenaCoverPiece.Kind.Obstacle: hasObstacle = true; break;
@@ -577,7 +577,7 @@ public sealed class CoverTestArenaSceneTests
 			}
 		}
 
-		Assert.That(hasLow, Is.True, _roomName + " needs low cover");
+		Assert.That(hasStandingAim, Is.True, _roomName + " needs a second cover (1.25)");
 		Assert.That(hasStanding, Is.True, _roomName + " needs standing cover");
 		Assert.That(hasCorner, Is.True, _roomName + " needs a corner");
 		Assert.That(hasObstacle, Is.True, _roomName + " needs crate obstacles");

@@ -404,7 +404,7 @@ public sealed class CoverDemoController : MonoBehaviour
 			bool ghosts = GUILayout.Toggle(m_ShowGhosts, "Призраки");
 			if (ghosts != m_ShowGhosts)
 				SetShowGhosts(ghosts);
-			bool hide = GUILayout.Toggle(m_HideLayer, "Hide-слой (Crouch_Hide)");
+			bool hide = GUILayout.Toggle(m_HideLayer, "Hide-слой (HighReady)");
 			if (hide != m_HideLayer)
 				SetHideLayer(hide);
 			bool slotsPeek = GUILayout.Toggle(m_ShowSlotsPeek, "Слоты Peek (gizmo)");
@@ -773,7 +773,7 @@ public sealed class CoverDemoController : MonoBehaviour
 			ArenaCoverPiece piece = pieces[i];
 			if (piece == null)
 				continue;
-			Color color = piece.PieceKind == ArenaCoverPiece.Kind.LowFence
+			Color color = piece.PieceKind == ArenaCoverPiece.Kind.StandingAimFence
 				? new Color(1f, 0.85f, 0.2f, 0.8f)
 				: piece.PieceKind == ArenaCoverPiece.Kind.StandingFence
 					? new Color(0.2f, 0.85f, 1f, 0.8f)

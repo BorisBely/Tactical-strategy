@@ -503,10 +503,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			ResetAimStateForRagdoll();
 			return;
 		}
-		if (IsCoverHidden())
+		if (IsCoverPoseSuppressed())
 		{
 			m_MeasuredAimActive = false;
-			ResetAimAnimatorParameters();
+			ResetAimAnimatorParameters(ShouldHoldAimLayerForAction());
 			return;
 		}
 
@@ -652,7 +652,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 			ResetAimStateForRagdoll();
 			return;
 		}
-		if (IsCoverHidden())
+		if (IsCoverPoseSuppressed())
 		{
 			ClearMeasuredAimState();
 			RestoreOffscreenFallback();
@@ -794,11 +794,12 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		return m_RagdollController != null && m_RagdollController.ShouldBlockWeaponPoseScripts;
 	}
 
-	private bool IsCoverHidden()
+	private bool IsCoverPoseSuppressed()
 	{
 		if (m_EquippedWeaponPose == null)
 			m_EquippedWeaponPose = GetComponent<UnitEquippedWeaponPose>();
-		return m_EquippedWeaponPose != null && m_EquippedWeaponPose.IsCoverHidden;
+		return m_EquippedWeaponPose != null &&
+		       (m_EquippedWeaponPose.IsCoverHidden || m_EquippedWeaponPose.IsCoverOverhead);
 	}
 
 	private void ResetAimStateForRagdoll()
@@ -2069,7 +2070,7 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		m_WeaponYawVelocity = 0f;
 	}
 
-	private void ResetAimAnimatorParameters()
+	private void ResetAimAnimatorParameters(bool _preserveActionLayerWeight = false)
 	{
 		m_LastEquippedDefinition = null;
 		m_BarrelTransform = null;
@@ -2079,7 +2080,10 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		if (m_Animator != null)
 		{
 			m_Animator.SetFloat(s_AimPitch, 0f);
-			SetAimLayerWeights(0f);
+			if (_preserveActionLayerWeight)
+				SetAimLayerWeights(1f);
+			else
+				SetAimLayerWeights(0f);
 		}
 		m_DebugCombatAimActive = false;
 		m_DebugCurrentStance = 0;
@@ -2409,6 +2413,14 @@ public sealed class UnitWeaponAiming : MonoBehaviour
 		{
 			ClearMeasuredAimState();
 			return;
+		}
+
+		if (m_BarrelTransform == null)
+		{
+			if (m_UnitEquipment == null)
+				m_UnitEquipment = GetComponent<UnitEquipment>();
+			if (m_UnitEquipment != null)
+				ResolveBarrelTransform(m_UnitEquipment.MainWeaponRoot);
 		}
 
 		bool stanceBlocks = m_BlockAimDuringStanceTransition && m_BusyState != null && m_BusyState.IsBusy &&

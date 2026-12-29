@@ -4,15 +4,19 @@ using UnityEditor.Animations;
 using UnityEngine;
 
 /// <summary>
-/// Pins the full-body CoverHide animator layer (weight 0 by default) that carries the low
-/// Crouch_Hide clip for Hide states. The layer is inserted before WeaponHold (WeaponHold stays last).
+/// Pins the full-body CoverHide animator layer (weight 0 by default): it carries the Overhead
+/// pose (Crouch_WeaponHold_Overhead clip) for blind hide + overhead fire. The arms-only
+/// CoverHideArms layer keeps HighReady/Crouch_HighReady hands for ordinary hide. Both layers are
+/// inserted before WeaponHold (WeaponHold stays last). The legacy Crouch_Hide state is removed.
 /// </summary>
 public sealed class UnitAnimControllerCoverHideTests
 {
 	private const string c_ControllerPath = "Assets/Animations/UnitAnimController.controller";
+	private const string c_LegacyStateName = "Crouch_Hide";
+	private const string c_OverheadClipName = "Crouch_WeaponHold_Overhead";
 
 	[Test]
-	public void Controller_HasCoverHideLayer_BeforeWeaponHold_WithCrouchHideClip()
+	public void Controller_HasCoverHideLayer_BeforeWeaponHold_WithOverheadClip()
 	{
 		AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(c_ControllerPath);
 		Assert.That(controller, Is.Not.Null, "UnitAnimController missing");
@@ -82,22 +86,29 @@ public sealed class UnitAnimControllerCoverHideTests
 		Assert.That((armsStanding.motion as AnimationClip)?.name, Is.EqualTo("WeaponHold_HighReady"));
 
 		AnimatorState state = null;
+		AnimatorState blindRight = null;
 		ChildAnimatorState[] states = layer.stateMachine.states;
 		for (int i = 0; i < states.Length; i++)
 		{
-			if (states[i].state != null && states[i].state.name == CoverHidePose.StateName)
-			{
+			Assert.That(states[i].state != null ? states[i].state.name : string.Empty, Is.Not.EqualTo(c_LegacyStateName),
+				"legacy Crouch_Hide state must be removed from the CoverHide layer");
+			if (states[i].state != null && states[i].state.name == CoverHidePose.OverheadStateName)
 				state = states[i].state;
-				break;
-			}
+			if (states[i].state != null && states[i].state.name == CoverHidePose.BlindRightStateName)
+				blindRight = states[i].state;
 		}
 
-		Assert.That(state, Is.Not.Null, "Crouch_Hide state missing");
-		Assert.That(layer.stateMachine.defaultState, Is.EqualTo(state));
+		Assert.That(state, Is.Not.Null, "Overhead state missing");
+		Assert.That(layer.stateMachine.defaultState, Is.EqualTo(state), "Overhead is the CoverHide default state");
 		AnimationClip clip = state.motion as AnimationClip;
 		Assert.That(clip, Is.Not.Null);
-		Assert.That(clip.name, Is.EqualTo(CoverHidePose.StateName));
-		Assert.That(clip.isLooping, Is.True, "Crouch_Hide clip must loop");
+		Assert.That(clip.name, Is.EqualTo(c_OverheadClipName));
+		Assert.That(clip.isLooping, Is.True, "Overhead clip must loop");
+		Assert.That(blindRight, Is.Not.Null, "BlindRight state missing");
+		AnimationClip blindRightClip = blindRight.motion as AnimationClip;
+		Assert.That(blindRightClip, Is.Not.Null);
+		Assert.That(blindRightClip.name, Is.EqualTo("WeaponHold_R(L)"));
+		Assert.That(blindRightClip.isLooping, Is.True, "BlindRight clip must loop");
 
 		AnimatorControllerLayer baseLayer = null;
 		for (int i = 0; i < controller.layers.Length; i++)
@@ -113,16 +124,31 @@ public sealed class UnitAnimControllerCoverHideTests
 		Assert.That(baseLayer.stateMachine, Is.Not.Null);
 		ChildAnimatorState[] baseStates = baseLayer.stateMachine.states;
 		for (int i = 0; i < baseStates.Length; i++)
-			Assert.That(baseStates[i].state != null ? baseStates[i].state.name : string.Empty, Is.Not.EqualTo(CoverHidePose.StateName),
-				"Crouch_Hide must live in CoverHide layer, not in Base Layer");
+			Assert.That(baseStates[i].state != null ? baseStates[i].state.name : string.Empty, Is.Not.EqualTo(c_LegacyStateName),
+				"Crouch_Hide must not live in Base Layer");
 	}
 
 	[Test]
-	public void CrouchHideClipAsset_Exists_AtContractPath()
+	public void BlindRightClipAsset_Exists_AtContractPath()
 	{
-		AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(CoverHidePose.ClipResourcePath);
-		Assert.That(clip, Is.Not.Null, "Crouch_Hide clip missing at " + CoverHidePose.ClipResourcePath);
-		Assert.That(clip.name, Is.EqualTo(CoverHidePose.StateName));
+		AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(CoverHidePose.BlindRightClipPath);
+		Assert.That(clip, Is.Not.Null, "BlindRight clip missing at " + CoverHidePose.BlindRightClipPath);
+		Assert.That(clip.name, Is.EqualTo("WeaponHold_R(L)"));
+		Assert.That(clip.length, Is.EqualTo(4f).Within(0.05f));
+		Assert.That(clip.isLooping, Is.True, "BlindRight clip must loop");
+		Assert.That(clip.humanMotion, Is.True, "BlindRight clip is a humanoid clip");
+		Assert.That(clip.events != null ? clip.events.Length : 0, Is.Zero, "BlindRight clip has no events");
+	}
+
+	[Test]
+	public void OverheadClipAsset_Exists_AtContractPath()
+	{
+		AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(CoverHidePose.OverheadClipPath);
+		Assert.That(clip, Is.Not.Null, "Overhead clip missing at " + CoverHidePose.OverheadClipPath);
+		Assert.That(clip.name, Is.EqualTo(c_OverheadClipName));
 		Assert.That(clip.length, Is.EqualTo(2f).Within(0.05f));
+		Assert.That(clip.isLooping, Is.True, "Overhead clip must loop");
+		Assert.That(clip.humanMotion, Is.True, "Overhead clip is a humanoid clip");
+		Assert.That(clip.events != null ? clip.events.Length : 0, Is.Zero, "Overhead clip has no events");
 	}
 }

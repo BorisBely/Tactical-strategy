@@ -26,7 +26,6 @@ public static class CoverSlotSpec
 	public const float PathExtraDetourAllowance = 5.0f;
 	public const float PathClickAllowance = 4.0f;
 	public const float StandingEyeHeight = 1.60f;
-	public const float CrouchEyeHeight = 0.95f;
 	public const float MuzzleForwardOffset = 0.30f;
 	public const float MaxSnapDistance = 0.50f;
 	public const float PreviewTtlSeconds = 2.0f;

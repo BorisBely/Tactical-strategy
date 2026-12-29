@@ -118,7 +118,9 @@ public static class WeaponEngagementPosePolicy
 			bool lowerAimingForWeaponAction = _input.WeaponActionBusy &&
 			                                  !_input.Peaceful &&
 			                                  _input.CurrentPose == WeaponPoseState.Aiming;
-			output.Pose = lowerAimingForWeaponAction ? WeaponPoseState.HipFire : _input.CurrentPose;
+			output.Pose = lowerAimingForWeaponAction
+				? (_input.ManualHoldRequested ? _input.ManualPose : WeaponPoseState.HipFire)
+				: _input.CurrentPose;
 			output.Phase = WeaponEngagementPhase.Suppressed;
 			output.Reason = WeaponPoseDecisionReason.Suppressed;
 			output.IsCurrentFirePoseRangeValid = false;

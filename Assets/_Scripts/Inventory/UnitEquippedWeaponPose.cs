@@ -85,6 +85,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	private RtsUnitMember m_RtsMember;
 	private WeaponHoldSuppressReason m_HoldSuppressReasons;
 	private bool m_CoverHidden;
+	private bool m_CoverOverhead;
 	#endregion
 
 	#region Public Properties
@@ -94,6 +95,8 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	public bool IsPoseBlendAnimating => m_IsPoseBlendAnimating;
 	public bool IsWeaponHoldSuppressed => m_HoldSuppressReasons != WeaponHoldSuppressReason.None;
 	public bool IsCoverHidden => m_CoverHidden;
+	/// <summary>Blind peek: full-body cover pose (Overhead crouch or BlindRight standing) is authoritative (aim layer suppressed; left hand IK holds the weapon).</summary>
+	public bool IsCoverOverhead => m_CoverOverhead;
 	public WeaponHoldSuppressReason ActiveWeaponHoldSuppressions => m_HoldSuppressReasons;
 
 	/// <summary>0 = NotReady / LowReady, 1 = raised combat pose.</summary>
@@ -165,6 +168,7 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	private void OnDisable()
 	{
 		m_CoverHidden = false;
+		m_CoverOverhead = false;
 		UnsubscribeEquipmentEvents();
 		UnsubscribeVehiclePassengerEvents();
 		if (m_WeaponHoldLayerIndex >= 0 && m_Animator != null)
@@ -233,6 +237,11 @@ public sealed class UnitEquippedWeaponPose : MonoBehaviour
 	public void SetCoverHidden(bool _hidden)
 	{
 		m_CoverHidden = _hidden;
+	}
+
+	public void SetCoverOverhead(bool _overhead)
+	{
+		m_CoverOverhead = _overhead;
 	}
 
 	public void SetWeaponHoldSuppressed(WeaponHoldSuppressReason _reason, bool _suppressed, bool _immediate = true)
