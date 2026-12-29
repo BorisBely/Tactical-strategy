@@ -209,13 +209,35 @@ public sealed class CoverShowcasePlayModeTests
 				Assert.That(wallUnit.TargetLineOfFireClear, Is.False,
 					"station 2 target in front-left must be blocked by the wall");
 			if (angle == 0f)
-				Assert.That(wallUnit.TargetLineOfFireClear, Is.False,
-					"station 2 fixed right-edge peek cannot shoot through the wall at front-center target");
+				Assert.That(wallUnit.TargetLineOfFireClear, Is.True,
+					"station 2 fixed right-edge peek with lean sees the front-center target past the wall edge");
 			if (angle == 180f)
 				for (int i = 0; i < m_Controller.Units.Count; i++)
 					Assert.That(m_Controller.Units[i].TargetLineOfFireClear, Is.True,
 						"[" + m_Controller.Units[i].Spec.Number + "] rear target is in the open");
 		}
+	}
+
+	[UnityTest]
+	public IEnumerator Aiming_WallUnit_FiresAtFrontCenter_WhenHeadLeansPastRightEdge()
+	{
+		m_Controller.SetUnitTargetAngle(0, 0f);
+		m_Controller.SetUnitTargetAngle(1, 0f);
+		yield return WaitUntil(AllPeekPosesSettled, "aiming peek settles at front-center target", 8f);
+		CoverShowcaseController.UnitState wall = m_Controller.Units[1];
+		yield return WaitUntil(() => m_Controller.IsUnitPoseReadyForFire(1),
+			"wall unit front-center pose is ready", 8f);
+		Assert.That(wall.TargetLineOfFireClear, Is.True,
+			"leaned head sees the front-center target past the right wall edge");
+		Assert.That(wall.SpineLean.CurrentLeanLevel, Is.EqualTo(3));
+		Assert.That(wall.SpineLean.CurrentLeanSide, Is.EqualTo(1));
+
+		m_Controller.SetTargetActive(true);
+		yield return WaitUntil(() => wall.FiringAllowed && wall.Shots > 0,
+			"wall unit starts firing at the front-center target", 8f);
+		yield return WaitUntil(() => wall.Hits > 0,
+			"wall unit hits its front-center target", 14f);
+		m_Controller.SetTargetActive(false);
 	}
 
 	[UnityTest]
@@ -379,6 +401,7 @@ public sealed class CoverShowcasePlayModeTests
 	public IEnumerator BlindMode_FiresOverCover_HitsTarget_AndRespectsLineOfFire()
 	{
 		SetAllAngles(0f);
+		m_Controller.SetUnitTargetAngle(1, 300f);
 		yield return WaitUntil(AllPeekPosesSettled, "aiming peek settles at front target", 8f);
 		m_Controller.SetPeekMode(CoverPeekMode.Blind);
 		yield return WaitUntil(AllPeekPosesSettled, "blind peek settles at front target", 8f);
@@ -388,7 +411,7 @@ public sealed class CoverShowcasePlayModeTests
 		CoverShowcaseController.UnitState wall = m_Controller.Units[1];
 		Assert.That(second.IsBlindPeek, Is.True);
 		Assert.That(second.TargetLineOfFireClear, Is.True, "front target across the 1.25 fence must be reachable in blind mode");
-		Assert.That(wall.FiringAllowed, Is.False, "wall unit at front-center target keeps its line blocked");
+		Assert.That(wall.FiringAllowed, Is.False, "wall unit at front-left target keeps its line blocked by the wall");
 		yield return WaitUntil(() => BlindBarrelErrorDegrees(second) <= 2f,
 			"blind barrel points exactly at the target before firing", 4f);
 
@@ -452,6 +475,7 @@ public sealed class CoverShowcasePlayModeTests
 	public IEnumerator BlindMode_FireThenExitToAiming_KeepsAimPoseHandsAndFire()
 	{
 		SetAllAngles(0f);
+		m_Controller.SetUnitTargetAngle(1, 300f);
 		yield return WaitUntil(AllPeekPosesSettled, "aiming peek settles at front target", 8f);
 		m_Controller.SetPeekMode(CoverPeekMode.Blind);
 		yield return WaitUntil(AllPeekPosesSettled, "blind peek settles at front target", 8f);
@@ -513,6 +537,7 @@ public sealed class CoverShowcasePlayModeTests
 	public IEnumerator BlindMode_EmptyMagazine_ReloadsAndResumesFireWithoutLeavingBlind()
 	{
 		SetAllAngles(0f);
+		m_Controller.SetUnitTargetAngle(1, 300f);
 		yield return WaitUntil(AllPeekPosesSettled, "aiming peek settles at front target", 8f);
 		m_Controller.SetPeekMode(CoverPeekMode.Blind);
 		yield return WaitUntil(AllPeekPosesSettled, "blind peek settles at front target", 8f);

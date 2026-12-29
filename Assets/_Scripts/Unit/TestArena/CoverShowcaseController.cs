@@ -48,6 +48,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		public AnimatorHandIk HandIk;
 		public UnitSpineLean SpineLean;
 		public Animator Animator;
+		public Transform Head;
 		public UnitWeaponFireController Fire;
 		public UnitWeaponReloadController Reload;
 		public TargetSelector Selector;
@@ -854,6 +855,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 			_state.HideLayerIndex = _state.Animator.GetLayerIndex(CoverHidePose.LayerName);
 			_state.ArmsLayerIndex = _state.Animator.GetLayerIndex(CoverHidePose.ArmsLayerName);
 			_state.HoldLayerIndex = _state.Animator.GetLayerIndex(UnitEquippedWeaponPose.WeaponHoldLayerName);
+			_state.Head = _state.Animator.GetBoneTransform(HumanBodyBones.Head);
 		}
 	}
 
@@ -995,7 +997,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 				unit.PeekTargetDirection = direction;
 			unit.TargetLineOfFireClear = unit.IsBlindPeek
 				? IsBlindTargetLineOfFireClear(unit)
-				: IsTargetLineOfFireClear(unit, direction);
+				: IsTargetLineOfFireClear(unit);
 			if (!unit.HasCoverTransition && !unit.CoverMoveActive)
 			{
 				Vector3 position = atPeekPoint ? unit.PeekTargetPosition : unit.HideTargetPosition;
@@ -1007,38 +1009,28 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		}
 	}
 
-	private static bool IsTargetLineOfFireClear(UnitState _unit, Vector3 _direction)
+	private static bool IsTargetLineOfFireClear(UnitState _unit)
 	{
 		if (_unit.TargetRoot == null || _unit.Root == null)
 			return false;
-		if (_unit.IsCrouchFallback)
-			return IsActualMuzzleLineOfFireClear(_unit);
-		float muzzleY = _unit.Slot.Peek.MuzzlePoint.y;
-		if (muzzleY <= 0.1f)
-			muzzleY = ArenaCoverSpec.StandAimingMuzzleHeight;
-		Vector3 origin = _unit.Root.transform.position;
-		Vector3 muzzle = new Vector3(origin.x, muzzleY, origin.z) + _direction * CoverSlotSpec.MuzzleForwardOffset;
-		Vector3 delta = _unit.TargetAimPoint - muzzle;
+		Vector3 eye;
+		if (_unit.Head != null)
+		{
+			eye = _unit.Head.position;
+		}
+		else
+		{
+			float eyeHeight = _unit.Slot.Peek.ObservationPoint.y;
+			if (eyeHeight <= 0.1f)
+				eyeHeight = CoverSlotSpec.StandingEyeHeight;
+			Vector3 origin = _unit.Root.transform.position;
+			eye = new Vector3(origin.x, eyeHeight, origin.z);
+		}
+		Vector3 delta = _unit.TargetAimPoint - eye;
 		float distance = delta.magnitude;
 		if (distance < 0.1f)
 			return true;
-		return !Physics.Raycast(muzzle, delta / distance, distance, c_StaticMask, QueryTriggerInteraction.Ignore);
-	}
-
-	private static bool IsActualMuzzleLineOfFireClear(UnitState _unit)
-	{
-		if (_unit.TargetRoot == null || _unit.Root == null || _unit.Equipment == null)
-			return false;
-		EquippedWeapon weapon = _unit.Equipment.EquippedWeapon;
-		Transform fireOrigin = weapon != null ? weapon.FireOriginTransform : null;
-		if (fireOrigin == null)
-			return false;
-		Vector3 muzzle = fireOrigin.position;
-		Vector3 delta = _unit.TargetAimPoint - muzzle;
-		float distance = delta.magnitude;
-		if (distance < 0.1f)
-			return true;
-		return !Physics.Raycast(muzzle, delta / distance, distance, c_StaticMask, QueryTriggerInteraction.Ignore);
+		return !Physics.Raycast(eye, delta / distance, distance, c_StaticMask, QueryTriggerInteraction.Ignore);
 	}
 
 	private static bool IsBlindTargetLineOfFireClear(UnitState _unit)
