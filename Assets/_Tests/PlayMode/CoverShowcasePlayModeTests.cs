@@ -480,9 +480,13 @@ public sealed class CoverShowcasePlayModeTests
 		Assert.That(wall.Animator.GetLayerWeight(wall.HoldLayerIndex), Is.LessThan(0.05f));
 		Assert.That(wall.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Standing));
 		Assert.That(wall.SpineLean.CurrentLeanLevel, Is.Zero, "BlindRight stands without spine lean");
-		Assert.That(PlanarDistance(wall.Root.transform.position, wall.PeekTargetPosition), Is.LessThan(0.12f),
-			"BlindRight stands at the fixed right-edge peek point");
+		Assert.That(PlanarDistance(wall.Root.transform.position, wall.BlindRightPosition), Is.LessThan(0.12f),
+			"BlindRight stands at its measured inset/back blind point");
+		Assert.That(PlanarDistance(wall.BlindRightPosition, wall.PeekTargetPosition), Is.GreaterThan(0.25f),
+			"BlindRight root is pulled behind the wall relative to the Aiming peek point");
 		Assert.That(wall.TargetLineOfFireClear, Is.True, "weapon clears the right wall edge at front-center target");
+		Assert.That(CountVisibleBodySamples(wall), Is.LessThanOrEqualTo(18),
+			"only the extended right arm/weapon may protrude; head/torso are hidden behind the wall");
 
 		int hitsBefore = wall.Hits;
 		m_Controller.SetTargetActive(true);
@@ -510,6 +514,16 @@ public sealed class CoverShowcasePlayModeTests
 			Is.True);
 		Assert.That(wall.Stance.CurrentStance, Is.EqualTo(LocomotionStance.Standing));
 		Assert.That(wall.SpineLean.CurrentLeanLevel, Is.Zero);
+
+		float[] frontAngles = { -40f, 40f };
+		for (int a = 0; a < frontAngles.Length; a++)
+		{
+			m_Controller.SetUnitTargetAngle(1, frontAngles[a]);
+			yield return WaitUntil(() => wall.IsBlindPeek && wall.TargetLineOfFireClear &&
+			                            m_Controller.IsUnitPoseReadyForFire(1),
+				"station 2 BlindRight keeps clear fire at " + frontAngles[a] + " deg", 4f);
+		}
+		m_Controller.SetUnitTargetAngle(1, 0f);
 	}
 
 	[UnityTest]
@@ -955,7 +969,7 @@ public sealed class CoverShowcasePlayModeTests
 				    !unit.EquippedPose.IsWeaponHoldSuppressed)
 					return false;
 				bool sideBlind = unit.BlindPoseKind == CoverBlindPoseKind.SideRight;
-				Vector3 expectedBlindPosition = sideBlind ? unit.PeekTargetPosition : unit.HideTargetPosition;
+				Vector3 expectedBlindPosition = sideBlind ? unit.BlindRightPosition : unit.HideTargetPosition;
 				if (PlanarDistance(unit.Root.transform.position, expectedBlindPosition) > 0.12f)
 					return false;
 				LocomotionStance expectedBlindStance = unit.FixedPeekEnabled || unit.Slot.Hide.Stance == CoverStance.Standing

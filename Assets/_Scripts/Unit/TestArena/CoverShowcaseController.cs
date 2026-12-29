@@ -101,6 +101,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		public Vector3 PeekTargetPosition;
 		public Vector3 PeekTargetDirection;
 		public Vector3 HideTargetPosition;
+		public Vector3 BlindRightPosition;
 		public int Shots;
 		public int Hits;
 		public string LastTrace = "";
@@ -270,7 +271,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 			if (unit.Root != null && !unit.HasCoverTransition && !unit.CoverMoveActive)
 			{
 				bool atPeekPoint = UsesPeekPointForPosture(unit);
-				Vector3 fixedPosition = atPeekPoint ? unit.PeekTargetPosition : unit.HideTargetPosition;
+				Vector3 fixedPosition = ResolvePosturePosition(unit);
 				fixedPosition.y = 0f;
 				Vector3 fallback = atPeekPoint ? unit.PeekTargetDirection : unit.Slot.Hide.Direction;
 				Vector3 direction = ResolveFacingDirection(unit, fallback);
@@ -472,8 +473,17 @@ public sealed class CoverShowcaseController : MonoBehaviour
 	private static Vector3 ResolveBlindPosition(UnitState _unit)
 	{
 		return _unit.BlindPoseKind == CoverBlindPoseKind.SideRight
-			? _unit.PeekTargetPosition
+			? _unit.BlindRightPosition
 			: _unit.HideTargetPosition;
+	}
+
+	private static Vector3 ResolvePosturePosition(UnitState _unit)
+	{
+		if (!_unit.IsPeek || _unit.IsCrouchFallback)
+			return _unit.HideTargetPosition;
+		if (_unit.IsBlindPeek && _unit.BlindPoseKind == CoverBlindPoseKind.SideRight)
+			return _unit.BlindRightPosition;
+		return _unit.PeekTargetPosition;
 	}
 
 	private static bool UsesPeekPointForPosture(UnitState _unit)
@@ -673,6 +683,10 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		_state.PeekTargetDirection = chosen.Peek.Direction;
 		_state.HideTargetPosition = chosen.Hide.Position + _spec.HidePositionOffset;
 		_state.HideTargetPosition.y = 0f;
+		_state.BlindRightPosition = _state.PeekTargetPosition
+		                            - right * ArenaCoverSpec.BlindRightRootInsetMeters
+		                            - facing * ArenaCoverSpec.BlindRightRootBackOffsetMeters;
+		_state.BlindRightPosition.y = 0f;
 		BuildCoverProtectionFrame(_state, in chosen, bounds);
 		BuildCoverEdgePeekFrame(_state);
 		return true;
@@ -1062,7 +1076,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 				: IsTargetLineOfFireClear(unit);
 			if (!unit.HasCoverTransition && !unit.CoverMoveActive)
 			{
-				Vector3 position = atPeekPoint ? unit.PeekTargetPosition : unit.HideTargetPosition;
+				Vector3 position = ResolvePosturePosition(unit);
 				position.y = 0f;
 				unit.Root.transform.SetPositionAndRotation(position, Quaternion.LookRotation(direction, Vector3.up));
 			}
@@ -1376,7 +1390,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 		_unit.CoverTransitionDuration = 0f;
 		_unit.HasCoverTransition = false;
 		bool atPeekPoint = UsesPeekPointForPosture(_unit);
-		Vector3 position = atPeekPoint ? _unit.PeekTargetPosition : _unit.HideTargetPosition;
+		Vector3 position = ResolvePosturePosition(_unit);
 		Vector3 fallback = atPeekPoint ? _unit.Slot.Peek.Direction : _unit.Slot.Hide.Direction;
 		MoveUnitTo(_unit, position, ResolveFacingDirection(_unit, fallback));
 	}
@@ -1480,7 +1494,7 @@ public sealed class CoverShowcaseController : MonoBehaviour
 	private void PrepareCoverMove(UnitState _unit, bool _peek)
 	{
 		bool atPeekPoint = UsesPeekPointForPosture(_unit);
-		Vector3 position = atPeekPoint ? _unit.PeekTargetPosition : _unit.HideTargetPosition;
+		Vector3 position = ResolvePosturePosition(_unit);
 		Vector3 fallback = atPeekPoint ? _unit.Slot.Peek.Direction : _unit.Slot.Hide.Direction;
 		Vector3 direction = ResolveFacingDirection(_unit, fallback);
 		position.y = 0f;

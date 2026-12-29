@@ -164,7 +164,7 @@
 
 ---
 
-> **Дополнение 2026-12-29 (7, `ADR-0027`):** Blind для стены 2.5 — `BlindRight` (`WeaponHold_R(L)` вторым состоянием слоя `CoverHide` 8, default `Overhead`); ст. 2 в Blind стоит в `PeekTargetPosition` без наклона, ствол `(0.392,1.333,0.875)` правее кромки, голова за кромкой; линия SideRight — ствол→цель + `Linecast(chest→muzzle)`; 0° огонь, 90° обычный Aiming, возврат 0° → BlindRight; reload → HighReady → BlindRight.
+> **Дополнение 2026-12-29 (7, `ADR-0027`):** Blind для стены 2.5 — `BlindRight` (`WeaponHold_R(L)` вторым состоянием слоя `CoverHide` 8, default `Overhead`); ст. 2 в Blind стоит в `BlindRightPosition = PeekTargetPosition − right*0.21 − facing*0.22` (оптимум замера: видимость 15/core 0 вместо 72/27, запас chest→muzzle +0.051, ствол→цель +0.066, линия чиста −60…+60°), без наклона, ствол правее кромки, голова за кромкой; линия SideRight — ствол→цель + `Linecast(chest→muzzle)`; 0° огонь, 90° обычный Aiming, возврат 0° → BlindRight; reload → HighReady → BlindRight.
 >
 > **Дополнение 2026-12-29 (6, `ADR-0027`):** `CoverEdgePeekMath` (`Unit/CoverSlots`, pure O(1), для живых юнитов/углов/краёв): fixed-peek наклон 3/1 только когда нейтральный луч в цель перекрыт укрытием, а наклонённый (сдвиг 0.25 м) выходит за край; `Open`/`BlockedEvenLeaned` → lean 0; debounce 0.25/cooldown 0.35, ленивый пересчёт. Ст. 2: 0° lean 3/1 + огонь, 90°/180° lean 0 + огонь, 300° lean 0 + линия закрыта.
 >

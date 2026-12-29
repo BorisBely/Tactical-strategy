@@ -136,6 +136,16 @@ public static class ArenaCoverSpec
 		return _peekKind == CoverPeekKind.SideRight && _height >= TallWallMinHeight;
 	}
 
+	/// <summary>
+	/// Measured BlindRight root offset from the Aiming fixed peek position (station 2 wall):
+	/// 0.21 m left (inset from the wall edge) and 0.22 m back behind the wall. Baseline exposed
+	/// 27 core body samples (head/spine/hips) and 72 total; these values hide all core samples
+	/// (0 core / 15 arm+shoulder) while keeping chest->muzzle and muzzle->target clear with
+	/// >=0.05 m margin across the protected front sector.
+	/// </summary>
+	public const float BlindRightRootInsetMeters = 0.21f;
+	public const float BlindRightRootBackOffsetMeters = 0.22f;
+
 	public static bool IsStandaloneSolidForbiddenBand(float _height)
 	{
 		if (_height <= 0f)
